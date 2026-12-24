@@ -1,5 +1,4 @@
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseTable, recordsOf } from '@/lib/games/combatLab/parseTable';
@@ -8,6 +7,7 @@ import { readCombatLab, readSessions, readTable, type SourceDir } from '@/lib/ga
 import { resolveSources } from '@/lib/games/combatLab/combatSources';
 import type { LanesBoard } from '@/lib/games/runners/runnerTypes';
 import type { GameCombatLab } from '@/lib/games/types';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 const CFG: GameCombatLab = {
   tables: { weapons: 'project/data/tables/weapons.json', enemies: 'project/data/tables/enemies.json', powers: 'project/data/tables/powers.json' },
@@ -15,7 +15,7 @@ const CFG: GameCombatLab = {
 };
 const dirs: string[] = [];
 afterEach(() => { for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }); });
-function tmp(): string { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'pof-combat-')); dirs.push(d); return d; }
+function tmp(): string { const d = makeTempDir('pof-combat-'); dirs.push(d); return d; }
 function put(root: string, rel: string, body: unknown, mtime?: number) {
   const f = path.join(root, rel);
   fs.mkdirSync(path.dirname(f), { recursive: true });

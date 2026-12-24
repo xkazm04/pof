@@ -7,7 +7,6 @@
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'fs';
-import os from 'os';
 import path from 'path';
 import { NextRequest } from 'next/server';
 import type { BuildHealth } from '@/lib/games/godot/buildHealthTypes';
@@ -23,8 +22,9 @@ vi.mock('@/lib/games/godot/readEvidence', async (orig) => ({
 }));
 
 import { GET } from '@/app/api/games/[gameId]/build-health/route';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
-const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'pof-build-health-'));
+const ROOT = makeTempDir('pof-build-health-');
 const EVID = path.join(ROOT, 'build', 'evidence');
 const prev = process.env.POF_GAME_ROOT_GTAI;
 

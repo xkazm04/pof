@@ -4,8 +4,7 @@
  * game's own repository is never read: its word list (`quest_rules.json`) is a file this test writes.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -20,6 +19,7 @@ import { countVoices, questVoices, voiceProgress, type VoiceState } from '@/lib/
 import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { setProduction } from '@/lib/game-status/productionWrites';
 import { setMeta } from '@/lib/game-status/writes';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 const G = 'gtai';
 const T0 = new Date('2026-12-21T10:00:00.000Z');
@@ -36,7 +36,7 @@ const RULES = {
 let gameFolder: string;
 const writeRules = (rules: unknown): void => writeFileSync(path.join(gameFolder, 'project/data/tables/quest_rules.json'), JSON.stringify(rules));
 beforeEach(() => {
-  gameFolder = mkdtempSync(path.join(tmpdir(), 'floor-gtai-'));
+  gameFolder = makeTempDir('floor-gtai-');
   mkdirSync(path.join(gameFolder, 'project/data/tables'), { recursive: true });
   writeRules(RULES);
   vi.stubEnv('POF_GAME_ROOT_GTAI', gameFolder);
@@ -107,7 +107,7 @@ describe('quest pages', () => {
 describe('the voice of a quest line', () => {
   /** A project folder holding one line's sound file, and the voice row that calls the quest's voices temporary or not. */
   const withFile = (note: string, take?: string, quest = 'collect-call'): FloorGame => {
-    const root = mkdtempSync(path.join(tmpdir(), 'floor-voice-'));
+    const root = makeTempDir('floor-voice-');
     roots.push(root);
     mkdirSync(path.join(root, 'voice'));
     writeFileSync(path.join(root, 'voice/rivet-my-hands.ogg'), 'x');
@@ -165,7 +165,7 @@ describe('a quest whose folder was not searched', () => {
     const lost = said(game());
     expect(lost).toMatchObject({ step: { state: 'unknown' }, room: 'unknown', line: 'unknown' });
     expect(lost.words).toBe(lost.step?.detail);
-    const root = mkdtempSync(path.join(tmpdir(), 'floor-searched-'));
+    const root = makeTempDir('floor-searched-');
     try {
       execFileSync('git', ['-C', root, 'init', '-q']);
       writeFileSync(path.join(root, 'a.txt'), 'x');

@@ -5,8 +5,8 @@
  *  - `gtai-n3`  a root with no page; `gtai-nx` and `other` are not night roots.
  */
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 export const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 
@@ -40,7 +40,7 @@ export function lanesDoc(night: string, masters: string, schema = 'gtai.night-pa
 }
 
 export function makeNightsFixture(): NightsFixture {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'pof-nights-'));
+  const base = makeTempDir('pof-nights-');
   const masters = path.join(base, 'masters');
   fs.mkdirSync(masters);
   fs.writeFileSync(path.join(masters, 'clip.mp4'), Buffer.alloc(256, 3));

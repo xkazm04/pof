@@ -4,12 +4,12 @@
  * in a temp dir. The game HEAD is injected, so no real game repo is needed (one case runs real git).
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readGodotEvidence, parseGodotEvidence, godotEvidencePath, gitHeadOf } from '@/lib/games/godot/readEvidence';
 import { GODOT_EVIDENCE_SCHEMA, type GodotEvidence, type GodotEvidenceKind } from '@/lib/games/godot/evidenceTypes';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 const HEAD = 'a'.repeat(40);
 const OLD = 'b'.repeat(40);
@@ -29,7 +29,7 @@ const write = (kind: GodotEvidenceKind, body: string | Record<string, unknown>) 
 };
 const read = (kind: GodotEvidenceKind = 'lint', head: string | null = HEAD) => readGodotEvidence(root, kind, { headOf: () => head, gameId: 'gtai' });
 
-beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'pof-godot-evidence-')); });
+beforeEach(() => { root = makeTempDir('pof-godot-evidence-'); });
 afterEach(() => { rmSync(root, { recursive: true, force: true }); });
 
 describe('readGodotEvidence verdicts', () => {

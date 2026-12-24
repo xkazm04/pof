@@ -3,8 +3,7 @@
  * it depends on: a sound added to the game, a picture kept by Poof, a constant edited in the code.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -19,6 +18,7 @@ import { filesNaming, projectFiles } from '@/lib/floor/read/l2/projectFiles';
 import type { FloorGame } from '@/lib/floor/read/game';
 import { measuringDone } from '@/lib/floor/read/measuring';
 import type { StoredRecord } from '@/lib/records/types';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 let base: string;
 const write = (rel: string, text = 'x'): string => {
@@ -28,7 +28,7 @@ const write = (rel: string, text = 'x'): string => {
   return abs;
 };
 const git = (...a: string[]) => execFileSync('git', ['-C', base, ...a], { stdio: 'ignore' });
-beforeEach(() => { base = mkdtempSync(path.join(tmpdir(), 'floor-fresh-')); });
+beforeEach(() => { base = makeTempDir('floor-fresh-'); });
 afterEach(() => { vi.unstubAllEnvs(); rmSync(base, { recursive: true, force: true }); });
 
 describe('the list of a game\'s own files', () => {

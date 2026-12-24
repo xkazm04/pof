@@ -20,8 +20,9 @@ import { claudeSeat } from '@/lib/council/seats/claude';
 import { seatsFrom } from '@/lib/council/presets';
 import type { SeatAdapter, SeatAdapters } from '@/lib/council/seats/types';
 import type { CouncilRun, CouncilRunInput, Seat } from '@/lib/council/types';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
-const BASE = fs.mkdtempSync(path.join(os.tmpdir(), 'council-test-'));
+const BASE = makeTempDir('council-test-');
 const AREA = path.join(BASE, 'games');
 const SLOTS = path.join(BASE, 'slots');
 fs.mkdirSync(AREA, { recursive: true });

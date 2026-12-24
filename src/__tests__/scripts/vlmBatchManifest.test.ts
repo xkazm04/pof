@@ -1,14 +1,14 @@
 // @vitest-environment node
 /** A batch gate must not finish "ok" over nothing, or lose its tail to one failed item. */
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { pythonAvailable, scriptPath } from '@/__tests__/scripts/visualGenPyHarness';
 import { drive, pyStr } from '@/__tests__/scripts/visualGenQualityDriver';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 function batch(manifest: unknown, setup: string[] = []) {
-  const file = join(mkdtempSync(join(tmpdir(), 'pof-vlm-')), 'm.json');
+  const file = join(makeTempDir('pof-vlm-'), 'm.json');
   writeFileSync(file, JSON.stringify(manifest));
   return drive([
     'model, auto = fake_vlm("SCORE=6; DEFECTS=x; VERDICT=y")',

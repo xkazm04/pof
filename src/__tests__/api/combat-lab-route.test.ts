@@ -1,9 +1,9 @@
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { NextRequest } from 'next/server';
 import { GET } from '@/app/api/games/[gameId]/combat-lab/route';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 const ENV = ['POF_GAME_ROOT_GTAI', 'POF_GAME_RUNNER_ROOTS_GTAI', 'APPDATA'] as const;
 const prev = Object.fromEntries(ENV.map((k) => [k, process.env[k]]));
@@ -12,7 +12,7 @@ const call = (gameId: string, q = '') => GET(new NextRequest(`http://localhost/a
 const body = async (r: Response) => (await r.json()) as { success: boolean; data?: { tables: Array<{ key: string; state: string; from?: { id: string } }>; sources: Array<{ id: string }>; telemetry: { sessions: unknown[] } }; error?: string };
 
 beforeEach(() => {
-  base = fs.mkdtempSync(path.join(os.tmpdir(), 'pof-combat-route-'));
+  base = makeTempDir('pof-combat-route-');
   const main = path.join(base, 'main');
   const lane = path.join(base, 'wt', 'e-gunplay');
   const eve = path.join(base, 'gtai-eve');

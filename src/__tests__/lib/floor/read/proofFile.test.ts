@@ -1,9 +1,9 @@
 /** A proof names a file Poof can read: in a path with a line or an anchor, or inside a sentence; never a URL or a command. */
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { proofFile } from '@/lib/floor/read/proofFile';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 let dir: string, game: string, pof: string;
 const made: string[] = [];
@@ -14,7 +14,7 @@ const write = (root: string, rel: string) => {
   made.push(abs);
 };
 beforeAll(() => {
-  dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pof-test-proof-')));
+  dir = fs.realpathSync(makeTempDir('pof-test-proof-'));
   game = path.join(dir, 'game'); pof = path.join(dir, 'pof');
   for (const f of ['build/report.json', 'docs/tides.md', 'tests/test_x.py', 'Saved Logs/run.log', 'LICENSE']) write(game, f);
   write(pof, 'captures/boot.png');

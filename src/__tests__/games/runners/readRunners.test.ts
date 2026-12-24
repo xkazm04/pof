@@ -1,12 +1,12 @@
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { readLanesBoard, readRunnerRoot, laneCwd } from '@/lib/games/runners/readRunners';
 import { laneFramesDir } from '@/lib/games/runners/frames';
 import { runnersConfigFor } from '@/lib/games/runners/runnersConfig';
 import { countFailedSessions, deriveLaneState, lastJournalLine } from '@/lib/games/runners/laneState';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 const NOW = new Date('2026-11-03T12:00:00');
 const DEADLINE = new Date('2026-11-03T18:00:00').toISOString();
@@ -43,7 +43,7 @@ function fixture() {
   return { root, cwdA };
 }
 
-beforeEach(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pof-runners-')); });
+beforeEach(() => { tmp = makeTempDir('pof-runners-'); });
 afterEach(() => { fs.rmSync(tmp, { recursive: true, force: true }); });
 
 describe('readRunnerRoot', () => {

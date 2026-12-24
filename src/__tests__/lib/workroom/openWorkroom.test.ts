@@ -7,13 +7,14 @@ import { registerGame } from '@/lib/games/registered/registeredGames';
 import { openWorkroom } from '@/lib/workroom/openWorkroom';
 import StoryPage from '@/app/story/page';
 import { GET as readCampaign } from '@/app/api/games/[gameId]/story/route';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 const ID = 'workroom-game', ENV = 'POF_GAME_ROOT_GTAI', GAMES = 'POF_GAMES_ROOT';
 const was: Record<string, string | undefined> = { [ENV]: process.env[ENV], [GAMES]: process.env[GAMES] };
 let base = '', root = '';
 
 beforeAll(() => {
-  base = fs.mkdtempSync(path.join(os.tmpdir(), 'pof-workroom-'));
+  base = makeTempDir('pof-workroom-');
   root = path.join(base, 'rtai');
   fs.mkdirSync(root);
   fs.writeFileSync(path.join(root, 'pof.game.json'), JSON.stringify({ format: 'pof.game/1', id: ID, title: 'Workroom Game', engine: { kind: 'godot', version: '4.7.2' }, framework: 'godot-action' }));

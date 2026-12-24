@@ -1,7 +1,7 @@
 /** Fixture repo root with two GTAI quest packages (act order opposite to folder order) + a bible. */
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 export interface FixtureLine { id: string; speaker: string; text: string; when?: string[] }
 export interface FixtureBeat { id: string; title: string; summary: string; lineIds: string[] }
@@ -21,7 +21,7 @@ export function writeQuest(root: string, id: string, act: string, fusedAt: strin
 }
 
 export function makeFixtureRoot(): string {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pof-voice-'));
+  const root = makeTempDir('pof-voice-');
   // `alpha` sorts first by name but is act 2; `zulu` is act 1, so play order is zulu, alpha.
   writeQuest(root, 'alpha', 'act2', '2026-11-05T00:00:00Z', [
     { id: 'a1', speaker: 'rivet', text: 'Alpha one. Fuck, the line stopped.' },
@@ -44,7 +44,7 @@ export function makeFixtureRoot(): string {
 
 /** A fixture GAME root: `project/quests/<id>/quest.json` as the game repo holds it. */
 export function makeGameRoot(questId: string, lineIds: string[]): string {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pof-voice-game-'));
+  const root = makeTempDir('pof-voice-game-');
   const dir = path.join(root, 'project', 'quests', questId);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'quest.json'), JSON.stringify({ id: questId, lines: lineIds.map((id) => ({ id, audio: null })) }, null, 2));

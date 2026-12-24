@@ -1,15 +1,15 @@
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { combatLabGameId } from '@/lib/games/combatLab/combatLabGame';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 const ENV = ['POF_GAME_ROOT_GTAI', 'POF_GAME_ROOT_RTAI', 'POF_GAME_ROOT_CASTRA_CLAUSA', 'POF_GAME_ROOT_POF'] as const;
 const prev = Object.fromEntries(ENV.map((k) => [k, process.env[k]]));
 let base = '';
 
 beforeEach(() => {
-  base = fs.mkdtempSync(path.join(os.tmpdir(), 'pof-combat-game-'));
+  base = makeTempDir('pof-combat-game-');
   for (const d of ['gtai', 'castra']) fs.mkdirSync(path.join(base, d));
   process.env.POF_GAME_ROOT_GTAI = path.join(base, 'gtai');
   process.env.POF_GAME_ROOT_POF = path.join(base, 'castra');

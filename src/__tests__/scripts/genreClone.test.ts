@@ -2,13 +2,13 @@
 /** scripts/genre-intel/clone.mjs over local repos: a clone that was cut off is never kept as evidence. No network. */
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { readMarker } from '../../../scripts/storage/scratch.mjs';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
-const top = fs.mkdtempSync(path.join(os.tmpdir(), 'poof-genre-'));
+const top = makeTempDir('poof-genre-');
 afterAll(() => { fs.rmSync(top, { recursive: true, force: true }); });
 const repo = path.join(top, 'src');
 fs.mkdirSync(repo);

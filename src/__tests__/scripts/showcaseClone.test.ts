@@ -2,12 +2,12 @@
 /** The light copy each starter lane works in, cloned from a checkout whose path holds a space (as in "C:/Users/Jo Doe"). */
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { cloneFolders } from '../../../scripts/showcase-build/clone.mjs';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
-const top = fs.mkdtempSync(path.join(os.tmpdir(), 'poof clone '));
+const top = makeTempDir('poof clone ');
 afterAll(() => { fs.rmSync(top, { recursive: true, force: true }); });
 
 describe('cloneFolders', () => {

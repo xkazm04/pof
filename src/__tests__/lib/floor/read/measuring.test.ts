@@ -1,6 +1,5 @@
 /** Slow measuring runs outside the page read: it says so while it runs, tells the open page once, and never loops. */
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setChildRun, type ChildRun } from '@/lib/floor/read/childRun';
@@ -9,6 +8,7 @@ import { sheetGrid } from '@/lib/floor/read/l2/assetCells';
 import { soundFacts, soundShown } from '@/lib/floor/read/l2/audioMeasure';
 import { measured, measuringDone, stopMeasuring } from '@/lib/floor/read/measuring';
 import { subscribeStatus } from '@/lib/game-status/events';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 let base: string;
 let n = 0;
@@ -17,7 +17,7 @@ const pcm = () => { const b = Buffer.alloc(1600 * 4); for (let i = 0; i < 1600; 
 const freshGame = () => `measure-${++n}`;
 const announced = (game: string) => { const seen: string[] = []; subscribeStatus(game, 0, (e) => seen.push(e.gameId)); return seen; };
 
-beforeEach(() => { base = mkdtempSync(path.join(tmpdir(), 'floor-measure-')); });
+beforeEach(() => { base = makeTempDir('floor-measure-'); });
 afterEach(() => { stopMeasuring(); setChildRun(); vi.useRealTimers(); rmSync(base, { recursive: true, force: true }); });
 
 describe('measuring a sound', () => {

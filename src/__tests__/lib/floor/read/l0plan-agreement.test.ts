@@ -9,8 +9,7 @@
  *  - a lore facet nobody has read for is not known, never "not written".
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -32,6 +31,7 @@ import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { openProblem, setMeta, writeDecision } from '@/lib/game-status/writes';
 import { stepLabels } from '@/lib/records/vocabulary';
 import { putReview, putStep, RECORDS, storeRecords } from './recordRows';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 storeRecords();
 const G = 'lanternfall';
@@ -175,7 +175,7 @@ describe('the voices of a quest', () => {
 
   /** The repository's own quest, with one line's sound file that the game's record calls temporary, or an approved take. */
   const quests = (take?: string) => {
-    root = mkdtempSync(path.join(tmpdir(), 'floor-l0-voice-'));
+    root = makeTempDir('floor-l0-voice-');
     mkdirSync(path.join(root, 'voice'));
     writeFileSync(path.join(root, 'voice/rivet-my-hands.ogg'), 'x');
     execFileSync('git', ['-C', root, 'init', '-q']);

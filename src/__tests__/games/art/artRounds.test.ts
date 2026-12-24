@@ -1,10 +1,10 @@
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getGame } from '@/lib/games/registry';
 import { readArtBoard, readArtRound, resolveArtMedia } from '@/lib/games/art/readArtRounds';
 import { PNG } from '@/__tests__/games/nights/nightsFixture';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 const gtai = getGame('gtai');
 let root: string;
@@ -18,7 +18,7 @@ const put = (rel: string, body: string | Buffer, mtime?: Date) => {
 };
 
 beforeEach(() => {
-  root = fs.mkdtempSync(path.join(os.tmpdir(), 'pof-art-'));
+  root = makeTempDir('pof-art-');
   deps = { env: { POF_GAME_ART_GTAI: root } };
   // The older pages' shape: `img/r1_a1_keep.jpg` <-> { id: 'r1__a1_keep', round: 'r1', image: 'a1_keep' }.
   put('targets-x/TARGETS.md', 'intro\n# Targets X\n## more');

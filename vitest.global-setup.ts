@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import setupRunFolder, { runFolder } from './src/__tests__/helpers/run-folder';
 
 /**
  * Where the test suite's SQLite lives.
@@ -18,26 +19,12 @@ import path from 'node:path';
  * that races `import '@/lib/db'`. Files that set their own `vi.hoisted` override still win;
  * this is the floor, not a ceiling.
  *
- * Keyed by the vitest process's own pid so two `npm run validate` runs in this shared
- * checkout cannot fight over one SQLite file. Each worker then narrows it to its own file
- * (`pof-test-<pid>-w<pool>.db`, set by `vitest.worker-env.ts`) so parallel files in ONE run do not
- * share a database either.
+ * The file sits in the run's own folder (`helpers/run-folder.ts`), so two runs in this shared checkout never meet.
+ * Each worker then narrows it to its own file (`pof-test-<pid>-w<pool>.db`, set by `vitest.worker-env.ts`) so
+ * parallel files in ONE run do not share a database either.
  */
 export function testDbPath(): string {
-  return path.join(os.tmpdir(), 'pof-vitest', `pof-test-${process.pid}.db`);
-}
-
-/** The run's floor DB plus every per-worker DB (and their WAL/SHM sidecars) that may exist. */
-function runDbFiles(): string[] {
-  const floor = testDbPath();
-  const dir = path.dirname(floor);
-  const stem = path.basename(floor, '.db');
-  const files = [floor, `${floor}-wal`, `${floor}-shm`];
-  if (!fs.existsSync(dir)) return files;
-  for (const name of fs.readdirSync(dir)) {
-    if (name.startsWith(`${stem}-w`)) files.push(path.join(dir, name));
-  }
-  return files;
+  return path.join(runFolder(), `pof-test-${process.pid}.db`);
 }
 
 /** The operator's database, the one `db.ts` falls back to: its folder is never swept. `db-containment.test.ts` proves no test reaches it. */
@@ -45,7 +32,7 @@ function realDbPath(): string {
   return path.join(os.homedir(), '.pof', 'pof.db');
 }
 
-/** Leftover per-file throwaway DBs: `pof-test-<name>[-<pid>].db` plus SQLite's -wal/-shm sidecars. */
+/** Throwaway DBs that runs before the run folder left loose in the temp dir: `pof-test-<name>[-<pid>].db` plus SQLite's -wal/-shm sidecars. */
 const STALE_TEST_DB_NAME = /^pof-test-.*\.db(-wal|-shm)?$/;
 
 /** A sweep candidate must be older than this, so a concurrent run in another worktree keeps its live files. */
@@ -54,13 +41,13 @@ export const STALE_TEST_DB_MIN_AGE_MS = 30 * 60 * 1000;
 /**
  * Which entries of the OS temp dir are leftover throwaway test DBs safe to delete.
  *
- * Many suites key their DB by pid alone (`pof-test-<name>-<pid>.db`) and never delete it; Windows
- * reuses pids, so a later run can reopen an earlier run's rows. Pure on purpose — names and
+ * Many suites key their DB by pid alone (`pof-test-<name>-<pid>.db`) and never delete it. Today those land in the
+ * run folder and go with it; this clears what runs without one left. Pure on purpose — names and
  * mtimes in, names out — so the selection is unit-testable without a disk.
  *
  * Never selects: a name that is not a bare file name (no separators, so nothing outside the temp
- * dir), anything not matching the pattern (`pof.db`, the `pof-vitest/` dir), anything not older
- * than the age floor, or this run's own floor DB (`pof-test-<pid>…`, owned by `runDbFiles`).
+ * dir), anything not matching the pattern (`pof.db`, a folder such as `pof-run-<pid>`), anything
+ * not older than the age floor, or this run's own DBs (`pof-test-<pid>…`).
  */
 export function selectStaleTestDbs(
   entries: ReadonlyArray<{ name: string; mtimeMs: number }>,
@@ -97,22 +84,10 @@ function sweepStaleTestDbs(): number {
 }
 
 export default function setup() {
-  // Start every run from an empty test DB. Leftovers from a previous run would make a suite's
-  // reads depend on whatever the last one happened to write.
-  const file = testDbPath();
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  for (const f of runDbFiles()) {
-    if (fs.existsSync(f)) fs.rmSync(f, { force: true });
+  // Loose test DBs first, while `os.tmpdir()` is still the real one; then this run's folder, which holds its
+  // databases and everything its tests make, and goes when the run ends.
+  if (process.env.POF_TEST_RUN_CLAIMED !== String(process.pid)) {
+    process.stdout.write(`[vitest.global-setup] swept ${sweepStaleTestDbs()} stale pof-test-* temp DB file(s)\n`);
   }
-
-  // Backstop for the pid-keyed per-file DBs that suites leave behind (see `selectStaleTestDbs`).
-  process.stdout.write(`[vitest.global-setup] swept ${sweepStaleTestDbs()} stale pof-test-* temp DB file(s)\n`);
-
-  return () => {
-    // Clean up this run's throwaway DB. Best-effort: a leftover temp file is not worth
-    // failing a green suite over, and the next run deletes it anyway.
-    for (const f of runDbFiles()) {
-      try { if (fs.existsSync(f)) fs.rmSync(f, { force: true }); } catch { /* best effort */ }
-    }
-  };
+  return setupRunFolder();
 }

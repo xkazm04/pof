@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(HERE, 'fixtures', 'deletion-boundary');
@@ -55,7 +56,7 @@ function run<T>(args: string[]): { json: T; stdout: string } {
 const DELETE_ARGS = ['--delete', 'src/components/old/**', '--delete', 'src/app/legacy/**', '--delete', 'src/app/api/old-thing/**'];
 
 beforeAll(() => {
-  root = fs.mkdtempSync(path.join(os.tmpdir(), 'deletion-boundary-'));
+  root = makeTempDir('deletion-boundary-');
   copyFixture(FIXTURE, root);
 });
 

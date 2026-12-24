@@ -4,12 +4,12 @@
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { gameRootFor, gameRootEnvVar, noGameRootReason } from '@/lib/games/gameRoot';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 let base: string;
-beforeAll(() => { base = mkdtempSync(join(tmpdir(), 'pof-game-root-')); });
+beforeAll(() => { base = makeTempDir('pof-game-root-'); });
 afterAll(() => { rmSync(base, { recursive: true, force: true }); });
 
 describe('gameRootFor', () => {

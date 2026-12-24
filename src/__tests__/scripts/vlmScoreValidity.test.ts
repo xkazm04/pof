@@ -1,11 +1,11 @@
 // @vitest-environment node
 /** The prompt asks for 0-10: anything else is no verdict, in both VLM entry points. */
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { pythonAvailable, scriptPath } from '@/__tests__/scripts/visualGenPyHarness';
 import { drive, pyStr } from '@/__tests__/scripts/visualGenQualityDriver';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 function single(reply: string) {
   return drive([
@@ -15,7 +15,7 @@ function single(reply: string) {
 }
 
 function batch(reply: string) {
-  const manifest = join(mkdtempSync(join(tmpdir(), 'pof-vlm-')), 'm.json');
+  const manifest = join(makeTempDir('pof-vlm-'), 'm.json');
   writeFileSync(manifest, JSON.stringify([{ id: 'a', file: 'a.png', subject: 's' }]));
   const r = drive([
     `fake_vlm(${pyStr(reply)})`,

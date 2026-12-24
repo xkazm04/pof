@@ -2,9 +2,8 @@
  * A record has one state and one set of figures: its page, its row in the room and the tile must say the same. Every
  * case here is a fact two readers once worked out for themselves.
  */
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -24,6 +23,7 @@ import { createVoiceDb } from '@/lib/voice/voice-db';
 import { setProduction } from '@/lib/game-status/productionWrites';
 import { setMeta } from '@/lib/game-status/writes';
 import { dropStep, putStep, storeRecords } from './recordRows';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 storeRecords();
 const G = 'gtai';
@@ -34,7 +34,7 @@ let db: Database.Database;
 let base: string;
 
 beforeEach(() => {
-  base = mkdtempSync(path.join(tmpdir(), 'floor-agree-'));
+  base = makeTempDir('floor-agree-');
   for (const d of ['game/project/data/tables', 'lane/project/data/tables', 'gtai-eve']) mkdirSync(path.join(base, d), { recursive: true });
   writeFileSync(path.join(base, 'gtai-eve/night.json'), JSON.stringify({ common: 'x', lanes: [{ id: 'gunplay', cwd: path.join(base, 'lane'), brief: 'x', model: 'm', effort: 'high', iterMin: 45 }] }));
   vi.stubEnv('POF_GAME_ROOT_GTAI', path.join(base, 'game'));

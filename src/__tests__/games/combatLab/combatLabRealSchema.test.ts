@@ -1,5 +1,4 @@
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { GTAI_GAME } from '@/lib/games/gtai';
@@ -8,6 +7,7 @@ import { parseTable } from '@/lib/games/combatLab/parseTable';
 import { metricsOf, ttkOf } from '@/lib/games/combatLab/parseSession';
 import { predictTtk, targetsOf } from '@/lib/games/combatLab/predictTtk';
 import type { CombatTable } from '@/lib/games/combatLab/combatTypes';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 /** The shapes the evening lanes actually wrote (gtai.arena-telemetry/1, gtai.weapons/1), trimmed. */
 const TELEMETRY = {
@@ -87,7 +87,7 @@ describe('where the arena lane leaves its telemetry', () => {
   it('the GTAI config reads evidence/arena in the arena lane worktree (the range-bot session)', () => {
     const cfg = GTAI_GAME.combatLab!;
     expect(cfg.telemetryDirs).toContain('evidence/arena');
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pof-arena-ev-'));
+    const root = makeTempDir('pof-arena-ev-');
     try {
       fs.mkdirSync(path.join(root, 'evidence', 'arena'), { recursive: true });
       fs.writeFileSync(path.join(root, 'evidence', 'arena', 'arena-range-telemetry.json'), JSON.stringify(TELEMETRY));

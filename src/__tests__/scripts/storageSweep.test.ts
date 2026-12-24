@@ -6,19 +6,19 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
-import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { capRuns, readMarker, safeToRemove, writeMarker } from '../../../scripts/storage/scratch.mjs';
 import { main as sweep, survey } from '../../../scripts/storage/sweep.mjs';
 import { main as mark } from '../../../scripts/storage/mark.mjs';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 const DAY = 86400000;
 const NOW = Date.parse('2026-12-20T12:00:00Z');
 const roots: string[] = [];
 
 function tmp(): string {
-  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'poof-sweep-'));
+  const d = makeTempDir('poof-sweep-');
   roots.push(d);
   return d;
 }

@@ -1,6 +1,5 @@
 /** "Proven" needs a file Poof can read. Everything else stays recorded and reads as reported, with its reason. */
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeAll, beforeEach, afterAll, expect, it } from 'vitest';
@@ -16,6 +15,7 @@ import { setRecords } from '@/lib/game-status/records';
 import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { ensureStatusTables } from '@/lib/game-status/statusDb';
 import { addEvidence, writeDecision } from '@/lib/game-status/writes';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 const G = 'gtai';
 const DIM = 'look.art';
@@ -25,7 +25,7 @@ const places = () => ({ gameRoot: dir, pofDir: path.join(dir, 'pof') });
 const opts = () => ({ db, now: NOW, places: places() });
 
 beforeAll(() => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pof-test-proven-'));
+  dir = makeTempDir('pof-test-proven-');
   report = path.join(dir, 'report.json');
 });
 afterAll(() => { if (fs.existsSync(report)) fs.unlinkSync(report); });

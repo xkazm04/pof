@@ -2,16 +2,16 @@
 /** scripts/codex/dispatch.ts discard over a throwaway repo and codex home: it says discarded only when the work is gone. */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 const homes: string[] = [];
 const argv = process.argv;
 afterEach(() => { process.argv = argv; vi.restoreAllMocks(); vi.unstubAllEnvs(); for (const h of homes.splice(0)) fs.rmSync(h, { recursive: true, force: true }); });
 
 function setup(): { home: string; repo: string; wt: string; git: (...a: string[]) => string; status: () => string } {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'poof-codex-'));
+  const home = makeTempDir('poof-codex-');
   homes.push(home);
   const repo = path.join(home, 'repo');
   const wt = path.join(home, 'wt', 'cx-1');

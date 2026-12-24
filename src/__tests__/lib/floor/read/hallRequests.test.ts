@@ -4,7 +4,6 @@
  * temporary database file.
  */
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -16,6 +15,7 @@ import { ensureStatusTables } from '@/lib/game-status/statusDb';
 import { setMeta } from '@/lib/game-status/writes';
 import { ensureStudioTables } from '@/lib/decision-studio/studioDb';
 import { buildDocket, queueOf, recordedNow } from '@/components/floor/hall/docket';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 const G = 'gtai';
 const NOW = new Date('2026-12-21T12:00:00.000Z');
@@ -25,7 +25,7 @@ let dir: string;
 let db: Database.Database;
 
 beforeEach(() => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'poof-hall-req-'));
+  dir = makeTempDir('poof-hall-req-');
   db = new Database(path.join(dir, 'pof.db'));
   ensureStatusTables(db);
   ensureStudioTables(db);

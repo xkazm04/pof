@@ -1,5 +1,4 @@
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { assessQuest } from '@/lib/games/gtai-quest/assess';
@@ -8,6 +7,7 @@ import { parseQuestRules } from '@/lib/games/gtai-quest/questRules';
 import { assessVocabulary, matchFailRule, whyTagUnplayable } from '@/lib/games/gtai-quest/vocabGuard';
 import { CLEAN, RULES, RULES_RAW, ctx, mutate } from '@/__tests__/games/gtai-quest/fixtures';
 import type { QuestDesign } from '@/lib/games/gtai-quest/types';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 const run = (d: QuestDesign) => assessVocabulary(d, ctx());
 const codes = (d: QuestDesign) => run(d).findings.map((f) => `${f.code}@${f.ref}`);
@@ -116,7 +116,7 @@ describe('assessQuest wiring', () => {
 describe('loadQuestRules / loadQuestContext', () => {
   const dirs: string[] = [];
   const gameRootWith = (body: string | null): string => {
-    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'pof-vocab-'));
+    const d = makeTempDir('pof-vocab-');
     dirs.push(d);
     if (body !== null) {
       fs.mkdirSync(path.join(d, 'project', 'data', 'tables'), { recursive: true });

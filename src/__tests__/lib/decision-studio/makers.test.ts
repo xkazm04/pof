@@ -1,10 +1,10 @@
 /** Who made each option: said after the pick or once set aside; before that a blind round carries no maker anywhere. */
 import { afterAll, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pof-lotv-c-'));
+const dir = makeTempDir('pof-lotv-c-');
 process.env.POF_DB_PATH = path.join(dir, 'pof.db');
 
 const { openExploration, addRound, submit, listExplorations, listAnswers } = await import('@/lib/decision-studio/studio');

@@ -1,6 +1,5 @@
 /** What the owner-council tests share: fake seats, folders of their own, and run rows written without starting anything. */
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { configureCouncilRunner } from '@/lib/council/runner';
 import { getCouncilDb, insertRun } from '@/lib/council/councilDb';
@@ -10,9 +9,10 @@ import type { FloorGame } from '@/lib/floor/read/game';
 import { fileAreaRoot } from '@/lib/council/area';
 import type { SeatAdapter } from '@/lib/council/seats/types';
 import type { CouncilRun, CouncilRunInput, Seat } from '@/lib/council/types';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 export const AREA = fileAreaRoot();
-export const BASE = fs.mkdtempSync(path.join(os.tmpdir(), 'council-owner-'));
+export const BASE = makeTempDir('council-owner-');
 export const TAG = `own${process.pid}${Date.now().toString(36)}`;
 export const SEATS: Seat[] = seatsFrom([
   { cli: 'claude', model: 'fake-claude-1', effort: 'high', label: 'Fake Claude high' },

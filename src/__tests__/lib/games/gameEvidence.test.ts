@@ -6,9 +6,8 @@
  * Containment: the DB and every folder live in one throwaway temp folder; HEAD is injected except where noted.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 vi.hoisted(() => {
@@ -21,6 +20,7 @@ import { readGameEvidence, parseGameEvidence, gameEvidencePath, commitNamesHead 
 import { registerGame } from '@/lib/games/registered/registeredGames';
 import { getRegisteredGamesDb } from '@/lib/games/registered/registeredDb';
 import { gitHeadOf } from '@/lib/games/godot/readEvidence';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 const HEAD = 'a'.repeat(40);
 const OLD = 'b'.repeat(40);
@@ -41,7 +41,7 @@ const write = (kind: string, body: string | Record<string, unknown>, dir = 'buil
 };
 const read = (kind = 'lint', head: string | null = HEAD) => readGameEvidence(root, kind, { headOf: () => head, gameId: GAME });
 
-beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'pof-game-evidence-')); });
+beforeEach(() => { root = makeTempDir('pof-game-evidence-'); });
 afterEach(() => { rmSync(root, { recursive: true, force: true }); });
 
 describe('readGameEvidence: file absent', () => {

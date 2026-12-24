@@ -1,10 +1,10 @@
 /** A Studio question stays true: no options yet, a moved pick, an answer changed since, a settled decision. */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pof-lotv-b-'));
+const dir = makeTempDir('pof-lotv-b-');
 process.env.POF_DB_PATH = path.join(dir, 'pof.db');
 
 const { openExploration, addRound, submit, listExplorations } = await import('@/lib/decision-studio/studio');

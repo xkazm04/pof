@@ -5,7 +5,6 @@
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -23,13 +22,14 @@ import { cueState, silence } from '@/components/floor/l2/audio/words';
 import { noUse } from '@/components/floor/l2/asset/words';
 import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { setProduction } from '@/lib/game-status/productionWrites';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 const G = 'lanternfall-unsearched';
 const T0 = new Date('2026-12-21T10:00:00.000Z');
 const GUID = '0123456789abcdef0123456789abcdef';
 let db: Database.Database;
 let root: string;
-beforeEach(() => { db = new Database(':memory:'); root = fs.mkdtempSync(path.join(os.tmpdir(), 'pof-unsearched-')); });
+beforeEach(() => { db = new Database(':memory:'); root = makeTempDir('pof-unsearched-'); });
 afterEach(() => { vi.unstubAllEnvs(); db.close(); fs.rmSync(root, { recursive: true, force: true }); });
 
 function put(rel: string, body: Buffer | string = 'x'): void {

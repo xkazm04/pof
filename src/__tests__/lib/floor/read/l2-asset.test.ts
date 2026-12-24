@@ -3,7 +3,6 @@
  * together, the drawings inside a sheet, and honest pages for a picture that is lost or was never made.
  */
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -19,12 +18,13 @@ import { displayName, useKind } from '@/lib/floor/read/l2/asset';
 import { framesOfGrid, gridOf } from '@/lib/floor/read/l2/assetCells';
 import { headerFacts, sharedTail } from '@/lib/floor/read/l2/assetPictures';
 import { numbered, relatedFiles } from '@/lib/floor/read/l2/assetRelated';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 const G = 'lanternfall-assets';
 const T0 = new Date('2026-12-21T10:00:00.000Z');
 let db: Database.Database;
 let root: string;
-beforeEach(() => { db = new Database(':memory:'); root = fs.mkdtempSync(path.join(os.tmpdir(), 'pof-asset-')); });
+beforeEach(() => { db = new Database(':memory:'); root = makeTempDir('pof-asset-'); });
 afterEach(() => { db.close(); fs.rmSync(root, { recursive: true, force: true }); });
 
 /** The first bytes of a PNG: enough for its header, not a drawable picture. */

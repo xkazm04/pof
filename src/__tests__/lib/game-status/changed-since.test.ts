@@ -1,6 +1,5 @@
 /** What a check or an asset named is remembered, and a change since is said, apart from the verdict. */
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from 'vitest';
@@ -12,6 +11,7 @@ import { assetFilesCollection } from '@/lib/floor/read/l1/ownRecords';
 import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { ensureStatusTables } from '@/lib/game-status/statusDb';
 import { importAssets, writeDecision } from '@/lib/game-status/writes';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 const G = 'gtai';
 const DIM = 'look.art';
@@ -22,7 +22,7 @@ const places = () => ({ gameRoot: dir, pofDir: path.join(dir, 'pof') });
 const opts = () => ({ db, now: NOW, places: places() });
 
 beforeAll(() => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pof-test-print-'));
+  dir = makeTempDir('pof-test-print-');
   report = path.join(dir, 'report.json');
 });
 afterAll(() => { if (fs.existsSync(report)) fs.unlinkSync(report); });

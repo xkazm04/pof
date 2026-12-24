@@ -3,17 +3,17 @@
  * `pof.theme/1`, null when absent, an error (never half a theme) when broken, and `art.dir` confined to the game root.
  */
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { NextRequest } from 'next/server';
 import { readGameTheme, THEME_FILE } from '@/lib/floor/read/theme';
 import { rtaiThemeFixture } from '@/lib/floor/fixtures';
 import { GET as themeGET } from '@/app/api/games/[gameId]/floor/theme/route';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 let tmp: string;
 let root: string;
-beforeAll(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'floor-theme-')); });
+beforeAll(() => { tmp = makeTempDir('floor-theme-'); });
 afterAll(() => { fs.rmSync(tmp, { recursive: true, force: true }); });
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(tmp, 'game-'));

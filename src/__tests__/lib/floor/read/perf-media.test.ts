@@ -1,11 +1,12 @@
 // @vitest-environment node
-import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+import fs from 'node:fs'; import path from 'node:path';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { serveMedia, type MediaAsk } from '@/lib/floor/read/media';
 import { floorRoutes, sizedPicture } from '@/lib/floor/routes';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), 'floor-media-'));
+const root = makeTempDir('floor-media-');
 const deps = { gameRoot: root, pofDir: root };
 const ask = (rel: string, a: MediaAsk = {}, range: string | null = null) => serveMedia('g', rel, range, deps, a);
 const paint = (rel: string, width: number, background: string) => sharp({ create: { width, height: width, channels: 3, background } }).png().toFile(path.join(root, rel));

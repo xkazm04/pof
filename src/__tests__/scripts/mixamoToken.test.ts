@@ -2,12 +2,12 @@
 /** scripts/extract_mixamo_token.py over a made-up Chrome folder. LOCALAPPDATA points at it, so no real profile is read. */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 const TOKEN = `eyJ${'a'.repeat(20)}.${'b'.repeat(20)}.${'c'.repeat(20)}`;
-const local = fs.mkdtempSync(path.join(os.tmpdir(), 'poof-chrome-'));
+const local = makeTempDir('poof-chrome-');
 afterAll(() => { fs.rmSync(local, { recursive: true, force: true }); });
 const db = path.join(local, 'Google', 'Chrome', 'User Data', 'Default', 'Local Storage', 'leveldb');
 fs.mkdirSync(db, { recursive: true });

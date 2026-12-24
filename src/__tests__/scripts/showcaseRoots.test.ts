@@ -4,9 +4,9 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 const DIR = path.resolve('scripts/showcase-build');
 /** film/v2 and film/v3 are the released films' own sources, run from the video repository they are copies of. */
@@ -28,7 +28,7 @@ describe('showcase folders', () => {
   });
 
   it('serve.mjs serves the folder POOF_SHOWCASE_ROOT names', async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'poof showcase '));
+    const root = makeTempDir('poof showcase ');
     fs.mkdirSync(path.join(root, 'report'));
     fs.writeFileSync(path.join(root, 'report', 'index.html'), 'this one');
     const port = await freePort();

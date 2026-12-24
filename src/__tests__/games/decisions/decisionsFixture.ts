@@ -1,14 +1,14 @@
 /** A throwaway decision folder: two asks (one with real media), an answers file, and a lane-listed file outside it. */
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 
 export interface Fixture { root: string; media: string; secret: string; cleanup: () => void }
 
 export function makeDecisionsFixture(opts: { answers?: string | null } = {}): Fixture {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'pof-decisions-'));
+  const base = makeTempDir('pof-decisions-');
   const root = path.join(base, 'decisions');
   const media = path.join(base, 'frames');
   fs.mkdirSync(path.join(root, 'asks'), { recursive: true });

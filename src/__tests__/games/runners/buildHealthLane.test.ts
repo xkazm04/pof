@@ -4,7 +4,6 @@
  * so a path can never be named from the query. The HEAD is injected (the fixture is not a git repo).
  */
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
@@ -24,8 +23,9 @@ vi.mock('node:child_process', async (orig) => {
 });
 
 import { GET } from '@/app/api/games/[gameId]/build-health/route';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pof-bh-lane-'));
+const tmp = makeTempDir('pof-bh-lane-');
 const env = ['POF_GAME_RUNNER_ROOTS_GTAI', 'POF_GAME_MASTERS_GTAI', 'POF_GAME_ROOT_GTAI'] as const;
 const saved = Object.fromEntries(env.map((k) => [k, process.env[k]]));
 
