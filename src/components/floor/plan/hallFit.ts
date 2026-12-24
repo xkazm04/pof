@@ -4,29 +4,43 @@
  */
 import { firstFit, wrap, type Face, type Measure } from './text';
 import type { Problem } from './blockers';
+import type { HallRead } from '../shell/needsYou';
 import type { HallWaiting } from './types';
 import type { FloorL0 } from '@/lib/floor/types';
 
 export type HallFig = 'waiting' | 'decisions' | 'agents';
 export interface HallTop { num: string; numPx: number; label: string[]; px: number; first: string[]; firstPx: number }
 export interface HallRow { id: 'decisions' | 'agents'; num: string; label: string; small: string; demo: boolean }
-export interface HallSpec { aside: string; asideHeld: boolean; top: HallTop; rows: HallRow[]; rowH: number; rowPx: number; numW: number; tight: boolean; /** The whole building on a phone: only what waits, as a number. */ tiny: boolean }
+export interface HallSpec { aside: string; asideNote?: string; top: HallTop; rows: HallRow[]; rowH: number; rowPx: number; numW: number; tight: boolean; /** The whole building on a phone: only what waits, as a number. */ tiny: boolean }
 
 /** Below `tight` the first thing's name takes the whole width under its count, and the two rows share one line. */
 export const HALL = { pad: 11, gap: 8, eye: 14, tight: 176, inset: 8, head: 26, tiny: 120 } as const;
 
 /** The queue when it is read; until then the recorded problems only the owner can move, under their own name. */
-export function waitingWords(w: HallWaiting | undefined, asks: readonly Problem[]): { n: number | null; label: string[]; first: string; item: HallWaiting['top'] } {
+export function waitingWords(w: HallWaiting | undefined, asks: readonly Problem[], read?: HallRead): { n: number | null; label: string[]; first: string; item: HallWaiting['top'] } {
   if (w) return { n: w.count, label: [w.count === 1 ? 'waits for you' : 'wait for you', 'for you'], first: w.top?.name ?? (w.count ? '' : 'Nothing needs you now'), item: w.top };
   if (asks.length) return { n: asks.length, label: [asks.length === 1 ? 'problem waits for you' : 'problems wait for you', 'for you'], first: asks[0].name, item: { kind: 'operation', id: asks[0].id, name: asks[0].name } };
+  if (read === 'reading') return { n: null, label: ['Counting what waits', 'Counting\u2026'], first: '', item: undefined };
+  if (read === 'unread') return { n: null, label: ['The Hall could not be read', 'Hall not read'], first: 'What waits for you is not known', item: undefined };
   return { n: null, label: ['What waits for you', 'For you'], first: 'Not counted yet', item: undefined };
 }
 
-function readAt(asOf: string): string[] {
-  const d = new Date(asOf);
+const clock = (d: Date) => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+/** When Poof last checked, long to short; without a check of its own (sample data), when the model was read. */
+function readAt(asOf: string, checked: number | undefined): string[] {
+  const d = new Date(checked ?? asOf);
   if (Number.isNaN(d.getTime())) return [asOf];
-  const day = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }), time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-  return [`read ${day}, ${time}`, `read ${time}`, time];
+  const verb = checked === undefined ? 'read' : 'checked';
+  const day = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return [`${verb} ${day}, ${clock(d)}`, `${verb} ${clock(d)}`, clock(d)];
+}
+
+/** An unchanged answer keeps the model's own time: the two together say how long nothing has changed. */
+function checkedNote(asOf: string, checked: number | undefined): string | undefined {
+  const d = new Date(asOf);
+  if (checked === undefined || Number.isNaN(d.getTime()) || checked - d.getTime() < 60_000) return undefined;
+  return `Poof checked at ${clock(new Date(checked))} and found nothing new since ${clock(d)}`;
 }
 
 function fitTop(n: string, words: readonly string[], first: string, w: number, h: number, m: Measure): HallTop {
@@ -59,9 +73,11 @@ function fitTight(n: string, words: readonly string[], first: string, w: number,
 export interface HallInput {
   W: number; H: number; hall: FloorL0['hall']; asOf: string; demo: boolean;
   waiting: HallWaiting | undefined; asks: readonly Problem[]; held: number; m: Measure;
+  /** Where the count stands, and when it was last checked. */
+  read?: HallRead; checked?: number;
 }
 
-export function hallSpec({ W, H, hall, asOf, demo, waiting, asks, held, m }: HallInput): HallSpec {
+export function hallSpec({ W, H, hall, asOf, demo, waiting, asks, held, m, read, checked }: HallInput): HallSpec {
   const w = W - 2 * HALL.pad, body = H - 2 * HALL.pad - HALL.eye - HALL.gap, pd = hall.pendingDecisions, wa = hall.workingAgents;
   const agents = demo && wa.demo ? wa.demo.agents.length : null, n = agents ?? wa.value;
   const tight = H < HALL.tight;
@@ -81,11 +97,14 @@ export function hallSpec({ W, H, hall, asOf, demo, waiting, asks, held, m }: Hal
       : row('decisions', nums[0], ['No decisions recorded', 'Decisions'], ['not the same as none', 'not known'], 0),
     row('agents', nums[1], [n === 1 ? 'agent working' : 'agents working', n === 1 ? 'agent' : 'agents'], agents !== null ? ['invented, not live'] : wa.value === 0 ? ['all idle'] : [], agents !== null ? 46 : 0),
   ];
-  const words = waitingWords(waiting, asks), topH = body - (tight ? 1 : 2) * rowH - HALL.gap;
+  const words = waitingWords(waiting, asks, read), topH = body - (tight ? 1 : 2) * rowH - HALL.gap;
   const eye = m('The hall', { fam: 'label', px: 12, w: 700, ls: 0.12, caps: true }), room = w - eye - 18, line: Face = { fam: 'ui', px: 12, w: 600 };
   const heldText = held ? firstFit([`An agent holds ${held}`, `\u2192 ${held} held`, `\u2192 ${held}`], line, room, 1, m)?.[0] ?? '' : '';
+  // With recorded asks standing in for the count, the corner says where the count itself stands.
+  const state = !waiting && asks.length && read ? firstFit(read === 'reading' ? ['counting\u2026'] : ['Hall not read', 'not read'], line, room, 1, m)?.[0] ?? '' : '';
+  const time = state || heldText ? '' : readAt(asOf, checked).find((t) => m(t, line) <= room) ?? '';
   return {
-    aside: heldText || (readAt(asOf).find((t) => m(t, line) <= room) ?? ''), asideHeld: !!heldText,
+    aside: state || heldText || time, asideNote: heldText && !state ? 'Recorded problems an agent holds that no room shows' : time ? checkedNote(asOf, checked) : undefined,
     top: (tight ? fitTight : fitTop)(words.n === null ? '' : String(words.n), words.label, words.first, w, topH, m), rows, rowH, rowPx, numW, tight, tiny: W < HALL.tiny,
   };
 }

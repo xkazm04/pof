@@ -48,9 +48,9 @@ export function prefetchPlace(source: FloorSource, gameId: string, at: FloorAt):
 
 /** The models the place shows, as the routes the session cache holds them by (for `refreshFloor`). */
 export function modelsOf(gameId: string, at: FloorAt): string[] {
-  const plan = [floorRoutes.l0(gameId), floorRoutes.theme(gameId)];
-  if (at.layer === 'plan') return plan;
-  if (at.layer === 'hall') return [...plan, floorRoutes.hall(gameId)];
+  // The Hall's model is asked on every layer: its number stands on the plan and on the game's tab.
+  const plan = [floorRoutes.l0(gameId), floorRoutes.theme(gameId), floorRoutes.hall(gameId)];
+  if (at.layer === 'plan' || at.layer === 'hall') return plan;
   if (at.room === LORE_ROOM) return [...plan, floorRoutes.lore(gameId)];
   const room = [floorRoutes.directory(gameId), ...[at.room, ...(GUESTS[at.room] ?? [])].map((r) => floorRoutes.l1(gameId, r))];
   return [...plan, ...room, ...(at.layer === 'item' ? [floorRoutes.l2(gameId, at.kind, at.key)] : [])];

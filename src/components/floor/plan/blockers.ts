@@ -22,7 +22,8 @@ export function placeBlockers(l0: Pick<FloorL0, 'gameId' | 'blockers'>, sums: re
   const out: PlacedProblems = { flags: new Map(), hall: { asks: [], held: [] }, asks: [] };
   const byId = new Map(sums.map((s) => [s.id, s]));
   for (const b of [...(l0.blockers ?? [])].sort((x, y) => x.rank - y.rank)) {
-    const ask = !!b.action?.needsHuman;
+    // An answered problem waits for the agent, not for the owner: it is held, under its own title.
+    const ask = !!b.action?.needsHuman && !b.answered;
     const p: Problem = { id: `${l0.gameId}:problem:${b.id}`, name: ask ? b.action?.what ?? b.title : b.title, title: b.title };
     const room = roomOfDimension(b.dimension, (id) => !!byId.get(id)?.area.decisions) ?? (byId.has(b.area) ? b.area : null);
     if (room) p.room = room;

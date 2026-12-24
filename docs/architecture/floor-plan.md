@@ -335,6 +335,9 @@ stop, on the room last visited, or on the Hall when that room is gone. A live re
   an open dialog takes every key. The shortcuts dialog lists only what is wired in the current view.
 - `[` and `]` step to the neighbour: a room, a record, or on a full lore record the next one of its kind.
 - What waits for the owner is one list, the Hall's queue (`hall/docket.ts`): the switcher's number and Find's "Waiting for you" read it.
+  The plan and the tab's number follow it on every layer (`data/prefetch.ts`, `modelsOf`); the other games are counted again
+  one per `UI_TIMEOUTS.floorOtherGameCount`, in turn. The Hall's tile gives the time Poof last checked, not the model's
+  `asOf`, and says when a count is being read or could not be. A recorded problem the owner has answered is held by an agent.
   A Studio question with a pending request or a running council is with the agent and not in it; it returns with a new round, or when the request is settled without one.
 - Find (`Ctrl+K`, `floor/find/`) indexes all games in the page, the open one first, in slices of a few milliseconds. Filters: `in:`, `game:`,
   `type:`, `<state>:<column>`.

@@ -66,4 +66,6 @@ export const UI_TIMEOUTS = {
   combatLabPoll: 20_000,
   /** Longest the Hall waits for the reply to an answer (or its page token) before it says that none came. */
   floorWriteReply: 30_000,
+  /** Floor Plan: how often what waits in one of the other games is counted again (one game per tick, in turn). */
+  floorOtherGameCount: 30_000,
 } as const;

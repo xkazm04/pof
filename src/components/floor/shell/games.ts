@@ -11,6 +11,7 @@ import { useGamesList } from '@/stores/gamesListStore';
 import { useFloorSummaries } from './sources';
 import { rememberLine, rememberedLine } from './paint';
 import { useNeedsYou } from './needsYou';
+import { useCurrentGame } from './currentGame';
 import type { GameTab } from './Header';
 
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -26,14 +27,14 @@ export function useGameTabs(): GameTab[] {
   const base = useMemo(() => games.map((g) => ({ id: g.id, title: g.title, engine: engineWord(g.engine) })), [games]);
   const ids = base.map((g) => g.id);
   const plans = useFloorSummaries(ids);
-  const needs = useNeedsYou(ids, plans);
+  const needs = useNeedsYou(ids, plans, useCurrentGame() ?? undefined);
   const tabs = base.map((g): GameTab => {
     const p = plans.get(g.id);
     const { engine } = g;
     if (!p) {
       // Until its plan is read a game shows what it said last time, or its engine alone.
       const last = rememberedLine(g.id);
-      return { id: g.id, title: g.title, line: last ?? engine, ...(last ? {} : { pending: true }), hint: g.title };
+      return { id: g.id, title: g.title, line: last ?? engine, ...(last ? {} : { pending: true }), ...(needs.has(g.id) ? { waiting: needs.get(g.id) } : {}), hint: g.title };
     }
     if (!p.ok) return { id: g.id, title: g.title, line: `${engine} \u00B7 plan not read`, hint: `${g.title}: its plan could not be read (${p.error})` };
     const m = p.l0.meta, areas = p.l0.areas.filter((a) => a.state !== 'proposed').length;

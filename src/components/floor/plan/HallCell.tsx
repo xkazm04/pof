@@ -17,6 +17,7 @@ import type { ArtResolver } from './symbols';
 import type { Problem } from './blockers';
 import type { Cell } from './draft';
 import type { HallWaiting } from './types';
+import { useHallRead } from '../shell/needsYou';
 import type { FloorL0 } from '@/lib/floor/types';
 import { Noted } from '@/components/ui/Noted';
 
@@ -29,6 +30,8 @@ export interface HallCellProps {
   hall: FloorL0['hall'];
   asOf: string;
   demo: boolean;
+  /** The game, for where its count stands and when it was checked. */
+  gameId?: string;
   /** The Hall's queue for the owner; absent until it is read. */
   waiting?: HallWaiting;
   /** The recorded problems only the owner can move, and how many problems no room holds an agent has. */
@@ -48,13 +51,15 @@ export interface HallCellProps {
   onFocusFig: (fig: HallFig, visible: boolean) => void;
 }
 
-function HallCellImpl({ cell, hall, asOf, demo, waiting, asks = NONE, held = 0, W = 280, H = 220, measure = approxMeasure, art, focusFig, ping, onOpen, onOpenItem, onFocusFig }: HallCellProps) {
-  const pd = hall.pendingDecisions, wa = hall.workingAgents, words = waitingWords(waiting, asks), { item } = words;
-  const spec = useMemo(() => hallSpec({ W, H, hall, asOf, demo, waiting, asks, held, m: measure }), [W, H, hall, asOf, demo, waiting, asks, held, measure]);
+function HallCellImpl({ cell, hall, asOf, demo, gameId = '', waiting, asks = NONE, held = 0, W = 280, H = 220, measure = approxMeasure, art, focusFig, ping, onOpen, onOpenItem, onFocusFig }: HallCellProps) {
+  const { state, checked } = useHallRead(gameId), read = waiting ? undefined : state;
+  const pd = hall.pendingDecisions, wa = hall.workingAgents, words = waitingWords(waiting, asks, read), { item } = words;
+  const spec = useMemo(() => hallSpec({ W, H, hall, asOf, demo, waiting, asks, held, m: measure, read, checked }), [W, H, hall, asOf, demo, waiting, asks, held, measure, read, checked]);
+  const unknown = read === 'unread' ? 'The hall: it could not be read, so what waits for you is not known. Opens the hall.' : `The hall: what waits for you is ${read === 'reading' ? 'being counted' : 'not counted yet'}. Opens the hall.`;
   const { top } = spec, invented = demo && !!wa.demo;
   const style = { '--x': cell.x, '--y': cell.y, '--w': cell.w, '--h': cell.h } as CSSProperties;
   const aria = {
-    waiting: words.n === null ? 'The hall: what waits for you is not counted yet. Opens the hall.' : `The hall: ${words.n} ${words.label[0]}. ${words.first ? `${words.n ? 'First: ' : ''}${words.first}. ` : ''}${item && onOpenItem ? 'Opens it' : 'Opens the hall'}.`,
+    waiting: words.n === null ? unknown : `The hall: ${words.n} ${words.label[0]}. ${words.first ? `${words.n ? 'First: ' : ''}${words.first}. ` : ''}${item && onOpenItem ? 'Opens it' : 'Opens the hall'}.`,
     decisions: pd.state === 'measured' ? `The hall: ${pd.value} pending ${pd.value === 1 ? 'decision' : 'decisions'}${pd.of !== undefined ? ` of ${pd.of}` : ''}. Opens the hall.` : 'The hall: no decision snapshot for this game. Missing, not zero. Opens the hall.',
     agents: invented ? `${wa.demo?.agents.length ?? 0} demo ${wa.demo?.agents.length === 1 ? 'agent' : 'agents'} working, invented, not live. Opens the agents.` : `${wa.value} ${wa.value === 1 ? 'agent' : 'agents'} working, measured at snapshot. Opens the agents.`,
   };
@@ -63,7 +68,7 @@ function HallCellImpl({ cell, hall, asOf, demo, waiting, asks = NONE, held = 0, 
     <div className={p.hall} style={style} data-ping={ping || undefined}>
       <div className={p.hCard} data-tight={spec.tight || undefined} data-tiny={spec.tiny || undefined} data-role="l0-hall-cell" onClick={(e) => { if (!(e.target as Element).closest('button')) onOpen('decisions'); }}>
         <span className={p.hArt}><ArtImg art={art} symbol="hall" /></span>
-        <div className={p.hEye}><span>The hall</span>{spec.aside && <Noted note={spec.asideHeld ? 'Recorded problems an agent holds that no room shows' : undefined}><span className={p.hRead}>{spec.aside}</span></Noted>}</div>
+        <div className={p.hEye}><span>The hall</span>{spec.aside && <Noted note={spec.asideNote}><span className={p.hRead}>{spec.aside}</span></Noted>}</div>
         <button {...button('waiting')} className={p.hTop} data-some={words.n ? true : undefined} onClick={() => (item && onOpenItem ? onOpenItem(item) : onOpen('waiting'))}>
           {top.num ? <span className={p.hn} style={{ fontSize: top.numPx }}>{top.num}</span> : <span className={p.missing} aria-hidden="true">?</span>}
           <span className={p.hl}>

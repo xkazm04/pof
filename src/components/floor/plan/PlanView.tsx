@@ -309,7 +309,7 @@ function Stage(props: PlanViewProps) {
           <GroupTile key={`${gameId}:${G.group}`} G={G} info={info.get(G.group) ?? { id: G.group, label: G.group, long: G.group }} box={cur.groups[G.group] ?? NO_BOX} measure={measure} art={art}
             flags={flags} tabbable={stop === `grp:${G.group}`} onOpen={openGroup} onFocusGroup={onFocusGroup} />
         ))}
-        <HallCell key={`${gameId}:hall`} cell={plan.hall} hall={l0.hall} asOf={l0.asOf} demo={demo} waiting={props.waiting} asks={asks} held={hall.held.length} W={cur.hall.W} H={cur.hall.H} measure={measure} art={art}
+        <HallCell key={`${gameId}:hall`} gameId={gameId} cell={plan.hall} hall={l0.hall} asOf={l0.asOf} demo={demo} waiting={props.waiting} asks={asks} held={hall.held.length} W={cur.hall.W} H={cur.hall.H} measure={measure} art={art}
           focusFig={stop.startsWith('fig:') ? (stop.slice(4) as HallFig) : null} ping={ping === 'hall'}
           onOpen={openHall} onOpenItem={openItem} onFocusFig={onFocusFig} />
       </div>

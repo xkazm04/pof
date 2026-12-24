@@ -60,6 +60,19 @@ export interface FloorCache {
   subscribeFailures(gameId: string, cb: () => void): () => void;
 }
 
+/** When each model was last confirmed by the server (a new value, or "unchanged"); a failed read does not move it. */
+const checks = new Map<string, number>();
+const checkListeners = new Set<() => void>();
+export const lastChecked = (url: string): number | undefined => checks.get(url);
+export function subscribeChecks(cb: () => void): () => void {
+  checkListeners.add(cb);
+  return () => { checkListeners.delete(cb); };
+}
+function noteCheck(url: string, at: number): void {
+  checks.set(url, at);
+  for (const cb of [...checkListeners]) cb();
+}
+
 export function createFloorCache(fetcher: Fetcher, now: () => number = () => Date.now(), max = MAX_ENTRIES): FloorCache {
   const entries = new Map<string, Entry>();
   const listeners = new Map<string, Set<(url?: string) => void>>();
@@ -98,11 +111,13 @@ export function createFloorCache(fetcher: Fetcher, now: () => number = () => Dat
       if (got.status === 'same') {
         if (!e.held) return { ok: false, error: 'the server said "unchanged" for a value this page does not hold' };
         e.checkedAt = now(); e.stale = false;
+        noteCheck(e.url, e.checkedAt);
         return { ok: true, data: e.held.data };
       }
       const changed = e.held !== undefined && !(got.tag !== undefined && got.tag === e.tag);
       if (!changed && e.held) got = { ...got, data: e.held.data };
       e.held = { data: got.data }; e.tag = got.tag; e.checkedAt = now(); e.stale = false;
+      noteCheck(e.url, e.checkedAt);
       if ((changed || missed) && flight.tell) tell(e.gameId, e.url);
       return { ok: true, data: got.data };
     })();
