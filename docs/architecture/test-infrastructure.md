@@ -73,3 +73,15 @@ settings: `npm run typecheck`, `lint`, `test`, `build`, `dev`, `check:scoped`, `
 main checkout; `next.config.ts` lets Turbopack read the packages there, and `vitest.config.ts` points the tests at the game beside the main
 checkout. A new script of `package.json` calls a tool by its name or through `tool-path.mjs`, never as `node_modules/...` (a test holds that).
 `check:marketplace` and `check:agents` need `npm ci` in their own folders first.
+
+## 8. Looking at a change in the app
+
+`npm run try -- start` starts a throwaway Poof from the checkout you are in: a free port, a database in the temp folder, a made-up game with real
+pictures. It prints one line of JSON and stays up; an edit shows at once. `--seed large` fills 1,350 records, `--root <game>` reads a real game's
+folder instead, `--build` serves a production build for the scripts of section 6. `npm run try -- stop` ends what this checkout started and
+deletes it. Next runs one dev server in a checkout, so a second `start` names the first.
+
+`npm run look -- <place>` opens one page of the newest one and prints where the picture is, what is wrong (script and console errors, failed
+requests, text wider than the screen, accessibility faults) and the words. `--click "<name>"` presses something first, `--phone` is 390 px wide.
+It stops every request that writes unless you add `--write`, since a button of a throwaway Poof starts a real Claude session like any other.
+`node scripts/floor/walk.mjs <game> --url <url>` walks every page the same way.

@@ -35,6 +35,13 @@ Run a single test file:
 npx vitest run src/__tests__/lib/model-policy.test.ts
 ```
 
+See a change in the app, without touching the owner's Poof (never open port 3001 or `~/.pof` for this):
+```bash
+npm run try -- start                        # a filled throwaway Poof on its own port and database; prints one line of JSON
+npm run look -- weapons --click "Overview"  # picture, errors, failed requests, accessibility faults and the words of a page
+npm run try -- stop
+```
+
 ## Documentation
 
 [`docs/README.md`](../docs/README.md) is the map; [`docs/architecture/`](../docs/architecture/overview.md) describes the app. Read the

@@ -21,7 +21,10 @@ const game = JSON.parse(fs.readFileSync(path.join(root, 'pof.game.json'), 'utf8'
 await post('/api/games', { root: path.resolve(root) });
 const write = (op, fields) => post(`/api/games/${game}/status/write`, { op, by: 'perf seed', ...fields });
 
-const files = execFileSync('git', ['-C', root, 'ls-files', '-z'], { encoding: 'utf8', maxBuffer: 1 << 28 }).split('\0');
+/** What the game keeps: its tracked files, or everything in a folder that is no repository of its own (`scripts/try.mjs` makes one). */
+const files = fs.existsSync(path.join(root, '.git'))
+  ? execFileSync('git', ['-C', root, 'ls-files', '-z'], { encoding: 'utf8', maxBuffer: 1 << 28 }).split('\0')
+  : fs.readdirSync(root, { recursive: true, encoding: 'utf8' }).map((f) => f.replaceAll('\\', '/'));
 const pictures = files.filter((f) => /\.(png|webp)$/i.test(f) && !/["'#%?]/.test(f)), pic = (i) => pictures[(i * 37) % pictures.length];
 const STATES = ['done', 'partial', 'todo', 'done', 'na'], state = (i) => STATES[i % STATES.length];
 const words = (i) => `Entry ${i}: a sentence of ordinary length that says what this thing is for and how a player meets it in the game.`;

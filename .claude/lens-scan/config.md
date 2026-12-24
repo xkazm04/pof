@@ -48,12 +48,11 @@ features:
 All of them run on a production build of a throwaway Poof, never on port 3001 or `~/.pof/pof.db`. Start and fill it once:
 
 ```
-npm run build
-POF_DB_PATH=<scratch>/pof.db POF_GAME_ROOT_GTAI=<a game folder> npx next start -p 3947
-node scripts/perf/seed.mjs --root <a game folder>   # 1,350 records; --records sets the number per list
+npm run try -- start --build --seed large [--root <a game folder>]   # 1,350 records; prints url, game and pid
 ```
 
-This works in a worktree as it is.
+This works in a worktree. Pass its `url` and `game` to the probes below; without `--root` the game is made up and its pictures are small, so
+compare memory and transfer only between runs with the same root.
 
 - `startupMs`, `interactionP95Ms`, `blockingMs`, `jankFrames`, `idleWakeups`, `memoryMb` of the eight pages above:
   `node scripts/perf/browser.mjs --game rtai --runs 20 --passes 3 --quiet 15` (`--only plan,room` for some pages)
