@@ -1,6 +1,11 @@
 /** The ways into the Combat lab: from a weapon's and an enemy's page, the old address, and what an arena run says of its weapon. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, waitFor } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import type { DeskContext } from '@/components/floor/l2/L2Page';
+import EnemyPage from '@/components/floor/l2/enemy';
+import PipelinePage from '@/components/floor/l2/pipeline';
+import ProofSheet from '@/components/floor/l2/ProofSheet';
 import { OnCombatLab } from '@/components/floor/combat/OnCombatLab';
 import { sourceWords } from '@/components/floor/l2/parts';
 import { forgetCombatViews } from '@/components/floor/combat/session';
@@ -32,6 +37,34 @@ describe('the way from a record to the Combat lab', () => {
     await new Promise((r) => setTimeout(r, 25));
     expect(link(none.container)).toBeNull();
     expect(link(empty.container)).toBeNull();
+  });
+});
+
+describe('the record pages of the game', () => {
+  const ctx = (item: object, kind: string, key: string) => ({ source: sourceOf(bigCombat(3, 3)), gameId: 'smoke-run', room: 'r', page: { gameId: 'smoke-run', kind, key, item }, dir: null, media: (x: string) => x, open: vi.fn(), dialog: vi.fn(), sources: vi.fn(), close: vi.fn() }) as unknown as DeskContext;
+  const withTest = (page: { kind: string; key: string }) => {
+    const test = bigCombat(3, 3);
+    test.results[0].weapons[0].page = { room: 'weapons', ...page } as never;
+    return sourceOf(test);
+  };
+
+  it('each carry the link', async () => {
+    const enemy = { kind: 'enemy', l1: { node: 'enemies', id: 'e', name: 'Grunt' }, title: 'Grunt', attacks: [], figures: [], media: [] };
+    const sheet = { kind: 'weapon', l1: { node: 'weapons', id: 'w', name: 'Pistol' }, title: 'Pistol', header: {}, pipeline: [], sheet: {} };
+    const record = { kind: 'pipeline', l1: { node: 'weapons', id: 'w', name: 'Pistol' }, title: 'Pistol', shelf: 'Weapon', sources: [], overview: [], steps: [] };
+    const cases = [
+      { item: enemy, kind: 'enemy', Page: EnemyPage },
+      { item: sheet, kind: 'weapon', Page: ProofSheet },
+      { item: record, kind: 'pipeline', Page: PipelinePage },
+    ] as const;
+    for (const { item, kind, Page } of cases) {
+      const P = Page as unknown as (p: { ctx: DeskContext; item: object }) => ReactElement;
+      const c = ctx(item, kind, 'k1');
+      (c as { source: unknown }).source = withTest({ kind, key: 'k1' });
+      const { container } = render(<P ctx={c} item={item} />);
+      await waitFor(() => expect(link(container), kind).not.toBeNull());
+      cleanup();
+    }
   });
 });
 
