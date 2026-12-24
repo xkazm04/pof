@@ -41,6 +41,8 @@ export const floorRoutes = {
   directory: (gameId: string): string => `${g(gameId)}/floor/directory`,
   /** FloorLore, or null when no agent has written lore for the game yet. */
   lore: (gameId: string): string => `${g(gameId)}/floor/lore`,
+  /** FloorStory: every quest of the game on one board, or null when nobody has recorded a quest. */
+  story: (gameId: string): string => `${g(gameId)}/floor/story`,
   /** FloorHall: decisions, studio explorations, voice casting, operations, agents. */
   hall: (gameId: string): string => `${g(gameId)}/floor/hall`,
   /** PofTheme from the game repo's pof.theme.json, or null (universal theme). */

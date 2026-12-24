@@ -48,7 +48,7 @@ const source: FloorSource = {
   l0: async () => ({ ok: true, data: l0() }),
   l1: async (_g, r) => { const c = buildL1(read(), r); return { ok: true, data: c ? FloorL1Schema.parse(c) : null }; },
   l2Index: async () => ({ ok: true, data: buildL2Index(read()) }),
-  l2: lost, lore: lost,
+  l2: lost, lore: lost, story: lost,
   hall: async () => ({ ok: true, data: FloorHallSchema.parse(buildHall(read())) }),
   theme: async () => ({ ok: true, data: null }),
   mediaUrl: (_g, p) => p,

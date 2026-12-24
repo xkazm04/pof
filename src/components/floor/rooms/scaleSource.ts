@@ -52,6 +52,7 @@ export function scaleSource(opts: ScaleOptions = {}): FloorSource {
     l2Index: (g) => (only(g) ? ok({}) : no(`not "${SCALE_GAME_ID}"`)),
     l2: (g) => (only(g) ? ok(null) : no(`not "${SCALE_GAME_ID}"`)),
     lore: (g) => (only(g) ? ok(null) : no(`not "${SCALE_GAME_ID}"`)),
+    story: (g) => (only(g) ? ok(null) : no(`not "${SCALE_GAME_ID}"`)),
     hall: (g) => (only(g) ? no('the synthetic set has no hall snapshot') : no(`not "${SCALE_GAME_ID}"`)),
     theme: (g) => (only(g) ? ok<PofTheme | null>(null) : no(`not "${SCALE_GAME_ID}"`)),
     mediaUrl: fixtureSource.mediaUrl,
