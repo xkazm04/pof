@@ -43,16 +43,26 @@ function setRead(gameId: string, state?: HallRead): void {
   for (const cb of [...readListeners]) cb();
 }
 
+/** The games whose Hall held nothing at all the last time it was read. */
+const empties = new Set<string>();
+const hallIsEmpty = (h: FloorHall): boolean => !h.decisions.length && !h.explorations.length && !h.voice.length && !h.operations.length && !h.agents.measured.value;
+function setEmpty(gameId: string, empty: boolean): void {
+  if (empties.has(gameId) === empty) return;
+  if (empty) empties.add(gameId); else empties.delete(gameId);
+  for (const cb of [...readListeners]) cb();
+}
+
 /** The older of the two checks the number rests on (the Hall's and the plan's). */
 function checkedOf(gameId: string): number | undefined {
   const plan = lastChecked(floorRoutes.l0(gameId)), hall = lastChecked(floorRoutes.hall(gameId));
   return plan !== undefined && hall !== undefined ? Math.min(plan, hall) : hall ?? plan;
 }
 
-export function useHallRead(gameId: string): { state?: HallRead; checked?: number } {
+export function useHallRead(gameId: string): { state?: HallRead; checked?: number; empty: boolean } {
   const state = useSyncExternalStore(subscribeReads, () => reads.get(gameId), () => undefined);
   const checked = useSyncExternalStore(subscribeChecks, () => checkedOf(gameId), () => undefined);
-  return { state, checked };
+  const empty = useSyncExternalStore(subscribeReads, () => empties.has(gameId), () => false);
+  return { state, checked, empty };
 }
 
 type Readable = Extract<PickedPlan, { ok: true }>;
@@ -70,6 +80,7 @@ export function useNeedsYou(ids: readonly string[], plans: ReadonlyMap<string, P
     if (!hall.ok || !l0.ok) { setRead(id, 'unread'); return; }
     counted.current.add(id);
     setRead(id);
+    setEmpty(id, hallIsEmpty(hall.data));
     const n = needsYou(hall.data, l0.data);
     setCounts((m) => (same(m.get(id), n) ? m : new Map(m).set(id, n)));
   }, []);

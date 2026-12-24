@@ -333,6 +333,9 @@ tooltip and spoken label; a failing check or damage that no line could hold is a
 first two problems, how long they are open and who acts. The pill's "Look first" (`plan/attention.ts`) is, in order: a
 problem only the owner can move, a failing check (metric verdicts), damaged data, a missed target.
 
+A game whose plan and Hall were both read and hold nothing says so (`plan/NewGame.tsx`), with the request for its agent
+(`CopyRequest` of the home page, naming the game's folder). It leaves with the first fact, and a failed read never shows it.
+
 ## Keys and Find
 
 - Keys are declared in `floor/keys/bindings.ts` and resolved in one place (`useFloorKeys`). A surface registers handlers,

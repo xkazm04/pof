@@ -17,6 +17,8 @@ import { SIGN, signRect, signSpots } from './signs';
 import { HallCell, type HallFig } from './HallCell';
 import { GroupTile } from './GroupTile';
 import { PlanTip } from './PlanTip';
+import { NewGame } from './NewGame';
+import { NAV, focusIn, idOf, splitId } from './focusStop';
 import { PlanPlate } from './PlanPlate';
 import { RoomTile } from './RoomTile';
 import { Site } from './Site';
@@ -80,7 +82,6 @@ export interface PlanViewProps {
   proposing?: boolean;
 }
 
-const NAV = '[data-id],[data-fig],[data-group]';
 const INTENT_MS = 70, TIP_MS = 520, PEEK_MS = 140;
 
 /**
@@ -324,6 +325,7 @@ function Stage(props: PlanViewProps) {
         ))}
       </div>
       <PlanPlate ref={plateRef} gameId={gameId} title={l0.meta.title} first={first} fixture={props.fixture} away={plateOff || level === 'detail'} onPoint={pointAt} onGo={goFirst} />
+      <NewGame gameId={gameId} l0={l0} waiting={props.waiting} />
       {demo && (
         <div className={p.demoBanner} data-plate-ui>
           <DemoTag />
@@ -339,10 +341,3 @@ function Stage(props: PlanViewProps) {
 }
 
 const NO_BOX = { cw: 200, ch: 120 };
-const splitId = (id: string): [string, string] => { const i = id.indexOf(':'); return [id.slice(0, i), id.slice(i + 1)]; };
-const idOf = (el: HTMLElement) => (el.dataset.id ? `room:${el.dataset.id}` : el.dataset.group ? `grp:${el.dataset.group}` : `fig:${el.dataset.fig}`);
-
-function focusIn(stage: HTMLElement | null, id: string) {
-  const [kind, key] = splitId(id), attr = kind === 'room' ? 'data-id' : kind === 'grp' ? 'data-group' : 'data-fig';
-  stage?.querySelector<HTMLElement>(`[${attr}="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
-}

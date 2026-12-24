@@ -1,0 +1,6 @@
+/* A game with nothing written: one panel at the foot of the stage. The words inside are the home page's. Tokens only. */
+.panel { position: absolute; z-index: 6; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(640px, calc(100% - 20px)); max-height: min(62%, calc(100% - 28px)); overflow: auto;
+  padding: 14px 16px; background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--radius-l); box-shadow: var(--shadow-3); color: var(--ink); font: 14px/1.5 var(--font-ui);
+  cursor: auto; user-select: text; touch-action: pan-y; overflow-wrap: anywhere; }
+.panel :focus-visible { outline: 2.5px solid var(--focus); outline-offset: 2px; }
+.lead { font-weight: 650; color: var(--ink) !important; }
