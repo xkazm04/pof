@@ -86,7 +86,8 @@ Studio always agree.
   files, and for a `spike` its page with the parts the page reads (js, css, wasm, pck, data, fonts).
   128 MB a file; the types a web build adds are served only from inside a round folder. A file that
   can not be shown is named with its reason when the option is opened, and in `notShown` of the
-  answer to the agent that added the round. `GET .../studio/option?variant=<id>` reads one option
+  answer to the agent that added the round. A file of a copied folder whose name says it holds secrets is not
+  copied and is named in `leftOut` there; asked for by itself it is refused. `GET .../studio/option?variant=<id>` reads one option
   whole (full text, every file); the Hall's own read carries 600 characters and eight files.
 - **A spike is a model's code** (`spikePage.ts`). It is served with `sandbox allow-scripts` (an opaque
   origin) and `default-src 'none'`, its own option folder as the only source of anything: no other

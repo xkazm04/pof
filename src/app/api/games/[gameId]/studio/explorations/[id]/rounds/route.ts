@@ -9,7 +9,8 @@
  * names them relative to that folder (default: every copied file, `index.html` first). Without `copyFrom`, `files`
  * must already be in the round folder. A spike's first file is its entry `.html`; an image variant needs a file.
  * Answers 201 `{ exploration }`, with `notShown` `[{ option, file, why }]` when the owner will not be able to open
- * some file (the round is still added). The owner's override is not made here: it goes through `submit`.
+ * some file (the round is still added), and `leftOut` `['<option>/<file>']` for files of a copied folder that were not
+ * copied because their names say they hold secrets. The owner's override is not made here: it goes through `submit`.
  */
 import type { NextRequest } from 'next/server';
 import { requireOperator } from '@/lib/api-auth';
@@ -44,7 +45,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     const r = addRound(g.gameId, id, input);
     if (!r.ok) return apiError(r.error, r.status);
     const notShown = notShownIn(exploreRoot(g.gameId), g.gameId, r.data.id, r.data.rounds.at(-1) ?? { id: '', variants: [] });
-    return apiSuccess({ exploration: r.data, ...(notShown.length ? { notShown } : {}), ...settledNotice(g.gameId, r.data.dimension) }, 201);
+    return apiSuccess({ exploration: r.data, ...(notShown.length ? { notShown } : {}), ...(r.leftOut ? { leftOut: r.leftOut } : {}), ...settledNotice(g.gameId, r.data.dimension) }, 201);
   } catch (e) {
     return apiError(e instanceof Error ? e.message : 'adding the round failed', 500);
   }

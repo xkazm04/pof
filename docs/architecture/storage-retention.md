@@ -51,5 +51,6 @@ not a whole number of at least 1; a cited file that exists and cannot be read ke
 | `scripts/showcase-build/run.mjs` | `poof-showcase/run[/<tag>]` | 14 d |
 | `scripts/showcase-build/starters.mjs` | starter lane root | 14 d |
 | `scripts/genre-intel/clone.mjs` | `--dest` (clones of public repos) | 7 d |
+| `src/lib/copies` | `<db dir>/copies/` (safe copies of `pof.db`; it prunes them itself) | keeper |
 
 A new script that creates a folder outside a repo adds itself to this table.

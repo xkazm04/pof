@@ -45,7 +45,7 @@ beforeAll(async () => {
   const files: Record<string, string> = {
     'spike/index.html': '<!doctype html><script src="app.js"></script>', 'spike/app.js': 'void 0', 'spike/game.wasm': 'x', 'spike/poster.png': 'p',
     'spike/assets/sprite.png': 'p', 'spike/hit.ogg': 's', 'spike/level.pck': 'x',
-    'art/frames/one.png': 'p', 'art/two.svg': '<svg/>', 'art/walk.mp4': 'v', 'art/notes.md': '# Notes', 'art/rig.blend': 'b', 'art/page.html': '<p>', 'art/body.glb': 'g',
+    'art/frames/one.png': 'p', 'art/two.svg': '<svg/>', 'art/walk.mp4': 'v', 'art/notes.md': '# Notes', 'art/rig.blend': 'b', 'art/page.html': '<p>', 'art/body.glb': 'g', 'art/.env': 'KEY=1',
   };
   for (const [f, body] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(src, f)), { recursive: true }); fs.writeFileSync(path.join(src, f), body); }
   const res = await roundsPOST(post(`/explorations/${ex.id}/rounds`, { direction: 'two takes', variants: [
@@ -69,6 +69,11 @@ const serve = (file: string, headers: Record<string, string> = {}, query = '') =
 };
 
 describe('what an option holds', () => {
+  it('tells the agent which file of a folder was left out as a secret, and copies the rest', () => {
+    expect(answer.leftOut).toEqual(['B/.env']);
+    expect(fs.existsSync(path.join(exploreRoot(GAME), ex.id, ex.rounds[0].id, 'B', '.env'))).toBe(false);
+  });
+
   it('tells the agent which files the owner will not see, and still adds the round', () => {
     expect(answer.notShown).toEqual([
       { option: 'B', file: 'B/page.html', why: expect.stringContaining('playable') },

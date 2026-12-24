@@ -15,6 +15,7 @@ import type { GameSummary } from '@/lib/games/gameSummary';
 import { AddGameDialog } from './AddGameDialog';
 import { CopyRequest } from './CopyRequest';
 import { FolderForm } from './FolderForm';
+import { HomeCopies } from './HomeCopies';
 import s from './HomeNotice.module.css';
 
 export { BRING_IN, CopyRequest } from './CopyRequest';
@@ -39,7 +40,8 @@ export function HomeNotice({ asked, game, games, unread, onRetry }: HomeNoticePr
     <main className={s.root} data-floor-theme="universal" data-testid="home-notice">
       <div className={s.page}>
         <h1>{title}</h1>
-        {unread && <p>The list of games could not be read. Check that the Poof server is running, then try again.</p>}
+        {unread && <p>The list of games could not be read.</p>}
+        {(unread || !games.length) && <HomeCopies unread={unread} />}
         {!unread && game && (
           <>
             <p>Poof cannot read this game&rsquo;s folder:</p>

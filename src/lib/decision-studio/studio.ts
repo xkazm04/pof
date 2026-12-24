@@ -266,8 +266,10 @@ function insertRound(
  */
 export function addRound(
   gameId: string, explorationId: string, input: RoundInput, opts: { now?: Date; roundId?: string } = {},
-): StudioResult<Exploration> {
+): StudioResult<Exploration> & { leftOut?: string[] } {
   let createdDir: string | null = null;
+  /** `<option>/<file>` of a copied folder that its name marks as a secret. */
+  const leftOut: string[] = [];
   const res = guard(() => {
     gameOf(gameId);
     const db = getStudioDb();
@@ -292,6 +294,7 @@ export function addRound(
       if (v.copyFrom) {
         const copied = copyInto(v.copyFrom, path.join(dir, v.label), roots);
         if (!copied.ok) refuse(copied.error);
+        leftOut.push(...(copied.skipped ?? []).map((f) => `${v.label}/${f}`));
         files = (files ?? copied.data).map((f) => `${v.label}/${f}`);
       }
       for (const f of files ?? []) {
@@ -316,7 +319,7 @@ export function addRound(
     try { fs.rmSync(createdDir, { recursive: true, force: true }); } catch { /* best effort */ }
   }
   if (res.ok) announce(gameId, opts.now);
-  return res;
+  return res.ok && leftOut.length ? { ...res, leftOut } : res;
 }
 
 // ── submit ──────────────────────────────────────────────────────────────────────────────────────────────────

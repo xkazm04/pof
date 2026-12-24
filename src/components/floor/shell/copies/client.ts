@@ -10,6 +10,12 @@ import { err, type Result } from '@/types/result';
 const URL_ = '/api/copies';
 const RESTORE = '/api/copies/restore';
 
+/** "Copy now". With `POF_OPERATOR_TOKEN` set the server wants the page token, which only this computer's page gets. */
+async function copyNow(): Promise<Result<CopyOutcome, string>> {
+  const gate = await tryApiFetch<{ token: string }>(RESTORE);
+  return tryApiFetch<CopyOutcome>(URL_, { method: 'POST', ...(gate.ok ? { headers: { [STATUS_GATE_HEADER]: gate.data.token } } : {}) });
+}
+
 /** A restore write: a page token minted for this click, then the write. */
 async function gated<T>(method: 'POST' | 'DELETE', body?: unknown): Promise<Result<T, string>> {
   const gate = await tryApiFetch<{ token: string }>(RESTORE);
@@ -54,7 +60,7 @@ export function useCopies(): Copies {
     status,
     problem,
     busy,
-    copyNow: () => press(() => tryApiFetch<CopyOutcome>(URL_, { method: 'POST' })),
+    copyNow: () => press(copyNow),
     restore: (name) => press(() => gated<PendingRestore>('POST', { name })),
     withdraw: () => press(() => gated<null>('DELETE')),
   };

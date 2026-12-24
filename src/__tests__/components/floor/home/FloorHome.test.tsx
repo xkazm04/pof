@@ -9,18 +9,23 @@ import { FloorHome } from '@/components/floor/home/FloorHome';
 import { chooseGame } from '@/components/floor/shell/currentGame';
 import { useGamesListStore } from '@/stores/gamesListStore';
 import type { GameSummary } from '@/lib/games/gameSummary';
+import type { CopiesStatus } from '@/lib/copies/types';
 
 const game = (id: string, more: Partial<GameSummary> = {}): GameSummary => ({ id, title: `The ${id}`, engine: { kind: 'web' }, builtIn: false, root: `D:/games/${id}`, ...more });
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 let listed: GameSummary[] | null;
 let posts: string[];
+let kept: CopiesStatus;
+const copy = { name: 'pof-20261224T100000000Z-daily.db', at: '2026-12-24T10:00:00.000Z', reason: 'daily' as const, bytes: 4_100_000 };
 
 beforeEach(() => {
   localStorage.clear();
   window.history.replaceState(null, '', '/');
   listed = [game('alpha'), game('beta')]; posts = [];
+  kept = { database: { state: 'ok' }, folder: '/x/copies', copies: [], lastGood: null, pending: null, lastResult: null, here: true };
   useGamesListStore.setState({ status: 'idle', games: [], registered: [], error: null });
-  vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.startsWith('/api/copies')) return json({ success: true, data: kept });
     if (init?.method === 'POST') {
       const root = (JSON.parse(String(init.body)) as { root: string }).root;
       posts.push(root);
@@ -132,5 +137,24 @@ describe('nothing to open', () => {
     useGamesListStore.setState({ status: 'idle' });
     render(<FloorHome />);
     expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('Poof did not answer');
+  });
+
+  it('a damaged database is named, with the way back to a copy', async () => {
+    listed = null;
+    kept = { ...kept, database: { state: 'damaged', said: 'malformed' }, copies: [copy], lastGood: copy };
+    render(<FloorHome />);
+    expect(await screen.findByText('Restore that copy')).toBeTruthy();
+    expect(screen.queryByText(/Check that the Poof server is running/)).toBeNull();
+  });
+
+  it('no game although copies are kept: they are offered; without copies nothing is said of them', async () => {
+    listed = [];
+    render(<FloorHome />);
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByTestId('copies-section')).toBeNull();
+    cleanup();
+    kept = { ...kept, copies: [copy], lastGood: copy };
+    render(<FloorHome />);
+    expect((await screen.findByTestId('copies-section')).textContent).toContain('Last good copy');
   });
 });
