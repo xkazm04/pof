@@ -115,7 +115,7 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
   const l0 = ok?.l0 ?? null;
   const model = useMemo(() => (l0 ? buildPlanModel(l0) : null), [l0]);
   const art = useMemo(() => artResolver(themeOn ? theme : null, (p) => (ok ? ok.source.mediaUrl(gameId, p) : p)), [theme, themeOn, ok, gameId]);
-  const img = useCallback((p: string) => (ok ? ok.source.mediaUrl(gameId, p) : p), [ok, gameId]);
+  const img = useCallback((p: string, w: number) => (ok ? ok.source.mediaUrl(gameId, p, { w }) : p), [ok, gameId]);
 
   const inLore = useLoreRoom(ok?.source ?? null, l0, gameId, at);
   const roomShown = at.layer === 'room' || inLore;

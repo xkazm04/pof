@@ -5,7 +5,7 @@
 import type { ReactNode } from 'react';
 import r from './Room.module.css';
 import { Meter } from './bars';
-import { GameImg } from './pictures';
+import { GameImg, type PictureUrl } from './pictures';
 import { NEEDS, type Body, type Note, type PlanSpec } from './planFit';
 import type { RoomSummary } from './summary';
 
@@ -51,7 +51,7 @@ export function ActBars({ s, labels, counts }: { s: RoomSummary; labels: readonl
   );
 }
 
-function BodyView({ s, b, img }: { s: RoomSummary; b: Body; img: (p: string) => string }): ReactNode {
+function BodyView({ s, b, img }: { s: RoomSummary; b: Body; img: PictureUrl }): ReactNode {
   if (b.kind === 'acts') return <span style={{ height: b.h, display: 'block' }}><ActBars s={s} labels={b.labels} /></span>;
   if (b.kind === 'targets') {
     return <span className={r.rows}>{b.rows.map((x) => <span key={x.k}><span>{x.k}</span><em data-s={x.ok ? 'p' : 'b'}>{x.v}</em></span>)}</span>;
@@ -60,7 +60,7 @@ function BodyView({ s, b, img }: { s: RoomSummary; b: Body; img: (p: string) => 
     <>
       {b.head && <span className={r.real}>The game{'\u2019'}s own pictures</span>}
       <span className={r.thumbs} style={{ gridTemplateColumns: `repeat(${b.cols}, ${b.size}px)`, gridAutoRows: b.size }}>
-        {s.images.slice(0, b.show).map((im, i) => <span key={`${im.path}-${i}`}><GameImg src={img(im.path)} alt="" vacantClass={r.vacant} /></span>)}
+        {s.images.slice(0, b.show).map((im, i) => <span key={`${im.path}-${i}`}><GameImg src={img(im.path, b.size)} alt="" vacantClass={r.vacant} /></span>)}
         {b.more > 0 && <span className={r.more}>+{b.more}</span>}
       </span>
     </>
@@ -77,7 +77,7 @@ export function SideMark({ kind, at }: { kind: 'held' | 'shared'; at: string }) 
 }
 
 /** Everything on the card but the symbol. */
-export function PlanContent({ s, spec, img }: { s: RoomSummary; spec: PlanSpec; img: (p: string) => string }) {
+export function PlanContent({ s, spec, img }: { s: RoomSummary; spec: PlanSpec; img: PictureUrl }) {
   const g = s.honest.glyph;
   return (
     <>

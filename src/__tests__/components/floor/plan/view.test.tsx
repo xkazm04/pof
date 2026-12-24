@@ -83,7 +83,7 @@ describe('a plan that rests closer than the whole building (a phone)', () => {
 const no = () => {};
 function propsOf(g: 'pof' | 'rtai', more: Partial<PlanViewProps> = {}): PlanViewProps {
   const l0 = floorFixture(g).l0;
-  return { gameId: g, l0, model: buildPlanModel(l0), art: artResolver(null, (p) => p), img: (p) => p, demo: false, lens: null, wingFocus: null, fixture: false, armedLot: null, handle: createRef<PlanHandle>(),
+  return { gameId: g, l0, model: buildPlanModel(l0), art: artResolver(null, (p) => p), img: (p: string) => p, demo: false, lens: null, wingFocus: null, fixture: false, armedLot: null, handle: createRef<PlanHandle>(),
     onOpenRoom: no, onOpenHall: no, onLot: no, onLevel: no, onZoom: no, onWingFocus: no, onDemoOff: no, ...more };
 }
 
@@ -122,6 +122,23 @@ describe('Tab to something off the stage', () => {
     act(() => { c.querySelector<HTMLElement>(`[data-group="${off?.group}"]`)?.focus(); });
     await frames();
     expect(seen(spot(c, off?.rect as Cell))).toBe(true);
+  });
+});
+
+describe('the game’s own pictures', () => {
+  it('are asked for at the width of their tile, at the Plan and at the Detail zoom', async () => {
+    const asked: [string, number][] = [], handle = createRef<PlanHandle>();
+    const { container: c } = render(<PlanView {...propsOf('rtai', { handle, img: (path, w) => { asked.push([path, w]); return `/pic/${w}/${path}`; } })} />);
+    await frames();
+    const widths = () => [...c.querySelectorAll<HTMLImageElement>('img[src^="/pic/"]')].map((i) => Number(i.getAttribute('src')?.split('/')[2]));
+    const plan = widths();
+    act(() => handle.current?.goLevel('detail'));
+    await frames();
+    const detail = widths();
+    expect(Math.min(plan.length, detail.length)).toBeGreaterThan(0);
+    for (const [, w] of asked) expect(w).toBeGreaterThan(0);
+    // Hundreds of tiles: none may be as wide as a picture a person opens to look at.
+    expect(Math.max(...plan, ...detail)).toBeLessThan(384);
   });
 });
 

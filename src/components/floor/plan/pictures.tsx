@@ -8,6 +8,9 @@ import { useState, type SyntheticEvent } from 'react';
 import type { ArtResolver, ArtVariant } from './symbols';
 import { fileOf } from '../data/mediaWatch';
 
+/** The address of one of the game's own pictures, at the width it is drawn at: a plan shows hundreds of them, each a few dozen px wide. */
+export type PictureUrl = (path: string, w: number) => string;
+
 /** Marks a picture that has arrived, so its tile can fade it in over a quiet placeholder (CSS `[data-loaded]`). */
 const arrived = (e: SyntheticEvent<HTMLImageElement>) => { const i = e.currentTarget; i.dataset.loaded = ''; if (i.parentElement) i.parentElement.dataset.arrived = ''; };
 

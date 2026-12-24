@@ -33,6 +33,7 @@ import { wholeShared } from '@/lib/floor/sharedNote';
 import type { HallKind } from '@/lib/floor/url';
 import { nextStop, stops } from './nav';
 import { SurfaceBoundary } from '../l2/SurfaceBoundary';
+import type { PictureUrl } from './pictures';
 import { snapshotFor, type Snapshot } from './snapshot';
 import { useGestures } from './useGestures';
 import { useMeasure } from './useMeasure';
@@ -61,7 +62,7 @@ export interface PlanViewProps {
   l0: FloorL0;
   model: PlanModel;
   art: ArtResolver;
-  img: (path: string) => string;
+  img: PictureUrl;
   demo: boolean;
   lens: Lens;
   wingFocus: string | null;

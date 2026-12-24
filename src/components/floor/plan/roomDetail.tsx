@@ -2,7 +2,7 @@
 import r from './Room.module.css';
 import d from './Detail.module.css';
 import { Meter } from './bars';
-import { GameImg } from './pictures';
+import { GameImg, type PictureUrl } from './pictures';
 import { ActBars, Lines, NoteView, SideMark } from './roomPlan';
 import { wholeShared } from '@/lib/floor/sharedNote';
 import { DETAIL, readable, type DetailSpec, type Section } from './detailFit';
@@ -16,7 +16,7 @@ const stepProgress = (parts: StepRow['parts']) => {
 
 const Head = ({ title, aside }: { title: string; aside: string }) => (title ? <span className={d.h}><span>{title}</span>{aside && <em>{aside}</em>}</span> : null);
 
-function SectionView({ s, x, img }: { s: RoomSummary; x: Section; img: (p: string) => string }) {
+function SectionView({ s, x, img }: { s: RoomSummary; x: Section; img: PictureUrl }) {
   if (x.kind === 'words') return <span className={d.words}>{x.paras.map((p, i) => <span key={i}><Lines t={p} /></span>)}</span>;
   if (x.kind === 'acts') return <><Head title={x.title} aside={x.aside} /><span style={{ height: x.h, display: 'block' }}><ActBars s={s} labels={x.labels} counts={!!x.labels} /></span></>;
   if (x.kind === 'split') {
@@ -34,7 +34,7 @@ function SectionView({ s, x, img }: { s: RoomSummary; x: Section; img: (p: strin
         <span className={d.pics} style={{ gridTemplateColumns: `repeat(${x.cols}, ${x.size}px)`, gridAutoRows: x.size }}>
           {x.list.slice(0, x.show).map((im, i) => (
             <span key={`${im.path}-${i}`}>
-              <GameImg src={img(im.path)} alt={readable(im.name)} vacantClass={r.vacant} />
+              <GameImg src={img(im.path, x.size)} alt={readable(im.name)} vacantClass={r.vacant} />
               {x.caps[i] && <span className={d.cap}><Lines t={x.caps[i] ?? []} /></span>}
             </span>
           ))}
@@ -80,7 +80,7 @@ function SectionView({ s, x, img }: { s: RoomSummary; x: Section; img: (p: strin
   );
 }
 
-export function DetailContent({ s, spec, wing, img }: { s: RoomSummary; wing: string; spec: DetailSpec; img: (p: string) => string }) {
+export function DetailContent({ s, spec, wing, img }: { s: RoomSummary; wing: string; spec: DetailSpec; img: PictureUrl }) {
   const beside = spec.sections.length === 2 && spec.sections[0].w !== spec.sections[1].w;
   return (
     <>

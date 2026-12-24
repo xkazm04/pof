@@ -9,7 +9,7 @@ import { memo, useMemo, type CSSProperties } from 'react';
 import r from './Room.module.css';
 import d from './Detail.module.css';
 import { DemoTag } from './bars';
-import { ArtImg } from './pictures';
+import { ArtImg, type PictureUrl } from './pictures';
 import { DetailContent } from './roomDetail';
 import { detailSpec } from './detailFit';
 import { PlanContent } from './roomPlan';
@@ -30,7 +30,7 @@ export interface RoomTileProps {
   measure: Measure;
   groupLabel: string;
   art: ArtResolver;
-  img: (path: string) => string;
+  img: PictureUrl;
   flags?: RoomFlags;
   /** What moved here since the owner last opened the room. */
   change?: Change;
