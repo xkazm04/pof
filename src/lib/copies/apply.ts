@@ -121,8 +121,10 @@ function swap(dbPath: string, open: Opener): void {
   if (!pending) return;
   const staged = path.join(copiesDir(dbPath), STAGED);
   const done = (aside: string, devicesEnded?: boolean) => {
-    const at = parseCopyName(pending.name)?.at ?? pending.name;
-    writeResult(dbPath, true, `Restored the copy made ${at}. The files it replaced are kept in ${aside}.${devicesEnded ? ' Devices you had allowed must ask again.' : ''}`);
+    const made = parseCopyName(pending.name)?.at;
+    // This computer's own time, as the list of copies shows it.
+    const at = made ? new Date(made).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : pending.name;
+    writeResult(dbPath, true, `Restored the copy from ${at}. The files it replaced are kept in ${aside}.${devicesEnded ? ' Devices you had allowed must ask again.' : ''}`);
     clearPending(dbPath);
     logger.info(`[copies] restored ${pending.name}; the replaced files are in ${aside}`);
   };
