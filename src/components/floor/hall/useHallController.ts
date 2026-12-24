@@ -13,6 +13,7 @@ import { UI_TIMEOUTS } from '@/lib/constants';
 import { buildDocket, pendingDecisions, queueOf, recordedNow, type Entry } from './docket';
 import { DEFAULT_VIEW, HALL_TABS, railOf, tabsOf, type HallTab, type HallView } from './queue';
 import { draftOf, finalPlan, isReadOnly, newDraft, type Draft } from './reply';
+import type { HallWrite } from '@/lib/floor/hallWrites';
 import { compareItems, openCompare } from './compare';
 import type { CompareState } from './MatchCompare';
 import type { HallSession } from './useHall';
@@ -182,6 +183,8 @@ export function useHallController(hall: FloorHall, l0: FloorL0 | null, item: Hal
     const from = moves.current;
     setArmed('');
     const ok = await session.send(active.id, active.name, plan.label, plan.write);
+    // Marks alone ask nothing of the agent and decide nothing: the question stays on the owner's list.
+    if (ok && marksOnly(plan.write)) hallMemory.change(hall.gameId, (k) => ({ ...k, log: k.log.map((l, i) => (i ? l : { ...l, stays: true })) }));
     // A warning is read on the matter it is about, and a pick leaves the part to approve.
     if (hallMemory.of(hall.gameId).log[0]?.stays) return;
     if (ok && next && next !== active && moves.current === from) { brought.current = { id: next.id, at: clockNow() }; select(next.id); }
@@ -226,5 +229,8 @@ export function useHallController(hall: FloorHall, l0: FloorL0 | null, item: Hal
     select, selectTab, patchView, step, jump, back, update, pick, again, confirm, stale, recheckAll, openMatch, pickFromMatch,
   };
 }
+
+/** A Studio write that picks nothing, parks nothing and carries no words for the agent to act on. */
+const marksOnly = (w: HallWrite) => w.door === 'studio/submit' && !w.body.pickVariantId && !w.body.override && !w.body.more && w.body.park === undefined && !w.body.note;
 
 export type HallController = ReturnType<typeof useHallController>;

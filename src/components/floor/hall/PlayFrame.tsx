@@ -45,7 +45,7 @@ export function PlayFrame({ src, label }: { src: string; label: string }) {
             : (
               <>
                 {load === 'ready' || load === 'running' ? (
-                  <iframe key={run.n} className={p.frame} src={src} title={`Playable option ${label}`} sandbox="allow-scripts" allow="gamepad" referrerPolicy="no-referrer" onLoad={() => setLoad('running')} />
+                  <iframe key={run.n} className={p.frame} src={src} aria-label={`Playable option ${label}`} sandbox="allow-scripts" allow="gamepad" referrerPolicy="no-referrer" onLoad={() => setLoad('running')} />
                 ) : null}
                 {load !== 'running' ? <p className={p.note} role="status">Loading…</p> : null}
               </>

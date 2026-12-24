@@ -17,6 +17,7 @@ import { apiError, apiSuccess, readJsonObject } from '@/lib/api-utils';
 import { exploreRoot } from '@/lib/decision-studio/fileArea';
 import { notShownIn } from '@/lib/decision-studio/optionFiles';
 import { studioGame } from '@/lib/decision-studio/routeHelpers';
+import { settledNotice } from '@/lib/decision-studio/settledNotice';
 import { addRound, type RoundInput } from '@/lib/decision-studio/studio';
 
 type Ctx = { params: Promise<{ gameId: string; id: string }> };
@@ -43,7 +44,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     const r = addRound(g.gameId, id, input);
     if (!r.ok) return apiError(r.error, r.status);
     const notShown = notShownIn(exploreRoot(g.gameId), g.gameId, r.data.id, r.data.rounds.at(-1) ?? { id: '', variants: [] });
-    return apiSuccess({ exploration: r.data, ...(notShown.length ? { notShown } : {}) }, 201);
+    return apiSuccess({ exploration: r.data, ...(notShown.length ? { notShown } : {}), ...settledNotice(g.gameId, r.data.dimension) }, 201);
   } catch (e) {
     return apiError(e instanceof Error ? e.message : 'adding the round failed', 500);
   }

@@ -34,12 +34,11 @@ describe('a decision with a closed Studio question', () => {
     expect(plan.write && 'body' in plan.write ? plan.write.body : null).toEqual(expect.objectContaining({ explorationId: open?.id, pickVariantId: open?.rounds.at(-1)?.variants[0].id }));
   });
 
-  it('offers no pick and no new round the door would refuse, and says how to change the answer', () => {
+  it('offers a moved pick and no new round the door would refuse', () => {
     const e = entry((_h, ex) => { ex.state = 'picked'; ex.studioStatus = 'answered'; });
     const pick = finalPlan(e, { ...newDraft(e), pick: e.variants[0].id });
-    expect(pick.valid).toBe(false);
-    expect(pick.write).toBeNull();
-    expect(pick.says).toMatch(/closed.*My answer/);
+    expect(pick).toMatchObject({ valid: true, write: { door: 'studio/submit', body: { pickVariantId: e.variants[0].id } } });
+    expect(pick.label).toMatch(/^Move pick to/);
     expect(modesOf(e).map(([k]) => k)).toEqual(['pick', 'own']);
     expect(finalPlan(e, { ...newDraft(e), mode: 'ask', note: 'warmer' }).write).toBeNull();
   });

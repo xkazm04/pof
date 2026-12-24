@@ -80,14 +80,14 @@ function problemsOf(game: FloorGame, id: string): DimensionItem['problems'] {
 }
 
 function roundsOf(game: FloorGame, id: string): DimensionItem['rounds'] {
-  return buildExplorations(game).explorations.filter((e) => e.dimension === id).flatMap((e) => e.rounds).map((r) => compact({
-    n: r.n, at: r.createdAt, direction: trunc(r.direction, 4000),
+  return buildExplorations(game).explorations.filter((e) => e.dimension === id).flatMap((e) => e.rounds.map((r) => compact({
+    n: r.n, at: r.createdAt, direction: trunc(r.direction, 4000), exploration: { id: e.id, question: e.question },
     options: r.variants.map((v) => {
       const image = v.media?.find((m) => m.kind === 'image');
       const url = image && 'url' in image && typeof image.url === 'string' ? image.url : undefined;
-      return compact({ label: v.label, summary: v.summary ?? v.label, picked: v.picked, recommended: v.recommended, kept: v.verdict === 'keep', note: v.ownerNote, image: url });
+      return compact({ label: v.label, summary: v.summary ?? v.label, picked: v.picked && !e.superseded, pickedEarlier: v.picked && e.superseded ? true : undefined, recommended: v.recommended, kept: v.verdict === 'keep', note: v.ownerNote, image: url });
     }),
-  }));
+  })));
 }
 
 /** A line whose own words are all file names; the problem itself is listed beside the history. */

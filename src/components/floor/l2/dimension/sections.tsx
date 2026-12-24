@@ -61,13 +61,29 @@ export function ProblemList({ item, ctx }: { item: DimensionItem; ctx: DeskConte
 
 type Round = DimensionItem['rounds'][number];
 
-/** The round it was picked in (else the newest) is open; the others are folded, so their pictures load when asked for. */
+const picked = (r: Round) => r.options.some((o) => o.picked);
+
+/** One block for each exploration of the decision, the one holding the pick (else the newest) first. */
 export function OptionRounds({ item, ctx }: { item: DimensionItem; ctx: DeskContext }) {
-  const lead = item.rounds.find((r) => r.options.some((o) => o.picked)) ?? item.rounds[item.rounds.length - 1];
-  const rest = item.rounds.filter((r) => r !== lead).reverse();
+  const groups = new Map<string, Round[]>();
+  for (const r of item.rounds) {
+    const key = r.exploration?.id ?? '';
+    groups.set(key, [...(groups.get(key) ?? []), r]);
+  }
+  const ordered = [...groups].sort(([, a], [, b]) => Number(b.some(picked)) - Number(a.some(picked)) || String(b.at(-1)?.at).localeCompare(String(a.at(-1)?.at)));
+  return <>{ordered.map(([key, rounds]) => <Explored key={key} rounds={rounds} ctx={ctx} many={ordered.length > 1} />)}</>;
+}
+
+/** The round it was picked in (else the newest) is open; the others are folded, so their pictures load when asked for. */
+function Explored({ rounds, ctx, many }: { rounds: Round[]; ctx: DeskContext; many: boolean }) {
+  const lead = rounds.find(picked) ?? rounds.find((r) => r.options.some((o) => o.pickedEarlier)) ?? rounds[rounds.length - 1];
+  const rest = rounds.filter((r) => r !== lead).reverse();
   return (
     <>
-      <Section title={rest.length ? `Options, round ${lead.n}` : 'The options'} count={lead.options.length} dataRole="dimension-round"><Options r={lead} ctx={ctx} /></Section>
+      <Section title={rest.length ? `Options, round ${lead.n}` : 'The options'} count={lead.options.length} dataRole="dimension-round">
+        {many && lead.exploration ? <p className={s.conceptNote}>Asked: {plain(lead.exploration.question)}</p> : null}
+        <Options r={lead} ctx={ctx} />
+      </Section>
       {rest.length > 0 && <div className={s.older}>{rest.map((r) => <LazyFold key={r.n} title={`Round ${r.n}, ${r.options.length} ${r.options.length === 1 ? 'option' : 'options'}`}><Options r={r} ctx={ctx} /></LazyFold>)}</div>}
     </>
   );
@@ -87,6 +103,7 @@ function Options({ r, ctx }: { r: Round; ctx: DeskContext }) {
   return (
     <>
       {r.options.some((o) => o.image) && <p className={s.conceptNote}>{CONCEPT}</p>}
+      {r.options.some((o) => o.pickedEarlier) && <p className={s.conceptNote} data-role="dimension-superseded">The decision has been answered differently since this pick, so it is no longer the answer. The answer now is the one on this page.</p>}
       <ul className={s.options}>
         {[...r.options].sort((a, b) => Number(b.picked) - Number(a.picked)).map((o) => (
           <li key={o.label} data-picked={o.picked || undefined}>
@@ -94,6 +111,7 @@ function Options({ r, ctx }: { r: Round; ctx: DeskContext }) {
             <div>
               <b>{o.label}</b>
               {o.picked && <em>Picked</em>}
+              {o.pickedEarlier && <em>Picked earlier</em>}
               {!o.picked && o.recommended && <em>The agent&rsquo;s advice</em>}
               {!o.picked && o.kept && <em>Kept</em>}
             </div>

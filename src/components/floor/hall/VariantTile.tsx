@@ -54,7 +54,7 @@ export function VariantTile({ v, i, total, pics, q, media, pick, compare, update
   const cls = `${ui.card} ${m.variant} ${chosen ? ui.chosen : ''}`;
   const visual = hasVisual(v);
   const role = visual ? 'hall-clip-variant' : undefined;
-  const actions = <OptionActions v={v} />;
+  const actions = <>{v.pickedEarlier ? <span className={ui.by}>Picked earlier</span> : null}<OptionActions v={v} /></>;
   if (visual && total === 4) {
     const hours = v.body?.match(/[\d–]+ agent hours/)?.[0];
     const mb = v.body?.match(/\d+ MB/)?.[0];

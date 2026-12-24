@@ -130,11 +130,12 @@ export const DECIDE_TOOLS: ToolDef[] = [
     annotations: writes('Decision Studio: open an exploration'),
     description:
       'Open an exploration of one design decision so the owner can compare variants in the Hall (/?g=<gameId>&at=hall/decision:<gameId>:<dimension>). `dimension` is a decision id of the game\'s status set (poof_status_get lists them); `question` is the question in plain words. '
-      + 'One exploration per decision at a time: a second one is refused (409) naming the open one; add a round to it instead. Then add round 1 with pof_decide_add_round.',
-    inputSchema: obj({ gameId: GAME_ID, dimension: { type: 'string', description: 'A decision id, e.g. "look.animation".' }, question: STR }, ['gameId', 'dimension', 'question']),
+      + 'One exploration per decision at a time: a second one is refused (409) naming the open one; add a round to it instead. A game with no status is refused, because the owner would see nothing. '
+      + 'When the answer carries `settled`, the owner has already decided this: they are shown that you ask to reopen it. Then add round 1 with pof_decide_add_round.',
+    inputSchema: obj({ gameId: GAME_ID, dimension: { type: 'string', description: 'A decision id, e.g. "look.animation".' }, question: STR, by: { type: 'string', description: 'Who is asking (your agent or model name); the owner sees it.' } }, ['gameId', 'dimension', 'question']),
     handler: async (args, pof) => {
       const gameId = gameIdArg(args);
-      return pof.post(decidePaths.open(gameId), { dimension: reqStr(args, 'dimension'), question: reqStr(args, 'question') });
+      return pof.post(decidePaths.open(gameId), { dimension: reqStr(args, 'dimension'), question: reqStr(args, 'question'), ...(typeof args.by === 'string' && args.by.trim() ? { by: args.by } : {}) });
     },
   },
   {

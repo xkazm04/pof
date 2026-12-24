@@ -118,6 +118,10 @@ export const HallExplorationSchema = Open({
   /** Derived: answered, deferred, generating, with-agent, new-round, waiting-on-you (`read/hall/explorations.ts`). */
   studioStatus: ShortText,
   pickedVariantId: Id.optional(),
+  /** Picked, but the decision has been answered differently since: the current answer, none when it is open again. */
+  superseded: z.strictObject({ answer: Text.optional() }).optional(),
+  /** Who asked, as they named themselves. */
+  openedBy: ShortText.optional(),
   ownerNote: Text.optional(),
   rounds: z.array(HallRoundSchema),
   /** Oldest first. */

@@ -11,6 +11,7 @@
  * therefore puts the question back with the owner; its note travels as the request's `agentReply`.
  */
 import { logDamaged } from '@/lib/game-status/damaged';
+import { decisionNow, pickStands } from '@/lib/decision-studio/decisionNow';
 import { exploreRoot } from '@/lib/decision-studio/fileArea';
 import { optionFiles } from '@/lib/decision-studio/optionFiles';
 import { jsonOf } from '@/lib/floor/door';
@@ -19,7 +20,7 @@ import { hasTable, marks, type FloorGame } from '@/lib/floor/read/game';
 import type { HallDecision, HallExploration } from '@/lib/floor/types';
 import { decisionId } from './decisions';
 
-interface ExRow { id: string; game_id: string; dimension: string; question: string; state: string; picked_variant_id: string | null; owner_note: string | null; created_at: string; updated_at: string }
+interface ExRow { id: string; game_id: string; dimension: string; question: string; state: string; picked_variant_id: string | null; owner_note: string | null; created_at: string; updated_at: string; pick_inbox_id?: string | null; opened_by?: string | null }
 interface RoundRow { id: string; exploration_id: string; n: number; direction: string; council_run_id: string | null; by: string; blind: number; created_at: string }
 interface VariantRow { id: string; round_id: string; position: number; label: string; kind: string; summary: string; body: string | null; files_json: string | null; verdict: string; note: string | null; recommended: number }
 interface RequestRow { id: string; exploration_id: string; direction: string; kind: string | null; state: string; created_at: string; settled_at: string | null; note: string | null }
@@ -114,6 +115,8 @@ export function buildExplorations(game: FloorGame, opts: { exploreDir?: string }
       state: (EX_STATES.has(e.state) ? e.state : 'exploring') as HallExploration['state'],
       studioStatus,
       pickedVariantId: e.picked_variant_id ?? undefined,
+      superseded: e.state === 'picked' && !pickStands(db, game.id, e) ? compact({ answer: trunc(decisionNow(db, game.id, e.dimension).answer, BODY_HELD) }) : undefined,
+      openedBy: trunc(e.opened_by, 120),
       ownerNote: trunc(e.owner_note, 4000),
       rounds: myRounds,
       requests: mine.map((q) => compact({

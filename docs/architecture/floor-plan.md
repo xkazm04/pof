@@ -305,8 +305,9 @@ The Hall writes the owner's decisions (through the status, Studio and thought do
   another one under the note field and Enter (`useHallController.ts`, `held`).
 - **One press, one write.** A held Enter is ignored, Confirm waits `UI_TIMEOUTS.arrivalGuard` after the Hall moved on by
   itself, and a write that lands after the owner moved leaves them where they are.
-- **A decision is answered through its open Studio question.** It can have several; closed ones take no pick, and an own
-  answer then goes to the decision itself (`reply.ts`).
+- **A decision is answered through its open Studio question.** It can have several. A set-aside one takes no pick; a
+  picked one takes only a moved pick; an own answer then goes to the decision itself (`reply.ts`,
+  [decision-studio.md](decision-studio.md)).
 - **Confirm draft names the draft that was read.** An agent can draft again on an answered decision, so the page shows the
   draft and the recorded answer apart, and the door refuses a draft that was replaced since (`reply.ts`, `draftOf`).
 - **An item leaves the queue when it is answered, and comes back when the game moves past the answer**: a newer round or
@@ -398,7 +399,7 @@ A game whose plan and Hall were both read and hold nothing says so (`plan/NewGam
   The plan and the tab's number follow it on every layer (`data/prefetch.ts`, `modelsOf`); the other games are counted again
   one per `UI_TIMEOUTS.floorOtherGameCount`, in turn. The Hall's tile gives the time Poof last checked, not the model's
   `asOf`, and says when a count is being read or could not be. A recorded problem the owner has answered is held by an agent.
-  A Studio question with a pending request or a running council is with the agent and not in it; it returns with a new round, or when the request is settled without one.
+  A Studio question with a pending request or a running council is with the agent and not in it; it returns with a new round, or when the request is settled without one. So is one with no options yet, unless the agent's draft waits beside it.
 - Find (`Ctrl+K`, `floor/find/`) indexes all games in the page, the open one first, in slices of a few milliseconds. Filters: `in:`, `game:`,
   `type:`, `<state>:<column>`.
 

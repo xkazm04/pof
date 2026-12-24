@@ -135,8 +135,8 @@ describe('submit', () => {
     expect(dim?.state).toBe('confirmed');
     expect(snap?.inbox.pending).toBe(1);
 
-    // Settled: a second pick is refused; verdicts still land.
-    const again = submit(g, { explorationId: ex.id, pickVariantId: a.id, verdicts: [] });
+    // Settled: the same pick again is refused (moving it is in questionsTrue.test.ts); verdicts still land.
+    const again = submit(g, { explorationId: ex.id, pickVariantId: b.id, verdicts: [] });
     expect(again.ok).toBe(false);
     if (!again.ok) expect(again.status).toBe(409);
     expect(submit(g, { explorationId: ex.id, verdicts: [{ variantId: a.id, verdict: 'none' }] }).ok).toBe(true);

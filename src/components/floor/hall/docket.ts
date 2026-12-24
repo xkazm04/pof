@@ -27,6 +27,8 @@ export interface Variant {
   entry?: string; longer?: boolean; holds?: number; unshown?: number;
   /** Whose game the option is, to ask for the whole of it. */
   gameId: string;
+  /** It was picked, and the decision has been answered differently since. */
+  pickedEarlier?: boolean;
 }
 export interface Round { id: string; n: number; direction?: string; by: string; blind: boolean; createdAt: string; variants: Variant[] }
 export interface Take {
@@ -100,7 +102,7 @@ function roundsOf(ex: HallExploration | undefined): Round[] {
       const seat = r.blind ? undefined : atStr(at(b, 'seat'), 'seat');
       const v: Variant = {
         id: b.id, label: b.label, ref: `R${r.n} · ${b.label}`, round: r.n, kind: b.kind, summary: b.summary ?? b.label, body: b.body,
-        recommended: b.recommended, verdict: b.verdict, picked: b.picked, ownerNote: b.ownerNote, seat, media, spike: b.kind === 'spike',
+        recommended: b.recommended, verdict: b.verdict, picked: b.picked && !ex?.superseded, pickedEarlier: b.picked && !!ex?.superseded, ownerNote: b.ownerNote, seat, media, spike: b.kind === 'spike',
         gameId: ex?.decisionId.split(':')[0] ?? '', entry: atStr(b, 'entry'), longer: bool(at(b, 'longer')), holds: atNum(b, 'holds'), unshown: atNum(b, 'unshown'),
       };
       return { ...v, cover: coverOf(v), clip: clipOf(v) };
@@ -141,6 +143,17 @@ function rosterImage(c: Ctx, rowId: string | undefined): string | undefined {
   return undefined;
 }
 
+/**
+ * A decision with an open question: does the question wait for the agent to put options up, did the agent ask to
+ * reopen what the owner had settled, or was it settled elsewhere since the question was asked.
+ */
+export function questionState(d: HallDecision, ex: HallExploration | undefined) {
+  const open = ex?.state === 'exploring';
+  const empty = open && !ex.rounds.length;
+  const reopen = open && d.settled && (!d.answeredAt || ex.createdAt >= d.answeredAt);
+  return { open, empty, reopen };
+}
+
 /** Builds the docket. `l0` gives room labels, symbols and roster pictures; without it the links stay plain. */
 export function buildDocket(hall: FloorHall, l0: FloorL0 | null): Docket {
   const c: Ctx = { l0 };
@@ -160,7 +173,8 @@ export function buildDocket(hall: FloorHall, l0: FloorL0 | null): Docket {
 
   for (const d of hall.decisions) {
     const ex = explorationFor(hall, d);
-    const choosing = ex?.state === 'exploring';
+    const { open: choosing, empty, reopen } = questionState(d, ex);
+    const draft = !d.settled && !!d.proposal;
     const aside = ex?.state === 'parked' && !d.settled;
     const fresh = ex?.studioStatus === 'new-round';
     // Asked for and not back yet: the owner can still open it and answer, but it does not wait on them.
@@ -170,15 +184,20 @@ export function buildDocket(hall: FloorHall, l0: FloorL0 | null): Docket {
     const last = rounds.at(-1);
     const clips = last?.variants.filter((b) => b.clip).length ?? 0;
     const shown = last?.variants.find((b) => b.picked) ?? last?.variants.find((b) => b.verdict === 'keep') ?? last?.variants.find((b) => b.cover);
-    const state = fresh ? 'New round' : aside ? 'Set aside' : away ?? (d.stateLabel || DECISION_STATE[d.state as DecisionState].word);
+    const noOptions = empty && !draft && !d.settled;
+    const state = fresh ? 'New round' : aside ? 'Set aside' : reopen ? 'Agent asks to reopen' : away ?? (noOptions ? 'No options yet' : d.stateLabel || DECISION_STATE[d.state as DecisionState].word);
+    // Marks saved with nothing picked and nothing asked: the question is still the owner's, and says so.
+    const marked = choosing && !away && variants.some((b) => b.verdict !== 'none' || b.ownerNote);
     const sub = last
-      ? [clips ? count(clips, 'clip') : last.variants.some((b) => b.cover) ? count(last.variants.length, 'option') : count(last.variants.length, 'draft'), `Round ${last.n}`, away].filter(Boolean).join(' · ')
+      ? [clips ? count(clips, 'clip') : last.variants.some((b) => b.cover) ? count(last.variants.length, 'option') : count(last.variants.length, 'draft'), `Round ${last.n}`, away, marked ? 'Marks saved, still waits' : undefined].filter(Boolean).join(' · ')
       : `${d.areaLabel} · ${state}`;
+    // A question without options waits for the agent, unless a draft waits for the owner; a reopen waits once it has some.
+    const waits = empty ? draft : reopen ? !away : !d.settled && !aside && !away;
     add({
       ...base, id: d.id, kind: 'decision', urlKind: 'decision', name: d.label, sub, state, area: d.area,
-      bucket: fresh ? 'New rounds' : aside ? 'Set aside' : away ? 'With the agent' : d.settled ? 'Settled' : d.blockedBy.length ? 'Depends on a decision' : choosing ? 'Choose an option' : d.state === 'open' ? 'Open question' : 'Drafts to confirm',
-      rank: fresh ? 2 : d.state === 'open' ? 5 : d.blockedBy.length ? 7 : choosing ? 3 : 6,
-      waiting: fresh || (!d.settled && !aside && !away), pic: coverOf(shown)?.path, symbol: decisionArt(d), visual: variants.some(hasVisual), fresh,
+      bucket: fresh ? 'New rounds' : aside ? 'Set aside' : reopen && !empty && !away ? 'Asked to reopen' : away || noOptions || (reopen && empty) ? 'With the agent' : d.settled ? 'Settled' : d.blockedBy.length ? 'Depends on a decision' : choosing && !empty ? 'Choose an option' : d.state === 'open' ? 'Open question' : 'Drafts to confirm',
+      rank: fresh ? 2 : reopen ? 4 : d.state === 'open' ? 5 : d.blockedBy.length ? 7 : choosing && !empty ? 3 : 6,
+      waiting: fresh || waits, pic: coverOf(shown)?.path, symbol: decisionArt(d), visual: variants.some(hasVisual), fresh,
       decision: d, exploration: ex, rounds, variants,
     }, d.links.l0 ?? [], d);
   }

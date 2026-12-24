@@ -114,7 +114,7 @@ export function ensureStudioTables(db: Database.Database): void {
   `);
   // Columns added after the first schema (pof.studio/1 stays: both are optional on the wire).
   addMissingColumns(db, 'studio_variants', { recommended: 'INTEGER NOT NULL DEFAULT 0' });
-  addMissingColumns(db, 'studio_explorations', { owner_note: 'TEXT', pick_inbox_id: 'TEXT' });
+  addMissingColumns(db, 'studio_explorations', { owner_note: 'TEXT', pick_inbox_id: 'TEXT', opened_by: 'TEXT' });
   addMissingColumns(db, 'studio_notices', { words_json: 'TEXT' });
 }
 
@@ -142,6 +142,8 @@ export interface ExplorationRow {
   owner_note: string | null;
   /** The status inbox item the pick wrote: how the inbox read finds what was picked. */
   pick_inbox_id?: string | null;
+  /** Who asked, as the agent named itself. */
+  opened_by?: string | null;
 }
 
 export interface RoundRow {

@@ -31,6 +31,7 @@ import { isWellFormedGameId } from '@/lib/games/types';
 import { TEXT_MAX, isKnownDimension, recordOwnerAction, retiredReason, unknownDimension } from '@/lib/game-status/writes';
 import { RETIRED_DIMENSIONS, currentDimensionId } from '@pof-std/contracts';
 import { presetSeats, readCouncilRun, revealCouncilRun, startCouncilRun, stopCouncilRun } from './councilPort';
+import { pickStands } from './decisionNow';
 import { copyInto, copySourceRoots, fileInsideDir, roundDir } from './fileArea';
 import {
   getStudioDb, type CouncilRunRow, type ExplorationRow, type NoteRow, type RequestRow, type RoundRow, type VariantRow,
@@ -153,7 +154,7 @@ export function listExplorations(gameId: string, filter: { dimension?: string } 
 
 // ── open ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-export function openExploration(gameId: string, asked: string, question: string, opts: { now?: Date } = {}): StudioResult<Exploration> {
+export function openExploration(gameId: string, asked: string, question: string, opts: { now?: Date; by?: unknown } = {}): StudioResult<Exploration> {
   const res = guard(() => {
     gameOf(gameId);
     if (asked in RETIRED_DIMENSIONS) refuse(retiredReason(asked));
@@ -161,6 +162,7 @@ export function openExploration(gameId: string, asked: string, question: string,
     const dimension = typeof asked === 'string' ? currentDimensionId(asked) : asked;
     if (!isKnownDimension(dimension)) refuse(unknownDimension(asked));
     const q = str(question, 'question', DIRECTION_MAX, true);
+    const by = str(opts.by, 'by', 120);
     const db = getStudioDb();
     const at = (opts.now ?? new Date()).toISOString();
     return db.transaction(() => {
@@ -168,8 +170,8 @@ export function openExploration(gameId: string, asked: string, question: string,
         .get(gameId, dimension) as { id: string } | undefined;
       if (open) refuse(`${dimension} already has an open exploration (${open.id}); add a round to it or settle it first`, 409);
       const id = newId('ex');
-      db.prepare(`INSERT INTO studio_explorations (id, game_id, dimension, question, state, picked_variant_id, created_at, updated_at)
-        VALUES (?, ?, ?, ?, 'exploring', NULL, ?, ?)`).run(id, gameId, dimension, q, at, at);
+      db.prepare(`INSERT INTO studio_explorations (id, game_id, dimension, question, state, picked_variant_id, created_at, updated_at, opened_by)
+        VALUES (?, ?, ?, ?, 'exploring', NULL, ?, ?, ?)`).run(id, gameId, dimension, q, at, at, by ?? null);
       return toExploration(db, explorationRow(db, gameId, id));
     })();
   });
@@ -422,7 +424,10 @@ export function submit(gameId: string, s: StudioSubmit, opts: { now?: Date } = {
       const open = db.prepare(`SELECT id FROM studio_explorations WHERE game_id = ? AND dimension = ? AND state = 'exploring'`).get(gameId, ex.dimension) as { id: string } | undefined;
       if (open) refuse(`${ex.dimension} already has an open exploration (${open.id}); settle it first`, 409);
     }
-    if ((pick || override || more) && ex.state !== 'exploring') refuse(`exploration ${ex.id} is ${ex.state}; it takes verdicts and notes only`, 409);
+    // A picked question takes one thing more: the owner moving their pick (or making it the answer again).
+    if ((override || more) && ex.state !== 'exploring') refuse(`exploration ${ex.id} is ${ex.state}; it takes verdicts, notes and a moved pick only`, 409);
+    if (pick && ex.state === 'parked') refuse(`exploration ${ex.id} is parked; take it up again before picking`, 409);
+    if (pick && ex.state === 'picked' && pick === ex.picked_variant_id && pickStands(db, gameId, ex)) refuse('that option is already your pick and the recorded answer', 409);
     const note = str(s.note, 'note', NOTE_MAX);
 
     const inExploration = db.prepare(`SELECT v.*, r.n AS n FROM studio_variants v JOIN studio_rounds r ON r.id = v.round_id

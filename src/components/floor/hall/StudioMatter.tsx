@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { hasVisual, requestWord, type Docket, type Entry } from './docket';
 import { Icon } from './Icon';
 import { VariantTile } from './VariantTile';
+import { NoOptions, QuestionNotice } from './QuestionState';
 import { Question, Tag, siblingsOf, type MatterProps } from './parts';
 import { hallDate, cap, count } from './format';
 import m from './Matters.module.css';
@@ -60,7 +61,7 @@ export function Provenance({ e, d, jump, record }: { e: Entry; d: Docket; jump: 
 export function StudioMatter(p: MatterProps) {
   const { e, d, q, update, jump, record, brief, compare, clips } = p;
   const rd = e.rounds.find((r) => r.n === q.round) ?? e.rounds.at(-1);
-  if (!rd) return null;
+  if (!rd) return <NoOptions {...p} />;
   const bs = rd.variants;
   const vids = bs.filter((b) => b.clip);
   const pics = bs.filter(hasVisual).length;
@@ -77,6 +78,7 @@ export function StudioMatter(p: MatterProps) {
   return (
     <>
       <Question title={e.exploration?.question ?? e.decision?.question ?? e.name} />
+      <QuestionNotice e={e} />
       <div className={m.bar}>
         <RoundBar rounds={chips} current={rd.n} onRound={(n) => update({ round: n })}
           extra={<button type="button" className={`${ui.btn} ${ui.text}`} onClick={brief}><Icon name="file" size={15} /> Brief</button>} />

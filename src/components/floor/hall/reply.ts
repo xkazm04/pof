@@ -91,7 +91,8 @@ const openStudio = (e: Entry) => (e.exploration?.state === 'exploring' ? e.explo
 /** The modes the reply bar offers for a matter (only those some door can record, plus the note). */
 export function modesOf(e: Entry): [ReplyMode, string][] {
   if (isThought(e)) return thoughtModes(e);
-  if (e.kind === 'decision' && openStudio(e)) return [['pick', 'Note'], ['own', 'My answer'], ['ask', 'New round'], ['park', 'Set aside']];
+  // With no options up yet, an agent's draft is still there to confirm.
+  if (e.kind === 'decision' && openStudio(e)) return [['pick', !e.variants.length && draftOf(e.decision) ? 'Confirm draft' : 'Note'], ['own', 'My answer'], ['ask', 'New round'], ['park', 'Set aside']];
   if (e.kind === 'decision' && e.exploration?.state === 'parked') return [['pick', 'Note'], ['own', 'My answer'], ['park', 'Take up again']];
   if (isOpenAsk(e)) return [['own', 'My answer']];
   if (e.kind === 'decision') return [['pick', draftOf(e.decision) ? 'Confirm draft' : 'Note'], ['own', 'My answer']];
@@ -177,22 +178,29 @@ export function planOf(e: Entry, q: Draft): ReplyPlan {
       says: `Enter asks the agent for a new round of ${label} with your direction.` };
   }
   const v = e.variants.find((b) => b.id === q.pick);
+  if (v && ex && ex.state === 'picked') {
+    // The one thing a picked question still takes: the pick moved, or made the answer again.
+    if (v.id === ex.pickedVariantId && !ex.superseded) return none(`Pick ${v.ref}`, `${v.ref} is already your pick.`);
+    const again = v.id === ex.pickedVariantId;
+    return { label: again ? `Make ${v.ref} the answer` : `Move pick to ${v.ref}`, valid: true, write: { door: 'studio/submit', body: submitBody(e, q, { pickVariantId: v.id }), says: '' },
+      says: `Enter ${again ? `picks ${v.ref} again` : `moves your pick to ${v.ref}`}. It replaces the recorded answer of ${label}, and the agent is told${note ? ', with your note' : ''}.` };
+  }
   if (v && ex && !open) {
-    return none(`Pick ${v.ref}`, 'These rounds are closed, so the pick cannot change here. To change the answer, choose "My answer" and write it.');
+    return none(`Pick ${v.ref}`, 'This question is set aside. Take it up again to pick, or choose "My answer" and write it.');
   }
   if (v && ex) {
     return { label: `${dec?.settled ? 'Save' : 'Confirm'} ${v.ref}`, valid: true, write: { door: 'studio/submit', body: submitBody(e, q, { pickVariantId: v.id }), says: '' },
       says: `Enter picks ${v.ref} for ${label}. It becomes the recorded answer${note ? ', with your note' : ''}.` };
   }
   const draft = draftOf(dec);
-  if (!ex && draft) {
+  if ((!ex || (open && !e.variants.length)) && draft) {
     const body: StatusActionBody = { kind: 'move', dimension, value: 'confirmed', ...(draft.length < DRAFT_HELD ? { draft } : {}), ...extra };
     return { label: 'Confirm draft', valid: true, write: { door: 'status/actions', body, says: '' },
       says: `Enter confirms the agent's draft as your answer to ${label}.${withNote}` };
   }
   if (ex && (marked || note)) {
     return { label: 'Save feedback', valid: true, write: { door: 'studio/submit', body: submitBody(e, q, {}), says: '' },
-      says: `Enter saves your verdicts and notes on ${label}. Nothing is picked.` };
+      says: `Enter saves your verdicts and notes on ${label}. Nothing is picked${open && !note ? ', and the question stays on your list' : ''}.` };
   }
   return none('Confirm pick', ex ? 'Choose an option (1-9), mark one, or write a note.' : 'Nothing to confirm here.');
 }

@@ -29,6 +29,20 @@ Studio always agree.
   override (written as an `owner` round and picked), or `more` (a direction; with a council preset
   it starts a blind council run whose outputs land as the next round, without one it queues a
   request for the chat agent).
+- **A question stays true.**
+  - Opened with no round yet, it shows its question, who opened it (`by`, stored as `opened_by`) and any agent draft, which
+    can still be confirmed. It waits for the agent, so it is not counted for the owner unless there is a draft.
+  - `POST .../studio/explorations` refuses (409) a game with no status: the Hall lists decisions from the status, so
+    nobody would see it.
+  - Opened on a settled decision, the owner sees that the agent asks to reopen it (it waits once it has options), and the
+    open and round answers carry `settled` saying so (`settledNotice.ts`).
+  - The owner can move a pick to another option of a `picked` exploration (same transaction, history and one inbox item
+    naming the files). It is the page-token submit only; a picked exploration takes no override and no `more`.
+  - When the decision was answered differently since the pick (`decisionNow.ts`, `pickStands`), the Hall and the
+    decision page say so with the current answer and show the option as "Picked earlier", never as picked. The same
+    option can then be made the answer again.
+  - Verdicts saved with nothing picked and no note ask nothing of anyone: the question stays on the owner's list.
+  - The decision page lists rounds grouped by exploration, since each numbers its own.
 - **Blind means blind**: the Studio draws the order of a preset's seats for every run, so option A is not always the
   preset's first model.
 - **One council run per decision at a time**: `more` with a preset is refused (409) while a run still works on it.

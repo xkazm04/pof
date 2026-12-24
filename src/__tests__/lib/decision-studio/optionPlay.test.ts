@@ -19,6 +19,7 @@ import { POST as submitPOST } from '@/app/api/games/[gameId]/studio/submit/route
 import { exploreRoot, roundDir } from '@/lib/decision-studio/fileArea';
 import { buildExplorations } from '@/lib/floor/read/hall/explorations';
 import { getDb } from '@/lib/db';
+import { setMeta } from '@/lib/game-status/writes';
 import type { FloorGame } from '@/lib/floor/read/game';
 import type { Exploration } from '@/lib/decision-studio/types';
 
@@ -36,6 +37,8 @@ const prevToken = process.env.POF_OPERATOR_TOKEN;
 
 beforeAll(async () => {
   delete process.env.POF_OPERATOR_TOKEN;
+  const onboarded = setMeta(GAME, { pitch: 'A heist game.' });
+  if (!onboarded.ok) throw new Error(onboarded.error);
   const opened = await data(await explorationsPOST(post('/explorations', { dimension: 'look.ui', question: 'Which menu?' }), ctx()));
   ex = opened.exploration as Exploration;
   const src = path.join(exploreRoot(GAME), '_incoming', `play-${process.pid}`);
