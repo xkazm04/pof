@@ -282,7 +282,7 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
   // A lore row that is only selected is a state of the board: the place is still the room, and Esc clears the selection.
   const loreSelected = inLore && at.layer === 'item' && !isLoreRecord(at);
   // A lore record opened from elsewhere goes back there, so the key does not promise the board.
-  const esc = loreSelected ? 'Clear selection' : inLore && at.layer === 'item' ? (backsOntoRoom(LORE_ROOM) ? 'Stripboard' : 'Back') : 'Floor Plan';
+  const esc = loreSelected ? 'Clear selection' : inLore && at.layer === 'item' ? (backsOntoRoom(LORE_ROOM) ? 'Lore' : 'Back') : 'Floor Plan';
   const onEsc = useStable(() => { if (loreSelected) onLoreSelect(null); else back(); });
   usePageTitle(placeTitle(loreSelected ? { layer: 'room', room: LORE_ROOM } : at, ok?.l0.meta.title ?? title, crumbRoom?.label, itemName));
   const selection = useMemo(() => (at.layer === 'item' ? { kind: at.kind as LoreSelection['kind'], key: at.key } : null), [at]);

@@ -144,8 +144,8 @@ export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummar
     const v = num(m[0].value) ?? 0;
     const f = facets.breakdown;
     s.value = v; s.unit = m[0].label.toLowerCase(); s.size = bd(m[0].breakdown, 'characters') || v;
-    // The area's own note says it ("31% of facets written (183 of 598, 166 started)"); its first sentence, never a count.
-    s.sub = (a.note ?? '').split(';')[0].trim() || `${num(facets.value) ?? 0}% of facets written`;
+    // The area's own note says it ("31% of details written (183 of 598, 166 started)"); its first sentence, never a count.
+    s.sub = (a.note ?? '').split(';')[0].trim() || `${num(facets.value) ?? 0}% of details written`;
     s.progress = { done: bd(f, 'written'), partial: bd(f, 'started'), todo: bd(f, 'not written'), words: ['written', 'started', 'not written'], ...(bd(f, 'not known') ? { unknown: bd(f, 'not known') } : {}) };
   } else if (targets.length && a.state === 'measured') {
     let met = 0;

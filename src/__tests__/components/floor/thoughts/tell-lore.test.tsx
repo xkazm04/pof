@@ -30,7 +30,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.localStorage.clear();
 const fx = floorFixture('rtai');
 const lore = { ...fx.lore!, gaps: [{ id: 'g-boss', kind: 'open-decision', title: 'Act 1 has no boss', evidence: [] }] } as FloorLore;
 const entry = { key: 'hole:g-boss', name: 'Act 1 has no boss' };
-const about = { id: 'op-1', kind: 'thought-recipe', open: true, at: '2026-01-01T00:00:00Z', handed: { roomName: 'Codex / lore', lore: true, items: [{ id: 'hole:g-boss', name: 'x', open: [], at: { room: 'codex', kind: 'hole', key: 'g-boss' } }] } };
+const about = { id: 'op-1', kind: 'thought-recipe', open: true, at: '2026-01-01T00:00:00Z', handed: { roomName: 'Lore', lore: true, items: [{ id: 'hole:g-boss', name: 'x', open: [], at: { room: 'codex', kind: 'hole', key: 'g-boss' } }] } };
 const sourceWith = (operations: unknown[]): FloorSource => ({
   ...fixtureSource,
   lore: async () => ({ ok: true, data: lore }),
@@ -77,7 +77,7 @@ describe('TellLore', () => {
   });
 
   it('a hole that is gone reads as closed in the Hall', () => {
-    render(<HandedList handed={{ roomName: 'Codex / lore', lore: true, items: [{ id: 'hole:g-boss', name: 'Act 1 has no boss', open: ['Needs your decision'], gone: true }] }} onOpen={() => {}} />);
+    render(<HandedList handed={{ roomName: 'Lore', lore: true, items: [{ id: 'hole:g-boss', name: 'Act 1 has no boss', open: ['Needs your decision'], gone: true }] }} onOpen={() => {}} />);
     expect(screen.getByText('Hole: Act 1 has no boss')).toBeTruthy();
     expect(screen.getByText('closed: no longer a hole in the lore')).toBeTruthy();
     expect(screen.getByText('when sent: Needs your decision')).toBeTruthy();

@@ -36,7 +36,7 @@ describe('the guide\u2019s lore example', () => {
     expect(lore.counts.characters).toMatchObject({ total: 1, inL1: 0, documentOnly: 1, byKind: { protagonist: 1 } });
     expect(lore.counts.characters.facets.perFacet.secret.missing).toBe(1);
     expect(lore.counts.gaps).toEqual({ total: 1, byKind: { 'open-decision': 1 } });
-    expect(lastLine()).toBe('Lore set: 1 character, 0 places, 1 event, 1 gap');
+    expect(lastLine()).toBe('Lore set: 1 character, 0 places, 1 event, 1 hole');
   });
 
   it('names every kind of hole and every status', async () => {

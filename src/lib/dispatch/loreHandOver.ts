@@ -4,7 +4,7 @@ import { loreEntries } from '@/lib/dispatch/loreEntries';
 import { notThereNow } from '@/lib/dispatch/handOverWords';
 import { err, ok, type Result } from '@/types/result';
 
-export const LORE_ROOM_NAME = 'Codex / lore';
+export const LORE_ROOM_NAME = 'Lore';
 
 export function readLoreHandOver(lore: Lore, ask: ThoughtRecordsAsk): Result<ThoughtRecords, string> {
   if (ask.step || ask.part) return err('an entry of the lore has no steps or parts; nothing was sent');

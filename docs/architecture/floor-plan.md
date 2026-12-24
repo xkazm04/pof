@@ -127,6 +127,7 @@ proven says why (`unproven`: a failing check, no readable file, a changed file).
   compares each row with its page: name, state and every step. `l2-agreement.test.ts` holds the cases an empty store cannot
   show (a picture that is gone, a line in two beats, a speaker under another id). A new kind of page joins the first by itself.
 - **A store that fails is not an empty one.** `read/storeRead.ts` lets the page build and puts one warning in the log.
+  A `codex` catalog with records keeps the room while no lore is written.
   A stored lore document or a quest folder that can not be read keeps its room on the plan with that reason, and
   `/floor/lore` answers an error instead of `null`; every 500 of a read route is one line in the server's log (`read/serve.ts`).
   The plan follows the same rule: a catalog room whose step results can not be read keeps its entry count, draws no
@@ -208,6 +209,15 @@ One encoder, `src/lib/floor/url.ts`:
 | `codex/<cast\|place\|thread\|faction\|event\|hole\|act>:<id>` | a selection on the lore board |
 | `codex/<cast\|place\|thread\|faction>:<id>/record` | that lore row's full record |
 | `hall`, `hall/<kind>:<id>` | the Hall, or one item in it |
+
+The Lore room claims only what the documents say. A document status Poof does not know is shown in its own words, an
+approval is what the document says about itself, a thread without a quoted setup is not recorded (never missing), and a
+character kind Poof does not know stands under "Others". A link to an entry that is gone says so with the room open behind
+it. The heading gives the day documents were last read, which is not the day all of them were. On a phone (720 px) one
+pane shows at a time, the holes, the board or the chosen entry (`lore/onePane.ts`); the pane is kept on the history entry,
+so Back and Esc step out and the address still names only the selection. A chosen hole, row or event and a full record
+carry `TellLore`; the copied request stays only where a thought can not be sent. The Hall shows one line, "3 story holes
+need you" (`hall/HoleLine.tsx`), for open decisions and unapproved holes: it is no Hall item and counts nowhere else.
 
 A room's list keeps its own state beside it (`rooms/model/listUrl.ts`): `list` names the room the rest belongs to, then
 `q`, `show`, `sort`, `page`, `as` (the view), `act`, `pattern` and `f` (column filters). Only what differs from the

@@ -9,7 +9,7 @@ import { SECS } from './model';
 import { facetLong } from './words';
 
 const cited = (xs: readonly LoreEvidence[]) => xs.slice(0, 4).map((x) => `- ${x.source}${x.excerpt ? `: "${x.excerpt}"` : ''}`);
-const CLOSE = 'When it is written, read the story documents again and write the game\u2019s lore with setLore, so the board shows it. Cite a file and line for everything you mark as written.';
+const CLOSE = 'When it is written, read the story documents again and write the game\u2019s lore with changeLore (only what changed; a settled hole is removed by id), so the board shows it. Cite a file and line for everything you mark as written.';
 
 const todo = (kind: string): string => holeRule(kind, 'me');
 

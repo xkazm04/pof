@@ -68,6 +68,17 @@ describe('changeLore', () => {
     expect(lines()).toHaveLength(1);
   });
 
+  it('is not stopped by a fault stored before the checks, and still refuses one in an entry it sends', () => {
+    seed();
+    const old = stored();
+    old.characters[0].facets.identity = { state: 'done' };
+    db.prepare('UPDATE gs_lore SET body_json = ? WHERE game_id = ?').run(JSON.stringify(old), G);
+    expect(errorOf(change({ remove: { gaps: ['mara-secret'] } }))).toBe('accepted');
+    expect(stored().gaps).toEqual([]);
+    expect(errorOf(change({ characters: [{ ...old.characters[0], name: 'Mara Vell' }] }))).toContain('character "mara" (identity is done)');
+    expect(errorOf(change({ characters: [{ ...ada(), facets: { ...ada().facets, look: { state: 'partial' } } }] }))).toContain('character "ada" (look is partial)');
+  });
+
   it('points to setLore without stored lore, and never merges into what can not be read', () => {
     expect(errorOf(change({ gaps: [] }))).toContain('setLore');
     db.prepare("INSERT INTO gs_lore (game_id, body_json, by, updated_at) VALUES (?, '{\"old\":true}', 'agent', ?)").run(G, ASOF);

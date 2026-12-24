@@ -74,8 +74,8 @@ describe('a thought about the lore', () => {
     const before = listLiveThoughts(GAME).length;
     const r = await send({ room: 'codex', items: [{ id: 'hole:nothing', name: 'Old hole' }] });
     expect(r.status).toBe(400);
-    expect(r.error).toContain('not in Codex / lore now: "Old hole" (hole:nothing)');
-    expect((await send(ask('g-boss'))).error).toContain('not in Codex / lore now');
+    expect(r.error).toContain('not in Lore now: "Old hole" (hole:nothing)');
+    expect((await send(ask('g-boss'))).error).toContain('not in Lore now');
     expect((await send({ ...ask('hole:g-boss'), step: 'x' })).error).toContain('no steps or parts');
     expect(listLiveThoughts(GAME)).toHaveLength(before);
   });
@@ -85,7 +85,7 @@ describe('a thought about the lore', () => {
     expect(r.status).toBe(200);
     hole = (r.data!.thought as Thought).id;
     expect(getThought(GAME, hole)!.records).toEqual({
-      room: 'codex', roomName: 'Codex / lore', report: 'lore', page: { kind: 'hole', key: 'g-boss' },
+      room: 'codex', roomName: 'Lore', report: 'lore', page: { kind: 'hole', key: 'g-boss' },
       items: [{ id: 'hole:g-boss', name: 'Act 1 has no boss', open: ['Needs your decision'] }],
     });
   });

@@ -7,7 +7,7 @@ import { LoreWriteSchema, runParse, type Lore, type LoreWrite } from '@pof-std/c
 import { byOf, refuse, run, type WriteOpts, type WriteResult } from './writes';
 import { writeDoc, type FloorWriteResult } from './floorWrites';
 import { countLore } from './loreCounts';
-import { loreLinksNotFound, loreRefusal, loreShapeRefusal } from './loreChecks';
+import { loreFaults, loreLinksNotFound, loreRefusal, loreShapeRefusal, type LoreFault } from './loreChecks';
 
 export interface LoreWriteResult extends FloorWriteResult {
   /** Said when figures were sent that the rows do not give. */
@@ -51,11 +51,11 @@ export function figuresNote(lore: Lore, sent: ReturnType<typeof withoutFigures>[
   return off.length ? `Poof counts the lore itself. The ${off.join(' and ')} you sent did not match the rows and ${off.length === 1 && off[0] === '1 score' ? 'was' : 'were'} not used.` : undefined;
 }
 
-/** Shape and rules of a whole document, then its figures. Refuses in words. */
-export function checkedLore(rows: Body): { lore: Lore; write: LoreWrite; links: string[] } {
+/** Shape and rules of a whole document, then its figures. Refuses in words; `forgive` names the faults that do not refuse. */
+export function checkedLore(rows: Body, forgive: (fault: LoreFault) => boolean = () => false): { lore: Lore; write: LoreWrite; links: string[] } {
   const parsed = runParse(LoreWriteSchema, rows);
   if (!parsed.ok) return refuse(loreShapeRefusal(rows, parsed.issues));
-  const why = loreRefusal(parsed.value);
+  const why = loreRefusal(loreFaults(parsed.value).filter((f) => !forgive(f)));
   if (why) refuse(why);
   const lost = loreLinksNotFound(parsed.value);
   const links = lost.length > LINKS_SHOWN ? [...lost.slice(0, LINKS_SHOWN), `and ${lost.length - LINKS_SHOWN} more`] : lost;
@@ -76,7 +76,7 @@ export function setLore(gameId: string, input: Body, opts: WriteOpts = {}): Writ
     const c = lore.counts;
     const done = writeDoc(db, 'lore', gameId, lore, who, at, {
       kind: 'lore-set',
-      what: `Lore set: ${plural(c.characters.total, 'character')}, ${plural(c.places.total, 'place')}, ${plural(c.timeline.total, 'event')}, ${plural(c.gaps.total, 'gap')}`,
+      what: `Lore set: ${plural(c.characters.total, 'character')}, ${plural(c.places.total, 'place')}, ${plural(c.timeline.total, 'event')}, ${plural(c.gaps.total, 'hole')}`,
     });
     return { ...done, value: { ...done.value, ...answerExtras(figuresNote(lore, sent), links) } };
   });

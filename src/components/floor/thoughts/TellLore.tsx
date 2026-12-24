@@ -44,7 +44,7 @@ export function TellLore({ gameId, source, entry, label = 'Tell an agent about t
   const ownerDecides = !!kind && OWNER_HOLES.has(kind);
   const type = at?.type, id = at?.id, { key, name } = entry;
   const target = useMemo<RecordTarget | null>(() => (type && id ? {
-    room: LORE_ROOM, roomName: 'Codex / lore', id: key, name, open: [], page: { kind: type, key: id }, steps: [], lore: { ownerDecides },
+    room: LORE_ROOM, roomName: 'Lore', id: key, name, open: [], page: { kind: type, key: id }, steps: [], lore: { ownerDecides },
   } : null), [type, id, key, name, ownerDecides]);
   // The shortcut and the + menu ask what is on screen.
   useEffect(() => {

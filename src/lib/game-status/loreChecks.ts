@@ -15,28 +15,43 @@ const SHOWN = 5;
 const listed = (names: readonly string[], shown = SHOWN) => `${names.slice(0, shown).join(', ')}${names.length > shown ? ` (+${names.length - shown} more)` : ''}`;
 const blank = (s: string | undefined) => !s?.trim();
 
-/** Why the document is refused, or undefined. Each reason names the first entries and how many more. */
-export function loreRefusal(lore: LoreWrite): string | undefined {
-  const unsourced: string[] = [];
+/** One fault of a document: what it is, and the entry it is in as the refusal names it. */
+export interface LoreFault { kind: 'unsourced' | 'unquoted' | 'twice' | 'nowhere'; section: LoreSection; id: string; say: string }
+const FAULT: Readonly<Record<LoreFault['kind'], string>> = {
+  unsourced: 'A topic that is done or partial needs a source (the file and line it was read from). Without one',
+  unquoted: 'A written event needs a source and an excerpt (the words quoted). Without both',
+  twice: 'The same id is used twice',
+  nowhere: 'A hole is about an id that is in no section',
+};
+
+export function loreFaults(lore: LoreWrite): LoreFault[] {
+  const faults: LoreFault[] = [];
   for (const section of ['characters', 'places', 'factions'] as const) {
     for (const e of lore[section]) for (const [facet, f] of Object.entries(e.facets)) {
-      if ((f.state === 'done' || f.state === 'partial') && blank(f.source)) unsourced.push(`${LORE_NOUN[section]} "${e.id}" (${facet} is ${f.state})`);
+      if ((f.state === 'done' || f.state === 'partial') && blank(f.source)) faults.push({ kind: 'unsourced', section, id: e.id, say: `${LORE_NOUN[section]} "${e.id}" (${facet} is ${f.state})` });
     }
   }
-  const unquoted = lore.timeline.filter((e) => e.state === 'written' && (blank(e.source) || blank(e.excerpt))).map((e) => `"${e.id}"`);
-  const twice = LORE_SECTIONS.flatMap((section) => {
+  for (const e of lore.timeline) {
+    if (e.state === 'written' && (blank(e.source) || blank(e.excerpt))) faults.push({ kind: 'unquoted', section: 'timeline', id: e.id, say: `"${e.id}"` });
+  }
+  for (const section of LORE_SECTIONS) {
     const seen = new Set<string>(), again = new Set<string>();
     for (const e of lore[section]) (seen.has(e.id) ? again : seen).add(e.id);
-    return [...again].map((id) => `${LORE_NOUN[section]} "${id}"`);
-  });
+    for (const id of again) faults.push({ kind: 'twice', section, id, say: `${LORE_NOUN[section]} "${id}"` });
+  }
   const known = new Set(LORE_SECTIONS.filter((s) => s !== 'gaps').flatMap((s) => lore[s].map((e) => e.id)));
-  const nowhere = lore.gaps.flatMap((g) => Object.values(g.about ?? {}).flat().filter((id) => !known.has(id!)).map((id) => `hole "${g.id}" (about "${id}")`));
-  const reasons = [
-    unsourced.length ? `A topic that is done or partial needs a source (the file and line it was read from). Without one: ${listed(unsourced)}` : '',
-    unquoted.length ? `A written event needs a source and an excerpt (the words quoted). Without both: ${listed(unquoted)}` : '',
-    twice.length ? `The same id is used twice: ${listed(twice)}` : '',
-    nowhere.length ? `A hole is about an id that is in no section: ${listed(nowhere)}` : '',
-  ].filter(Boolean);
+  for (const g of lore.gaps) for (const id of Object.values(g.about ?? {}).flat()) {
+    if (!known.has(id!)) faults.push({ kind: 'nowhere', section: 'gaps', id: g.id, say: `hole "${g.id}" (about "${id}")` });
+  }
+  return faults;
+}
+
+/** Why the document is refused, or undefined. Each reason names the first entries and how many more. */
+export function loreRefusal(faults: readonly LoreFault[]): string | undefined {
+  const reasons = (Object.keys(FAULT) as LoreFault['kind'][]).flatMap((kind) => {
+    const said = faults.filter((f) => f.kind === kind).map((f) => f.say);
+    return said.length ? [`${FAULT[kind]}: ${listed(said)}`] : [];
+  });
   return reasons.length ? `${reasons.join('. ')}. ${LORE_HELP}` : undefined;
 }
 

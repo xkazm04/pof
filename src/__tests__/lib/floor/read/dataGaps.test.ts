@@ -149,7 +149,7 @@ describe('dialogue, codex and missing rooms', () => {
     must(setLore(G, wholeLore(lore), o()));
     const codex = FloorL0Schema.parse(buildL0(game())).areas.find((a) => a.id === 'codex');
     expect(codex?.state).toBe('measured');
-    expect(codex?.note).toMatch(/^\d+% of facets written \(\d+ of \d+/);
+    expect(codex?.note).toMatch(/^\d+% of details written \(\d+ of \d+/);
     expect(codex?.metrics[0].breakdown).toHaveProperty('characters');
   });
 

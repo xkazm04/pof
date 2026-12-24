@@ -108,7 +108,7 @@ describe('figures and presses', () => {
   it('the board says when the story was read', async () => {
     const { container } = await mount();
     expect(container.querySelector('header button[class]')).not.toBeNull();
-    expect(container.textContent).toMatch(/Read from \d+ documents? on .*2026/);
+    expect(container.textContent).toMatch(/Read from \d+ documents?, last on .*2026/);
   });
   it('pressing a gauge\u2019s missing while that filter is on does not turn it off', async () => {
     const { container } = await mount();

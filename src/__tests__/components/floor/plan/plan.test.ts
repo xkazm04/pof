@@ -44,15 +44,15 @@ describe('plan model (L0)', () => {
 
   it('a lore room shows its written share in its own words, not a count', () => {
     const s = summarize({
-      id: 'codex', group: 'story', label: 'Codex / lore', state: 'measured',
-      note: '31% of facets written (183 of 598, 166 started); 21 named holes. Measured from the lore document',
+      id: 'codex', group: 'story', label: 'Lore', state: 'measured',
+      note: '31% of details written (183 of 598, 166 started); 21 holes. Measured from the lore document',
       metrics: [
         { label: 'lore entries', value: 103, breakdown: { characters: 50, places: 28, factions: 10, threads: 15 } },
-        { label: 'facets written', value: 31, unit: '%', of: 598, breakdown: { written: 183, started: 166, 'not written': 249 } },
+        { label: 'details written', value: 31, unit: '%', of: 598, breakdown: { written: 183, started: 166, 'not written': 249 } },
         { label: 'holes', value: 21 },
       ],
     }, undefined);
-    expect(s.sub).toBe('31% of facets written (183 of 598, 166 started)');
+    expect(s.sub).toBe('31% of details written (183 of 598, 166 started)');
     expect(s.value).toBe(103);
     expect(s.unit).toBe('lore entries');
     expect(s.progress).toMatchObject({ done: 183, partial: 166, todo: 249 });

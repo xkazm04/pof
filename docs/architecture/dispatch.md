@@ -121,7 +121,7 @@ drawn on staged data or in a room with no records.
 | `assets` | Asset files | `importAssets`, which rewrites each sent asset whole: give every field |
 | `inventory`, `characters`, `acts`, `achievements`, `economy` | a part of the production record | `setProduction` replaces that part whole: read it first, change only these, send all of it with `basedOn` |
 | `none` | read from the game's files or Poof's stores (quests, dialogue, combat, catalogs) | no status write; name the ids in the thought's items |
-| `lore` | Codex / lore, entries and holes | `changeLore` with only these ("An entry of the lore") |
+| `lore` | Lore, entries and holes | `changeLore` with only these ("An entry of the lore") |
 
   The inbox item of a session thought carries the same data (`records`), also on every later item, and `poof_inbox`
   passes it on. With a `brief`, `GET .../thoughts/[id]` leaves `records` out of `thought`: the brief has them.

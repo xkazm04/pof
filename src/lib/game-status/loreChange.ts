@@ -7,7 +7,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { LoreChangeSchema, LoreSchema, runParse, type Lore, type LoreChange } from '@pof-std/contracts';
 import { byOf, refuse, run, type WriteOpts, type WriteResult } from './writes';
 import { floorDocRow, writeDoc } from './floorWrites';
-import { LORE_HELP, LORE_NOUN, LORE_SECTIONS, loreLinksNotFound, loreRefusal, loreShapeRefusal } from './loreChecks';
+import { LORE_HELP, LORE_NOUN, LORE_SECTIONS, loreFaults, loreLinksNotFound, loreShapeRefusal } from './loreChecks';
 import { answerExtras, checkedLore, figuresNote, withoutFigures, type LoreWriteResult } from './loreWrites';
 
 type Body = Record<string, unknown>;
@@ -111,12 +111,10 @@ export function changeLore(gameId: string, input: Body, opts: WriteOpts = {}): W
     // Nothing differs apart from the date: nothing is written.
     if (isDeepStrictEqual(next, before)) return { value: { changed: false, ...answerExtras(say(old), loreLinksNotFound(old)) }, changed: false };
     next.asOf = change.asOf;
-    // Entries stored before the checks existed are checked with the rest: say that they can be fixed in this call.
-    if (loreRefusal(old)) {
-      const why = loreRefusal(next as unknown as Lore);
-      if (why) refuse(`${why} Some of these may be entries already stored: send them corrected in the same change.`);
-    }
-    const { lore, links } = checkedLore(next);
+    // A fault that was stored before the checks existed, in an entry this call does not send, must not stop the change.
+    const stood = new Set(loreFaults(old).map((f) => `${f.kind} ${f.say}`));
+    const sentNow = (s: Section, id: string) => ((change[s] ?? []) as Row[]).some((e) => e.id === id);
+    const { lore, links } = checkedLore(next, (f) => stood.has(`${f.kind} ${f.say}`) && !sentNow(f.section, f.id));
     const done = writeDoc(db, 'lore', gameId, lore, who, at, { kind: 'lore-set', what: historyLine(merged) });
     return { ...done, value: { ...done.value, ...answerExtras(say(lore), links) } };
   });

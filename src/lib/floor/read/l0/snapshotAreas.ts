@@ -179,21 +179,21 @@ export function snapshotAreas(game: FloorGame): Area[] {
     const entries = c.characters.total + c.places.total + c.factions.total + c.threads.total;
     const pct = cells ? Math.round((100 * done) / cells) : 0;
     out.push({
-      id: 'codex', group: 'story', label: 'Codex / lore', state: 'measured',
+      id: 'codex', group: 'story', label: 'Lore', state: 'measured',
       // The prototype's lore-l0: measured from the lore document (what it says, not what is built); the written share
       // is written facets over all facet cells. Not written = the document says it is absent; a facet nobody has read
       // for is not known, and never counts as absent.
-      note: `${pct}% of facets written (${done} of ${cells}, ${started} started); ${c.gaps.total} named holes. Measured from the lore document: what it says, not what is built`,
+      note: `${pct}% of details written (${done} of ${cells}, ${started} started); ${c.gaps.total} holes. Measured from the lore document: what it says, not what is built`,
       metrics: [
         { label: 'lore entries', value: entries, breakdown: { characters: c.characters.total, places: c.places.total, factions: c.factions.total, threads: c.threads.total } },
-        { label: 'facets written', value: cells ? Math.round((100 * done) / cells) : 0, unit: '%', of: cells, breakdown: { written: done, started, 'not written': missing, 'not known': Math.max(0, cells - done - started - missing) } },
+        { label: 'details written', value: cells ? Math.round((100 * done) / cells) : 0, unit: '%', of: cells, breakdown: { written: done, started, 'not written': missing, 'not known': Math.max(0, cells - done - started - missing) } },
         { label: 'holes', value: c.gaps.total },
       ],
-      source: `lore written by ${lore.by} (setLore, ${lore.at}): ${c.characters.total} characters, ${c.places.total} places, ${c.threads.total} threads, ${c.factions.total} factions; ${c.gaps.total} named holes`,
+      source: `lore written by ${lore.by} (setLore, ${lore.at}): ${c.characters.total} characters, ${c.places.total} places, ${c.threads.total} threads, ${c.factions.total} factions; ${c.gaps.total} holes`,
     });
   } else if (loreBroken(game) || ((snap || out.length) && !catalogsOf(game).some((c) => c.catalogId === 'codex' && c.entityCount !== 0))) {
     // Records in a `codex` catalog keep that room: an empty lore room would only take its place.
-    out.push({ id: 'codex', group: 'story', label: 'Codex / lore', state: 'no-source', metrics: [], ...(loreBroken(game) ? lost(LORE_BROKEN) : { note: 'No agent has read this game\u2019s story documents yet' }) });
+    out.push({ id: 'codex', group: 'story', label: 'Lore', state: 'no-source', metrics: [], ...(loreBroken(game) ? lost(LORE_BROKEN) : { note: 'No agent has read this game\u2019s story documents yet' }) });
   }
   const achievements = achievementsArea(prod?.achievements, proofReader(game));
   if (achievements) out.push(achievements);

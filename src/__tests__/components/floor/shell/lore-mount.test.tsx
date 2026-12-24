@@ -44,7 +44,7 @@ describe('the footer on a full lore record', () => {
     window.history.replaceState(null, '', '/layout?v=cockpit&g=rtai&sample=1&at=codex/cast:rivet/record');
     const { container: c } = render(<FloorApp gameId="rtai" title="RTAI" />);
     await waitFor(() => expect(foot(c)?.textContent).toMatch(/Characters\d+ of \d+/));
-    expect(foot(c)?.textContent).toContain('Stripboard');
+    expect(foot(c)?.textContent).toContain('Lore');
     expect(foot(c)?.textContent).not.toContain('Partial'); // the board has its own key, in its own words
     expect(foot(c)?.textContent).not.toContain('wing');
     const step = side(c, 'Next') ?? side(c, 'Previous');
