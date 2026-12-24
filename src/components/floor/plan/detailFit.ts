@@ -5,19 +5,16 @@
  */
 import { reportedCount } from '@/lib/floor/states';
 import { wholeSentences, wrap, type Face, type Measure } from './text';
+import { BOLD, DETAIL, WORDS, cap, headed, headWidth, picsSection, readable, rowsSection, type RawRow, type Section } from './detailRows';
+import { contentsSections } from './detailContents';
+
+/** `top` of `DETAIL`: the padding and the wing's word above the name. */
+export { DETAIL, readable, type FitRow, type Section, type Tone } from './detailRows';
 import { decisionWords, fmt, STATE_KEYS, type RoomSummary } from './summary';
 import { CHIP, NEEDS, NOTE_FACE, actLabels, nameFace, nameLh, targetRows, type Note } from './planFit';
 import { figureUnits, nameOptions, startedLine, subWordings } from './words';
 import type { RoomFlags } from './types';
 
-export type Tone = 'p' | 'b' | '';
-export interface FitRow { lines: string[]; v: string; tone: Tone }
-export type Section =
-  | { kind: 'rows'; title: string; aside: string; columns: FitRow[][]; more: string }
-  | { kind: 'split'; title: string; aside: string; rows: { k: string; n: string; pct: number }[]; keyW: number }
-  | { kind: 'pics'; title: string; aside: string; cols: number; size: number; show: number; more: number; caps: (string[] | null)[] }
-  | { kind: 'acts'; title: string; aside: string; labels: string[] | null; h: number }
-  | { kind: 'words'; paras: string[][] };
 export interface DetailSpec {
   name: { lines: string[]; px: number; lh: number };
   fig: { num: string; unit: string } | null;
@@ -26,84 +23,9 @@ export interface DetailSpec {
   bar: boolean;
 }
 
-/** `top`: the padding and the wing's word above the name. */
-export const DETAIL = { padX: 12, top: 23, num: 28, head: 22, row: 23, line: 16, gap: 18 } as const;
-const BOLD: Face = { fam: 'ui', px: 12, w: 600 };
-const HEAD: Face = { fam: 'label', px: 12, w: 600, ls: 0.05, caps: true };
-const WORDS: Face = { fam: 'ui', px: 13, w: 400 };
 const STATE_WORD = { done: 'Done', reported: 'Reported done', partial: 'Partial', todo: 'Missing' } as const;
-const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 /** A note that names a file, a route or an internal id is a source line, not a sentence for a reader. */
 const internal = (t: string) => /\/api\/|[a-z]_[a-z]|\b[a-z]+\.[a-z]{2,}\b|\b[A-Z]+_[A-Z]+\b/.test(t);
-
-const headed = (title: string, aside: string, w: number, m: Measure) => m(title, HEAD) + (aside ? m(aside, BOLD) + 12 : 0) <= w;
-
-interface RawRow { k: string; v: string; short?: string; tone: Tone }
-/** Fits rows into a column: a long name takes a second line, a row that still does not fit says less on the right. */
-function fitRows(raw: readonly RawRow[], w: number, h: number, m: Measure): FitRow[] {
-  const out: FitRow[] = [];
-  let left = h;
-  for (const r of raw) {
-    let hit: FitRow | null = null;
-    for (const v of [r.v, ...(r.short ? [r.short] : [])]) for (const n of [1, 2]) {
-      if (hit) break;
-      const lines = wrap(r.k, NOTE_FACE, w - m(v, BOLD) - 14, n, m);
-      if (lines) hit = { lines, v, tone: r.tone };
-    }
-    if (!hit) continue;
-    const rh = DETAIL.row + (hit.lines.length - 1) * DETAIL.line;
-    if (rh > left) break;
-    out.push(hit);
-    left -= rh;
-  }
-  return out;
-}
-
-function rowsSection(title: string, aside: string, raw: readonly RawRow[], w: number, h: number, m: Measure): Section | null {
-  const head = !headed(title, aside, w, m) ? 0 : DETAIL.head, room = h - head;
-  if (!raw.length || room < DETAIL.row) return null;
-  const cw = (w - DETAIL.gap) / 2;
-  const lay = (space: number): FitRow[][] => {
-    const one = fitRows(raw, w, space, m);
-    if (one.length === raw.length || w < 390) return [one];
-    const left = fitRows(raw, cw, space, m), right = fitRows(raw.slice(left.length), cw, space, m);
-    if (left.length + right.length === raw.length) {
-      // Everything fits: two even columns read better than a full one and a remainder.
-      const half = Math.ceil(raw.length / 2), l = fitRows(raw.slice(0, half), cw, space, m), r = fitRows(raw.slice(half), cw, space, m);
-      if (l.length + r.length === raw.length) return [l, r];
-    }
-    return left.length + right.length > one.length ? [left, right] : [one];
-  };
-  const count = (c: FitRow[][]) => c.reduce((n, x) => n + x.length, 0);
-  let columns = lay(room), more = '';
-  if (count(columns) < raw.length) { columns = lay(room - 20); more = `+${raw.length - count(columns)} more`; }
-  if (!count(columns)) return null;
-  return { kind: 'rows', title: head ? title : '', aside: head ? aside : '', columns, more };
-}
-
-function pics(s: RoomSummary, w: number, h: number, m: Measure): Section | null {
-  const n = s.images.length, gp = 6, title = 'The game\u2019s own pictures', head = headed(title, String(n), w, m) ? DETAIL.head : 0, hh = h - head;
-  if (!n || hh < 44) return null;
-  let best = { cols: 1, size: 0 };
-  for (let rows = 1; rows <= n; rows++) {
-    const cols = Math.ceil(n / rows), size = Math.min((w - (cols - 1) * gp) / cols, (hh - (rows - 1) * gp) / rows);
-    if (size > best.size) best = { cols, size };
-  }
-  const MIN = 58;
-  let { cols, size } = best, show = n;
-  if (size < MIN) {
-    // Not all at a readable size: whole rows of them, and the rest as a count.
-    const rows = Math.max(1, Math.floor((hh + gp) / (MIN + gp)));
-    size = Math.min((hh - (rows - 1) * gp) / rows, 110);
-    cols = Math.max(1, Math.round((w + gp) / (size + gp)));
-    size = Math.min(size, (w - (cols - 1) * gp) / cols);
-    show = Math.min(n, cols * rows);
-    if (show < n) show--;
-  }
-  size = Math.floor(Math.min(size, 190));
-  const caps = s.images.slice(0, show).map((im) => (size >= 104 ? wrap(readable(im.name), NOTE_FACE, size - 12, 2, m) : null));
-  return { kind: 'pics', title: head ? title : '', aside: head ? String(n) : '', cols, size, show, more: n - show, caps };
-}
 
 function acts(s: RoomSummary, w: number, h: number, m: Measure): Section | null {
   if (!s.perAct || h < 80) return null;
@@ -129,8 +51,6 @@ function splits(s: RoomSummary, w: number, h: number, m: Measure): Section[] {
   return out;
 }
 
-/** A file-like key as words: "rivalFall" -> "Rival fall". Anything with a space or a capital start is already a name. */
-export const readable = (n: string) => (/^[a-z][a-zA-Z0-9]*$/.test(n) ? cap(n.replace(/([a-z])([A-Z0-9])/g, '$1 $2').toLowerCase()) : n);
 /** Entries that all stand in one state say it once, in the heading. */
 function entriesSection(title: string, rows: readonly RawRow[], w: number, h: number, m: Measure): Section | null {
   const one = rows.length > 1 && rows.every((r) => r.v === rows[0].v), aside = one ? `${rows.length}, all ${rows[0].v.replace(/^\u2713 /, '')}` : String(rows.length);
@@ -193,13 +113,14 @@ function sections(s: RoomSummary, w: number, h: number, m: Measure, on: boolean)
   if (!on) return reason(s, w, h, m).map((x) => ({ w, s: x }));
   const half = (w - DETAIL.gap) / 2, out: DetailSpec['sections'] = [];
   const add = (x: Section | null, width = w) => { if (x) out.push({ w: width, s: x }); return !!x; };
+  if (s.area.contents) { for (const x of contentsSections(s, s.area.contents, w, h, m)) add(x); return out; }
   if (s.images.length) {
-    const rest = entries(s);
+    const rest = entries(s), pics = (width: number) => picsSection(s.images, 'The game\u2019s own pictures', String(s.images.length), width, h, m);
     if (w >= 420 && rest.length > 1) {
-      const p = pics(s, half * 1.2, h, m), pw = p?.kind === 'pics' ? Math.max(p.cols * (p.size + 6), p.title ? Math.min(half * 1.2, m(p.title, HEAD) + m(p.aside, BOLD) + 16) : 0) : 0;
+      const p = pics(half * 1.2), pw = p?.kind === 'pics' ? Math.max(p.cols * (p.size + 6), p.title ? Math.min(half * 1.2, headWidth(p.title, p.aside, m)) : 0) : 0;
       add(p, pw);
       add(entriesSection('Without a picture', rest, w - pw - DETAIL.gap, h, m), w - pw - DETAIL.gap - 1);
-    } else add(pics(s, w, h, m));
+    } else add(pics(w));
     if (out.length) return out;
   }
   if (s.perAct && add(acts(s, w, h, m))) return out;

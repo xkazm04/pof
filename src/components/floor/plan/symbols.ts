@@ -31,9 +31,22 @@ const ART: Readonly<Record<string, string>> = {
 /** Each group's own symbol (an area of the group with no symbol of its own takes it). */
 const GROUP_ART: Readonly<Record<string, string>> = { equipment: 'items', story: 'quests', assets: 'props', gameplay: 'controls', core: 'tech' };
 
-export function symbolFor(a: Pick<FloorL0Area, 'id' | 'group' | 'symbol'>): string {
-  return a.symbol ?? ART[a.id] ?? GROUP_ART[a.group] ?? 'tech';
+export function symbolFor(a: Pick<FloorL0Area, 'id' | 'group' | 'symbol' | 'label' | 'contents'>): string {
+  return a.symbol ?? ART[a.id] ?? (a.contents ? `${INITIALS}${initials(a.label)}` : GROUP_ART[a.group] ?? 'tech');
 }
+
+/**
+ * A list the game names itself has no drawing, and many of them would share one. Its sign is the first letters of its
+ * own name: rooms tell apart, and nothing is claimed about what the name means.
+ */
+const INITIALS = 'initials:';
+function initials(label: string): string {
+  const words = label.replace(/\(.*?\)/g, ' ').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const two = words.length > 1 ? [...words[0]][0] + [...words[1]][0] : [...(words[0] ?? '?')].slice(0, 2).join('');
+  return two.toUpperCase();
+}
+/** One drawing for any size; the theme's art filter tints it like the rest of the set. */
+const drawn = (letters: string) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect x="8" y="8" width="84" height="84" rx="20" fill="none" stroke="gray" stroke-width="5"/><text x="50" y="63" text-anchor="middle" font-family="system-ui,sans-serif" font-size="38" font-weight="700" fill="gray">${letters}</text></svg>`)}`;
 
 export type ArtVariant = '' | 'plan' | 'ghost';
 
@@ -54,6 +67,7 @@ export type ArtResolver = (key: string, v?: ArtVariant) => { src: string; fallba
 export function artResolver(theme: PofTheme | null, mediaUrl: (path: string) => string): ArtResolver {
   const set = theme?.art;
   return (key, v = '') => {
+    if (key.startsWith(INITIALS)) return { src: drawn(key.slice(INITIALS.length)) };
     const uni = universalArt(key, v);
     if (!set) return { src: uni };
     if (!set.keys.includes(key)) return { src: uni, foreign: true };

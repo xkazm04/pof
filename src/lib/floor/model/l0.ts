@@ -43,6 +43,22 @@ export const DecisionAreaSchema = z.strictObject({
   status: z.string().min(1).max(40),
 });
 
+/** What one room sends of a list the game keeps itself. All counts are over every record; the lists are capped. */
+export const OWN_RECORDS_SENT = 60;
+export const OWN_SHOTS_SENT = 12;
+const OwnContentsSchema = z.strictObject({
+  total: Count,
+  /** How far each step (part) is over the records. Records not in any of these counts have not been reported on. */
+  steps: z.array(z.strictObject({ label: ShortText, done: Count, reported: Count, partial: Count, missing: Count, na: Count })).max(24),
+  /** The first records, in the order they were written; no `state` = nobody has graded it. */
+  records: z.array(z.strictObject({ name: ShortText, state: z.enum(['done', 'reported', 'partial', 'missing', 'na', 'unreadable']).optional() })).max(OWN_RECORDS_SENT),
+  /** Pictures of its records; `poof` = the file is kept by Poof, not the game's own. */
+  shots: z.array(z.strictObject({ name: ShortText, path: z.string().min(1).max(400), poof: z.literal(true).optional() })).max(OWN_SHOTS_SENT),
+  /** Records that name a picture, shown or not. */
+  pictured: Count,
+});
+export type OwnContents = z.infer<typeof OwnContentsSchema>;
+
 export const FloorL0AreaSchema = z.strictObject({
   id: Id,
   group: Id,
@@ -60,6 +76,8 @@ export const FloorL0AreaSchema = z.strictObject({
   /** Catalog rows made for another game (`read/l0/sharedCatalog.ts`); absent = the rows are this game's own. */
   shared: z.strictObject({ entries: Count, of: Count, madeFor: z.array(ShortText) }).optional(),
   items: z.array(StepItemSchema).optional(),
+  /** A room of a list the game keeps itself. */
+  contents: OwnContentsSchema.optional(),
   roster: z.array(z.strictObject({ id: Id, name: ShortText, role: ShortText.optional(), acts: z.array(Id), image: z.string().max(400).optional() })).optional(),
   perAct: z.array(z.strictObject({ id: Id, label: ShortText, beats: Count, byState: z.record(z.string(), Count) })).optional(),
   byQuest: z.array(z.strictObject({ questId: Id, title: ShortText, questOrder: Count, proven: Count, total: Count })).optional(),

@@ -16,6 +16,13 @@
 .k { display: flex; align-items: center; gap: 8px; color: var(--ink); }
 .rows em { font-style: normal; font-weight: 600; color: var(--ink-2); text-align: right; }
 .rows em[data-s="b"] { color: color-mix(in srgb, var(--signal-bad-ink) 82%, var(--ink)); } .rows em[data-s="w"] { color: var(--ink-3); } .rows em[data-s="p"] { color: var(--signal-ok); }
+/* a list's steps: the name, what is said of it, and its bar under both */
+.steps { display: grid; font-size: 12px; }
+.step { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center; padding: 2px 0 1px; border-top: 1px solid var(--hairline); line-height: 16px; white-space: nowrap; color: var(--ink-2); }
+.step em { font-style: normal; font-weight: 600; text-align: right; }
+.step[data-below] > * { grid-column: 1 / -1; }
+.step[data-below] em { text-align: left; }
+.stepBar { grid-column: 1 / -1; display: block; height: 5px; overflow: hidden; }
 .moreRows { display: block; font-size: 12px; line-height: 20px; color: var(--ink-3); }
 .pics { display: grid; gap: 6px; }
 .pics > span { position: relative; border-radius: var(--radius-s); overflow: hidden; }

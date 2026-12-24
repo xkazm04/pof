@@ -6,7 +6,13 @@ import { GameImg } from './pictures';
 import { ActBars, Lines, NoteView, SideMark } from './roomPlan';
 import { wholeShared } from '@/lib/floor/sharedNote';
 import { DETAIL, readable, type DetailSpec, type Section } from './detailFit';
+import type { StepRow } from './detailRows';
 import type { RoomSummary } from './summary';
+
+const stepProgress = (parts: StepRow['parts']) => {
+  const n = (k: StepRow['parts'][number]['k']) => parts.find((p) => p.k === k)?.n ?? 0;
+  return { done: n('done'), reported: n('reported'), partial: n('progress'), todo: n('todo'), unknown: n('unknown'), words: ['done', 'partial', 'missing'] as const };
+};
 
 const Head = ({ title, aside }: { title: string; aside: string }) => (title ? <span className={d.h}><span>{title}</span>{aside && <em>{aside}</em>}</span> : null);
 
@@ -26,7 +32,7 @@ function SectionView({ s, x, img }: { s: RoomSummary; x: Section; img: (p: strin
       <>
         <Head title={x.title} aside={x.aside} />
         <span className={d.pics} style={{ gridTemplateColumns: `repeat(${x.cols}, ${x.size}px)`, gridAutoRows: x.size }}>
-          {s.images.slice(0, x.show).map((im, i) => (
+          {x.list.slice(0, x.show).map((im, i) => (
             <span key={`${im.path}-${i}`}>
               <GameImg src={img(im.path)} alt={readable(im.name)} vacantClass={r.vacant} />
               {x.caps[i] && <span className={d.cap}><Lines t={x.caps[i] ?? []} /></span>}
@@ -34,6 +40,23 @@ function SectionView({ s, x, img }: { s: RoomSummary; x: Section; img: (p: strin
           ))}
           {x.more > 0 && <span className={d.more}>+{x.more}</span>}
         </span>
+      </>
+    );
+  }
+  if (x.kind === 'steps') {
+    return (
+      <>
+        <Head title={x.title} aside={x.aside} />
+        <span className={d.steps}>
+          {x.rows.map((q, i) => (
+            <span key={i} className={d.step} data-below={q.below || undefined}>
+              <span className={d.k}><span><Lines t={q.lines} /></span></span>
+              <em>{q.words}</em>
+              <span className={d.stepBar} aria-hidden="true"><Meter r={{ progress: stepProgress(q.parts) }} /></span>
+            </span>
+          ))}
+        </span>
+        {x.more && <span className={d.moreRows}>{x.more}</span>}
       </>
     );
   }

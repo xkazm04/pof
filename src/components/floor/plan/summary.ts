@@ -35,6 +35,8 @@ export interface RoomSummary {
   /** Entries with any production step written, of all entries (a room of records). */
   started?: { n: number; of: number };
   images: RoomImage[];
+  /** Pictures kept by Poof of a room that has none of the game's own: shown at Detail, and named as Poof's. */
+  kept?: RoomImage[];
   size: number;
   note: string;
   source: string;
@@ -115,6 +117,10 @@ function images(a: FloorL0Area, served: FloorL0['images']): RoomImage[] {
     const p = pathOf(r.image);
     if (p) out.push({ path: p, name: r.name, role: r.role });
   }
+  for (const x of a.contents?.shots ?? []) {
+    const p = x.poof ? undefined : pathOf(x.path);
+    if (p) out.push({ path: p, name: x.name });
+  }
   return out;
 }
 
@@ -126,6 +132,10 @@ export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummar
   if (a.state === 'decision-only') { s.sub = decisionWords(a.decisions); return s; }
   if (a.state === 'proposed') { s.sub = 'proposed, no number yet'; return s; }
   s.images = images(a, served);
+  if (!s.images.length) {
+    const poofs = (a.contents?.shots ?? []).flatMap((x) => { const p = x.poof ? (served ? served[x.path] : x.path) : undefined; return p ? [{ path: p, name: x.name }] : []; });
+    if (poofs.length) s.kept = poofs;
+  }
   const targets = m.filter((x) => num(x.target) !== undefined);
   // A lore room (the read model's codex area): a count of entries and the share of their facets the lore document writes.
   const facets = m.find((x) => x.unit === '%' && x.breakdown?.written !== undefined);
@@ -203,7 +213,9 @@ export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummar
     s.unit = m[0].unit ?? (lab.length <= 12 ? lab : 'entries');
     s.progress = { done: bd(b, 'done'), partial: bd(b, 'partial'), todo: bd(b, 'todo'), words: ['done', 'partial', 'missing'], ...(bd(b, 'unknown') ? { unknown: bd(b, 'unknown') } : {}), ...(bd(b, 'reported') ? { reported: bd(b, 'reported') } : {}) };
     const said = reportedCount(bd(b, 'reported'));
-    s.sub = v && bd(b, 'na') === v ? (v === 1 ? 'not needed' : `all ${v} not needed`) : [`${bd(b, 'done')} of ${v} done`, said].filter(Boolean).join(' \u00B7 ');
+    // "Of" counts only what applies: what is not needed is no part of the whole.
+    const applies = v - bd(b, 'na'), graded = bd(b, 'done') + bd(b, 'reported') + bd(b, 'partial') + bd(b, 'todo');
+    s.sub = v && applies <= 0 ? (v === 1 ? 'not needed' : `all ${v} not needed`) : !graded && a.contents ? 'none graded' : [`${bd(b, 'done')} of ${applies} done`, said].filter(Boolean).join(' \u00B7 ');
     if (said) s.short = [said];
   } else if (a.state === 'partial') {
     const v = num(m[0]?.value);
@@ -235,7 +247,7 @@ export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummar
       s.value = lv; s.unit = lead.unit ?? noun(lead.label, lv); s.size = lv;
       // A quest room says how final its voices are, in the sentence its rows and pages use.
       const voices = m.find((x) => x.label === 'dialogue lines')?.note;
-      s.sub = voices ? voices.replace(/\.$/, '') : lead.breakdown ? Object.entries(lead.breakdown).map(([k, n]) => `${n} in ${k.replace(/^act/, 'act ')}`).join(' \u00B7 ') : 'count only, no status source';
+      s.sub = voices ? voices.replace(/\.$/, '') : a.contents ? (a.damage ? 'could not be read' : 'none graded') : lead.breakdown ? Object.entries(lead.breakdown).map(([k, n]) => `${n} in ${k.replace(/^act/, 'act ')}`).join(' \u00B7 ') : 'count only, no status source';
     }
   }
   // A failing check is counted on the tile whatever it is called (the targets branch has worded its own).

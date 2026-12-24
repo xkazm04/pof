@@ -3,8 +3,9 @@
  * for its imported asset files, split by whose they are: in the game's own folder, or kept by Poof to help make it.
  */
 import type { FloorL0Area } from '@/lib/floor/types';
-import { fileReader } from '@/lib/game-status/proof';
 import { ASSET_ROOM, assetFiles, countHomes } from '../assetFiles';
+import { proofReader } from '../claims';
+import { contentsOf } from './ownContents';
 import { tally } from '../derive';
 import { damagedWords } from '../l1/ownRecords';
 import type { FloorGame } from '../game';
@@ -15,13 +16,17 @@ const WORD: Readonly<Record<string, string>> = { missing: 'todo', 'n/a': 'na' };
 
 function collectionArea(game: FloorGame, { room, label, group, collection, count }: OwnRoom): FloorL0Area {
   const records = ownRecords(game, collection.id), damaged = damagedWords(collection, records);
-  const file = fileReader(game.id, { gameRoot: game.root });
-  const states = tally(records, (r) => { const s = recordState(collection, r, file); return WORD[s] ?? s; });
+  const file = proofReader(game);
+  const graded = records.map((r) => (r.unreadable ? 'unknown' : recordState(collection, r, file)));
+  const states = tally(graded, (s) => WORD[s] ?? s);
   const said = Object.keys(states).some((s) => s !== 'unknown');
+  // The records are counted by the store and could not be read: that is damage, never an empty or ungraded list.
+  const lost = count && !records.length ? 'Its records could not be read.' : damaged?.slice(0, 4000);
   return {
     id: room, group, label, state: 'measured',
     metrics: [{ label, value: count, ...(said ? { breakdown: states } : {}) }],
-    ...(damaged ? { note: damaged.slice(0, 4000), damage: damaged.slice(0, 4000) } : said ? {} : { note: 'Nobody has said how far each of them is yet' }),
+    ...(lost ? { note: lost, damage: lost } : said ? {} : { note: 'Nobody has said how far each of them is yet' }),
+    contents: contentsOf(game, collection, records, graded, count, file),
     source: `the collection "${collection.id}", written by ${collection.by}`,
   };
 }

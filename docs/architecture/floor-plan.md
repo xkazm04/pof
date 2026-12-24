@@ -51,7 +51,12 @@ proven says why (`unproven`: a failing check, no readable file, a changed file).
 - **A game's own records make their own rooms** (`read/ownRecords.ts`; the store: [project-status.md](project-status.md), "The game's own records").
   Each collection is a tile (`l0/ownAreas.ts`), a room whose columns are its parts and the short values of its own data
   (`l1/ownRecords.ts`, `columns` in `model/l1.ts`), and a page of the kind `pipeline` for each record (`l2/ownRecords.ts`). The page says what the writer reported and when, and lists
-  each file under its home: in the game, kept by Poof, or not found. The room **Asset files** (`read/assetFiles.ts`) does the same for the imported assets.
+  each file under its home: in the game, kept by Poof, or not found.
+  At Detail such a tile draws what the list holds (`plan/detailContents.ts`, sent by `l0/ownContents.ts`): how far each part
+  is over all records, the first 60 records by name, up to 12 pictures and what is lost; the rest is counted. "Of" counts
+  only what applies. A list with no drawing of its own wears the first letters of its name (`plan/symbols.ts`); a picture of
+  the game's own shows on its tile at Plan when the tile is large, and one kept by Poof only at Detail, named as Poof's.
+  The room **Asset files** (`read/assetFiles.ts`) does the same for the imported assets.
 - **The older catalogs are stored data too** (`src/lib/records/`). The two built-in games keep records in catalogs (items, enemies, zones, screens, ...),
   in three tables: `catalog_entities` (the record), `pipeline_artifacts` (what each production step made, and its
   result) and `judge_verdicts` (the reviews). `store.ts` is the one reader: a table nobody has made is empty, one that fails
