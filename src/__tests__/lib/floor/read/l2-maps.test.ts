@@ -77,7 +77,7 @@ describe('quest pages', () => {
     const q = page('quest', 'collect-call');
     expect(q.beats.length).toBe(6);
     expect(q.beats.flatMap((b) => b.scene.lines).length).toBe(23);
-    expect(q.voice).toEqual({ lines: 23, final: 0, recorded: 0, temporary: 0, none: 23 });
+    expect(q.voice).toEqual({ lines: 23, final: 0, approved: 0, outdated: 0, recorded: 0, temporary: 0, none: 23 });
     expect(q.reward?.cash).toBe(1500);
     expect(q.production.map((s) => s.key)).toEqual(['council', 'plan', 'guards', 'package', 'voices', 'inGame']);
     expect(q.next).toEqual({ label: 'Voices', detail: '23 lines. Whether they are recorded is not known. Poof does not know the folder of this game.' });

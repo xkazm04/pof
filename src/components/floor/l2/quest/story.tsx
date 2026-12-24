@@ -9,6 +9,7 @@ import type { Scene, StoryCast, StoryLine, StoryStep, Twin } from '@/lib/floor/m
 import { count } from '../../hall/format';
 import AudioPlayer from '../../media/AudioPlayer';
 import type { DeskContext } from '../L2Page';
+import { voicePageOf } from '../voicePage';
 import { ScrollBox, Section, StateFlag, XLink, human, plain } from '../parts';
 import { scrollWithin } from './scrollWithin';
 import s from './story.module.css';
@@ -43,7 +44,8 @@ export function StoryRail({ heading, name, note, steps, current, onHeading, onSt
 }
 
 function voiceWords(l: StoryLine): string {
-  if (l.voice === 'final') return 'Final voice';
+  // An approved take: the reader says whether it counts and whether the game has it.
+  if (l.voiceNote) return l.voiceNote;
   if (l.voice === 'temporary') return 'Temporary voice';
   if (l.voice === 'none') return 'Not recorded yet';
   if (l.voice === 'unknown') return 'Not known whether it is recorded';
@@ -55,7 +57,7 @@ export function Line({ ctx, l }: { ctx: DeskContext; l: StoryLine }) {
     <li className={s.line} data-bark={l.bark || undefined} data-role="l2-story-line">
       <b>{l.speaker}</b>
       <p>{l.text}</p>
-      <small>{l.when?.length ? <span>{`Only when: ${l.when.join(', ')}`}</span> : null}{l.sound ? null : <span>{voiceWords(l)}</span>}</small>
+      <small>{l.when?.length ? <span>{`Only when: ${l.when.join(', ')}`}</span> : null}{l.sound ? null : <span>{voiceWords(l)}</span>}{l.voiceFix ? <a href={voicePageOf(ctx)}>Open the Voice page</a> : null}</small>
       {l.sound ? <div><AudioPlayer src={ctx.media(l.sound.path)} label={[voiceWords(l), measureWords(l.sound)].filter(Boolean).join(' \u00b7 ')} durationS={l.sound.durationS} peaks={l.sound.peaks} /></div> : null}
     </li>
   );

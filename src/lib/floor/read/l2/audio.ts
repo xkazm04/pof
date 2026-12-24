@@ -115,7 +115,7 @@ function questLines(game: FloorGame, all: readonly RegisteredMedia[], name: stri
     if (t) out.takes.push(t);
     states.push(voice);
     if (who.character) spoken.set(who.character, (spoken.get(who.character) ?? 0) + 1);
-    out.script.push(compact({ id: r.lineId, speaker: who.name, text, beat: trunc(r.beatTitle, 200), take: t?.id, voice: voice.unsearched ? undefined : voice.state }) as ScriptLine);
+    out.script.push(compact({ id: r.lineId, speaker: who.name, text, beat: trunc(r.beatTitle, 200), take: t?.id, voice: voice.unsearched ? undefined : voice.state, voiceNote: voice.note, voiceFix: voice.fix }) as ScriptLine);
   }
   out.links = [...spoken].map(([key, n]) => ({ kind: 'character', key, desc: `Speaks ${n} ${n === 1 ? 'line' : 'lines'}` }));
   out.said = voiceProgress(countVoices(states)).text;

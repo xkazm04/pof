@@ -29,11 +29,11 @@ describe('counts and states in words', () => {
     expect(c.querySelector('[data-fig="agents"]')?.getAttribute('aria-label')).toContain('1 agent working');
   });
 
-  it('a quest\u2019s takes are recorded, the word every other surface uses', () => {
+  it('a quest\u2019s count says final voice, the words every other surface uses', () => {
     const quests = coll('quests'), row = quests.rows.find((r) => { const { container } = render(<StoryCell col="lines" row={r} ctx={{ dialogue: coll('dialogue'), voice: null }} />); const hit = /\d lines?,/.test(container.textContent ?? ''); cleanup(); return hit; });
     if (!row) throw new Error('no quest with lines');
     const { container } = render(<StoryCell col="lines" row={row} ctx={{ dialogue: coll('dialogue'), voice: null }} />);
-    expect(container.textContent).toMatch(/^\d+ lines?, \d+ recorded$/);
+    expect(container.textContent).toMatch(/^\d+ lines?, \d+ with a final voice$/);
   });
 
   it('a trimmed room says how many it lists, without a word of ours', () => {

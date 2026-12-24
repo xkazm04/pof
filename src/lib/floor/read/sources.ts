@@ -132,8 +132,12 @@ export function voiceLines(game: FloorGame): VoiceLineRow[] {
 /** A line is a line of its quest: two quests may use the same line id. */
 export const takeKey = (questId: string, lineId: string): string => `${questId}\u0000${lineId}`;
 
-/** `takeKey` -> { n takes, ok approved takes }. */
+/** `takeKey` -> { n takes, ok approved takes }. Whether an approval still counts is `l2/approvedVoice`'s answer. */
 export function voiceTakes(game: FloorGame): Map<string, { n: number; ok: number }> {
+  return perRead(game, 'voice-takes', () => countTakes(game));
+}
+
+function countTakes(game: FloorGame): Map<string, { n: number; ok: number }> {
   if (!hasTable(game.db, 'voice_takes')) return new Map();
   const rows = game.db.prepare(`SELECT questId, lineId, count(*) AS n, sum(verdict = 'approved') AS ok FROM voice_takes
     WHERE gameId IN (${marks(game.dataIds)}) GROUP BY questId, lineId`).all(...game.dataIds) as { questId: string; lineId: string; n: number; ok: number | null }[];

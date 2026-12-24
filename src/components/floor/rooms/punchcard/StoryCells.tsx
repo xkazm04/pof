@@ -29,10 +29,10 @@ export function StoryCell({ col, row, ctx }: { col: ExtraColumn; row: Row; ctx: 
   }
   const L = rowLines(ctx.dialogue, ctx.voice, row);
   if (!L) return <span className={t.dvNone}>No lines linked</span>;
-  const tip = `${L.n} ${plural(L.n, 'line', 'lines')} written \u00B7 ${L.voiced} recorded \u00B7 ${L.unknown ? `${L.unknown} not known \u00B7 ` : ''}${L.temp} with a temporary voice \u00B7 ${L.cast} with a cast voice${L.tempSource ? `\n${L.tempSource}` : ''}`;
+  const tip = `${L.n} ${plural(L.n, 'line', 'lines')} written \u00B7 ${L.voiced} with a final voice \u00B7 ${L.unknown ? `${L.unknown} not known \u00B7 ` : ''}${L.temp} with a temporary voice \u00B7 ${L.cast} with a cast voice${L.tempSource ? `\n${L.tempSource}` : ''}`;
   return (
     <span className={t.dv} data-hint={tip}>
-      <span><b>{L.n}</b> {plural(L.n, 'line', 'lines')}, {L.unknown === L.n ? 'not known if recorded' : <><b>{L.voiced}</b> recorded{L.unknown ? `, ${L.unknown} not known` : ''}</>}</span>
+      <span><b>{L.n}</b> {plural(L.n, 'line', 'lines')}, {L.unknown === L.n ? 'not known if recorded' : <><b>{L.voiced}</b> with a final voice{L.unknown ? `, ${L.unknown} not known` : ''}</>}</span>
       <span className={t.dvBar} aria-hidden="true">
         <i className={t.dvRec} style={{ flex: L.voiced }} />
         <i className={t.dvTemp} style={{ flex: Math.max(0, L.temp - L.voiced) }} />

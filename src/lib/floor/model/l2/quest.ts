@@ -19,7 +19,7 @@ export const QuestSchema = Open({
   cast: z.array(StoryCastSchema),
   /** Production steps in order, each with what its check said. */
   production: z.array(z.strictObject({ key: Id, label: ShortText, state: RawState, detail: Text.optional() })),
-  voice: z.strictObject({ lines: Count, final: Count, recorded: Count, temporary: Count, none: Count }),
+  voice: z.strictObject({ lines: Count, final: Count, approved: Count, outdated: Count, recorded: Count, temporary: Count, none: Count }),
   /** Two records that say different things about whether the quest was played, both in words. */
   conflict: Text.optional(),
   reward: z.strictObject({ cash: z.number().optional(), unlocks: z.array(z.strictObject({ type: ShortText, name: ShortText })) }).optional(),

@@ -17,7 +17,7 @@ const ctx: DeskContext = {
 const beat = (key: string) => ({ step: { key, title: `Beat ${key}`, state: 'unknown', lines: 0 }, scene: { lines: [] }, twins: [] });
 const quest = (more: Record<string, unknown> = {}): QuestItem => QuestSchema.parse({
   kind: 'quest', l1: { node: 'quests', id: 'q' }, title: 'The job', state: 'todo', beats: [beat('a'), beat('b')], cast: [], production: [],
-  voice: { lines: 0, final: 0, recorded: 0, temporary: 0, none: 0 }, systems: [], blockers: [], ...more,
+  voice: { lines: 0, final: 0, approved: 0, outdated: 0, recorded: 0, temporary: 0, none: 0 }, systems: [], blockers: [], ...more,
 });
 
 describe('the beat rail of a script', () => {
