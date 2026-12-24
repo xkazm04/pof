@@ -92,6 +92,9 @@ Two commands stand in for them.
 The MCP server's `build` moves new files into `tools/pof-mcp/dist` one by one, `index.js` last, so a session that starts
 from it during a check finds a whole server (`tools/pof-mcp/scripts/build.mjs`).
 
+A test can not spend: `src/__tests__/helpers/spendFloor.cjs` refuses to start a paid program or an engine, to call another
+machine, or to call the running Poof; replace the starter or the request in the test.
+
 ## Timers and polls
 
 A poll is a plain `useEffect` with an interval from `UI_TIMEOUTS`. It skips its turn while the tab is hidden

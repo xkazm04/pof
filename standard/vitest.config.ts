@@ -30,6 +30,8 @@ export default defineConfig({
     testTimeout: 20_000,
     // Closing a headless browser on a busy machine takes longer than the 10 s default for a hook.
     hookTimeout: 60_000,
+    // Everything a test makes in TEMP goes with the run (the app's own run folder).
+    globalSetup: [fileURLToPath(new URL('../src/__tests__/helpers/run-folder.ts', import.meta.url))],
     fsModuleCachePath: `${hostModules}.vitest-cache/pof-standard`,
   },
 });
