@@ -17,6 +17,7 @@ import type { CouncilOutput, CouncilRun } from '@/lib/council/types';
 import { syncRounds } from '@/lib/decision-studio/studio';
 import { resolveGame } from '@/lib/games/registered/registeredGames';
 import { compact, trunc } from '@/lib/floor/read/derive';
+import { dependOnNow } from '@/lib/floor/read/deps';
 import { hasTable, marks, type FloorGame } from '@/lib/floor/read/game';
 import { HallOperationSchema, type HallOperation } from '@/lib/floor/types';
 import { decisionId } from './decisions';
@@ -34,10 +35,12 @@ const areaRoot = () => fileAreaRoot();
 export function settleCouncil(game: FloorGame): void {
   if (!hasTable(game.db, 'council_runs')) return;
   const open = game.db.prepare(`SELECT id FROM council_runs WHERE state IN ('running', 'queued')`).all() as { id: string }[];
+  // Reading is what settles a run whose process died, so a Hall with one at work is read each time.
+  if (open.length) dependOnNow('council');
   for (const r of open) getRun(r.id);
   if (!hasTable(game.db, 'studio_council_runs')) return;
   for (const id of game.dataIds) {
-    if (game.db.prepare(`SELECT 1 FROM studio_council_runs WHERE game_id = ? AND state = 'running' LIMIT 1`).get(id)) syncRounds(id);
+    if (game.db.prepare(`SELECT 1 FROM studio_council_runs WHERE game_id = ? AND state = 'running' LIMIT 1`).get(id)) { dependOnNow('council'); syncRounds(id); }
   }
 }
 

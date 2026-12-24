@@ -14,7 +14,6 @@ import { floorFixture, isFixtureGameId } from '@/lib/floor/fixtures';
 import { workRoomsOf } from '@/lib/workroom/workrooms';
 import { engineWord, summaryOf } from '@/lib/games/gameSummary';
 import { found, type FloorBuild } from '../serve';
-import { dependOn } from '../deps';
 import { withDamage } from '../damage';
 import { perRead, type FloorGame } from '../game';
 import { createKeep } from '../keep';
@@ -99,9 +98,7 @@ export function hallFigures(game: FloorGame, areaIds: ReadonlySet<string>): Floo
     ? { state: 'measured', value: snap.readiness.total - snap.readiness.settled, of: snap.readiness.total, unit: 'decisions not yet settled', source: 'decision snapshot (open, asked or proposed; settled = confirmed, locked or evidenced)' }
     : { state: 'no-source', note: `${game.def.title} has no decisions recorded yet` };
   // The same reading the Hall shows (work log runs + running lanes), so the two figures cannot disagree.
-  const read = () => buildAgents(game, { demo: false, areaIds, lanes: lanesOf }).agents.measured;
-  dependOn('agents', () => { const m = read(); return `${m.value} ${m.source}`; });
-  const measured = read();
+  const { measured } = buildAgents(game, { demo: false, areaIds, lanes: lanesOf }).agents;
   const workingAgents: FloorL0['hall']['workingAgents'] = { state: 'measured', value: measured.value, source: measured.source };
   if (process.env.NODE_ENV !== 'production' && isFixtureGameId(game.id)) {
     const demo = floorFixture(game.id).l0.hall.workingAgents.demo;

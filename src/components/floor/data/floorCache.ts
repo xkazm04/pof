@@ -9,7 +9,8 @@
  *  - cached and checked within `FRESH_MS`: the cached value, no request (a double effect or two surfaces cost one read);
  *  - cached and older: the cached value at once, and one conditional request behind it (`If-None-Match`; the server
  *    answers 304 when the model did not change). When it did change the listeners of that game are told;
- *  - `verify`: never the cached value unless the server confirms it (the Hall: what waits for the owner is never guessed).
+ *  - `verify`: never the cached value unless the server confirmed it within `FRESH_MS` and nothing was written since (the
+ *    Hall: what waits for the owner is never guessed). Its four readers all hear of one change, and share one answer.
  *
  * A read that fails never empties what is held; it is remembered (`failures`) until that model is read again, so the
  * page can say that it may be old. A 404 is not such a failure: the model is gone, not unread.
@@ -40,7 +41,7 @@ interface Entry { gameId: string; url: string; held?: { data: unknown }; tag?: s
 export interface ReadFailure { url: string; error: string; failedAt: number; checkedAt: number; held: boolean }
 
 export interface ReadOpts {
-  /** Wait for the server's word even when a value is held. */
+  /** Wait for the server's word when the held value was not confirmed just now. */
   verify?: boolean;
   /** The server may have moved on (a status event, the tab came back): wait for its word and tell the listeners. */
   refresh?: boolean;
@@ -131,8 +132,9 @@ export function createFloorCache(fetcher: Fetcher, now: () => number = () => Dat
   return {
     read(gameId, url, opts = {}) {
       const e = entryOf(gameId, url);
-      if (!e.held || e.stale || opts.verify || opts.refresh) return load(e, !!opts.refresh);
-      if (now() - e.checkedAt > FRESH_MS) void load(e, true);
+      const old = now() - e.checkedAt > FRESH_MS;
+      if (!e.held || e.stale || opts.refresh || (opts.verify && (old || e.flight))) return load(e, !!opts.refresh);
+      if (old) void load(e, true);
       return Promise.resolve({ ok: true, data: e.held.data });
     },
     peek(url) {

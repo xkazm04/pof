@@ -164,7 +164,14 @@ process wrote, the schema changed, SQLite counted a row they did not. A kept ans
 the game's own files stand on its checkout's index (`l2/projectFiles.ts`), the files Poof keeps for a game on the stamps
 of their folders (`l2/assetPictures.ts keptFiles`). The browser checks by ETag (304).
 
+Every read route is kept this way, the Hall and the record pages too. Anything a builder looks at that is no file and no row needs its
+own signal: `dependOn(key, probe)` (running lanes, the list of quest folders), or `dependOnNow` when only a fresh read is right (a
+council at work: reading the Hall is what settles a run whose process died).
+
 ### What the browser keeps
+
+The Hall is confirmed by the server before it is shown, but a confirmation of the last two seconds counts: the header, Find, the room
+and the Hall all hear of one change and share one answer. After a write of the page nothing held counts.
 
 A game the server cannot answer for shows its error and **Try again**, in development too. The staged sample data
 (`fixtureSource`, three games under their real ids) is read only when the address asks for it, `?sample=1`, in

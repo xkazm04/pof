@@ -10,6 +10,7 @@
 import { BUILT_IN_GAME_IDS, type BuiltInGameId } from '@/lib/games/types';
 import type { LanesBoard } from '@/lib/games/runners/runnerTypes';
 import { floorFixture, isFixtureGameId } from '@/lib/floor/fixtures';
+import { dependOn } from '@/lib/floor/read/deps';
 import { hasTable, type FloorGame } from '@/lib/floor/read/game';
 import { lanesOf } from '@/lib/floor/read/sources';
 import type { FloorHall } from '@/lib/floor/types';
@@ -25,6 +26,13 @@ export interface AgentsOpts {
 
 const isBuiltIn = (id: string): id is BuiltInGameId => (BUILT_IN_GAME_IDS as readonly string[]).includes(id);
 
+/** How many lanes of a game run or build now, or undefined when it has no lane runner. */
+function lanesAtWork(id: BuiltInGameId, read: (id: BuiltInGameId) => LanesBoard): number | undefined {
+  const board = read(id);
+  return board.configured ? board.roots.flatMap((r) => r.lanes).filter((l) => l.state === 'running' || l.state === 'building').length : undefined;
+}
+const said = (ask: () => unknown): string => { try { return String(ask()); } catch (e) { return e instanceof Error ? e.message : String(e); } };
+
 export function buildAgents(game: FloorGame, opts: AgentsOpts = {}): { agents: FloorHall['agents']; used: Set<string> } {
   const used = new Set<string>();
   let running = 0;
@@ -37,9 +45,10 @@ export function buildAgents(game: FloorGame, opts: AgentsOpts = {}): { agents: F
   const read = opts.lanes ?? lanesOf;
   for (const id of game.dataIds.filter(isBuiltIn)) {
     try {
-      const board = read(id);
-      if (!board.configured) { notes.push(`${id}: no lane runner roots`); continue; }
-      running += board.roots.flatMap((r) => r.lanes).filter((l) => l.state === 'running' || l.state === 'building').length;
+      dependOn(`lanes:${id}`, () => said(() => lanesAtWork(id, read)));
+      const lanes = lanesAtWork(id, read);
+      if (lanes === undefined) { notes.push(`${id}: no lane runner roots`); continue; }
+      running += lanes;
       notes.push(`${id}: lanes running or building`);
       used.add('api:lanes');
     } catch (e) {

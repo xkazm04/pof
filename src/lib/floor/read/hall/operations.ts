@@ -24,6 +24,7 @@ import { imagePath } from '@/lib/floor/read/l0/snapshotAreas';
 import { catalogLabel } from '@/lib/records/vocabulary';
 import type { HallOperation } from '@/lib/floor/types';
 import { decisionId } from './decisions';
+import { dependOnBranches } from '@/lib/floor/read/l2/projectFiles';
 import { gateAnswers, gateState, type GateAnswer } from '@/lib/floor/read/gates';
 
 const action = (json: string | null) => {
@@ -108,6 +109,7 @@ function thoughtRuns(game: FloorGame, t: ThoughtRow, parts: readonly ThoughtPart
   const raw = jsonOf(t.recipe_json);
   const recipe = raw.ok ? RecipeSchema.safeParse(raw.data) : undefined;
   const commands = recipe?.success ? recipe.data.apply.gates : undefined;
+  if (worker === 'poof' && game.root) dependOnBranches(game.root);
   return compact({
     move: click.move, fit: click.fit || undefined, commands, mark: commands && commandsMark(commands),
     branch: worker === 'poof' ? mergeBranchOf(game.id, game.root) : undefined,

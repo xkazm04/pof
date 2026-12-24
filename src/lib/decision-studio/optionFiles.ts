@@ -5,6 +5,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { dependOnFile } from '@/lib/floor/read/deps';
 import { isAssetPath, optionFileKind, unshownReason, type OptionFileKind } from './fileKinds';
 import { studioFileUrl } from './urls';
 
@@ -20,6 +21,7 @@ export const entryFileOf = (files: readonly string[]): string | undefined =>
   files.find((f) => /(^|\/)index\.html?$/i.test(f)) ?? files.find((f) => /\.html?$/i.test(f));
 
 const sizeOf = (at: string): number | undefined => {
+  dependOnFile(at);
   try {
     const s = fs.statSync(at);
     return s.isFile() ? s.size : undefined;

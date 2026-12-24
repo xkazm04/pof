@@ -6,13 +6,15 @@
  */
 import type { NextRequest } from 'next/server';
 import { FloorHallSchema } from '@/lib/floor/types';
+import { createFloorMemo } from '@/lib/floor/read/memo';
 import { serveFloor, found } from '@/lib/floor/read/serve';
 import { buildHall } from '@/lib/floor/read/hall';
 import { planAreaIds } from '@/lib/floor/read/l0';
 
 type Ctx = { params: Promise<{ gameId: string }> };
+const memo = createFloorMemo();
 
 export async function GET(req: NextRequest, ctx: Ctx) {
   const { gameId } = await ctx.params;
-  return serveFloor(gameId, 'Hall', FloorHallSchema, (game) => found(buildHall(game, { areaIds: planAreaIds(game) })), { req });
+  return serveFloor(gameId, 'Hall', FloorHallSchema, (game) => found(buildHall(game, { areaIds: planAreaIds(game) })), { memo, req });
 }

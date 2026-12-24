@@ -10,6 +10,7 @@ import { parseQuestPackage } from '@/lib/games/quests/questParse';
 import { resolveGamesRoot } from '@/lib/games/gamesRoot';
 import type { QuestPackage } from '@/lib/games/gtai-quest/types';
 import { readJsonFile } from '@/lib/floor/door';
+import { dependOn } from '../deps';
 import type { FloorGame } from '../game';
 import { QUEST_LEDGER_IDS } from '../sources';
 import { storeRead } from '../storeRead';
@@ -21,6 +22,7 @@ export function questDocs(game: FloorGame): QuestPackage[] {
   if (!game.dataIds.some((d) => QUEST_LEDGER_IDS.includes(d))) return [];
   return storeRead('the quest files', [], () => {
     const root = resolveGamesRoot();
+    dependOn('quest-folders', () => listQuestIds(root).join());
     return listQuestIds(root).flatMap((id) => {
       const raw = readJsonFile(path.join(root, questDirRel(id), 'quest.json'));
       const p = raw.ok ? parseQuestPackage(raw.data, id) : raw;

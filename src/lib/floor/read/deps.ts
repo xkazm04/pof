@@ -80,6 +80,12 @@ export function inherit(deps: Deps): void {
   for (const [k, d] of deps) if (!recording.has(k)) recording.set(k, d);
 }
 
+let asked = 0;
+/** What this build reads can change with no signal (a run another process works on): it is not kept. */
+export function dependOnNow(what: string): void {
+  dependOn(`now:${what}`, () => String(++asked));
+}
+
 const HOUR_MS = 3_600_000;
 
 /**

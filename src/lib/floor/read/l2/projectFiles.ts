@@ -11,7 +11,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { childRun } from '../childRun';
-import { dependOn, dependOnFile, fileStamp } from '../deps';
+import { dependOn, dependOnFile, dependOnNow, fileStamp } from '../deps';
 import { measured, type Measured } from '../measuring';
 
 /** The index of the checkout `root` lies in (`.git` is a file in a worktree), or undefined when it lies in none. */
@@ -36,6 +36,15 @@ export function dependOnProject(root: string): string | undefined {
     dependOnFile(index);
     return fileStamp(index);
   } catch { return undefined; }
+}
+
+/** Report which branches the checkout has, and the one it is on, as something this read depends on. */
+export function dependOnBranches(root: string): void {
+  let dir: string | undefined;
+  try { const index = indexOf(root); dir = index && path.dirname(index); } catch { /* said below */ }
+  // A linked worktree keeps its branches elsewhere.
+  if (!dir || path.basename(dir) !== '.git') { dependOnNow('branches'); return; }
+  for (const f of ['HEAD', 'refs/heads', 'packed-refs']) dependOnFile(path.join(dir, f));
 }
 
 /** Why the files of `root` can not be searched, in words a page shows; undefined when they can. */

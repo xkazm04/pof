@@ -69,12 +69,19 @@ describe('floor session cache', () => {
     void c.read('rtai', '/rtai'); expect(w.calls).toHaveLength(3);
   });
 
-  it('never keeps a failure, and `verify` always asks', async () => {
+  it('never keeps a failure, and `verify` asks unless the server confirmed it just now', async () => {
     const w = wire(); const c = createFloorCache(w.fetcher, w.now);
     const bad = c.read('rtai', '/a'); w.calls[0].answer({ status: 'error', error: 'down' });
     expect(await bad).toEqual({ ok: false, error: 'down' });
     const good = c.read('rtai', '/a'); w.calls[1].answer({ status: 'ok', data: 1, tag: 'v' }); await good;
-    void c.read('rtai', '/a', { verify: true }); expect(w.calls).toHaveLength(3);
+    // The readers of one change share its answer.
+    expect(await c.read('rtai', '/a', { verify: true })).toEqual({ ok: true, data: 1 }); expect(w.calls).toHaveLength(2);
+    // A write in between, or time: the server is asked, and whoever comes while it is waits for the same answer.
+    c.invalidate('rtai'); const after = c.read('rtai', '/a', { verify: true }); expect(w.calls).toHaveLength(3);
+    w.calls[2].answer({ status: 'ok', data: 2, tag: 'w' }); expect(await after).toEqual({ ok: true, data: 2 });
+    const event = c.read('rtai', '/a', { refresh: true }), asks = c.read('rtai', '/a', { verify: true }); expect(w.calls).toHaveLength(4);
+    w.calls[3].answer({ status: 'ok', data: 3, tag: 'x' }); expect([await event, await asks]).toEqual([{ ok: true, data: 3 }, { ok: true, data: 3 }]);
+    w.pass(FRESH_MS + 1); void c.read('rtai', '/a', { verify: true }); expect(w.calls).toHaveLength(5);
   });
 
   it('holds a bounded number of models', async () => {

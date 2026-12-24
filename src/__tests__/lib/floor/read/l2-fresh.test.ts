@@ -8,14 +8,15 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { tracked, unchanged } from '@/lib/floor/read/deps';
+import { optionFiles } from '@/lib/decision-studio/optionFiles';
+import { dependOnNow, tracked, unchanged } from '@/lib/floor/read/deps';
 import { keptFiles } from '@/lib/floor/read/l2/assetPictures';
 import { storedTakes } from '@/lib/floor/read/l2/audioCatalog';
 import { codeSounds } from '@/lib/floor/read/l2/audioSources';
 import { findConstant } from '@/lib/floor/read/l2/cityGrid';
 import { graphicsPages } from '@/lib/floor/read/l2/graphics';
 import { buildStory } from '@/lib/floor/read/l2/graph/story';
-import { filesNaming, projectFiles } from '@/lib/floor/read/l2/projectFiles';
+import { dependOnBranches, filesNaming, projectFiles } from '@/lib/floor/read/l2/projectFiles';
 import type { FloorGame } from '@/lib/floor/read/game';
 import { measuringDone } from '@/lib/floor/read/measuring';
 import type { StoredRecord } from '@/lib/records/types';
@@ -59,6 +60,14 @@ describe('the list of a game\'s own files', () => {
     write('game/b.gd', 'play("boom_x")');
     git('add', '.');
     expect(await found(root)).toEqual(['a.gd', 'b.gd']);
+    expect(unchanged(first.deps)).toBe(false);
+  });
+
+  it('says when another branch is checked out', () => {
+    write('a.txt'); git('init', '-q', '-b', 'main'); git('add', '.'); git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'one');
+    const first = tracked(() => dependOnBranches(base));
+    expect(unchanged(first.deps)).toBe(true);
+    git('switch', '-qc', 'other');
     expect(unchanged(first.deps)).toBe(false);
   });
 
@@ -132,5 +141,20 @@ describe('the files a sound page reads by itself', () => {
     expect(take.value).toEqual([]);
     write('late.wav');
     expect(unchanged(take.deps)).toBe(false);
+  });
+});
+
+describe('what the Hall looks at', () => {
+  it('is an option\'s files: one that arrives later is shown', () => {
+    const files = () => optionFiles({ gameId: 'fog', explorationId: 'e', roundId: 'r', kind: 'image', root: base }, ['a.png']);
+    const first = tracked(files);
+    expect(first.value.shown).toEqual([]);
+    write('e/r/a.png');
+    expect(unchanged(first.deps)).toBe(false);
+    expect(files().shown).toHaveLength(1);
+  });
+
+  it('is never kept while a council works: the read is what settles a dead one', () => {
+    expect(unchanged(tracked(() => dependOnNow('council')).deps)).toBe(false);
   });
 });

@@ -87,7 +87,7 @@ describe('every read of the Floor Plan', () => {
     getStatusDb().prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('floor-fresh', 'here')").run();
     const after = await readAll();
     expect(after.says).toEqual(before.says);
-    for (const name of ['plan', 'directory', 'pages', ...Object.keys(after.how).filter((n) => n.startsWith('room '))]) expect(`${name} ${after.how[name]}`).toBe(`${name} kept`);
+    expect(Object.entries(after.how).filter(([, how]) => how !== 'kept')).toEqual([]);
   }, 120_000);
 
   it('says after a change to a row of any table what a page built from nothing says', async () => {

@@ -9,6 +9,7 @@ import { builtInGame } from '@/lib/games/registry';
 import { gameRootFor } from '@/lib/games/gameRoot';
 import { resolveSources } from '@/lib/games/combatLab/combatSources';
 import { readJsonFile } from '@/lib/floor/door';
+import { dependOn } from '../deps';
 import type { FloorGame } from '../game';
 import { lanesOf } from '../sources';
 import { arr, obj } from './catalog';
@@ -34,7 +35,9 @@ export function enemyTables(game: FloorGame): EnemyTables | undefined {
     const cfg = builtInGame(id)?.combatLab;
     const rel = cfg?.tables.enemies;
     if (!cfg || !rel) continue;
-    const roots = resolveSources(cfg, gameRootFor(id), lanesOf(id), 'auto')?.selected.filter((s) => !s.telemetryDirs) ?? [];
+    const from = () => resolveSources(cfg, gameRootFor(id), lanesOf(id), 'auto')?.selected.filter((s) => !s.telemetryDirs) ?? [];
+    const roots = from();
+    dependOn(`enemy-tables:${id}`, () => from().map((s) => s.root).join('|'), roots.map((s) => s.root).join('|'));
     for (const s of roots) {
       const abs = path.join(s.root, rel);
       const doc = readJsonFile(abs);
