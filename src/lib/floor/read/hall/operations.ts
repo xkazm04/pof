@@ -7,6 +7,7 @@
  * for the game that owns every catalog pipeline (`GameDef.records === 'all'`), the judge's latest verdicts per
  * catalog step (`judge_verdicts`).
  */
+import { handedView } from '@/lib/dispatch/handedView';
 import { logDamaged } from '@/lib/game-status/damaged';
 import { ProblemActionSchema, THOUGHT_ENDED, type ThoughtItem, type ThoughtState, type WorkState } from '@pof-std/contracts';
 import { APPLY_FAILED_MARK, applyStopOf } from '@/lib/dispatch/apply';
@@ -247,6 +248,7 @@ export function buildOperations(game: FloorGame): { operations: HallOperation[];
         reason: t.state === 'failed' || t.state === 'cancelled' ? trunc(str(t.reason), 4000) : undefined,
         recipe: recipe ? compact({ title: trunc(str(recipe.title), 600), summary: trunc(str(recipe.summary), 4000) }) : undefined,
         ...thoughtReview(game, t, parts, unread.has(t.id)),
+        handed: handedView(game, t.records_json),
         // The resume route's own rule: a session that read every message and went quiet can be told again.
         tellAgain: hasTable(db, 'gs_inbox') && canTellSessionAgain(db, t as Parameters<typeof canTellSessionAgain>[1]) || undefined,
         at: t.created_at, settledAt: t.ended_at ?? undefined,

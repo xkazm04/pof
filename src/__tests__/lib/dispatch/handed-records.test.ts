@@ -23,6 +23,7 @@ import { recordsSection } from '@/lib/dispatch/recordsBrief';
 import { buildThoughtFirstPrompt } from '@/lib/dispatch/thoughtBrief';
 import { createThought, getThought, listLiveThoughts } from '@/lib/dispatch/thoughtStore';
 import { floorGame } from '@/lib/floor/read/game';
+import { buildHall } from '@/lib/floor/read/hall';
 import { removeRecords, setRecords } from '@/lib/game-status/records';
 import { STATUS_GATE_HEADER } from '@/lib/game-status/gate';
 import { ensureStatusTables } from '@/lib/game-status/statusDb';
@@ -123,6 +124,9 @@ describe('records handed to a thought', () => {
       expect.objectContaining({ id: 'crate', gone: true }),
     ]);
     expect(handedView(game.data, null)).toBeUndefined();
+    // The Hall carries them, for the thought's page and its line in the queue.
+    const op = buildHall(game.data).operations.find((o) => o.id === `${GAME}:thought:${id}`);
+    expect(op).toMatchObject({ handed: { roomName: 'Props', items: [{ id: 'lamp' }, { id: 'crate', gone: true }] } });
   });
 
   it('a thought without records is as before', async () => {
