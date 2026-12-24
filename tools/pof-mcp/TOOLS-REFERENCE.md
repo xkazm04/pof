@@ -219,7 +219,7 @@ Settle one item of poof_inbox (a click, a thought message, a Studio request or n
 
 ### `poof_game_register`
 
-Register a game folder with Poof. The folder must hold a valid pof.game.json (pof.game/1) and live outside the Poof repo. A repeat registration of the same folder changes nothing. A refusal (missing or invalid manifest, built-in or taken id) comes back as an error with its reason.
+Register a game folder with Poof. The folder must hold a valid pof.game.json (pof.game/1) and live outside the Poof repo. A repeat registration of the same folder changes nothing. A refusal (missing or invalid manifest, built-in or taken id) comes back as an error with its reason. If a game was moved, Poof still has everything under its id: keep the id in pof.game.json and ask the owner to give the new folder on the Poof page. Only the owner can change it.
 
 **Annotations:** write · idempotent
 
