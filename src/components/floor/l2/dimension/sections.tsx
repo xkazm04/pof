@@ -103,6 +103,7 @@ function Options({ r, ctx }: { r: Round; ctx: DeskContext }) {
   return (
     <>
       {r.options.some((o) => o.image) && <p className={s.conceptNote}>{CONCEPT}</p>}
+      {r.makersHidden && <p className={s.conceptNote}>Who made each option is hidden until you pick.</p>}
       {r.options.some((o) => o.pickedEarlier) && <p className={s.conceptNote} data-role="dimension-superseded">The decision has been answered differently since this pick, so it is no longer the answer. The answer now is the one on this page.</p>}
       <ul className={s.options}>
         {[...r.options].sort((a, b) => Number(b.picked) - Number(a.picked)).map((o) => (
@@ -116,6 +117,7 @@ function Options({ r, ctx }: { r: Round; ctx: DeskContext }) {
               {!o.picked && o.kept && <em>Kept</em>}
             </div>
             <p>{plain(o.summary)}</p>
+            {o.maker && <p className={s.optNote}>{o.maker}</p>}
             {o.note && <p className={s.optNote}>Your note: {plain(o.note)}</p>}
           </li>
         ))}

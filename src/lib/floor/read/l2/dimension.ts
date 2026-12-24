@@ -82,10 +82,11 @@ function problemsOf(game: FloorGame, id: string): DimensionItem['problems'] {
 function roundsOf(game: FloorGame, id: string): DimensionItem['rounds'] {
   return buildExplorations(game).explorations.filter((e) => e.dimension === id).flatMap((e) => e.rounds.map((r) => compact({
     n: r.n, at: r.createdAt, direction: trunc(r.direction, 4000), exploration: { id: e.id, question: e.question },
+    makersHidden: r.variants.every((v) => !v.maker) && r.blind ? true : undefined,
     options: r.variants.map((v) => {
       const image = v.media?.find((m) => m.kind === 'image');
       const url = image && 'url' in image && typeof image.url === 'string' ? image.url : undefined;
-      return compact({ label: v.label, summary: v.summary ?? v.label, picked: v.picked && !e.superseded, pickedEarlier: v.picked && e.superseded ? true : undefined, recommended: v.recommended, kept: v.verdict === 'keep', note: v.ownerNote, image: url });
+      return compact({ label: v.label, summary: v.summary ?? v.label, picked: v.picked && !e.superseded, pickedEarlier: v.picked && e.superseded ? true : undefined, recommended: v.recommended, kept: v.verdict === 'keep', note: v.ownerNote, maker: typeof v.maker === 'string' ? v.maker : undefined, image: url });
     }),
   })));
 }

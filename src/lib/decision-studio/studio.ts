@@ -13,7 +13,7 @@
  *                       more on an exploring decision also queues a request (direction = the note): the page's dock
  *                       is note-only, and the agent decides what the note asks for.
  *  - `syncRounds`       turns finished Studio-origin council runs into rounds (called on every list).
- *  - `listExplorations` hides `source` on blind rounds until the exploration is picked.
+ *  - `listExplorations` hides `source` on blind rounds until the exploration is picked or set aside.
  *  - `listAnswers`      the agent's one place to gather: per exploration changed since a time, the pick, override,
  *                       owner note(s), verdicts with notes and pending "more" requests.
  *
@@ -32,6 +32,7 @@ import { TEXT_MAX, isKnownDimension, recordOwnerAction, retiredReason, unknownDi
 import { RETIRED_DIMENSIONS, currentDimensionId } from '@pof-std/contracts';
 import { presetSeats, readCouncilRun, revealCouncilRun, startCouncilRun, stopCouncilRun } from './councilPort';
 import { pickStands } from './decisionNow';
+import { makersRevealed } from './makers';
 import { copyInto, copySourceRoots, fileInsideDir, roundDir } from './fileArea';
 import {
   getStudioDb, type CouncilRunRow, type ExplorationRow, type NoteRow, type RequestRow, type RoundRow, type VariantRow,
@@ -112,7 +113,7 @@ function toVariant(r: VariantRow, showSource: boolean): Variant {
 }
 
 function toExploration(db: Database.Database, e: ExplorationRow): Exploration {
-  const picked = e.state === 'picked';
+  const revealed = makersRevealed(e.state);
   const rounds = db.prepare('SELECT * FROM studio_rounds WHERE exploration_id = ? ORDER BY n').all(e.id) as RoundRow[];
   const variantsOf = db.prepare('SELECT * FROM studio_variants WHERE round_id = ? ORDER BY position');
   return {
@@ -122,8 +123,8 @@ function toExploration(db: Database.Database, e: ExplorationRow): Exploration {
       id: r.id, explorationId: r.exploration_id, n: r.n, direction: r.direction,
       ...(r.council_run_id ? { councilRunId: r.council_run_id } : {}),
       by: r.by as Round['by'], blind: r.blind === 1, createdAt: r.created_at,
-      // Blind until pick: who made a variant stays hidden while the round is blind and nothing is picked.
-      variants: (variantsOf.all(r.id) as VariantRow[]).map((v) => toVariant(v, picked || r.blind !== 1)),
+      // Blind until pick: who made a variant stays hidden while the round is blind and the question is open.
+      variants: (variantsOf.all(r.id) as VariantRow[]).map((v) => toVariant(v, revealed || r.blind !== 1)),
     })),
     ...(e.picked_variant_id ? { pickedVariantId: e.picked_variant_id } : {}),
     ...(e.owner_note ? { ownerNote: e.owner_note } : {}),

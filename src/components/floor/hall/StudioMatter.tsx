@@ -84,7 +84,8 @@ export function StudioMatter(p: MatterProps) {
           extra={<button type="button" className={`${ui.btn} ${ui.text}`} onClick={brief}><Icon name="file" size={15} /> Brief</button>} />
         <Provenance e={e} d={d} jump={jump} record={record} />
         <span className={ui.spacer} />
-        {rd.blind ? <Tag>Blind council</Tag> : rd.by === 'council' ? <Tag>Council</Tag> : null}
+        {rd.by === 'council' ? <Tag>{rd.blind ? 'Blind council' : 'Council'}</Tag> : null}
+        {rd.blind && bs.every((v) => !v.maker) ? <Tag>Makers hidden until you pick</Tag> : null}
         {vids.length ? (
           <button type="button" className={`${ui.btn} ${ui.bordered}`} onClick={() => clips.toggle()}>
             <Icon name={clips.playing ? 'pause' : 'play'} size={15} /> {clips.playing ? 'Pause all' : 'Play together'}

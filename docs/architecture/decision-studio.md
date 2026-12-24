@@ -43,6 +43,10 @@ Studio always agree.
     option can then be made the answer again.
   - Verdicts saved with nothing picked and no note ask nothing of anyone: the question stays on the owner's list.
   - The decision page lists rounds grouped by exploration, since each numbers its own.
+- **Who made each option** (`makers.ts`): `pof_decide_add_round` takes `source` (`seat`, `model`, `effort`) per option.
+  The Hall and the decision page say it on every option ("Maker not recorded" when nobody did). A blind round carries no
+  maker in any answer, to the browser or the agent, until the owner picks or sets the question aside; it says only that
+  the makers are hidden. "Blind council" is said only of a round a council made.
 - **Blind means blind**: the Studio draws the order of a preset's seats for every run, so option A is not always the
   preset's first model.
 - **One council run per decision at a time**: `more` with a preset is refused (409) while a run still works on it.

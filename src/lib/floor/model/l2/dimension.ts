@@ -60,10 +60,13 @@ export const DimensionSchema = Open({
     n: Count, at: At.optional(), direction: Text.optional(),
     /** The exploration the round belongs to: its rounds are numbered on their own. */
     exploration: z.strictObject({ id: Id, question: Text }).optional(),
+    /** A blind round whose question is open: who made the options is not said yet. */
+    makersHidden: z.boolean().optional(),
     options: z.array(z.strictObject({
       label: ShortText, summary: Text, picked: z.boolean(), recommended: z.boolean(), kept: z.boolean(), note: Text.optional(),
       /** Picked, but the decision has been answered differently since. */
       pickedEarlier: z.boolean().optional(),
+      maker: ShortText.optional(),
       /** A picture of the option, served by the Studio file route. */
       image: z.string().min(1).max(600).optional(),
     })),

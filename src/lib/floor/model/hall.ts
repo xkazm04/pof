@@ -74,6 +74,8 @@ export const HallVariantSchema = Open({
   verdict: z.enum(VARIANT_VERDICTS),
   ownerNote: Text.optional(),
   picked: z.boolean(),
+  /** Who made it, in words. Absent while a blind round keeps its makers. */
+  maker: ShortText.optional(),
   files: Count.optional(),
   /** The first pictures, videos, sounds and models; `GET studio/option` has them all. */
   media: z.array(HallMediaSchema).optional(),

@@ -21,7 +21,9 @@ export interface Media {
 }
 export interface Variant {
   id: string; label: string; ref: string; round: number; kind: string; summary: string; body?: string;
-  recommended: boolean; verdict: 'keep' | 'drop' | 'none'; picked: boolean; ownerNote?: string; seat?: string;
+  recommended: boolean; verdict: 'keep' | 'drop' | 'none'; picked: boolean; ownerNote?: string; maker?: string;
+  /** Read by `Badges`, never set: who made it is the wrapping line under the option (`maker`). */
+  seat?: string;
   media: Media[]; cover?: Media; clip?: Media; spike: boolean;
   /** The page of a playable option. `longer`: `body` is its start. `holds` / `unshown`: its files. */
   entry?: string; longer?: boolean; holds?: number; unshown?: number;
@@ -99,10 +101,9 @@ function roundsOf(ex: HallExploration | undefined): Round[] {
     id: r.id, n: r.n, direction: r.direction, by: r.by, blind: r.blind, createdAt: r.createdAt,
     variants: r.variants.map((b) => {
       const media = mediaOf(b.media);
-      const seat = r.blind ? undefined : atStr(at(b, 'seat'), 'seat');
       const v: Variant = {
         id: b.id, label: b.label, ref: `R${r.n} · ${b.label}`, round: r.n, kind: b.kind, summary: b.summary ?? b.label, body: b.body,
-        recommended: b.recommended, verdict: b.verdict, picked: b.picked && !ex?.superseded, pickedEarlier: b.picked && !!ex?.superseded, ownerNote: b.ownerNote, seat, media, spike: b.kind === 'spike',
+        recommended: b.recommended, verdict: b.verdict, picked: b.picked && !ex?.superseded, pickedEarlier: b.picked && !!ex?.superseded, ownerNote: b.ownerNote, maker: atStr(b, 'maker'), media, spike: b.kind === 'spike',
         gameId: ex?.decisionId.split(':')[0] ?? '', entry: atStr(b, 'entry'), longer: bool(at(b, 'longer')), holds: atNum(b, 'holds'), unshown: atNum(b, 'unshown'),
       };
       return { ...v, cover: coverOf(v), clip: clipOf(v) };

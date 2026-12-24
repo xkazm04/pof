@@ -13,6 +13,7 @@
 import { logDamaged } from '@/lib/game-status/damaged';
 import { decisionNow, pickStands } from '@/lib/decision-studio/decisionNow';
 import { exploreRoot } from '@/lib/decision-studio/fileArea';
+import { makersRevealed, makerWords } from '@/lib/decision-studio/makers';
 import { optionFiles } from '@/lib/decision-studio/optionFiles';
 import { jsonOf } from '@/lib/floor/door';
 import { compact, trunc } from '@/lib/floor/read/derive';
@@ -22,7 +23,7 @@ import { decisionId } from './decisions';
 
 interface ExRow { id: string; game_id: string; dimension: string; question: string; state: string; picked_variant_id: string | null; owner_note: string | null; created_at: string; updated_at: string; pick_inbox_id?: string | null; opened_by?: string | null }
 interface RoundRow { id: string; exploration_id: string; n: number; direction: string; council_run_id: string | null; by: string; blind: number; created_at: string }
-interface VariantRow { id: string; round_id: string; position: number; label: string; kind: string; summary: string; body: string | null; files_json: string | null; verdict: string; note: string | null; recommended: number }
+interface VariantRow { id: string; round_id: string; position: number; label: string; kind: string; summary: string; body: string | null; files_json: string | null; verdict: string; note: string | null; recommended: number; source_json: string | null }
 interface RequestRow { id: string; exploration_id: string; direction: string; kind: string | null; state: string; created_at: string; settled_at: string | null; note: string | null }
 interface CouncilRow { origin: string; state: string }
 
@@ -86,6 +87,7 @@ export function buildExplorations(game: FloorGame, opts: { exploreDir?: string }
           verdict: VERDICTS.has(v.verdict) ? v.verdict : 'none',
           ownerNote: trunc(v.note, 4000),
           picked: e.picked_variant_id === v.id,
+          maker: r.blind !== 1 || makersRevealed(e.state) ? trunc(makerWords(v.source_json, r.by), 400) : undefined,
           files: files.length || undefined,
           media: media.length ? media : undefined,
           entry: held.entry,

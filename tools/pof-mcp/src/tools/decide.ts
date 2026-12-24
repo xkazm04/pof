@@ -105,6 +105,11 @@ const VARIANT = obj({
     description: 'Absolute files or folders inside the game folder or the Studio file area, copied into the variant\'s folder (a folder\'s contents; node_modules, .git and links are skipped).',
   },
   files: { type: 'array', items: STR, description: 'Optional: which copied files to show, relative to the copied folder, entry .html first for a spike. Default: every copied file, index.html first.' },
+  source: obj({
+    seat: { type: 'string', description: 'Who made it: the agent or role, e.g. "Claude Code".' },
+    model: { type: 'string', description: 'The model, e.g. "claude-sonnet-5-6".' },
+    effort: { type: 'string', description: 'Reasoning effort, if set.' },
+  }, ['seat', 'model']),
   recommended: { type: 'boolean', description: 'true on the option you recommend (at most one per round); the page shows a quiet "Recommended" badge.' },
 }, ['kind', 'summary']);
 
@@ -115,7 +120,7 @@ export const DECIDE_TOOLS: ToolDef[] = [
     description:
       'The Decision Studio of a game (answered by the owner in the Floor Plan\'s Hall, /?g=<gameId>&at=hall): its explorations of design decisions, newest first, each with its state (exploring, picked, parked) and its latest round of variants (label, kind, one-line summary, the owner\'s verdict and note). '
       + 'Also counts the owner\'s pending "more" requests and names running council runs. Pass `explorationId` for every round of one exploration, with each option\'s body and the path of each of its files, or `dimension` to filter. '
-      + 'Seat identity stays hidden on blind rounds until the owner picks.',
+      + 'Who made an option stays hidden on blind rounds until the owner picks or sets the question aside.',
     inputSchema: obj({ gameId: GAME_ID, dimension: { type: 'string', description: 'Only explorations of this decision id (e.g. "look.animation").' }, explorationId: EXPLORATION_ID }, ['gameId']),
     example: { args: { gameId: EXAMPLE_GAME }, note: 'Read-only; a game with no explorations answers an empty list.' },
     handler: async (args, pof) => {
@@ -145,7 +150,7 @@ export const DECIDE_TOOLS: ToolDef[] = [
       'Add a round of 1-12 variants to an open exploration; they are labelled A, B, ... in order. Write each variant\'s `summary` as the one-line answer it proposes. '
       + 'Images and spike pages: make them anywhere inside the game folder (or the Studio file area) and pass their absolute paths in `copyFrom`; Poof copies them into the round. '
       + 'A playable option is `kind: "spike"`: a page (entry `.html` first, `index.html` is found by itself) with its files in its own folder, self-contained. The owner presses Play; it runs with scripts only and NO network: nothing from a CDN, no other option\'s files, no forms, popups, localStorage or SharedArrayBuffer (export an engine web build without threads). '
-      + 'Poof opens png jpg webp gif svg, mp4 webm, mp3 ogg wav m4a flac, glb gltf fbx obj, txt md json, up to 128 MB each; a page may also read js css wasm pck data unityweb bin and fonts. The answer names in `notShown` any file the owner will not be able to open. `blind: true` hides who made each variant until the owner picks. '
+      + 'Poof opens png jpg webp gif svg, mp4 webm, mp3 ogg wav m4a flac, glb gltf fbx obj, txt md json, up to 128 MB each; a page may also read js css wasm pck data unityweb bin and fonts. The answer names in `notShown` any file the owner will not be able to open. Give each option its `source` so the owner learns who made it; `blind: true` hides it until the owner picks or sets the question aside. '
       + 'When the round answers an owner request, settle the request afterwards with pof_decide_request_done.',
     inputSchema: obj({
       gameId: GAME_ID,

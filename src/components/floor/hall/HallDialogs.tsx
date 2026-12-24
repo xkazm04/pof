@@ -91,9 +91,10 @@ export function BriefDialog({ e, q, onRecord, onClose }: { e: Entry; q: Draft; o
   const rd = e.rounds.find((r) => r.n === q.round) ?? e.rounds.at(-1);
   if (!rd) return null;
   return (
-    <HallDialog title={`Round ${rd.n} · ${rd.blind ? 'Blind council' : cap(rd.by)}`} onClose={onClose}>
+    <HallDialog title={`Round ${rd.n} · ${rd.blind && rd.by === 'council' ? 'Blind council' : cap(rd.by)}`} onClose={onClose}>
       <DialogEntry title="Brief" meta={hallDate(rd.createdAt, true)}><Prose text={rd.direction ?? 'No brief recorded.'} /></DialogEntry>
-      {rd.variants.map((v) => <DialogEntry key={v.id} title={v.ref + (v.seat ? ` · ${v.seat}` : '')}><Prose text={v.summary} />{v.ownerNote ? <p>{v.ownerNote}</p> : null}</DialogEntry>)}
+      {rd.blind && rd.variants.every((v) => !v.maker) ? <p>Who made each option is hidden until you pick.</p> : null}
+      {rd.variants.map((v) => <DialogEntry key={v.id} title={v.ref} meta={v.maker}><Prose text={v.summary} />{v.ownerNote ? <p>{v.ownerNote}</p> : null}</DialogEntry>)}
       <button type="button" className={`${ui.btn} ${ui.bordered}`} onClick={onRecord}>See full record</button>
     </HallDialog>
   );
