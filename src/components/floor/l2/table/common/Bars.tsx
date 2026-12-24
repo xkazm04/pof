@@ -7,6 +7,8 @@ export interface BarRow {
   on?: boolean; off?: boolean; onClick?: () => void;
   /** What the figures do not say: shown under the bar, so touch and keyboard have it too. */
   said?: string;
+  /** The row's name in the address; a row that opens something then keeps its link on the name. */
+  part?: string;
 }
 
 /** `max` sets the scale (default: the largest value); `mark` draws a dashed reference at a value. */
@@ -17,16 +19,17 @@ export function Bars({ rows, max, mark, nameWidth, valueWidth, label }: { rows: 
   return (
     <ul className={s.bars} style={vars} aria-label={label}>
       {rows.map((r) => {
+        const linked = r.part && r.onClick;
         const inner = (
           <>
-            <span>{r.name}{r.sub ? <small>{r.sub}</small> : null}</span>
+            <span>{linked ? <button type="button" className={s.inline} onClick={r.onClick}>{r.name}</button> : r.name}{r.sub ? <small>{r.sub}</small> : null}</span>
             <span className={s.track}>{r.value > 0 ? <span className={s.fill} style={{ width: w(r.value) }} /> : null}{mark !== undefined ? <i className={s.mark} style={{ left: w(mark) }} /> : null}</span>
             <span className={s.value}>{r.shown}{r.note ? <small>{r.note}</small> : null}</span>
             {r.said ? <span className={s.said}>{r.said}</span> : null}
           </>
         );
         const data = { 'data-on': r.on || undefined, 'data-off': r.off || undefined };
-        return <li key={r.key}>{r.onClick ? <button type="button" className={`${s.bar} ${s.barLink}`} onClick={r.onClick} {...data}>{inner}</button> : <div className={s.bar} {...data}>{inner}</div>}</li>;
+        return <li key={r.key} data-part={r.part}>{r.onClick && !r.part ? <button type="button" className={`${s.bar} ${s.barLink}`} onClick={r.onClick} {...data}>{inner}</button> : <div className={s.bar} {...data}>{inner}</div>}</li>;
       })}
     </ul>
   );

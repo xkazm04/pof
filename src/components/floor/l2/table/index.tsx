@@ -2,6 +2,8 @@
 
 /** The Desk surface of a `table` record: a rules record, drawn by the sheet of its type inside the shared frame. */
 import type { TableItem } from '@/lib/floor/model/l2/table';
+import { partsOfPage } from '@/lib/floor/parts';
+import { PartArea } from '../PartArea';
 import type { DeskContext } from '../L2Page';
 import type { StatItem } from '../parts';
 import Affix from './Affix';
@@ -55,8 +57,10 @@ export default function TablePage({ ctx, item }: { ctx: DeskContext; item: Table
   const shown = x.type === 'loot' ? x.drops : x.type === 'vendor' ? x.stock : x.type === 'faction' ? x.members : x.type === 'recipe' ? [...(x.output ? [x.output] : []), ...x.inputs.flatMap((i) => i.options ?? [])] : undefined;
   return (
     <RulesFrame ctx={ctx} item={item} noun={NOUN[x.type]} stamp={h.stamp} meta={h.meta} intro={h.intro} figures={h.figures} linksTitle={h.links} shown={shown} openWide>
+      <PartArea gameId={ctx.gameId} parts={partsOfPage(item)}>
       {x.type === 'affix' ? <Affix x={x} /> : x.type === 'loot' ? <Loot x={x} me={ctx.page.key} onOpen={ctx.open} /> : x.type === 'recipe' ? <Recipe x={x} onOpen={ctx.open} />
         : x.type === 'currency' ? <Currency x={x} /> : x.type === 'vendor' ? <Vendor x={x} onOpen={ctx.open} /> : x.type === 'faction' ? <Faction x={x} onOpen={ctx.open} /> : <Status x={x} name={item.title} />}
+      </PartArea>
     </RulesFrame>
   );
 }

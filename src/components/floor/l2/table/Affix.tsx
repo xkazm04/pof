@@ -9,6 +9,7 @@ import type { AffixSheet } from '@/lib/floor/model/l2/tableSheets';
 import { count } from '../../hall/format';
 import { Chips, Section, StateLine } from '../parts';
 import { fmt } from './common/Bars';
+import { marks } from '@/lib/floor/partKeys';
 import c from './common/Rules.module.css';
 import s from './Sheets.module.css';
 
@@ -33,6 +34,7 @@ export default function Affix({ x }: { x: AffixSheet }) {
   const u = x.unit === '%' ? '%' : '';
   const sign = x.unit === '\u00d7' ? '\u00d7' : x.lowers ? '\u2212' : '+';
   const val = (n: number) => `${sign}${fmt(n)}${u}`;
+  const part = marks('row', 'tiers', x.tiers.map((t) => t.name));
   const sameOn = x.tiers.every((t) => (t.on ?? []).join() === (x.tiers[0]?.on ?? []).join());
   return (
     <>
@@ -55,7 +57,7 @@ export default function Affix({ x }: { x: AffixSheet }) {
             const p = on && total > 0 && t.weight !== undefined ? (t.weight / total) * 100 : undefined;
             const [a, b] = [((t.min ?? 0) / top) * 100, ((t.max ?? 0) / top) * 100];
             return (
-              <li key={`${t.name}${i}`} data-closed={on ? undefined : ''}>
+              <li key={`${t.name}${i}`} data-part={part[i]} data-closed={on ? undefined : ''}>
                 <span><b>{t.name}</b>{!sameOn && t.on ? <small>{t.on.map(itemWord).join(', ')}</small> : null}{t.alignment ? <small>{t.alignment} alignment</small> : null}</span>
                 <span>level {t.opensAt}</span>
                 {t.min !== undefined && t.max !== undefined ? (

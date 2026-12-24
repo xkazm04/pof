@@ -10,6 +10,10 @@ import type { DeskContext } from '../L2Page';
 import { connections } from '../connections';
 import { LinksUnread } from '../LinksUnread';
 import { useFloorKeys } from '../../keys';
+import { partsOfPage } from '@/lib/floor/parts';
+import { stepSlug } from '@/lib/floor/url';
+import { PartArea } from '../PartArea';
+import { usePart } from '../usePart';
 import { Page, Panel, Sheet } from '../encounter/Panel';
 import { ProofButton } from '../proof/ProofButton';
 import { LinksRow, RecordHead, Section, StateFlag, asRec, plain } from '../parts';
@@ -89,7 +93,10 @@ function RecordSide({ ctx, item }: { ctx: DeskContext; item: PipelineItem }) {
 function Record({ ctx, item }: { ctx: DeskContext; item: PipelineItem }) {
   const { steps } = item;
   const [at, pick] = useStep(useMemo(() => steps.map((x) => x.name), [steps]));
-  useFloorKeys({ scopes: ['map', 'room', 'item'], surfaces: { item: 'steps' } }, at < 0 ? {} : { 'steps.overview': () => pick(-1) });
+  const [chosen, choose] = usePart();
+  const parts = useMemo(() => partsOfPage(item), [item]);
+  // Esc takes the choice out before it leaves the step.
+  useFloorKeys({ scopes: ['map', 'room', 'item'], surfaces: { item: 'steps' } }, at < 0 ? {} : { 'steps.overview': () => (chosen ? choose(null) : pick(-1)) });
   // The panel of a step is drawn new, and the button that was pressed goes with the old one: the keyboard stays on the walk.
   const body = useRef<HTMLDivElement>(null), walked = useRef(0);
   const walk = (i: number) => { walked.current = i - at; pick(i); };
@@ -112,7 +119,9 @@ function Record({ ctx, item }: { ctx: DeskContext; item: PipelineItem }) {
         <Sheet columns="minmax(0, 1fr) clamp(320px, 25%, 440px)">
           <Panel key={at} title={step?.name ?? 'The record'} meta={step ? `step ${at + 1} of ${steps.length}` : undefined} more={step ? `More: ${step.name}` : 'More of the record'}>
             {item.caveat && !step ? <p className={s.caveat} role="note">{item.caveat}</p> : null}
-            {main?.length ? <Blocks ctx={ctx} blocks={main} /> : step ? <Empty {...emptyWords(step)} /> : <Unwritten ctx={ctx} item={item} />}
+            <PartArea gameId={ctx.gameId} parts={parts}>
+              {main?.length ? <Blocks ctx={ctx} blocks={main} scope={step ? stepSlug(step.name) : 'overview'} /> : step ? <Empty {...emptyWords(step)} /> : <Unwritten ctx={ctx} item={item} />}
+            </PartArea>
           </Panel>
           <Panel key={`side${at}`} title="Where it stands" more={step ? 'More on this step' : 'More steps'}>
             {step ? <StepSide ctx={ctx} steps={steps} at={at} onPick={walk} /> : <RecordSide ctx={ctx} item={item} />}

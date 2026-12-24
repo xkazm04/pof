@@ -44,14 +44,14 @@ export function Timeline({ b }: { b: BlockOf<'timeline'> }) {
   );
 }
 
-export function Meters({ b }: { b: BlockOf<'meters'> }) {
+export function Meters({ b, part = [] }: { b: BlockOf<'meters'>; part?: readonly string[] }) {
   const say = (v: number) => (v >= 1000 ? v.toLocaleString('en-US') : String(Number(v.toFixed(2))));
   return (
     <div className={c.meters}>
-      {b.items.map((m) => {
+      {b.items.map((m, i) => {
         const at = (v: number) => `${(Math.max(0, Math.min(1, (v - m.min) / (m.max - m.min || 1)))) * 100}%`;
         return (
-          <div key={m.label} className={c.meter}>
+          <div key={m.label} className={c.meter} data-part={part[i]}>
             <header><span>{m.label}</span><b>{say(m.value)}{m.unit ? <i>{m.unit}</i> : null}</b></header>
             <div className={c.track} role="img" aria-label={`${m.label}: ${say(m.value)}${m.unit ? ` ${m.unit}` : ''}, ${m.limit !== undefined ? `limit ${say(m.limit)}` : `range ${say(m.min)} to ${say(m.max)}`}`}>
               {m.limit !== undefined || m.min === 0 ? <i style={{ width: at(m.value) }} /> : null}

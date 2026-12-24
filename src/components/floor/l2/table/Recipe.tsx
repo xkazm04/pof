@@ -1,5 +1,6 @@
 /** A recipe read left to right: what goes in, where it is made, what comes out; then its price and how it is learned. */
 import type { RecipeSheet } from '@/lib/floor/model/l2/tableSheets';
+import { marks } from '@/lib/floor/partKeys';
 import { Icon } from '../../media/Icon';
 import { Section } from '../parts';
 import { Bars, fmt, some } from './common/Bars';
@@ -19,14 +20,15 @@ function worthWords(w: NonNullable<RecipeSheet['worth']>): string {
 export default function Recipe({ x, onOpen }: { x: RecipeSheet; onOpen: (kind: string, key: string) => void }) {
   const out = x.output;
   const st = x.station;
+  const part = marks('card', 'ingredients', x.inputs.map((i) => i.name));
   const arrow = <span className={s.arrow}><Icon name="right" size={26} /></span>;
   return (
     <>
       <Section title="From ingredients to item" dataRole="flow">
         <div className={s.flow}>
           <div className={s.stack}>
-            {x.inputs.map((i) => (
-              <div key={i.name} className={s.card}>
+            {x.inputs.map((i, at) => (
+              <div key={i.name} className={s.card} data-part={part[at]}>
                 <h4 aria-level={3}>{i.qty !== undefined ? <i>{i.qty}&times;</i> : null}{i.name}</h4><small>{[i.what, i.qty === undefined ? 'amount not recorded' : undefined].filter(Boolean).join(' \u00b7 ')}</small>
                 {i.from ? <p>Found at: {i.from}</p> : null}
                 {i.options ? <ul>{i.options.map((o) => <li key={o.name}>{o.ref ? <button type="button" className={c.inline} onClick={() => onOpen(o.ref?.kind ?? '', o.ref?.key ?? '')}>{o.name}</button> : o.name}</li>)}</ul> : null}
@@ -36,11 +38,11 @@ export default function Recipe({ x, onOpen }: { x: RecipeSheet; onOpen: (kind: s
             {x.gold !== undefined ? <div className={s.card}><h4 aria-level={3}><i>{fmt(x.gold)}</i>gold</h4><small>Fee, paid each time</small></div> : null}
           </div>
           {arrow}
-          <div className={s.card}>
+          <div className={s.card} data-part={st ? marks('card', 'station', [st.name])[0] : undefined}>
             {st ? <><h4 aria-level={3}>{st.name}</h4><small>{[st.tier !== undefined ? `Bench tier ${st.tier}` : undefined, st.skill !== undefined ? `crafting skill ${st.skill}` : undefined].filter(Boolean).join(', ')}</small>{st.seconds !== undefined ? <p>Takes {some(st.seconds, 'second')}.</p> : null}</> : <><h4 aria-level={3}>Station not decided</h4><p>Where it is made, and the skill it needs, is not written yet.</p></>}
           </div>
           {arrow}
-          <div className={s.card} data-out="">
+          <div className={s.card} data-out="" data-part={out ? marks('card', 'output', [out.name])[0] : undefined}>
             {out ? <><h4 aria-level={3}>{out.qty !== undefined && out.qty > 1 ? `${out.qty}\u00d7 ` : ''}{out.name}</h4>{out.what || out.qty === undefined ? <small>{[out.what, out.qty === undefined ? 'amount not recorded' : undefined].filter(Boolean).join(' \u00b7 ')}</small> : null}{out.effect ? <p>{out.effect}.</p> : null}{out.ref ? <p><button type="button" onClick={() => onOpen(out.ref?.kind ?? '', out.ref?.key ?? '')}>Open the item</button></p> : null}</> : <h4 aria-level={3}>Output not decided</h4>}
           </div>
         </div>
