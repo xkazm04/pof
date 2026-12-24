@@ -81,9 +81,9 @@ The second column includes what followed the owner's answers of the same day (de
 - A throwaway game reported through the agent routes: 12 rooms, and each of the first 20 waiting things can be answered in the Hall.
 - No page of either game has a console error, text wider than the screen, or an accessibility fault.
 
-**Found, not fixed.** On Windows, a council seat cancelled in the moment its process starts can survive: `killTree` in
-`standard/packages/bridge/src/providers/spawn.ts` ends the shell before the shell's child is listed. The seat then never finishes. Seen once under full
-load, not in 13 later runs. `standard/` is a separate subproject, so it is recorded here only.
+**Found, then fixed (2026-12-24).** On Windows, a council seat cancelled in the moment its process starts could survive: `taskkill /T`
+lists the tree before it ends it. `killTree` in `standard/packages/bridge/src/providers/spawn.ts` now looks for the children of every process
+it ended, until none is left.
 
 ## A. Clean-up, in waves
 

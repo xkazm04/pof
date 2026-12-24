@@ -46,15 +46,53 @@ export function quoteWindowsArg(a: string): string {
   return /[\s"&|<>^()%!,;]/.test(a) ? `"${a.replace(/"/g, '""')}"` : a;
 }
 
-/** Kill a process and every descendant, by PID only. Resolves when the kill command finished. */
-export function killTree(pid: number): Promise<void> {
-  if (IS_WINDOWS) {
-    return new Promise((resolve) => {
-      const k = spawn('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
-      k.on('exit', () => resolve());
-      k.on('error', () => resolve());
-    });
+/** What a Windows command printed; empty when it could not run. */
+function printed(command: string, args: string[]): Promise<string> {
+  return new Promise((resolve) => {
+    let out = '';
+    const k = spawn(command, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+    k.stdout.setEncoding('utf8');
+    k.stdout.on('data', (d: string) => { out += d; });
+    k.on('close', () => resolve(out));
+    k.on('error', () => resolve(''));
+  });
+}
+
+const SWEEPS = 5;
+
+/**
+ * `taskkill /T` lists the tree first and ends it after: a process started in between is in no list and outlives its
+ * parent. So the children of every process that was ended are looked for until none is left. Windows gives a PID out
+ * again, so a child counts only when it started after `since` and before its parent was ended.
+ */
+async function killWindowsTree(pid: number, since?: number): Promise<void> {
+  /** Every process ended here, and when it was gone. */
+  const ended = new Map<number, number>();
+  const end = async (target: number): Promise<void> => {
+    const said = await printed('taskkill', ['/PID', String(target), '/T', '/F']);
+    const at = Date.now();
+    // It names each process it ended and that one's parent, which for the first is this very process.
+    for (const n of [target, ...(said.match(/\d+/g) ?? []).map(Number)]) if (n !== process.pid && !ended.has(n)) ended.set(n, at);
+  };
+  await end(pid);
+  if (since === undefined) return;
+  for (let sweep = 0; sweep < SWEEPS; sweep++) {
+    const parents = [...ended.keys()].map((p) => `ParentProcessId=${String(p)}`).join(' OR ');
+    const rows = await printed('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+      `Get-CimInstance Win32_Process -Filter "${parents}" | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId) $(([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds())" }`]);
+    const left = rows.split(/\r?\n/).map((l) => l.trim().split(' ').map(Number))
+      .filter(([child, parent, born]) => child && child !== process.pid && !ended.has(child) && born >= since && born <= (ended.get(parent) ?? 0));
+    if (left.length === 0) return;
+    for (const [child] of left) await end(child);
   }
+}
+
+/**
+ * Kill a process and every descendant, by PID only. Resolves when they are ended. `since` (when the process was
+ * started) also finds a child that was only just starting; without it Windows ends the tree as it is listed.
+ */
+export function killTree(pid: number, since?: number): Promise<void> {
+  if (IS_WINDOWS) return killWindowsTree(pid, since);
   try {
     process.kill(-pid, 'SIGKILL');
   } catch {
@@ -105,6 +143,7 @@ export function runChild(spec: ChildSpec): Promise<ChildResult> {
       resolve({ code: null, stdout: '', stderr: '', aborted: true });
       return;
     }
+    const since = Date.now();
     const child = IS_WINDOWS
       ? spawn([spec.command, ...spec.args].map(quoteWindowsArg).join(' '), {
           cwd: spec.cwd,
@@ -132,7 +171,7 @@ export function runChild(spec: ChildSpec): Promise<ChildResult> {
     };
     const onAbort = (): void => {
       aborted = true;
-      if (child.pid !== undefined) killing = killTree(child.pid);
+      if (child.pid !== undefined) killing = killTree(child.pid, since);
     };
     spec.signal.addEventListener('abort', onAbort, { once: true });
     if (child.pid !== undefined) spec.onSpawn?.(child.pid);
