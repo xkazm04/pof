@@ -4,11 +4,12 @@
  * The Story map as a place on the Floor Plan (`at=story-map`): reads the story through the `FloorSource`, starting from
  * what is held, and keeps what it shows when a later check fails.
  */
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import type { FloorStory, StoryQuest } from '@/lib/floor/model/story';
+import { useCallback, useEffect, useState } from 'react';
+import type { FloorStory } from '@/lib/floor/model/story';
 import { subscribeFloor, type FloorSource } from '../data/floorSource';
 import { useFloorKeys } from '../keys';
 import { StoryMap } from './StoryMap';
+import { ProblemActions, QuestActions } from './TellStory';
 import { StoryEmpty, StoryError, StoryLoading, StoryNoted } from './StoryStates';
 import s from './Story.module.css';
 
@@ -43,11 +44,15 @@ function BackKey({ onBack }: { onBack: () => void }) {
   return null;
 }
 
-export default function StoryRoom({ source, gameId, chosen, onBack, actions }: {
-  source: FloorSource; gameId: string; chosen: string | null; onBack: () => void; actions?: (q: StoryQuest) => ReactNode;
-}) {
+export default function StoryRoom({ source, gameId, chosen, onBack }: { source: FloorSource; gameId: string; chosen: string | null; onBack: () => void }) {
   const { read, retry } = useStory(source, gameId);
-  if (read && 'story' in read && read.story?.quests.length) return <StoryMap key={gameId} story={read.story} chosen={chosen} onBack={onBack} actions={actions} />;
+  if (read && 'story' in read && read.story?.quests.length) {
+    return (
+      <StoryMap key={gameId} story={read.story} chosen={chosen} onBack={onBack}
+        actions={(q) => <QuestActions key={q.id} q={q} source={source} gameId={gameId} />}
+        problemActions={(p, first) => <ProblemActions p={p} first={first} source={source} gameId={gameId} />} />
+    );
+  }
   return (
     <section className={s.room} data-testid="floor-story" aria-label="Story map">
       <BackKey onBack={onBack} />

@@ -5,7 +5,7 @@
  * look, or the chosen quest). On a phone one act at a time, and the chosen quest is a pane of its own.
  */
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { FloorStory, StoryQuest } from '@/lib/floor/model/story';
+import type { FloorStory, StoryProblem, StoryQuest } from '@/lib/floor/model/story';
 import { storyLinks } from '@/lib/floor/story/links';
 import { buildBoard, count, findQuests, namesOf, saysOf } from './model';
 import { Board } from './Board';
@@ -32,9 +32,10 @@ export interface StoryMapProps {
   onBack: () => void;
   /** What can be done with the chosen quest. */
   actions?: (q: StoryQuest) => React.ReactNode;
+  problemActions?: (p: StoryProblem, first: StoryQuest | undefined) => React.ReactNode;
 }
 
-export function StoryMap({ story, chosen, onBack, actions }: StoryMapProps) {
+export function StoryMap({ story, chosen, onBack, actions, problemActions }: StoryMapProps) {
   const gameId = story.gameId;
   const view = useMapView(gameId);
   const phone = usePhone();
@@ -123,7 +124,7 @@ export function StoryMap({ story, chosen, onBack, actions }: StoryMapProps) {
           {chosen && !me && <p className={s.note} role="status" data-role="story-gone">That quest is not on the map any more.</p>}
           {me
             ? <QuestPane q={me} names={names} links={links} onPick={pick} onClose={() => chooseQuest(null)} actions={actions?.(me)} />
-            : <Look story={story} names={names} onPick={pick} />}
+            : <Look story={story} names={names} onPick={pick} problemActions={problemActions} />}
         </aside>
       </div>
       <Tip boardRef={boardRef} />

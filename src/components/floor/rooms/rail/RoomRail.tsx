@@ -11,6 +11,7 @@ import { variantFor } from '../../plan/symbols';
 import { ArtImg } from '../parts/ArtImg';
 import { Chevron } from '../parts/Icon';
 import type { RoomDoor } from '../model/doors';
+import { navigate } from '../../shell/route';
 import { railFigure } from '../model/rail';
 import { PlanLocator } from './PlanLocator';
 import s from './rail.module.css';
@@ -90,7 +91,8 @@ export function RoomRail({ current, group, wing, rooms, plan, art, graphics, onB
         </button>
       )}
       {doors.map((d) => (
-        <a key={d.id} className={s.door} href={d.href} data-testid={`room-${d.id}`} data-hint={d.hint}>
+        <a key={d.id} className={s.door} href={d.href} data-testid={`room-${d.id}`} data-hint={d.hint}
+          onClick={(e) => { if (!d.at || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); navigate(d.at); }}>
           <span>{d.label}</span>
           <Chevron dir="right" size={14} />
         </a>

@@ -34,7 +34,8 @@ export interface RecordTarget {
   id: string;
   name: string;
   open: string[];
-  page: { kind: string; key: string };
+  /** The page it opens at; a record handed from the Story map may have none. */
+  page?: { kind: string; key: string };
   /** The names of the page's steps: the address says which one is shown. */
   steps: string[];
   /** What can be pointed at on the page: the address says which one is chosen. */
@@ -119,7 +120,7 @@ export const thoughtMemory = {
     const part = partShown(t.parts ?? []);
     const records: Handed = {
       room: t.room, roomName: t.roomName, items: [{ id: t.id, name: t.name, open: t.open }], out: new Set(),
-      from: 'page', page: t.page, ...(step ? { step } : {}), ...(part ? { part } : {}), ...(t.lore ? { lore: t.lore } : {}),
+      from: 'page', ...(t.page ? { page: t.page } : {}), ...(step ? { step } : {}), ...(part ? { part } : {}), ...(t.lore ? { lore: t.lore } : {}),
     };
     const same = k.records?.room === t.room && k.records.items.length === 1 && k.records.items[0].id === t.id;
     const list = [k.records, k.other].find((h) => h && h.from !== 'page' && !(h.items.length === 1 && h.items[0].id === t.id)) ?? null;

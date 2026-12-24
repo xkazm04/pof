@@ -1,6 +1,7 @@
 'use client';
 
 /** The side pane with nothing chosen: what waits for the owner, what is wrong, and what nobody has recorded. */
+import type { ReactNode } from 'react';
 import type { FloorStory, StoryProblem, StoryQuest } from '@/lib/floor/model/story';
 import { count, type Names } from './model';
 import { Capped, QuestRow } from './QuestList';
@@ -15,7 +16,10 @@ const MISSING: readonly { key: keyof FloorStory['notRecorded']; say: (n: number)
   { key: 'needs', say: (n) => `${count(n, 'quest has', 'quests have')} nothing recorded about what comes first`, what: 'what each needs first' },
 ];
 
-export function Look({ story, names, onPick }: { story: FloorStory; names: Names; onPick: (id: string) => void }) {
+export function Look({ story, names, onPick, problemActions }: {
+  story: FloorStory; names: Names; onPick: (id: string) => void;
+  problemActions?: (p: StoryProblem, first: StoryQuest | undefined) => ReactNode;
+}) {
   const by = new Map(story.quests.map((q) => [q.id, q]));
   const you = story.quests.filter((q) => q.you);
   const lacks = MISSING.filter((m) => story.notRecorded[m.key] > 0);
@@ -25,6 +29,7 @@ export function Look({ story, names, onPick }: { story: FloorStory; names: Names
     return (
       <div key={p.id} className={s.problem} data-problem={p.id}>
         {first ? <button type="button" className={s.say} onClick={() => onPick(first.id)}>{p.say}</button> : <p className={s.say}>{p.say}</p>}
+        {problemActions?.(p, first)}
       </div>
     );
   };
