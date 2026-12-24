@@ -54,6 +54,8 @@ export const AssetSchema = Open({
   picture: PictureSchema.optional(),
   /** The picture the production names but the game folder does not hold. */
   named: ShortText.optional(),
+  /** What the production names as its picture when that is a file of another kind. */
+  instead: Text.optional(),
   sets: z.array(PictureSetSchema).optional(),
   /** The videos and 3D models filed for it. */
   show: z.array(ShownSchema).min(1).optional(),

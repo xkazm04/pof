@@ -32,8 +32,9 @@ const NOT_NEEDED = 'The game\u2019s record says that this does not apply to it.'
 function checklist(c: ProductionCharacter, k: 'visual' | 'animation' | 'sound', read: ProofRead): Cited[] {
   return (c.facets[k]?.items ?? []).map((i) => {
     const state = claimState(i, read);
-    // A report without its proof says so where its note stands.
-    const note = state === 'reported' ? [i.note?.replace(/[.\s]*$/, '.'), `Reported done. ${proofWords(i, read)}`].filter(Boolean).join(' ') : i.note ?? `status snapshot facets.${k}`;
+    // A done claim says what shows it where its note stands; a report without its proof says what is missing.
+    const said = state === 'reported' ? `Reported done. ${proofWords(i, read)}` : state === 'done' ? proofWords(i, read) : undefined;
+    const note = said ? [i.note?.replace(/[.\s]*$/, '.'), said].filter(Boolean).join(' ') : i.note ?? `status snapshot facets.${k}`;
     return cite(`${state === 'na' ? 'n/a' : state} \u00b7 ${i.label}`, note);
   });
 }

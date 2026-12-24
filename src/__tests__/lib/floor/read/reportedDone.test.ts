@@ -101,7 +101,7 @@ describe('tile, room and page agree', () => {
     expect([page('reeds.a').state, page('reeds.b').state, page('reeds.c').state, page('reeds.d').state]).toEqual(['done', 'reported', 'reported', 'partial']);
     const b = page('reeds.b');
     expect(b.steps.map((s) => s.state)).toEqual(['done', 'reported']);
-    expect(b.steps[1].reported).toMatchObject({ proven: false, words: expect.stringContaining('No proof is named.') });
+    expect(b.steps[1]).toMatchObject({ reason: 'No proof is named.', reported: { proven: false, words: expect.stringMatching(/^Reported by agent on /) } });
     const head = stepsStatus(b.steps, b.state);
     expect(head).toMatchObject({ state: 'reported', done: 1, of: 2, reported: 1 });
     expect(head.next).toBeUndefined();

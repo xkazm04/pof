@@ -9,13 +9,13 @@ import type { L2Link } from '@/lib/floor/model/l2Base';
 import type { GameRecord } from '@/lib/game-status/records';
 import type { CollectionPart, JsonObject, RecordFile, StoredPart } from '@/lib/game-status/recordShape';
 import { cannotRead } from '@/lib/game-status/damaged';
-import { partProof } from '@/lib/game-status/proof';
-import { proofReader } from '../claims';
+import { partProof, type ProofRead } from '@/lib/game-status/proof';
+import { proofReader, proofWords } from '../claims';
 import { compact, dayWords, trunc } from '../derive';
 import type { FloorGame } from '../game';
 import { namedImagePath } from '../l0/snapshotAreas';
-import { recordPicture, reportedWords } from '../l1/ownRecords';
-import { ownKey, ownRecords, ownRooms, partCoverage, recordState, type OwnRoom } from '../ownRecords';
+import { LOST_PARTS_WORDS, recordPicture } from '../l1/ownRecords';
+import { ownKey, ownRecords, ownRooms, partCoverage, recordState, removedRecord, type OwnRoom } from '../ownRecords';
 import { lookAt } from '../looks';
 import { asItem, type L2Ctx, type L2Entry } from './entry';
 import type { L2IndexEntry } from './family';
@@ -33,16 +33,31 @@ const dataBlocks = (data: JsonObject | undefined): Block[] => (data ? plainBlock
 function stepOf(ctx: L2Ctx, own: OwnRoom, r: GameRecord, part: CollectionPart, p: StoredPart | undefined, extra?: boolean): PipelineStep {
   const file = proofReader(ctx.game);
   const files = looksOf(ctx.game, filed(ctx, own, r.id, part.id)), blocks = [...stageBlock(files), ...dataBlocks(p?.data), ...fileBlocks(files)];
-  const reason = r.unreadable ? 'This record can not be read.' : p?.note ?? (!p ? 'Nobody has reported on it yet.' : p.state === 'todo' ? 'Not started.' : p.state === 'na' ? 'This one does not need it.' : p.state === 'done' ? 'Done, by its writer\u2019s word.' : 'Started. What is still open is not recorded.');
   return compact({
-    name: part.label, state: partCoverage(p, file), reason, purpose: part.about, blocks: blocks.length ? blocks : undefined, extra,
-    reported: p ? { words: reportedWords(p, file), proven: partProof(p, file).proven } : undefined,
+    name: part.label, state: partCoverage(p, file), reason: stepReason(r, p, file), purpose: part.about, blocks: blocks.length ? blocks : undefined, extra,
+    reported: p ? { words: `Reported by ${p.by} on ${dayWords(p.at)}.`, proven: partProof(p, file).proven } : undefined,
   });
 }
 
+/** Why a step stands where it does, the same on the overview and on its own panel: what shows it, or what is missing. */
+function stepReason(r: GameRecord, p: StoredPart | undefined, file: ProofRead): string {
+  if (r.unreadable) return 'This record can not be read.';
+  if (!p) return 'Nobody has reported on it yet.';
+  const note = p.note && (/[.!?]$/.test(p.note) ? p.note : `${p.note}.`);
+  if (p.state === 'done') return [note, proofWords(p, file)].filter(Boolean).join(' ');
+  return note ?? (p.state === 'todo' ? 'Not started.' : p.state === 'na' ? 'This one does not need it.' : 'Started. What is still open is not recorded.');
+}
+
 function stepsOf(ctx: L2Ctx, own: OwnRoom, r: GameRecord): PipelineStep[] {
-  const { parts } = own.collection, old = Object.entries(r.parts ?? {}).filter(([id]) => !parts.some((p) => p.id === id));
-  return [...parts.map((p) => stepOf(ctx, own, r, p, r.parts?.[p.id])), ...old.map(([id, p]) => stepOf(ctx, own, r, { id, label: id }, p, true))];
+  const { parts, partsUnreadable } = own.collection, old = Object.entries(r.parts ?? {}).filter(([id]) => !parts.some((p) => p.id === id));
+  // With the list of parts lost, nothing says which parts are old: they are shown as they are.
+  return [...parts.map((p) => stepOf(ctx, own, r, p, r.parts?.[p.id])), ...old.map(([id, p]) => stepOf(ctx, own, r, { id, label: id }, p, !partsUnreadable || undefined))];
+}
+
+/** Said where the record's standing is, when what would say it is lost. */
+function lostStanding(own: OwnRoom, r: GameRecord): string | undefined {
+  if (r.unreadable) return 'This record can not be read.';
+  return own.collection.partsUnreadable ? LOST_PARTS_WORDS : undefined;
 }
 
 /** The records it names, then the ones that name it. */
@@ -71,7 +86,7 @@ function build(ctx: L2Ctx, own: OwnRoom, r: GameRecord): L2Entry {
   const tags = [r.category, ...(r.tags ?? [])].filter((t): t is string => !!t);
   const item = asItem(`pipeline/${key}`, compact({
     kind: 'pipeline', l1: { node: room, id: r.id, name: r.name }, title: r.name, subtitle: lead, state: recordState(c, r, proofReader(game)), shelf: c.one ?? c.label, tags: tags.length ? tags : undefined,
-    overview, steps, links: links.length ? links : undefined,
+    overview, steps, links: links.length ? links : undefined, stands: lostStanding(own, r), written: `Reported by ${r.by} on ${dayWords(r.updatedAt)}.`,
     sources: [...(r.source ? [`Read from ${r.source}`] : []), `Written by ${r.by} on ${dayWords(r.updatedAt)}`, `Record "${r.id}" of the collection "${c.id}"`].map((x) => trunc(x, 4000) ?? ''),
   }));
   return { kind: 'pipeline', key, from: { node: room, id: r.id }, item };
@@ -80,8 +95,24 @@ function build(ctx: L2Ctx, own: OwnRoom, r: GameRecord): L2Entry {
 export const ownIndex = (game: FloorGame): L2IndexEntry[] => ownRooms(game).flatMap(({ room, collection: c }) =>
   ownRecords(game, c.id).map((r) => ({ kind: 'pipeline' as const, key: ownKey(c.id, r.id), from: { node: room, id: r.id }, name: r.name })));
 
+/** A record that was taken out: its page says so, when and why, instead of being no page at all. */
+function removedPage({ game }: L2Ctx, collection: string, id: string): L2Entry | undefined {
+  const gone = removedRecord(game, collection, id);
+  if (!gone) return undefined;
+  const key = ownKey(collection, id), node = ownRooms(game).find((x) => x.collection.id === collection)?.room ?? collection;
+  const words = `This record was removed on ${dayWords(gone.at)}.${gone.why ? ` The reason given: ${gone.why}` : ' No reason was stored.'}`;
+  const item = asItem(`pipeline/${key}`, {
+    kind: 'pipeline', l1: { node, id, name: gone.name }, title: gone.name, subtitle: trunc(words, 4000), shelf: gone.shelf, stands: trunc(words, 4000), steps: [],
+    overview: [{ t: 'prose', text: 'Its data and files are not shown any more. An agent that writes the same id again starts a new record.' }],
+    sources: [`Record "${id}" of the collection "${collection}", marked as removed`],
+  });
+  return { kind: 'pipeline', key, from: { node, id }, item };
+}
+
 export function ownPage(ctx: L2Ctx, key: string): L2Entry | undefined {
-  const at = key.indexOf('.'), own = at < 0 ? undefined : ownRooms(ctx.game).find((x) => x.collection.id === key.slice(0, at));
-  const r = own && ownRecords(ctx.game, own.collection.id).find((x) => x.id === key.slice(at + 1));
-  return own && r ? build(ctx, own, r) : undefined;
+  const at = key.indexOf('.');
+  if (at < 0) return undefined;
+  const collection = key.slice(0, at), id = key.slice(at + 1), own = ownRooms(ctx.game).find((x) => x.collection.id === collection);
+  const r = own && ownRecords(ctx.game, collection).find((x) => x.id === id);
+  return own && r ? build(ctx, own, r) : removedPage(ctx, collection, id);
 }

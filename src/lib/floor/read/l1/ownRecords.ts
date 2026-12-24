@@ -69,12 +69,14 @@ function facetsOf(parts: readonly CollectionPart[], records: readonly GameRecord
   return { facets: [F('written', 'Description', 'derived: anything beside its name is recorded (a summary, data, a file)', { measured: true })], cover: readable((r) => ({ written: written(r) })) };
 }
 
+export const LOST_PARTS_WORDS = 'The list of steps of this collection can not be read. Ask the agent to write it again.';
+
 /** What can no longer be read of a collection: said by its tile, its room and its records' pages. */
 export function damagedWords(c: Collection, records: readonly GameRecord[]): string | undefined {
   const bad = records.filter((r) => r.unreadable).map((r) => r.name);
   const said = [
     bad.length ? cannotRead('record', bad) : '',
-    c.partsUnreadable ? 'The list of steps of this collection can not be read. Ask the agent to write it again.' : '',
+    c.partsUnreadable ? LOST_PARTS_WORDS : '',
   ].filter(Boolean).join(' ');
   return said || undefined;
 }

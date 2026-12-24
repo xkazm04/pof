@@ -28,6 +28,7 @@ import { codeSounds, cueTable, namedFile, readScript, soundFiles, soundGaps, typ
 import { catalogEntities } from './catalog';
 import { countVoices, namesQuest, questVoices, voiceProgress, type LineVoice } from './questVoice';
 import { registeredMedia, some, type RegisteredMedia } from './media';
+import { claimWords, proofReader } from '../claims';
 import { artState } from './artState';
 import { cueWords, displayName, plainNote } from './noteWords';
 
@@ -155,7 +156,7 @@ function inventoryPage(ctx: L2Ctx, inv: Inventory, index: number): L2Entry {
     ...(it.act ? [{ kind: 'questmap', key: rowId.act(it.act), desc: 'The act it belongs to' }] : []),
     ...(voiced.script.length ? voiced.links : cast.flatMap((c) => { const n = script.filter((l) => l.speaker === c.name).length; return n ? [{ kind: 'character', key: c.id, desc: `Speaks ${n} ${n === 1 ? 'line' : 'lines'}` }] : []; })),
   ];
-  const why = art.why ?? soundWhy(it.state, note, named.cues, voiced.said ?? (script.length ? voiceProgress(countVoices(script.map(() => ({ state: 'none' as const, unsearched: gaps.notSearched ?? gaps.unread })))).text : undefined));
+  const why = art.why ?? (art.state === 'done' ? claimWords(it, proofReader(game)) : undefined) ?? soundWhy(it.state, note, named.cues, voiced.said ?? (script.length ? voiceProgress(countVoices(script.map(() => ({ state: 'none' as const, unsearched: gaps.notSearched ?? gaps.unread })))).text : undefined));
   const recordings = takes.length ? [] : looseRecordings(game, all);
   // What the search left open is said only where it matters: nothing of the record's own was found.
   const short = !takes.length || named.cues.some((c) => c.found === undefined);

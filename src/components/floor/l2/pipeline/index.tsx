@@ -74,7 +74,7 @@ function RecordSide({ item }: { item: PipelineItem }) {
   if (item.stands) return <div>{item.state ? <StateFlag state={item.state} /> : null}<p className={s.reason}>{item.stands}</p></div>;
   if (!item.steps.length) {
     const said = item.state && item.state !== 'unknown';
-    return <div>{said ? <StateFlag state={item.state} /> : null}<p className={s.reason}>{said ? `As its writer reported it.${item.state === 'reported' ? ' No proof is named.' : ''} This collection has no list of parts.` : 'Nobody has said how far it is.'}</p></div>;
+    return <div>{said ? <StateFlag state={item.state} /> : null}<p className={s.reason}>{said ? `Its writer\u2019s own word.${item.state === 'reported' ? ' No proof is named.' : ''} This collection has no list of parts.` : 'Nobody has said how far it is.'}</p></div>;
   }
   if (item.steps.every((x) => x.state === 'missing')) return <p className={s.reason}>Nobody has worked on it yet. The page shows what each step will decide.</p>;
   if (item.steps.every((x) => x.state === 'unknown')) return <p className={s.reason}>Nobody has reported on any of its parts yet.</p>;
@@ -95,9 +95,13 @@ function Record({ ctx, item }: { ctx: DeskContext; item: PipelineItem }) {
   }, [at]);
   const step = steps[at], links = connections(ctx.dir, asRec(item), ctx.page.key);
   const main = step ? step.blocks : item.overview, reported = steps.some((x) => x.reported) || !steps.length;
+  // What the record says of itself; no count of steps, which a lost list or a removed record can not give.
+  const stated = !item.state || item.state === 'unknown' ? undefined : { state: item.state };
   return (
     <Page dataRole="l2-pipeline">
-      <RecordHead stamp={item.shelf} meta={item.tags} title={item.title} intro={item.subtitle} figures={item.figures} status={!reported ? stepsStatus(steps) : steps.length ? stepsStatus(steps, item.state) : !item.state || item.state === 'unknown' ? undefined : { state: item.state }} />
+      <RecordHead stamp={item.shelf} meta={item.tags} title={item.title} intro={item.subtitle} figures={item.figures} status={item.stands ? stated : !reported ? stepsStatus(steps) : steps.length ? stepsStatus(steps, item.state) : stated}>
+        {item.written ? <p className={s.written}>{item.written}</p> : null}
+      </RecordHead>
       <div ref={body} className={s.body}>
         {steps.length ? <StepRail steps={steps} at={at} onPick={pick} /> : null}
         <Sheet columns="minmax(0, 1fr) clamp(320px, 25%, 440px)">

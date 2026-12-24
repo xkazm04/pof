@@ -96,3 +96,5 @@
 .empty h3 { margin: 0 0 6px; font: 700 clamp(19px, 1.6vw, 26px)/1.25 var(--font-label); }
 .empty p { font-size: 15px; line-height: 1.5; color: var(--ink-2); }
 .caveat { font-size: 14px; line-height: 1.45; padding: 9px 12px; background: var(--warm); border-radius: var(--radius-s); }
+
+.written { margin: 2px 0 0; color: var(--ink-2); font-size: 12px; overflow-wrap: anywhere; }

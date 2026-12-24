@@ -41,6 +41,16 @@ export const ownRoom = (game: FloorGame, room: string): OwnRoom | undefined => o
 export const ownRecords = (game: FloorGame, collection: string): GameRecord[] =>
   perRead(game, `own-records:${collection}`, () => storeRead(`the records of ${collection}`, [], () => listGameRecords(game.db, game.id, collection)));
 
+export interface RemovedRecord { name: string; at: string; why: string | null; shelf: string }
+
+/** A record that was taken out (`removeRecords` marks it), with what the store kept about that. */
+export function removedRecord(game: FloorGame, collection: string, id: string): RemovedRecord | undefined {
+  return storeRead<RemovedRecord | undefined>(`a removed record of ${collection}`, undefined, () => game.db.prepare(`
+    SELECT coalesce(nullif(r.name, ''), r.id) AS name, r.removed_at AS at, r.removed_why AS why, coalesce(c.one, c.label) AS shelf
+    FROM gs_records r JOIN gs_collections c ON c.game_id = r.game_id AND c.id = r.collection
+    WHERE r.game_id = ? AND r.collection = ? AND r.id = ? AND r.removed_at IS NOT NULL`).get(game.id, collection, id) as RemovedRecord | undefined);
+}
+
 /** The address of a record's page: collection ids hold no dot, so it splits one way. */
 export const ownKey = (collection: string, id: string): string => `${collection}.${id}`;
 

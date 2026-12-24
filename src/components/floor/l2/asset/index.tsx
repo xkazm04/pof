@@ -55,6 +55,7 @@ function Facts({ ctx, item }: { ctx: DeskContext; item: AssetItem }) {
           {kept ? `The game\u2019s own file was moved or deleted. Poof kept this copy of it${item.picture?.at ? `, dated ${dayWords(item.picture.at)}` : ''}.` : 'The picture this item names was moved or deleted in the game, and Poof kept no copy.'}
         </p>
       ) : null}
+      {item.instead ? <p className={s.kept} role="note"><b>No picture of its own</b>{item.instead}</p> : null}
       {item.show && item.picture ? <Section title="In 3D and in motion"><Show ctx={ctx} items={item.show} /></Section> : null}
       <Section title="How far it is">
         {item.checks.map((c) => <StateLine key={c.label} name={c.label} state={c.state}>{checkReason(item, c)}</StateLine>)}

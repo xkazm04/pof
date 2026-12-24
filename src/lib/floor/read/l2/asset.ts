@@ -11,6 +11,8 @@ import type { StatusSnapshot } from '@pof-std/contracts';
 import type { Facet, L2Kind, Row } from '@/lib/floor/types';
 import type { Shown } from '@/lib/floor/model/l2/pipelineBlocks';
 import type { AssetSibling, Picture, PictureSet } from '@/lib/floor/model/l2/asset';
+import { mediaKind, mediaWord } from '@/lib/floor/mediaKind';
+import { claimWords, proofReader } from '../claims';
 import { rowId, trunc } from '../derive';
 import type { FloorGame } from '../game';
 import { inventoryCollection } from '../l1/snapshot';
@@ -46,7 +48,7 @@ export function actOf(game: FloorGame, id: string | undefined): { id: string; la
 /** The picture of an item: the game's own file, else the copy Poof kept of it. */
 function itemPicture(game: FloorGame, item: Inventory['items'][number], label: string): { picture?: Picture; named?: string } {
   const named = namedImagePath(game, item.image);
-  if (!named || !isPicture(named)) return named ? { named } : {};
+  if (!named || !isPicture(named)) return named && !resolveGameFile(game.id, named, { gameRoot: game.root }).ok ? { named } : {};
   const own = pictureOf(game, named, label);
   if (own) return { picture: own };
   return { named, ...(() => { const k = keptCopy(game, named); return k ? { picture: { ...k, name: label } } : {}; })() };
@@ -109,6 +111,16 @@ function setsOf(ctx: L2Ctx, node: string, id: string, item: Inventory['items'][n
   return out;
 }
 
+/** What an item names as its picture when that file is there and is not a picture: shown as what it is, never as lost. */
+function namedAs(game: FloorGame, item: Inventory['items'][number], title: string): { instead?: string; shown?: Shown } {
+  const named = namedImagePath(game, item.image);
+  if (!named || isPicture(named)) return {};
+  const look = lookAt(game, named, title);
+  if (!look.home) return {};
+  const is = mediaKind(named) === 'file' ? `a ${mediaWord(named)}` : `a ${mediaWord(named).replace(/^(?!3D)./, (c) => c.toLowerCase())}`;
+  return { instead: `What this item names as its picture is ${is}: ${named}.${look.cannot ? ` ${look.cannot}` : ''}`, shown: look.shown };
+}
+
 /** Why the work is where it is: what the files show first, then what the production says. */
 function whyOf(art: ArtState, note: string | undefined, filed: boolean): string | undefined {
   if (art.why) return art.why;
@@ -135,8 +147,9 @@ function assetPage(ctx: L2Ctx, inv: Inventory, index: number): L2Entry {
   const ownFiles = inv.items.map((x) => namedImagePath(game, x.image)).filter((p): p is string => !!p);
   const { uses, usesState, usesWhy, usesById, usesUnread } = named === undefined && picture ? filesUsing(game, picture.path, ownFiles) : {};
   const { cells, framesState } = picture ? framesOf(game, picture) : {};
-  const sets = some(setsOf(ctx, inv.id, id, item, picture, cells)), show = showOf(ctx, inv.id, id);
-  const why = whyOf(art, item.note, !!show);
+  const sets = some(setsOf(ctx, inv.id, id, item, picture, cells)), filed = showOf(ctx, inv.id, id), other = namedAs(game, item, name);
+  const show = some([...(other.shown && !filed?.some((x) => x.path === other.shown?.path) ? [other.shown] : []), ...(filed ?? [])]);
+  const why = (art.state === 'done' ? claimWords(item, proofReader(game)) : undefined) ?? whyOf(art, item.note, !!show);
   // The measured facet is how far the item is (`artState`, the same answer the room's row gives).
   const checks = l1.facets.map((f: Facet) => (f.measured !== false
     ? { label: f.label, state: art.state, measured: true, ...(why ? { why } : {}) }
@@ -148,7 +161,7 @@ function assetPage(ctx: L2Ctx, inv: Inventory, index: number): L2Entry {
       collection: { id: inv.id, label: inv.label, count: inv.items.length },
       ...(item.act ? { act: actOf(game, item.act) } : {}),
       ...(note ? { note: trunc(note, 4000) } : {}),
-      ...(picture ? { picture } : {}), ...(named ? { named } : {}),
+      ...(picture ? { picture } : {}), ...(named ? { named } : {}), ...(other.instead ? { instead: trunc(other.instead, 4000) } : {}),
       ...(sets ? { sets } : {}), ...(show ? { show } : {}),
       ...(item.act ? { links: [{ kind: 'questmap', key: rowId.act(item.act), desc: 'The act it belongs to' }] } : {}),
       siblings, ...(uses ? { uses } : {}), ...(usesState ? { usesState } : {}), ...(usesWhy ? { usesWhy } : {}), ...(usesById ? { usesById } : {}), ...(usesUnread ? { usesUnread } : {}), ...(framesState ? { framesState } : {}), checks,

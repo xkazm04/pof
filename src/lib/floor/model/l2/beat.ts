@@ -67,7 +67,7 @@ export type Twin = z.infer<typeof TwinSchema>;
 export const BeatSchema = Open({
   kind: z.literal('beat'), ...RecordCore,
   state: RawState,
-  /** Beside a state reported done: the proof it lacks. */
+  /** Beside a state done or reported done: the proof that shows it, or the one it lacks. */
   why: Text.optional(),
   position: z.number().int().positive(),
   /** The act or quest it belongs to. */

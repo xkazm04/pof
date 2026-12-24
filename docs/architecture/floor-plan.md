@@ -254,6 +254,9 @@ Rules for a record page:
 - The pager follows the list the room showed (its filter and order), not every record of the kind.
 - Figures come from the row and the written steps only. Where two sources disagree the page shows both and says so.
 - A value from a design is labelled as such, never presented as measured play.
+- A record of the game’s own says who reported it and when under its name. Each step says one thing on the overview and on
+  its own panel: its state, and what shows it or what is missing. A lost list of steps is called that and the parts stand as
+  stored. A removed record keeps a page that says when and why. A model or video named as a picture is shown as what it is.
 - The page does not scroll; regions do, with a visible cue and keyboard focus.
 - A stage that moves its content itself (`l2/MapPieceStage.tsx`) has `overflow: clip`. With `hidden` the browser scrolls it
   to a marker reached with Tab and never back. The stage brings such a marker into view itself.
