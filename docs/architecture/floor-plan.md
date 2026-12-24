@@ -10,6 +10,7 @@ where does the game stand, what needs the owner, where to go. This page describe
 | L1 | one room: a list, cards, story acts, decisions or readings | `floor/rooms/` | `read/l1/` |
 | L2 | one record, on the Desk | `floor/l2/` | `read/l2/` |
 | Lore | the room `codex`, the Stripboard | `floor/lore/` | the game's agent-written lore document |
+| Story map | the place `story-map`: one board of every quest | `floor/story/` | `read/story/` |
 | Hall | what waits for the owner | `floor/hall/` | `read/hall/` |
 
 The shell (`FloorApp.tsx`, `floor/shell/`) owns the header, the footer, the address and which layer is mounted. Its header is
@@ -33,7 +34,7 @@ A room's rail ends in doors: Graphics, and **Combat lab** for a room the combat 
 (`src/components/sim/`): the game's own combat tables, time to kill measured in the arena and designed from the weapons
 table, arena stations and sessions. The page renders with its first read already in it (`serveCombatLab`), and the
 client re-reads through `GET /api/games/<g>/combat-lab`, which answers from the same function. Its way back returns to
-the room. The other doors (`rooms/model/doors.ts`) are **Story map** (`/story`, from Story acts), **Voice** (from Quests,
+the room. The other doors (`rooms/model/doors.ts`) are **Story map** (`at=story-map`, from Quests and Story acts; followed in the app, not a page load), **Voice** (from Quests,
 Dialogue, Voice lines, Characters) and **Old picture rounds** (from the rooms whose records are pictures); the last two show only
 for a game whose plan lists them (`FloorL0.workRooms`, from `src/lib/workroom/workrooms.ts`).
 
@@ -208,6 +209,7 @@ One encoder, `src/lib/floor/url.ts`:
 | `<room>/<kind>:<key>` | a record; `&step=<step>` beside it opens one production step |
 | `codex/<cast\|place\|thread\|faction\|event\|hole\|act>:<id>` | a selection on the lore board |
 | `codex/<cast\|place\|thread\|faction>:<id>/record` | that lore row's full record |
+| `story-map`, `story-map/quest:<id>` | the Story map; a chosen quest |
 | `hall`, `hall/<kind>:<id>` | the Hall, or one item in it |
 
 The Lore room claims only what the documents say. A document status Poof does not know is shown in its own words, an
@@ -218,6 +220,19 @@ pane shows at a time, the holes, the board or the chosen entry (`lore/onePane.ts
 so Back and Esc step out and the address still names only the selection. A chosen hole, row or event and a full record
 carry `TellLore`; the copied request stays only where a thought can not be sent. The Hall shows one line, "3 story holes
 need you" (`hall/HoleLine.tsx`), for open decisions and unapproved holes: it is no Hall item and counts nowhere else.
+
+The Story map (`floor/story/`) draws `FloorStory` (`GET /api/games/[gameId]/floor/story`, `read/story/`): every quest of
+one game from its records, its quest files or the shared catalog, its act plan or composed arc, and its imported story, with
+one list of problems that every number on the page counts. Acts stand across, places down (else storylines, else one row),
+the main story on top, one mark per quest, signed by its coverage state ("!" wrong itself, "?" waits for the owner, hatched
+when a quest before it is wrong). It is built for 240 quests and tested at 800. A place opens into its storylines. The pane
+beside it says what needs a look, or shows the chosen quest; a chosen quest is the map's selection, never a record page, and
+lines are drawn only from and to it, to other columns, at most 12 a side. Open places, the filter, the scroll and a phone's
+act are kept for the session (`session.ts`). On 720 px one act shows at a time and the chosen quest is its own pane, pushed on
+history. A quest with `tell` is handed to "Send a thought" (from a problem with its sentence written in); otherwise the request
+is copied. A quest, beat or act page links back (`OnStoryMap.tsx`, matched by the quest's `page`). The board is one tab stop:
+arrows walk the row and go to the nearest mark above or below, F searches, N and Shift+N step through the problems, Esc lets
+go of the quest, then the filter, then leaves.
 
 A room's list keeps its own state beside it (`rooms/model/listUrl.ts`): `list` names the room the rest belongs to, then
 `q`, `show`, `sort`, `page`, `as` (the view), `act`, `pattern` and `f` (column filters). Only what differs from the

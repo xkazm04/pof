@@ -334,6 +334,7 @@ facts themselves. An agent has no reason to write one today.
 | GET | `/api/games/[gameId]/floor/l2/[kind]/[key]` | - | `FloorL2`: one record page, with `mediaFacts` keyed by media path when ingest measured any |
 | GET | `/api/games/[gameId]/floor/directory` | - | every indexed row's name and picture, and the room titles, in one read |
 | GET | `/api/games/[gameId]/floor/lore` | `written=1`: with who wrote it and when | `FloorLore` from `gs_lore`, or `null`; an agent reads it with `poof_status_get { part: "lore", section?, id? }` |
+| GET | `/api/games/[gameId]/floor/story` | | `FloorStory` (the Story map), or `null` when nobody has recorded a quest; an agent reads it with `poof_status_get { part: "story", id?, from? }` |
 | GET | `/api/games/[gameId]/floor/hall` | - | `FloorHall`: decisions, Studio explorations, voice casting, operations, agents |
 | GET | `/api/games/[gameId]/floor/theme` | - | the game repo's `pof.theme.json` (`PofTheme`), or `null` (the universal theme) |
 

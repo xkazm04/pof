@@ -58,6 +58,8 @@ export function ProblemActions({ p, first, source, gameId }: { p: StoryProblem; 
     thoughtMemory.look(gameId, target);
     thoughtMemory.tell(gameId);
     thoughtMemory.unlook(gameId, target);
+    // The record alone does not say which problem. Words the owner already typed stay as they are.
+    if (!thoughtMemory.of(gameId).text.trim()) thoughtMemory.change(gameId, { text: `The Story map says: ${p.say} ` });
   };
   return <button type="button" className={s.back} onClick={tell}>Tell an agent about this</button>;
 }

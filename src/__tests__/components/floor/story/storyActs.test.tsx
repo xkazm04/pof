@@ -87,6 +87,7 @@ describe('a problem', () => {
     const problem = c.querySelector(`[data-problem="${story.problems[0].id}"]`)!;
     await click(button(problem, 'Tell an agent about this'));
     expect(thoughtMemory.of('smoke-run').records?.items[0].id).toBe(story.problems[0].quests[0]);
+    expect(thoughtMemory.of('smoke-run').text).toContain(story.problems[0].say);
     expect(thoughtMemory.of('smoke-run').asked).toBe(true);
   });
 

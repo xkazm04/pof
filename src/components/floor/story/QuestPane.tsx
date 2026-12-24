@@ -46,7 +46,7 @@ export function QuestPane({ q, names, links, onPick, onClose, actions }: {
   return (
     <article data-role="story-quest" data-quest={q.id}>
       <button type="button" className={s.back} onClick={onClose}>{'\u2190'} What needs a look</button>
-      <p className={s.muted}>{names.act(q)} {'\u00b7'} {names.line(q)} {'\u00b7'} {names.place(q)}</p>
+      <p className={s.muted}>{names.act(q)} {'\u00b7'} {names.line(q)}{q.kind === 'main' && q.place === null ? null : <> {'\u00b7'} {names.place(q)}</>}</p>
       <h2>{q.title}</h2>
       <p className={s.state}>
         <span className={`${b.mark} ${b.small}`} data-look={look} aria-hidden="true">{sign}</span>
