@@ -7,7 +7,7 @@
 import { useRef, useState, type ChangeEvent } from 'react';
 import { z } from 'zod';
 import { tryApiFetch } from '@/lib/api-utils';
-import { parseJsonWith } from '@/lib/floor/door';
+import { parseJsonWith } from '@/lib/floor/doorText';
 import { floorRoutes } from '@/lib/floor/routes';
 import { pageWrite, UNANSWERED } from '@/lib/floor/hallWrites';
 import type { StoryFile } from '@/lib/floor/model/storyPlay';
