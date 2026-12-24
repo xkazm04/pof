@@ -2,9 +2,10 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 vi.hoisted(() => {
+  const started = Date.now(); // process ids are reused: a pid alone can open an older run's files
   const dir = process.env.TEMP || process.env.TMPDIR || '/tmp';
-  process.env.POF_DB_PATH = `${dir}/pof-vitest/voice-profile-gate-${process.pid}/pof.db`;
-  process.env.POF_VOICE_DIR = `${dir}/pof-vitest/voice-profile-gate-${process.pid}/voice`;
+  process.env.POF_DB_PATH = `${dir}/pof-vitest/voice-profile-gate-${process.pid}-${started}/pof.db`;
+  process.env.POF_VOICE_DIR = `${dir}/pof-vitest/voice-profile-gate-${process.pid}-${started}/voice`;
 });
 import { NextRequest } from 'next/server';
 import { GET as gateGET } from '@/app/api/games/[gameId]/voice/gate/route';

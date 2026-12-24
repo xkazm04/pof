@@ -6,8 +6,9 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.hoisted(() => {
+  const started = Date.now(); // process ids are reused: a pid alone can open an older run's files
   const dir = process.env.TEMP || process.env.TMPDIR || '/tmp';
-  process.env.POF_VOICE_DIR = `${dir}/pof-vitest/voice-readback-${process.pid}/voice`;
+  process.env.POF_VOICE_DIR = `${dir}/pof-vitest/voice-readback-${process.pid}-${started}/voice`;
 });
 import fs from 'node:fs';
 import Database from 'better-sqlite3';

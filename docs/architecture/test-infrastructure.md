@@ -42,6 +42,7 @@ vitest writes snapshots with LF and rewrites a `.snap` that has other line ends,
 
 ## 4. Throwaway databases that a test names itself
 
-A database named by `process.pid` alone must be deleted (the file, `-wal` and `-shm`) inside `vi.hoisted`, before an import can open it:
-Windows reuses process ids, so a later run would open an earlier run's rows. `vitest.global-setup.ts` also deletes files
-`pof-test-*.db` in the temp folder that are older than 30 minutes. That sweep is the backstop, not a reason to skip the delete.
+Name the file or folder with the process id **and** the start time (`${process.pid}-${started}`, with `const started = Date.now()` first in
+`vi.hoisted`). Windows reuses process ids, so the id alone can open an older run's rows: that made `voice-gate` fail now and then.
+`src/__tests__/infra/throwaway-db-names.test.ts` fails on a new one. `vitest.global-setup.ts` deletes files `pof-test-*.db` in the temp
+folder that are older than 30 minutes; it does not touch the folders in `pof-vitest/`.
