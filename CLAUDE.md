@@ -71,6 +71,17 @@ These are bans, because a rule that only works when remembered is not a guarante
 - **After every commit, confirm `git log --oneline -1` is yours** and `git show --stat HEAD`
   lists only your files. A commit that did not happen looks like one that did in hook output.
 
+## The quick check of one piece of work
+
+`npm run check:scoped -- <file> <file> ...` judges those files (without a list: every uncommitted file, and it says
+which). It runs the whole type check, lint of the files, the tests that use them (`vitest related`) and always the
+guards: every test that lists a folder, itself or through a helper it imports (`scripts/guard-tests.mjs`). A type error
+in a file you did not name is checked against a copy of the tree without your change: there without it too, it is
+"in a file that is not yours" and does not fail; new with it, it is yours; if the copy can not be made it says so and
+fails. A failing test is not sorted this way: a guard broken by a neighbour's file fails your check, and names the file.
+`standard/`, the marketplace and the agent tools are not covered: it names the command to run. It takes half a minute
+for files few others use, and two to three minutes for widely used ones. Before you hand work over, `npm run validate`.
+
 ## Fleet Machine Protocol (mechanical orchestration cues)
 
 When this repo is driven by Personas Fleet, an orchestrator machine-reads your
