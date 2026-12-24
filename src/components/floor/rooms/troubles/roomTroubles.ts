@@ -95,7 +95,7 @@ export function roomTroubles({ gameId, room, l0, sum, sums, hall, collections, l
   for (const p of placeBlockers(l0, sums).byRoom.get(room) ?? []) {
     said.push(p.title);
     const next = p.asks ? `Waits for you: ${p.name}` : p.who;
-    items.push({ key: p.id, kind: 'problem', text: `${p.title.replace(/\.$/, '')}. ${next}`, links: [{ label: 'Open in the Hall', at: hallItem(p.id) }] });
+    items.push({ key: p.id, kind: 'problem', text: `${/[.?!]$/.test(p.title) ? p.title : `${p.title}.`} ${next}`, links: [{ label: 'Open in the Hall', at: hallItem(p.id) }] });
   }
 
   // The order of the Hall's own queue, so the first one here is the first one there.
