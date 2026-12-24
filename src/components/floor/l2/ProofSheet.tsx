@@ -10,7 +10,7 @@
 import { useMemo, useRef, useState } from 'react';
 import type { ClipHandle } from '../media/ClipPlayer';
 import type { DeskContext } from './L2Page';
-import { recordTitle } from './L2Page';
+import { recordTitle } from './recordTitle';
 import { findEntry } from './directory';
 import { weightOf } from './facets';
 import { stagesStatus, stepsOf, stepsStatus } from './recordStatus';

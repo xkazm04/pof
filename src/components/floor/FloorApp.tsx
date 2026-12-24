@@ -8,7 +8,7 @@
  * until it arrives the page wears the look this game had last time (`shell/paint.ts`).
  *
  * Every layer is memoised and every callback it gets keeps its identity (`useStable`), so typing in Find, zooming and
- * messages re-render only the part that shows them. The last room stays mounted, hidden, under its records: Back finds
+ * messages re-render only the part that shows them. The code of every layer but the plan loads apart (`shell/layers.tsx`). The last room stays mounted, hidden, under its records: Back finds
  * its scroll, its filters and the row that was open.
  */
 import { Activity, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
@@ -47,12 +47,10 @@ import type { HallFig } from './plan/HallCell';
 import type { Level } from './plan/geometry';
 import type { Lot } from './plan/draft';
 import type { Lens } from './plan/types';
-import { FindDialog, type FindHandle } from './find/FindDialog';
+import type { FindHandle } from './find/FindDialog';
 import type { FindDoc } from './find/findIndex';
-import RoomSurface from './rooms/RoomPage';
-import LoreSurface, { type LoreSelection } from './lore/LoreBoard';
-import RecordSurface from './l2/L2Page';
-import HallSurface from './hall/HallApp';
+import type { LoreSelection } from './lore/LoreBoard';
+import { FindDialog, HallSurface, loadLayer, loadPlace, loadRest, LoreSurface, RecordSurface, RoomSurface } from './shell/layers';
 import { isMatter, onePaneNow } from './hall/onePane';
 import type { FloorAt, HallKind } from '@/lib/floor/url';
 import { wholeShared } from '@/lib/floor/sharedNote';
@@ -105,6 +103,9 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
   const themeProblem = trouble.theme ?? ok?.themeError ?? null;
   const theme = themeProblem ? null : ok?.theme ?? null;
   const loaded = !!ok;
+  // The code of the place comes beside its data, the other layers' once this one stands.
+  useEffect(() => loadPlace(at), [at]);
+  useEffect(() => (loaded ? loadRest() : undefined), [loaded]);
   useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
@@ -216,7 +217,10 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
   });
   const toggleDemo = useCallback(() => setDemo((d) => (ok?.l0.hall.workingAgents.demo ? !d : false)), [ok]);
   const onLens = useCallback((l: Lens) => { setLens(l); if (l && zoom.get().level === 'overview') plan.current?.goLevel('plan'); }, [zoom]);
-  const openFind = useCallback(() => { setKeysOpen(false); setPropose(null); setFindOpen(true); }, []);
+  const openFind = useCallback(() => {
+    setKeysOpen(false); setPropose(null); setFindOpen(true);
+    void loadLayer('find').then((came) => { if (!came) { setFindOpen(false); say('Find did not load. Reload the page.'); } });
+  }, [say]);
   const onFound = useStable((d: FindDoc) => {
     setFindOpen(false);
     setReveal(null);

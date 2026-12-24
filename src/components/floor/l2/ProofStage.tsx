@@ -13,7 +13,7 @@ import { Icon } from '../media/Icon';
 import type { ClipHandle } from '../media/ClipPlayer';
 import { two } from '../media/format';
 import type { DeskContext } from './L2Page';
-import { recordTitle } from './L2Page';
+import { recordTitle } from './recordTitle';
 import { Asset, MediaNotes, Player, Still, Voice } from './MediaView';
 import { checklistOf, doneOf, saidOf } from './facets';
 import { basis, cap, compact, isCasting, isGif, pictures, stageName } from './media';

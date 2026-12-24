@@ -15,7 +15,7 @@ import { Noted } from '@/components/ui/Noted';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { Icon } from '../media/Icon';
 import type { DeskContext } from './L2Page';
-import { recordTitle } from './L2Page';
+import { recordTitle } from './recordTitle';
 import { connections } from './connections';
 import { LinksUnread } from './LinksUnread';
 import { findEntry } from './directory';

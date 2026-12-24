@@ -209,7 +209,13 @@ an unversioned file for 10 s. A player that is playing keeps its file until it s
 keyed on an address is keyed on `fileOf(url)`, so the old picture stays until the new one is there. An element that loads
 its file by script says which in `data-media`. There is no watcher over a game's folder.
 
-`data/prefetch.ts` reads a room or a record on intent (70 ms of hover or focus). Pictures are asked for at the width they
+**The page starts with the plan and the place its address names.** The room, the lore board, the record page, the Hall and Find are
+files of their own (`shell/layers.tsx`): fetched at once for the address, on intent, and the rest one by one when the browser is
+idle. What is here renders at once. A layer waits by itself and not in a `Suspense`, whose placeholder React holds for 0.3 s. Code
+that can not come (Poof was rebuilt under an open page) says so and offers to reload. Nothing the shell imports may lead to a layer:
+take the function from a file of its own (`l2/recordTitle.ts`); `page-schemas.test.ts` names the chain that breaks this.
+
+`data/prefetch.ts` reads a room or a record, and its code, on intent (70 ms of hover or focus). Pictures are asked for at the width they
 are drawn at: `source.mediaUrl(game, path, { w })`, or `sizedPicture(url, w)` for a URL that came with a model.
 
 ## The address

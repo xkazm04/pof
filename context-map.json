@@ -472,6 +472,7 @@
         "src/components/floor/l2/questGraph.ts",
         "src/components/floor/l2/recordStatus.ts",
         "src/components/floor/l2/recordTarget.ts",
+        "src/components/floor/l2/recordTitle.ts",
         "src/components/floor/l2/show/ShowDialog.tsx",
         "src/components/floor/l2/show/index.tsx",
         "src/components/floor/l2/show/show.module.css",
@@ -1003,6 +1004,7 @@
         "src/components/floor/shell/devices/client.ts",
         "src/components/floor/shell/focusBack.ts",
         "src/components/floor/shell/games.ts",
+        "src/components/floor/shell/layers.tsx",
         "src/components/floor/shell/listMemory.ts",
         "src/components/floor/shell/needsYou.ts",
         "src/components/floor/shell/pageTitle.ts",
@@ -3987,7 +3989,7 @@
   },
   "stats": {
     "contexts": 36,
-    "files": 2855,
+    "files": 2857,
     "groups": 5,
     "use_cases": 0
   },

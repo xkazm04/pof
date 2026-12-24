@@ -45,6 +45,7 @@ import { OpenThoughtLine, TellButton } from './TellAbout';
 import { recordTarget } from './recordTarget';
 import { surfaceOf } from './surfaces';
 import s from './L2Page.module.css';
+import { recordTitle } from './recordTitle';
 
 export interface L2PageProps {
   source: FloorSource;
@@ -76,13 +77,6 @@ export interface DeskContext {
   dialog: (title: string, body: ReactNode, variant?: 'loupe' | 'browse') => void;
   sources: () => void;
   close: () => void;
-}
-
-export function recordTitle(page: FloorL2): string {
-  const it = page.item;
-  if ('title' in it && typeof it.title === 'string') return it.title;
-  if ('l1' in it && it.l1 && typeof it.l1 === 'object' && 'name' in it.l1 && it.l1.name) return String(it.l1.name);
-  return it.kind === 'graphics' ? 'Graphics' : page.key;
 }
 
 function isReference(page: FloorL2): boolean {

@@ -29,13 +29,13 @@ function valueImports(file: string): string[] {
   return found;
 }
 
-/** The shortest way from a file to a heavy module, as the files on it. */
-function chain(start: string): string[] | undefined {
+/** The shortest way from a file to one of the `heavy` modules, as the files on it. */
+function chain(start: string, heavy: readonly string[] = HEAVY): string[] | undefined {
   const cameFrom = new Map<string, string | undefined>([[start, undefined]]), queue = [start];
   for (let f = queue.shift(); f; f = queue.shift()) for (const to of valueImports(f)) {
     if (cameFrom.has(to)) continue;
     cameFrom.set(to, f);
-    if (HEAVY.includes(to)) { const way: string[] = []; for (let k: string | undefined = to; k; k = cameFrom.get(k)) way.unshift(k); return way; }
+    if (heavy.includes(to)) { const way: string[] = []; for (let k: string | undefined = to; k; k = cameFrom.get(k)) way.unshift(k); return way; }
     queue.push(to);
   }
   return undefined;
@@ -49,6 +49,13 @@ describe('a page component', () => {
   it('reaches no module that builds every schema: take the name from `@pof-std/contracts/plain` or `model/l2Kinds`', () => {
     expect(clientFiles.length).toBeGreaterThan(50);
     expect(clientFiles.flatMap((f) => { const way = chain(f); return way ? [way.join(' > ')] : []; })).toEqual([]);
+  });
+
+  it('starts `/` with the plan alone: the other layers load apart (`shell/layers.tsx`), so take what you need from a file of its own', () => {
+    const layers = ['rooms/RoomPage.tsx', 'lore/LoreBoard.tsx', 'l2/L2Page.tsx', 'hall/HallApp.tsx', 'find/FindDialog.tsx'].map((f) => `src/components/floor/${f}`);
+    expect(layers.filter((f) => !isFile(f))).toEqual([]);
+    expect(chain('src/components/floor/home/FloorHome.tsx', layers)?.join(' > ')).toBeUndefined();
+    expect(chain('src/components/floor/home/FloorHome.tsx', ['src/components/floor/plan/PlanView.tsx'])).toBeDefined();
   });
 
   it('is followed through the files it imports, and a type costs nothing', () => {

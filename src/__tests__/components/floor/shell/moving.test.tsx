@@ -138,7 +138,8 @@ describe('through the page', () => {
   const findAndTake = async (g: string, at: FloorAt) => {
     found.next = { g, at } as Pick<FindDoc, 'g' | 'at'>;
     fireEvent.click(screen.getByRole('button', { name: 'Find anything' }));
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'take result' })); });
+    const take = await screen.findByRole('button', { name: 'take result' });
+    await act(async () => { fireEvent.click(take); });
   };
   const layer = () => screen.getByTestId('floor-app').getAttribute('data-layer');
 

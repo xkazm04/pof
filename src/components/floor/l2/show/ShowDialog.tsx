@@ -9,7 +9,8 @@ import type { Shown } from '@/lib/floor/model/l2/pipelineBlocks';
 import { ViewLink } from '../../media/model/link';
 import type { ModelViewerProps } from '../../media/model';
 import type { VideoPeers } from '../../media/VideoPlayer';
-import { recordTitle, type DeskContext } from '../L2Page';
+import type { DeskContext } from '../L2Page';
+import { recordTitle } from '../recordTitle';
 import { KIND_WORD, ShownView } from './view';
 import s from './show.module.css';
 

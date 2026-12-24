@@ -77,6 +77,17 @@ export function plainReason(error: string, databaseOk = false): string {
   return `Poof could not read this game\u2019s plan.${databaseOk ? ' Nothing is lost: the plan is read from the game\u2019s own files.' : ''}`;
 }
 
+/** The code of a layer did not come: Poof was stopped, or rebuilt since this page was opened. */
+export function LayerFailed() {
+  return (
+    <div className={b.error} role="alert" data-testid="floor-layer-failed">
+      <h2>This page did not load</h2>
+      <p>Poof was stopped or updated after you opened it.</p>
+      <button type="button" className={b.retry} onClick={() => window.location.reload()}>Reload</button>
+    </div>
+  );
+}
+
 export function FloorError({ title, error, onRetry }: { title: string; error: string; onRetry: () => void }) {
   const copies = useCopies();
   const database = copies.status?.database.state;

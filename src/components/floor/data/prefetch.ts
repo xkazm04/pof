@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * Prefetch on intent (for the plan, the table and the Desk): read a room or a record while the owner is still
- * reaching for it, so the click opens on data that is already here.
+ * Prefetch on intent (for the plan, the table and the Desk): read a room or a record, and the code that draws it, while
+ * the owner is still reaching for it, so the click opens on what is already here.
  *
  *   prefetchRoom(source, gameId, room)                a plan tile, a rail entry, a Footer neighbour
  *   prefetchRecord(source, gameId, room, kind, key)   a table row, a pager arrow, a Browse entry, a link
@@ -15,6 +15,7 @@
  */
 import { decodeAt, type FloorAt } from '@/lib/floor/url';
 import { floorRoutes } from '@/lib/floor/routes';
+import { loadLayer } from '../shell/layers';
 import type { FloorSource } from './floorSource';
 
 /** Hover this long is intent; less is the pointer passing by. */
@@ -28,6 +29,7 @@ const quiet = (...reads: (Promise<unknown> | undefined)[]) => { for (const r of 
 
 export function prefetchRoom(source: FloorSource, gameId: string, room: string): void {
   if (!source.peek) return;
+  void loadLayer(room === LORE_ROOM ? 'lore' : 'room');
   if (room === LORE_ROOM) quiet(source.lore(gameId), source.l2Index(gameId));
   else quiet(source.l1(gameId, room), source.l2Index(gameId), ...(GUESTS[room] ?? []).map((g) => source.l1(gameId, g)));
 }
@@ -35,6 +37,7 @@ export function prefetchRoom(source: FloorSource, gameId: string, room: string):
 export function prefetchRecord(source: FloorSource, gameId: string, room: string, kind: string, key: string): void {
   if (!source.peek) return;
   if (room === LORE_ROOM) { prefetchRoom(source, gameId, room); return; }
+  void loadLayer('item');
   quiet(source.l2(gameId, kind, key), source.directory?.(gameId));
 }
 
