@@ -39,7 +39,8 @@ export function withLinks(game: FloorGame, page: FloorL2): FloorL2 {
   if (!fresh.length && !lost.length) return page;
   const added = compact({
     links: has.length || fresh.length ? [...has, ...fresh.slice(0, LINKS_MAX)] : undefined,
-    linksCut: fresh.length > LINKS_MAX ? fresh.length - LINKS_MAX : undefined,
+    // Beside what the page's own reader already left out.
+    linksCut: fresh.length > LINKS_MAX ? fresh.length - LINKS_MAX + ((page.item as { linksCut?: number }).linksCut ?? 0) : undefined,
     linksLost: lost.length ? lost.slice(0, LINKS_MAX) : undefined,
   });
   return { ...page, item: { ...page.item, ...added } as FloorL2['item'] };

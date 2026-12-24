@@ -74,7 +74,7 @@ function build(ctx: L2Ctx, own: OwnRoom, r: GameRecord): L2Entry {
   const tags = [r.category, ...(r.tags ?? [])].filter((t): t is string => !!t);
   const item = asItem(`pipeline/${key}`, compact({
     kind: 'pipeline', l1: { node: room, id: r.id, name: r.name }, title: r.name, subtitle: lead, state: recordState(c, r, proofReader(game)), shelf: c.one ?? c.label, tags: tags.length ? tags : undefined,
-    overview, steps, stands: lostStanding(own, r), written: `Reported by ${r.by} on ${dayWords(r.updatedAt)}.`,
+    overview, steps, own: { collection: c.id, id: r.id }, stands: lostStanding(own, r), written: `Reported by ${r.by} on ${dayWords(r.updatedAt)}.`,
     sources: [...(r.source ? [`Read from ${r.source}`] : []), `Written by ${r.by} on ${dayWords(r.updatedAt)}`, `Record "${r.id}" of the collection "${c.id}"`].map((x) => trunc(x, 4000) ?? ''),
   }));
   return { kind: 'pipeline', key, from: { node: room, id: r.id }, item };

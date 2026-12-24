@@ -30,8 +30,8 @@ export type Shown = z.infer<typeof ShownSchema>;
 
 export const BlockSchema = z.discriminatedUnion('t', [
   z.strictObject({ t: z.literal('prose'), ...head, text: Text, lead: z.boolean().optional() }),
-  z.strictObject({ t: z.literal('figures'), ...head, items: z.array(z.strictObject({ label: ShortText, value: z.union([z.string().min(1).max(80), z.number()]), unit: ShortText.optional() })).min(1) }),
-  z.strictObject({ t: z.literal('facts'), ...head, rows: z.array(Fact).min(1) }),
+  z.strictObject({ t: z.literal('figures'), ...head, items: z.array(z.strictObject({ label: ShortText, value: z.union([z.string().min(1).max(80), z.number()]), unit: ShortText.optional() })).min(1), more: Count.optional() }),
+  z.strictObject({ t: z.literal('facts'), ...head, rows: z.array(Fact).min(1), more: Count.optional() }),
   z.strictObject({ t: z.literal('table'), ...head, columns: z.array(ShortText).min(1), rows: z.array(z.array(z.string().max(600))).min(1), more: Count.optional() }),
   z.strictObject({ t: z.literal('list'), ...head, items: z.array(Text).min(1), ordered: z.boolean().optional(), more: Count.optional() }),
   z.strictObject({ t: z.literal('checks'), ...head, items: z.array(z.strictObject({ text: Text, state: RawState.optional(), word: ShortText.optional(), off: z.boolean().optional(), said: Text.optional() })).min(1), more: Count.optional() }),
@@ -45,6 +45,8 @@ export const BlockSchema = z.discriminatedUnion('t', [
   /** Cards in reading order. `tag` sits above the name; `state` colours nothing alone, its word is shown. */
   z.strictObject({ t: z.literal('cards'), ...head, ordered: z.boolean().optional(), items: z.array(z.strictObject({
     name: ShortText, tag: ShortText.optional(), text: Text.optional(), facts: z.array(Fact).optional(), chips: z.array(ShortText).optional(), state: RawState.optional(), word: ShortText.optional(), off: z.boolean().optional(), rgb: RgbSchema.optional(),
+    /** Facts of this card that are not drawn. */
+    more: Count.optional(),
   })).min(1), more: Count.optional() }),
   /** Several tracks on one clock, seconds. An item without `to` is a moment. */
   z.strictObject({ t: z.literal('timeline'), ...head, end: z.number().positive(), tracks: z.array(z.strictObject({

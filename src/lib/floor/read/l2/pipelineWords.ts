@@ -15,12 +15,13 @@ function keyWords(k: string): string {
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
-/** Whole sentences up to about `n` characters. */
+/** Whole sentences up to about `n` characters; a text that goes on ends in an ellipsis. */
 export function sentences(t: string, n: number): string {
   if (t.length <= n) return t;
   let out = '';
   for (const x of t.split(/(?<=[.!?])\s+/)) { if (out && out.length + x.length > n) break; out += `${out ? ' ' : ''}${x}`; }
-  return out.length > n * 1.6 ? trunc(out, n) ?? out : out;
+  if (out.length > n * 1.6) return trunc(out, n) ?? out; // cut inside a sentence: `trunc` marks it
+  return out.length < t.trim().length ? `${out} \u2026` : out;
 }
 
 const REFERENCE = /\s*\((?:[^()]*(?:\w_\w|::|\b[a-z]+[A-Z]|\u00b7|\bstep\b)[^()]*)\)/g;

@@ -53,12 +53,12 @@ function stepsOf(r: RecordCtx, overview: readonly Block[]): { steps: PipelineSte
   const steps = withPurpose(readSteps(r), r.catalogId).map((x) => {
     const data = x.state === 'missing' ? undefined : r.step(x.name), purpose = purposeOf(x.name, r.catalogId);
     if (!data) return purpose ? { ...x, purpose } : x;
-    const raw = blocksOf(r, data, fields.get(x.name)), { left } = raw, as = DRAWN_AS[x.name];
+    const raw = blocksOf(r, data, fields.get(x.name)), { left, cut } = raw, noted = raw.notes.length, as = DRAWN_AS[x.name];
     if (raw.notes.length) notes.push(`${x.name}, written for the engine or the tools: ${trunc(raw.notes.join(' | '), 2500)}`);
     const drawn = as ? overview.filter((b) => b.title && as.show.includes(b.title)) : [];
     const blocks = [...drawn, ...(drawn.length ? raw.blocks.filter((b) => !as.not.includes(b.title ?? '') && !(b.t === 'swatches' && drawn.some((d) => d.t === 'swatches'))) : raw.blocks)].map((b) => ({ ...b }));
     if (blocks[0]?.title?.toLowerCase() === x.name.toLowerCase()) delete blocks[0].title; // the panel already says it
-    return { ...x, ...(purpose ? { purpose } : {}), ...(blocks.length ? { blocks } : {}), ...(left ? { left } : {}) };
+    return { ...x, ...(purpose ? { purpose } : {}), ...(blocks.length ? { blocks } : {}), ...(left ? { left } : {}), ...(cut ? { cut } : {}), ...(noted ? { noted } : {}) };
   });
   return { steps: steps.map((x) => ({ ...x, name: stepSaid(x.name) })), notes };
 }
@@ -68,8 +68,10 @@ function fallback(steps: readonly PipelineStep[]): Block[] {
   return steps.filter((x) => x.blocks).slice(0, 3).flatMap((x) => (x.blocks ?? []).slice(0, 2).map((b, i) => (i === 0 && !b.title ? { ...b, title: x.name } : b)));
 }
 
+const LINKS_SHOWN = 12, SHELF_SHOWN = 6;
+
 /** Records the design links to, by the reason it gives. */
-function linksOf(r: RecordCtx, own: readonly L2Link[]): L2Link[] {
+function linksOf(r: RecordCtx, own: readonly L2Link[]): { links: L2Link[]; cut: number } {
   const labels = stepsOfCatalog(r.catalogId);
   const out = [...own, ...(r.entity.links ?? []).flatMap((l) => linkOf(refTo(r, l.catalogId, l.entityId), 'Named on its catalog row'))];
   for (const s of labels) {
@@ -78,7 +80,8 @@ function linksOf(r: RecordCtx, own: readonly L2Link[]): L2Link[] {
     out.push(...list(data.links).flatMap((l) => [...linkOf(refTo(r, String(l.catalogId), String(l.entityId)), `Named in \u201C${s}\u201D`), ...pipelineRef(r, String(l.catalogId), String(l.entityId), s)]));
     if (BRIEFS.includes(s)) out.push(...namedIn(r, { brief: data.brief }));
   }
-  return [...new Map(out.reverse().map((l) => [`${l.kind}:${l.key}`, l])).values()].reverse().slice(0, 12);
+  const all = [...new Map(out.reverse().map((l) => [`${l.kind}:${l.key}`, l])).values()].reverse();
+  return { links: all.slice(0, LINKS_SHOWN), cut: Math.max(0, all.length - LINKS_SHOWN) };
 }
 /** Rows of this family's own catalogs, which `refTo` does not know. */
 function pipelineRef(r: RecordCtx, catalogId: string, id: string, step: string): L2Link[] {
@@ -90,14 +93,15 @@ function build(r: RecordCtx): L2Entry {
   const o = overviewOf(r), { steps, notes } = stepsOf(r, o.blocks), say = sayer(r);
   const brief = BRIEFS.map((s) => r.step(s)?.brief).find(Boolean), made = steps.some((x) => x.state !== 'missing');
   const intro = o.intro ?? firstSentence(say(brief, 700)) ?? (made || !/fixture/i.test(text(r.data.description) ?? '') ? text(r.data.description) : 'A row kept ready for the next contract. Its steps fill when a quest folder is read.');
-  const shelf = catalogEntities(catalogId).filter((x) => x.id !== e.id).slice(0, 6).map((x) => ({ kind: 'pipeline' as const, key: x.id, desc: 'On the same shelf' }));
-  const links = [...linksOf(r, o.links ?? []), ...shelf];
+  const named = linksOf(r, o.links ?? []), neighbours = catalogEntities(catalogId).filter((x) => x.id !== e.id);
+  const shelf = neighbours.slice(0, SHELF_SHOWN).map((x) => ({ kind: 'pipeline' as const, key: x.id, desc: 'On the same shelf' }));
+  const links = [...named.links, ...shelf], linksCut = named.cut + Math.max(0, neighbours.length - SHELF_SHOWN);
   const shelfName = SHELF[catalogId] ?? catalogDecl(catalogId)?.area?.label ?? label(catalogId), tags = (e.categoryPath ?? []).map(label).filter((t) => t !== shelfName);
   const item = asItem(`pipeline/${e.id}`, compact({
     kind: 'pipeline', l1: { node: catalogId, id: e.id, name: e.name }, title: e.name, subtitle: headline(intro && legible(calm(intro))), state: rollSteps(steps),
     shelf: shelfName, tags: tags.length ? tags : undefined,
     figures: o.figures?.length ? o.figures : undefined, overview: o.blocks.length ? o.blocks : fallback(steps), steps, caveat: o.caveat,
-    links: links.length ? links : undefined, sources: [...sourcesOf(r, steps), ...notes],
+    links: links.length ? links : undefined, linksCut: linksCut || undefined, sources: [...sourcesOf(r, steps), ...notes],
   }));
   return { kind: 'pipeline', key: e.id, from: { node: catalogId, id: e.id }, item };
 }

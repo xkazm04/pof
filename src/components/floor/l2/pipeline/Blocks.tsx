@@ -42,6 +42,7 @@ function body(ctx: DeskContext, b: Block): ReactNode {
           <h4>{plain(x.name)}</h4>
           {x.text ? <p>{plain(x.text)}</p> : null}
           {x.facts?.length ? <dl>{x.facts.map((f, j) => <div key={`${f.label}${j}`}><dt>{f.label}</dt><dd>{plain(f.text)}</dd></div>)}</dl> : null}
+          {x.more ? <p className={s.more}>and {x.more} more {x.more === 1 ? 'field' : 'fields'}</p> : null}
         </li>
       ));
       const row = b.items.length % 3 === 0 && b.items.length < 7 ? 3 : b.items.length === 5 ? 5 : undefined;
@@ -64,7 +65,7 @@ export function Blocks({ ctx, blocks }: { ctx: DeskContext; blocks: readonly Blo
             <section key={j} className={s.block} data-block={b.t}>
               {b.title ? <h3>{b.title}</h3> : null}
               {body(ctx, b)}
-              {'more' in b && b.more ? <p className={s.more}>and {b.more} more</p> : null}
+              {'more' in b && b.more ? <p className={s.more}>and {b.more} more{b.t === 'figures' || b.t === 'facts' ? ` ${b.more === 1 ? 'field' : 'fields'}` : ''}</p> : null}
               {b.note ? <p className={s.note}>{plain(b.note)}</p> : null}
             </section>
           ))}

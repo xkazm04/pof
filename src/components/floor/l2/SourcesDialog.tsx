@@ -1,9 +1,12 @@
 'use client';
 
 /**
- * The Sources dialog's body: what each part of the page rests on, the files it shows, and the whole record. This is
+ * The Sources dialog's body: what each part of the page rests on, the files it shows, and the record (a game's own as it
+ * is stored, read when the dialog opens; any other only as far as the page holds it). This is
  * the place for file paths, table names and ids; the page itself says things in plain words.
  */
+import { useEffect, useState, type ReactNode } from 'react';
+import { tryApiFetch } from '@/lib/api-utils';
 import type { FloorL2, JsonValue, MediaItem, Stage } from '@/lib/floor/types';
 import type { DeskContext } from './L2Page';
 import { Still, magnify } from './MediaView';
@@ -11,6 +14,56 @@ import { basis, cap, compact, fileSize, stageName } from './media';
 import { Fields, Fold, Heading, Note, StateFlag, arr, human, obj, plain, str } from './parts';
 import { stepsOf } from './recordStatus';
 import s from './SourcesDialog.module.css';
+import d from './L2Page.module.css';
+
+const isPrivate = (k: string): boolean => k.startsWith('_');
+/** The private fields at any depth: the page leaves them out, so this says how many. */
+function privates(v: unknown): number {
+  if (!v || typeof v !== 'object') return 0;
+  return Object.entries(v).reduce((n, [k, x]) => n + (!Array.isArray(v) && isPrivate(k) ? 1 : privates(x)), 0);
+}
+
+/** A stored value as it was written: keys unchanged, nothing shortened, what holds more folded. */
+function Stored({ v }: { v: unknown }): ReactNode {
+  if (v === null || typeof v !== 'object') return <span style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{String(v)}</span>;
+  if (Array.isArray(v)) return <ol className={s.list}>{v.map((x, i) => <li key={i}><Stored v={x} /></li>)}</ol>;
+  return (
+    <>
+      {Object.entries(v).filter(([k]) => !isPrivate(k)).map(([k, x]) => (x !== null && typeof x === 'object'
+        ? <Fold key={k} title={k}><Stored v={x} /></Fold>
+        : <p key={k}><b>{k}</b>: <Stored v={x} /></p>))}
+    </>
+  );
+}
+
+type Read = { state: 'loading' } | { state: 'failed'; error: string } | { state: 'read'; record: Record<string, unknown>; note?: string };
+
+function WholeRecord({ gameId, own }: { gameId: string; own: { collection: string; id: string } }) {
+  const [read, setRead] = useState<Read>({ state: 'loading' });
+  const [attempt, setAttempt] = useState(0);
+  const url = `/api/games/${encodeURIComponent(gameId)}/records?collection=${encodeURIComponent(own.collection)}&id=${encodeURIComponent(own.id)}`;
+  useEffect(() => {
+    let live = true;
+    tryApiFetch<{ record: Record<string, unknown>; note?: string }>(url).then((r) => {
+      if (live) setRead(r.ok ? { state: 'read', record: r.data.record, note: r.data.note } : { state: 'failed', error: r.error });
+    });
+    return () => { live = false; };
+  }, [url, attempt]);
+  if (read.state === 'loading') return <p role="status">Reading the stored record{'\u2026'}</p>;
+  if (read.state === 'failed') {
+    return <><p role="alert">The stored record could not be read: {read.error}</p><p><button type="button" className={d.action} onClick={() => { setRead({ state: 'loading' }); setAttempt((n) => n + 1); }}>Try again</button></p></>;
+  }
+  // `notProven` is the door's own reading, not something stored.
+  const record = Object.fromEntries(Object.entries(read.record).filter(([k]) => k !== 'notProven' && k !== 'unreadable'));
+  const hidden = privates(record);
+  return (
+    <div data-role="stored-record">
+      {read.note ? <p role="alert">{read.note}</p> : null}
+      {hidden ? <Note>{`${hidden} private ${hidden === 1 ? 'field, whose name starts with "_", is' : 'fields, whose names start with "_", are'} left out.`}</Note> : null}
+      <Stored v={record} />
+    </div>
+  );
+}
 
 function collect(v: unknown, out: Map<string, MediaItem>): Map<string, MediaItem> {
   if (Array.isArray(v)) for (const x of v) collect(x, out);
@@ -29,6 +82,7 @@ export default function SourcesBody({ ctx, page }: { ctx: DeskContext; page: Flo
   const files = [...collect(it, new Map()).values()];
   const stated = Array.isArray(it.sources) ? it.sources.filter((x): x is string => typeof x === 'string') : [];
   const written = arr(it.asWritten as JsonValue | undefined).map(obj).filter((x) => x !== undefined);
+  const own = it.own as { collection: string; id: string } | undefined;
   const rest = Object.entries(it).filter(([k, v]) => v !== undefined && !['kind', 'coverageL1', 'asWritten'].includes(k));
   return (
     <div className={s.sources}>
@@ -77,9 +131,14 @@ export default function SourcesBody({ ctx, page }: { ctx: DeskContext; page: Flo
           </div>
         </>
       ) : null}
-      <Heading>Whole record</Heading>
+      <Heading>{own ? 'Whole record' : 'What this page holds'}</Heading>
       <Note>{`${page.gameId} / ${String(it.kind)} / ${page.key}`}</Note>
-      {rest.map(([k, v]) => <Fold key={k} title={human(k)}><Fields value={v as JsonValue} /></Fold>)}
+      {own ? <WholeRecord key={page.key} gameId={page.gameId} own={own} /> : (
+        <>
+          <Note>This is what the page was built from, not the stored record: long texts and lists may be shortened.</Note>
+          {rest.map(([k, v]) => <Fold key={k} title={human(k)}><Fields value={v as JsonValue} /></Fold>)}
+        </>
+      )}
     </div>
   );
 }

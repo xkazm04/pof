@@ -37,7 +37,9 @@ function StepSide({ ctx, steps, at, onPick }: { ctx: DeskContext; steps: readonl
       <div><StateFlag state={x.state} /><p className={s.reason}>{plain(stepWhy(x) ?? '')}</p><ProofButton ctx={ctx} open={x.open} /></div>
       {x.purpose && (x.reported || x.state !== 'missing') ? <p className={s.reason}><b>What it is about:</b> {x.purpose.replace(/\.$/, '')}.</p> : null}
       {x.reported ? <p className={s.reason}>{x.reported.words}</p> : x.verdict ? <Said x={x} /> : x.state === 'done' || x.state === 'partial' ? <p className={s.reason}>No reviewer has looked at this step.</p> : null}
-      {x.left ? <p className={s.reason}>{x.left === 1 ? 'One part of this step is a note' : `${x.left} parts of this step are notes`} for the engine or the tools: read them under Sources.</p> : null}
+      {x.noted ? <p className={s.reason}>{x.noted === 1 ? 'One note of this step is' : `${x.noted} notes of this step are`} written for the engine or the tools: read {x.noted === 1 ? 'it' : 'them'} under Sources.</p> : null}
+      {x.left ? <p className={s.reason}>{x.left === 1 ? 'One field kept for the tools is' : `${x.left} fields kept for the tools are`} not drawn, here or under Sources.</p> : null}
+      {x.cut ? <p className={s.reason}>{x.cut === 1 ? 'One more part of the result is' : `${x.cut} more parts of the result are`} not drawn on this page.</p> : null}
       <div className={s.walk}>
         <button type="button" data-walk="-1" onClick={() => onPick(at - 1)}><small>Before</small>{at === 0 ? 'Overview' : steps[at - 1].name}</button>
         {next ? <button type="button" data-walk="1" onClick={() => onPick(at + 1)}><small>Then</small>{next.name}</button> : null}
@@ -51,7 +53,8 @@ function emptyWords(x: PipelineStep): { title: string; text: string } {
   if (x.state === 'missing') return { title: 'Not started', text: plain(stepWhy(x) ?? '') };
   if (x.state === 'unknown') return { title: 'Not reported', text: 'Nobody has said yet whether this part is made.' };
   if (x.state === 'n/a') return { title: 'Not needed', text: plain(stepWhy(x) ?? '') };
-  if (x.left) return { title: 'Nothing to read here', text: 'What it wrote is for the engine and the tools. It is listed under Sources.' };
+  if (x.noted) return { title: 'Nothing to read here', text: 'What it wrote is for the engine and the tools. It is listed under Sources.' };
+  if (x.left) return { title: 'Nothing to read here', text: 'What it wrote is only fields for the tools, which no page draws.' };
   if (x.reported) return { title: 'No data or file yet', text: 'Only how far it is was reported; that stands on the right. An agent adds what this part holds.' };
   return { title: 'Nothing to read here', text: 'This step left no text and no picture, only its result, which stands on the right.' };
 }
