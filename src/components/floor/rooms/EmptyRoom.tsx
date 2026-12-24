@@ -6,7 +6,7 @@
  * operation that exists (`report/roomPurpose`). A room outside the genre asks for nothing, and neither does an address
  * that names no room of this game: a request to fill it would add a room nobody planned.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { UI_TIMEOUTS } from '@/lib/constants';
 import type { AreaState } from '@/lib/floor/states';
 import { ArtImg } from './parts/ArtImg';
@@ -34,20 +34,26 @@ export interface EmptyRoomProps {
   gameId: string;
   /** The game's plan was read and has no room of this name. */
   absent?: boolean;
+  /** What is wrong here and what waits for the owner. */
+  band?: ReactNode;
+  /** Something of this room can not be read: it is not a room nobody has filled. */
+  damaged?: boolean;
 }
 
-export function EmptyRoom({ group, eyebrow, title, state, note, symbol, onFind, room, gameId, absent = false }: EmptyRoomProps) {
+export function EmptyRoom({ group, eyebrow, title, state, note, symbol, onFind, room, gameId, absent = false, band, damaged = false }: EmptyRoomProps) {
   const outside = state === 'not-in-genre' || absent;
   const purpose = roomPurpose(room, title);
   const find = onFind && <button type="button" className={c.quiet} onClick={onFind}><Icon name="search" />Find another area</button>;
   return (
+    <div className={s.frame}>
+    {band}
     <div className={s.empty} data-wing={group ?? undefined} data-testid="room-empty">
       <div className={s.inner} data-alone={outside || undefined}>
         <div>
           <div className={s.hero}>{symbol && <ArtImg src={symbol.src} fallback={symbol.fallback} />}</div>
           <div className={s.eyebrow}>{eyebrow}</div>
           <h1 tabIndex={-1}>{title}</h1>
-          <h2>{absent ? 'This game has no room with this name' : (state === 'no-source' && purpose.empty) || (state && MEANING[state]) || 'No collection available'}</h2>
+          <h2>{absent ? 'This game has no room with this name' : damaged ? 'What this room held can not be read' : (state === 'no-source' && purpose.empty) || (state && MEANING[state]) || 'No collection available'}</h2>
           <p>{absent ? 'The link may be old, or the room was renamed or removed. The plan shows every room this game has.' : outside ? 'A game of this kind does without it. There is nothing to do here.' : state === 'proposed' && note ? note : purpose.why}</p>
           {outside && <div className={s.lone}>{find}</div>}
         </div>
@@ -62,6 +68,7 @@ export function EmptyRoom({ group, eyebrow, title, state, note, symbol, onFind, 
           </section>
         )}
       </div>
+    </div>
     </div>
   );
 }

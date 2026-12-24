@@ -28,6 +28,8 @@ import { useHint } from './parts/useHint';
 import { useRoomData } from './useRoomData';
 import { useRoomKeys } from './useRoomKeys';
 import type { StripHandle } from './mast/CoverageStrip';
+import { roomTroubles } from './troubles/roomTroubles';
+import { TroubleBand } from './troubles/TroubleBand';
 import { plainNote } from './roomFacts';
 import controls from './punchcard/controls.module.css';
 import s from './room.module.css';
@@ -91,6 +93,10 @@ export default function RoomPage({ source, gameId, room, onOpen, onBack, onRoom,
   const openRecord = useCallback((kind: string, key: string) => onOpen(shown, kind, key), [onOpen, shown]);
   const c = data?.collection;
   const body = Boolean(c && (c.rows.length || c.facts?.length || c.lists?.length || c.cards?.length));
+  const troubles = roomTroubles({
+    gameId, room: shown, l0, sum, sums: rp?.sums ?? [], hall: data?.hall ?? null, collections: [data?.collection ?? null, data?.guest ?? null],
+    linkOf: (node, id) => data?.index[node]?.[id]?.[0] ?? null,
+  });
 
   return (
     <section
@@ -127,11 +133,12 @@ export default function RoomPage({ source, gameId, room, onOpen, onBack, onRoom,
                 rootRef={root} gameId={gameId} gameTitle={gameTitle ?? data.l0?.meta.title ?? gameId} room={shown}
                 home={data.collection} dialogue={data.guest} voice={data.voice} view={lines} onView={(v) => setView({ room: shown, v })}
                 index={data.index} sum={sum} wing={wing} group={group} symbol={symbol} hint={hint.api} mediaUrl={mediaUrl}
-                onOpen={openRecord} onIntent={onIntent} onBack={onBack} onPrev={step(-1)} onNext={step(1)}
+                onOpen={openRecord} onIntent={onIntent} onBack={onBack} onPrev={step(-1)} onNext={step(1)} troubles={troubles}
               />
             </SurfaceBoundary>
           ) : (
             <EmptyRoom
+              band={<TroubleBand gameId={gameId} items={troubles.items} />} damaged={Boolean(sum?.area.damage)}
               room={room} gameId={gameId} absent={Boolean(l0) && !sum && !data.collection}
               group={group} eyebrow={sum ? `${wing} wing \u00B7 ${sum.honest.word}` : wing} title={sum?.label ?? data.collection?.title ?? room}
               state={sum?.state ?? null} note={plainNote(sum?.note)} symbol={symbol} onFind={onFind}

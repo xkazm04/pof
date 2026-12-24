@@ -10,7 +10,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PofTheme } from '@pof-std/contracts';
-import type { FloorL0, FloorL1, FloorL2Index } from '@/lib/floor/types';
+import type { FloorHall, FloorL0, FloorL1, FloorL2Index } from '@/lib/floor/types';
 import type { FloorSource } from '../data/floorSource';
 import { guestOf, hostRoom } from './model/story';
 
@@ -29,6 +29,8 @@ export interface RoomData {
   /** The game's Graphics page has pictures. */
   graphics: boolean;
   theme: PofTheme | null;
+  /** What the Hall holds, for what of this room waits for the owner; `null` = it could not be read. */
+  hall: FloorHall | null;
 }
 
 export type RoomLoad = { status: 'loading' } | { status: 'error'; error: string } | { status: 'ready'; data: RoomData };
@@ -49,12 +51,13 @@ async function load(source: FloorSource, gameId: string, asked: string, theme: P
   const guest = guestOf(room);
   const guestId = guest && onPlan(room) ? guest : null;
   const none = Promise.resolve({ ok: true as const, data: null });
-  const [c, g, v, ix, th] = await Promise.all([
+  const [c, g, v, ix, th, h] = await Promise.all([
     source.l1(gameId, room),
     guestId ? source.l1(gameId, guestId) : none,
     guestId && onPlan(VOICE_ROOM) ? source.l1(gameId, VOICE_ROOM) : none,
     source.l2Index(gameId),
     theme === undefined ? source.theme(gameId) : Promise.resolve({ ok: true as const, data: theme }),
+    source.hall(gameId),
   ]);
   // The index came with the directory, so this answers from what is already held.
   const dir = source.directory ? await source.directory(gameId) : null;
@@ -66,7 +69,7 @@ async function load(source: FloorSource, gameId: string, asked: string, theme: P
       room, openedAsGuest: room !== asked, l0,
       collection: value(c, was?.collection ?? null), failed: c.ok || (was && !was.failed) ? null : c.error,
       guest: value(g, was?.guest ?? null), voice: value(v, was?.voice ?? null), index: value(ix, was?.index ?? {}),
-      graphics: dir?.ok ? Boolean(dir.data.graphics) : was?.graphics ?? false, theme: value(th, was?.theme ?? null),
+      graphics: dir?.ok ? Boolean(dir.data.graphics) : was?.graphics ?? false, theme: value(th, was?.theme ?? null), hall: value(h, was?.hall ?? null),
     },
   };
 }
@@ -75,7 +78,7 @@ async function load(source: FloorSource, gameId: string, asked: string, theme: P
 function sameLoad(a: RoomLoad, b: RoomLoad): boolean {
   if (a.status !== 'ready' || b.status !== 'ready') return false;
   const x = a.data, y = b.data;
-  return x.room === y.room && x.l0 === y.l0 && x.collection === y.collection && x.failed === y.failed && x.guest === y.guest && x.voice === y.voice && x.index === y.index && x.graphics === y.graphics && x.theme === y.theme;
+  return x.room === y.room && x.l0 === y.l0 && x.collection === y.collection && x.failed === y.failed && x.guest === y.guest && x.voice === y.voice && x.index === y.index && x.graphics === y.graphics && x.theme === y.theme && x.hall === y.hall;
 }
 
 /** The room from what the source already holds, or null when any part of it must still be read. */
@@ -91,8 +94,9 @@ function heldRoom(source: FloorSource, gameId: string, asked: string, theme: Pof
   const g = guestId ? peek.l1(gameId, guestId) : null;
   const voice = guestId && on(VOICE_ROOM) ? peek.l1(gameId, VOICE_ROOM) : null;
   const th = theme === undefined ? peek.theme(gameId) : theme;
-  if (collection === undefined || g === undefined || voice === undefined || th === undefined) return null;
-  return { status: 'ready', data: { room, openedAsGuest: room !== asked, l0, collection, failed: null, guest: g, voice, index, graphics: Boolean(peek.directory(gameId)?.graphics), theme: th } };
+  const hall = peek.hall(gameId);
+  if (collection === undefined || g === undefined || voice === undefined || th === undefined || hall === undefined) return null;
+  return { status: 'ready', data: { room, openedAsGuest: room !== asked, l0, collection, failed: null, guest: g, voice, index, graphics: Boolean(peek.directory(gameId)?.graphics), theme: th, hall } };
 }
 
 /**

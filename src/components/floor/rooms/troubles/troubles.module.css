@@ -1,0 +1,17 @@
+/* What is wrong in the room, under its mast: one short line each, the body keeps the screen. Tokens only. */
+.band { flex: none; padding: 6px clamp(16px, 1.55vw, 32px); background: var(--warm); border-bottom: var(--edge); color: var(--ink); font: 13px/1.4 var(--font-ui); }
+.band ul { list-style: none; margin: 0; padding: 0; }
+.band ul[data-all] { max-height: 34vh; overflow-y: auto; }
+.band li { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; padding: 2px 0; }
+.band li i { flex: none; width: 12px; font-style: normal; font-weight: 800; text-align: center; color: var(--signal-bad-ink); }
+.band li[data-kind='waits'] i { color: var(--signal-attn-ink); }
+.band li span { flex: 1 1 0; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.go { flex: none; color: var(--accent); font: 600 13px/1.4 var(--font-label); white-space: nowrap; text-underline-offset: 2px; }
+.more { margin: 2px 0 0 22px; min-height: 24px; padding: 0; border: 0; background: none; color: var(--accent); font: 600 13px/1.25 var(--font-label); cursor: pointer; }
+.more:hover, .go:hover { text-decoration: underline; }
+.band :focus-visible { outline: 2.5px solid var(--focus); outline-offset: 2px; }
+@media (max-width: 720px) {
+  .band { padding: 6px 10px; }
+  .band li span { flex-basis: calc(100% - 22px); }
+  .go { margin-left: 22px; min-height: 24px; }
+}

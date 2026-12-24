@@ -7,7 +7,6 @@
 import type { ReactNode } from 'react';
 import { floorHref, type FloorAt } from '@/lib/floor/url';
 import { navigate } from '../../shell/route';
-import { Icon } from '../parts/Icon';
 import { StatePill } from '../parts/StateMark';
 import { RecordLink } from '../punchcard/PunchRow';
 import { decisionGroups, progress, type RoomDecision } from './decisionModel';
@@ -16,7 +15,7 @@ import { showFocused } from './useInfoList';
 import s from './decisions.module.css';
 
 /** What a decision row needs to open its page: the game and room of its address, and `leave` for the way back. */
-export interface DecisionRows { gameId: string; room: string; leave: (key: string) => void }
+export interface DecisionRows { gameId: string; room: string; leave: (key: string) => void; failing?: ReadonlyMap<string, readonly string[]> }
 
 const unwritten = (d: RoomDecision) => (d.state === 'na' ? 'Decided: this game does without it.' : 'Nothing is written yet.');
 const Words = ({ d, className }: { d: RoomDecision; className?: string }) => <p className={`${className ?? ''} ${d.text ? '' : s.unwritten}`}>{d.text ?? unwritten(d)}</p>;
@@ -27,6 +26,7 @@ function DecisionLink({ d, rows, pick, children, ...rest }: { d: RoomDecision; r
   return (
     <RecordLink {...rest} href={floorHref({ gameId: rows.gameId, at })} data-role="l1-decision" data-pick={pick} data-key={d.key} data-hint={d.question} onOpen={() => { rows.leave(d.key); navigate(at); }}>
       {children}
+      {rows.failing?.get(d.key)?.map((name) => <em key={name} className={s.fails}>{`Check fails: ${name}`}</em>)}
     </RecordLink>
   );
 }
@@ -104,18 +104,7 @@ export function NotMeasured({ purpose }: { purpose: RoomPurpose }) {
   );
 }
 
-/** How far the room is, and the next answer it waits for. */
-export function Tally({ gameId, list }: { gameId: string; list: readonly RoomDecision[] }) {
-  const waiting = list.filter((d) => !d.settled);
-  const next = waiting.find((d) => d.text) ?? waiting[0];
-  return (
-    <>
-      <span className={s.tally}><b>{list.length - waiting.length} of {list.length}</b> settled{waiting.length ? `, ${waiting.length} ${waiting.length === 1 ? 'waits' : 'wait'} for you` : ''}</span>
-      {next && (
-        <button type="button" className={s.next} onClick={() => navigate({ layer: 'hall', item: { kind: 'decision', id: `${gameId}:${next.key}` } })}>
-          {`Decide \u201C${next.title}\u201D`}<Icon name="right" size={14} />
-        </button>
-      )}
-    </>
-  );
+/** How far the room is. What waits for the owner is in the band above, by the Hall's own rule. */
+export function Tally({ list }: { list: readonly RoomDecision[] }) {
+  return <span className={s.tally}><b>{list.filter((d) => d.settled).length} of {list.length}</b> settled</span>;
 }

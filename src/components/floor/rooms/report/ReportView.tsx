@@ -36,12 +36,14 @@ export interface ReportViewProps {
   q: string;
   onQuery: (q: string) => void;
   searchRef?: Ref<HTMLInputElement>;
+  /** The failed checks of each decision, by key. */
+  failing?: DecisionRows['failing'];
 }
 
-export function ReportView({ collection, unmeasured, info, onInfo, q, onQuery, searchRef }: ReportViewProps) {
+export function ReportView({ collection, unmeasured, info, onInfo, q, onQuery, searchRef, failing }: ReportViewProps) {
   const root = useRef<HTMLDivElement>(null);
   const leave = useInfoList({ node: collection.node, root, q, onQuery, filterKey: 'state', filter: info === 'all' ? '' : info, onFilter: onInfo });
-  const rows: DecisionRows = { gameId: collection.gameId, room: collection.node, leave };
+  const rows: DecisionRows = { gameId: collection.gameId, room: collection.node, leave, failing };
   const all = useMemo(() => leadFirst(collection.node, decisionsOf(collection)), [collection]);
   const query = norm(useDeferredValue(q));
   const list = all.filter((d) => matches(d, query, info));
@@ -64,12 +66,15 @@ export function ReportView({ collection, unmeasured, info, onInfo, q, onQuery, s
   else if (few) body = <div className={v.few}><DecisionSheets rows={rows} list={list} />{later}</div>;
   else body = <DecisionPane rows={rows} all={all} list={list} />;
 
+  // Everything the room had to say is in the band above: no search over nothing.
+  if (!all.length && !collection.facts?.length && !collection.lists?.length) return <div ref={root} className={s.content} data-testid="room-report" />;
+
   return (
     <div ref={root} className={s.content} data-testid="room-report">
       <div className={c.controls}>
         {!few && <RoomSearch value={q} placeholder={spend ? 'Search tasks and days' : tech ? 'Search indicators and decisions' : 'Search decisions'} onChange={onQuery} inputRef={searchRef} />}
         {info !== 'all' && <button type="button" className={c.ftag} onClick={() => onInfo('all')}>{word}<Icon name="close" /></button>}
-        {all.length > 0 && !tech && !spend && <Tally gameId={collection.gameId} list={all} />}
+        {all.length > 0 && !tech && !spend && <Tally list={all} />}
       </div>
       {collection.node === 'vision' && collection.timeline && <LaunchPlan timeline={collection.timeline} />}
       {body}

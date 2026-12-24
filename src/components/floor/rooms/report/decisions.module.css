@@ -55,11 +55,9 @@
 .later li { position: relative; padding-left: 14px; }
 .later li::before { content: ''; position: absolute; left: 0; top: .5em; width: 6px; height: 6px; border: 1.5px solid var(--ink-3); border-radius: 50%; }
 
+.fails { grid-column: 1 / -1; display: block; font: 700 13px/1.4 var(--font-label); font-style: normal; color: var(--signal-bad-ink); }
 .tally { margin-left: auto; font-size: 14px; color: var(--ink-2); }
 .tally b { color: var(--ink); }
-.next { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 14px; border: 0; border-radius: var(--radius-s); background: var(--accent); color: var(--on-accent); font: 650 13px var(--font-label); cursor: pointer; }
-.next:hover { background: var(--accent-2); }
-.next:focus-visible { outline: 2.5px solid var(--focus); outline-offset: 2px; }
 
 @media (min-height: 1000px) { .pillar p, .row p { -webkit-line-clamp: 6; } .pillar { padding-block: 14px; } .pillar p { font-size: 15px; } }
 @media (max-width: 1050px) {

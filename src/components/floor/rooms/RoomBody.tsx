@@ -30,6 +30,8 @@ import { StatePill } from './parts/StateMark';
 import type { HintApi } from './parts/useHint';
 import { eyebrowOf, figuresOf, marginOf, sourceLabelOf, UNMEASURED } from './roomFacts';
 import { useRoomKeys } from './useRoomKeys';
+import { NO_TROUBLES, unsaid, type Troubles } from './troubles/roomTroubles';
+import { TroubleBand } from './troubles/TroubleBand';
 import s from './room.module.css';
 
 /** From this many records on, Missing is a faint mark, so that what exists stands out. */
@@ -61,6 +63,8 @@ export interface RoomBodyProps {
   onBack: () => void;
   onPrev?: () => void;
   onNext?: () => void;
+  /** What is wrong here and what waits for the owner: said once, under the mast. */
+  troubles?: Troubles;
 }
 
 export function RoomBody(p: RoomBodyProps) {
@@ -69,6 +73,9 @@ export function RoomBody(p: RoomBodyProps) {
   const idx = roomIndex(shown);
   const rich = shown.rows.length > 0 && idx.fs.length > 0;
   const ledger = Boolean(shown.economy?.length);
+  const troubles = p.troubles ?? NO_TROUBLES;
+  /** The collection as the body draws it: what the band says is not said again. Sources keep all of it. */
+  const below = useMemo(() => unsaid(shown, troubles.said), [shown, troubles]);
   const [sheet, showSheet] = useState<SheetState>(null);
   /** What opened the sheet: focus goes back there when it closes, by Esc, a button or a choice. */
   const opener = useRef<HTMLElement | null>(null);
@@ -162,12 +169,13 @@ export function RoomBody(p: RoomBodyProps) {
         symbol={p.symbol} figures={<Figures items={figures} />}
         sourceLabel={sourceLabelOf(shown, p.sum)} onSource={() => setSheet({ kind: 'sources' })} side={side} report={!rich}
       />
+      <TroubleBand key={p.room} gameId={p.gameId} items={troubles.items} />
       {shown.shared && <p className={s.shared} role="note"><Icon name="info" size={15} />{shown.shared}</p>}
-      {ledger ? <EconomyLedger collection={shown} onOpen={(key) => p.onOpen('economy', key)} searchRef={search} q={q} onQuery={setQ} />
-        : !rich ? <ReportView collection={shown} unmeasured={unmeasured} info={info} onInfo={setInfo} q={q} onQuery={setQ} searchRef={search} />
+      {ledger ? <EconomyLedger collection={below} failing={troubles.failing} onOpen={(key) => p.onOpen('economy', key)} searchRef={search} q={q} onQuery={setQ} />
+        : !rich ? <ReportView collection={below} failing={troubles.failing} unmeasured={unmeasured} info={info} onInfo={setInfo} q={q} onQuery={setQ} searchRef={search} />
           : (
             <Punchcard
-              idx={idx} collection={shown} punch={punch} ctx={ctx} tabs={tabs} margin={marginOf(shown, p.sum)}
+              idx={idx} collection={below} punch={punch} ctx={ctx} tabs={tabs} margin={marginOf(below, p.sum)}
               placeholder={idx.hasActs ? 'Search acts, beats & quests' : lines ? 'Search lines & speakers' : `Search ${shown.title.toLowerCase()}`}
               searchRef={search} linkOf={linkOf} onOpenL2={p.onOpen} onLens={onLens} onFilters={() => setSheet({ kind: 'filters' })}
               onImage={(d) => setSheet({ kind: 'image', d })} onHover={onHover}

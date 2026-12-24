@@ -20,6 +20,12 @@ export const firstSentence = (t: string | undefined): string => (t ?? '').split(
 const BOOKKEEPING = /\bdimensions?\b|\bno (?:\S+ )?(?:count|source)\b|\bserved\b|\bGET \/|\/api\/|\bcli\b/i;
 export const plainNote = (t: string | undefined): string => { const first = firstSentence(t); return BOOKKEEPING.test(first) ? '' : first; };
 
+/** The room's note without what is lost: the band under the mast says that. */
+const undamaged = (sum: RoomSummary | null): string | undefined => {
+  const damage = sum?.area.damage;
+  return !damage || !sum?.note ? sum?.note : sum.note.replace(damage, '').trim() || undefined;
+};
+
 export function eyebrowOf(c: FloorL1 | null, sum: RoomSummary | null, wing: string): string {
   if (c?.synthetic) return `Synthetic \u00B7 ${c.title}`;
   return sum ? `${wing} wing \u00B7 ${sum.honest.short ?? sum.honest.word}` : wing;
@@ -36,7 +42,7 @@ export function sourceLabelOf(c: FloorL1 | null, sum: RoomSummary | null): strin
 export function marginOf(c: FloorL1, sum: RoomSummary | null): string {
   const parts: string[] = [];
   if (c.synthetic) parts.push(c.proposedNode ? 'Synthetic \u00B7 Fixture-only room' : 'Synthetic');
-  else if (sum?.state === 'partial') parts.push(firstSentence(c.partial ?? sum.note) || 'Partial');
+  else if (sum?.state === 'partial') parts.push(firstSentence(c.partial ?? undamaged(sum)) || 'Partial');
   if (c.total !== undefined && c.total > c.rows.length) parts.push(`${fmt(c.rows.length)} of ${fmt(c.total)} records are listed here`);
   return parts.join(' \u00B7 ');
 }
@@ -78,11 +84,13 @@ export function figuresOf({ home, shown, idx, dialogue, voice, lines, sum }: Fig
     return [fig(n, plural(n, 'entry', 'entries')), ...(idx.fs.length ? [fig(idx.gaps, 'incomplete')] : []), ...said];
   }
   if (shown.node === 'llm-cost') return 'The whole studio, not this game alone';
+  // Nothing left to count and something lost: no word that sounds like a measurement.
+  if (sum?.area.damage && !shown.cards?.length && !shown.facts?.length) return 'Not counted';
   if (sum && UNMEASURED.has(sum.state)) {
     // How many are settled stands beside the list itself.
     const n = decisionsOf(shown).length;
     if (n) return [fig(n, plural(n, 'decision', 'decisions'))];
   }
   if (sum?.state === 'measured') return shown.cards?.length && !shown.facts?.some((f) => f.kind === 'stack') ? 'Design decisions' : 'Build evidence & decisions';
-  return plainNote(shown.partial) || plainNote(sum?.note) || (sum?.honest.word ?? '');
+  return plainNote(shown.partial) || plainNote(undamaged(sum)) || (sum?.honest.word ?? '');
 }

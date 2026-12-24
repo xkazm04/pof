@@ -49,9 +49,11 @@ export interface EconomyLedgerProps {
   searchRef?: Ref<HTMLInputElement>;
   q: string;
   onQuery: (q: string) => void;
+  /** The failed checks of each decision, by key. */
+  failing?: ReadonlyMap<string, readonly string[]>;
 }
 
-export function EconomyLedger({ collection, onOpen, searchRef, q, onQuery }: EconomyLedgerProps) {
+export function EconomyLedger({ collection, onOpen, searchRef, q, onQuery, failing }: EconomyLedgerProps) {
   const all = useMemo(() => ledgerItems(collection), [collection]);
   const hay = useMemo(() => new Map(all.map((x) => [x, haystack(x)])), [all]);
   const [kind, setKind] = useState<EconomyKind | ''>('');
@@ -76,8 +78,8 @@ export function EconomyLedger({ collection, onOpen, searchRef, q, onQuery }: Eco
   if (all.length > 0 && decisions.length === all.length) {
     return (
       <div ref={root} className={s.content}>
-        <div className={c.controls}><Tally gameId={collection.gameId} list={decisions} /></div>
-        <div className={few.few}><DecisionSheets rows={{ gameId: collection.gameId, room: 'economy', leave }} list={decisions} /><NotMeasured purpose={roomPurpose('economy', collection.title)} /></div>
+        <div className={c.controls}><Tally list={decisions} /></div>
+        <div className={few.few}><DecisionSheets rows={{ gameId: collection.gameId, room: 'economy', leave, failing }} list={decisions} /><NotMeasured purpose={roomPurpose('economy', collection.title)} /></div>
       </div>
     );
   }
