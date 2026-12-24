@@ -54,7 +54,9 @@
 .est { color: var(--muted); font: 500 14px/1.28 var(--lab); }
 .board .badgesOver { position: absolute; top: 8px; left: 8px; pointer-events: none; gap: 4px; }
 .boardfoot { padding: 8px 10px; gap: 7px; }
-.boardname { flex: 1; justify-content: flex-start; font-size: 15px; display: block; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+.boardby { padding: 8px 10px 0; }
+.boardby:empty { display: none; }
+.boardname { flex: 1 1 96px; min-width: 0; justify-content: flex-start; font-size: 15px; display: block; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
 .board .tilemedia > :first-child { height: calc(43vh - 208px); }
 
 .folio { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: start; }

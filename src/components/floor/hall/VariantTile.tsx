@@ -79,7 +79,7 @@ export function VariantTile({ v, i, total, pics, q, media, pick, compare, update
       <article className={cls} data-option={v.id} data-role={role}>
         <TileMedia v={v} media={media} compare={compare} clips={clips} />
         <Badges v={v} className={m.badgesOver} />
-        {actions}
+        <div className={m.boardby}>{actions}</div>
         <div className={m.boardfoot}>
           <b className={`${ui.letter} ${m.letterSm}`}>{v.label}</b>
           <Tooltip content={v.summary} multiline><button type="button" className={`${ui.btn} ${m.boardname}`} onClick={() => compare(v.id, false)}>{headline(v.summary)}</button></Tooltip>
