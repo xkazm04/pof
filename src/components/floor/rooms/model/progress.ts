@@ -35,7 +35,7 @@ export function progressWords(p: Progress, after = ''): string {
  */
 export function reportedRecords(idx: RoomIndex): number {
   const built = idx.collection.node === 'achievements';
-  return idx.storyEntries.filter((d) => (built ? d.row.coverage.implemented : rollupEntry(d)) === 'reported').length;
+  return idx.storyEntries.filter((d) => (built ? d.row.coverage.implemented : d.record ?? rollupEntry(d)) === 'reported').length;
 }
 
 /** `Concept Brief` -> "concept brief"; an acronym stays ("3D mesh", "UE packaging"). */

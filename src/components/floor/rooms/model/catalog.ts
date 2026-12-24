@@ -34,6 +34,10 @@ export interface Entry {
   gap: boolean;
   unsure: boolean;
   any: boolean;
+  /** How far the record as a whole is, where the reader says so (a game's own records): what its tile and page say. */
+  record?: L1Coverage;
+  /** Its stored content can not be read. It is not merely unknown: it is in view, first. */
+  damaged: boolean;
   /** A Diablo I reference row: values only, do not ship. */
   ref: boolean;
   fields: Record<string, string[]>;
@@ -91,11 +95,14 @@ function entryOf(row: Row, index: number, fs: readonly Facet[], keys: readonly s
   const tail = norm([row.description, row.text, row.body, row.question, row.note, row.iconBrief, row.provenance].map(text).join(' '));
   const code = norm(typeof row.code === 'string' ? `${row.code} ${row.id}` : row.id);
   const tight = nn.replace(/ /g, '');
+  const damaged = row.unreadable === true;
+  const record = typeof row.record === 'string' ? (row.record as L1Coverage) : undefined;
   return {
-    index, id: row.id, name: row.name, sub, row, states,
+    index, id: row.id, name: row.name, sub, row, states, record, damaged,
     sig: states.map((s) => s[0]).join(''),
-    gap: states.some(isRowGap),
-    unsure: states.includes('unknown'),
+    // A step nobody reported on leaves the record unfinished, also where no record has a report of that step.
+    gap: damaged || (record ? isRowGap(record) : states.some(isRowGap)),
+    unsure: !damaged && (record ? record === 'unknown' : states.includes('unknown')),
     any: states.some((s) => s !== 'n/a' && s !== 'unknown'),
     ref, fields, nn, code, mid, tail, tight,
     search: ` ${[nn, code, mid, tail, tight].join(' ')}`,
@@ -135,7 +142,7 @@ export function indexRoom(collection: FloorL1): RoomIndex {
   const measured = fs.map((_, i) => entries.some((d) => d.states[i] !== 'unknown' && d.states[i] !== 'n/a'));
   // A column nothing measures is the room's fact (the mast names it), not every record's: only a hole in a measured
   // column makes a record unknown.
-  if (measured.includes(true)) for (const d of entries) d.unsure = d.states.some((s, i) => s === 'unknown' && measured[i]);
+  if (measured.includes(true)) for (const d of entries) if (!d.record && !d.damaged) d.unsure = d.states.some((s, i) => s === 'unknown' && measured[i]);
   return {
     collection, fs, steps, entries, hasActs,
     measured,
@@ -174,7 +181,8 @@ export function compileSearch(q: string, fs: readonly Facet[], own: readonly str
       const flat = v.replace(/ /g, '');
       if (STATE_TERMS.includes(k) || k === 'incomplete') {
         predicates.push((d) => fs.some((f) => (['any', 'all', ''].includes(v) || norm(f.key).replace(/ /g, '') === flat || norm(f.label) === v)
-          && (k === 'incomplete' ? isRowGap(d.row.coverage[f.key]) : d.row.coverage[f.key] === k)));
+          && (k === 'incomplete' ? isRowGap(d.row.coverage[f.key]) : d.row.coverage[f.key] === k))
+          || (k === 'incomplete' && ['any', 'all', ''].includes(v) && d.gap));
         continue;
       }
       if (k === 'has' && v === 'image') { predicates.push((d) => Boolean(d.row.image)); continue; }

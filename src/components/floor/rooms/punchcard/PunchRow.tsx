@@ -120,6 +120,7 @@ export const PunchRow = memo(function PunchRow({ d, pick, ctx, attrs, lined, com
     'data-pick': pick,
     'data-key': d.index,
     'data-role': 'l1-table-row',
+    'data-damaged': d.damaged || undefined,
     tabIndex: stop ? 0 : -1,
     'aria-label': [d.name, shows && SHOWS_WORD[shows], line, ...ctx.cols.map((i) => `${ctx.shortLabels[i]}: ${COVERAGE_STATE[normalizeState(d.states[i])].word}`)].filter(Boolean).join(', '),
   };
@@ -129,6 +130,7 @@ export const PunchRow = memo(function PunchRow({ d, pick, ctx, attrs, lined, com
         <Thumb src={pictureOf(d, ctx, PICTURE_W.thumb)} large={pictureOf(d, ctx, PICTURE_W.card)} name={d.name} number={numberOf(d, ctx)} from={str(r.imageFrom) || undefined} shows={shows} />
         <b className={t.ellipsis} data-hint={unshown ? `${d.name}\n${unshown}` : d.name} data-hint-clip={unshown ? undefined : ''}>{d.name}</b>
         <Reference d={d} />
+        {d.damaged && !lined && <span className={t.damaged}>Can not be read</span>}
       </span>
       {lined && <span className={`${t.about} ${t.ellipsis}`} data-hint={line} data-hint-clip="">{lineWithout(line, r, attrs)}</span>}
       {attrs.map((a) => <span key={a.key} className={`${t.attr} ${t.ellipsis}`} data-numeric={a.numeric ? '' : undefined}>{attributeText(r, a.key)}</span>)}

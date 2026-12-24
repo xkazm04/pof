@@ -15,14 +15,14 @@ import type { FloorGame } from '../game';
 import { mediaKind, mediaWord } from '@/lib/floor/mediaKind';
 import { namedImagePath } from '../l0/snapshotAreas';
 import { glanceAt, type Glance } from '../looks';
-import { ownRecords, partCoverage, statedCoverage, type OwnRoom } from '../ownRecords';
+import { ownRecords, partCoverage, recordState, statedCoverage, type OwnRoom } from '../ownRecords';
 import { areaCutWords } from '../area';
 import { resolveOnce } from '../once';
 import { rowPicture, type RowPicture } from './pictures';
 import { F } from './snapshot';
 
 /** Names a room gives its own meaning: a record's data under one of them stays on its page. */
-const OWN_KEYS: ReadonlySet<string> = new Set(['id', 'name', 'code', 'subtitle', 'image', 'imageFrom', 'coverage', 'detail', 'kind', 'act', 'acts', 'beat', 'quest', 'order', 'state', 'origin', 'syn', 'tags', 'category', 'description', 'note', 'steps', 'text', 'key', 'home', 'shows', 'drawFrom']);
+const OWN_KEYS: ReadonlySet<string> = new Set(['id', 'name', 'code', 'subtitle', 'image', 'imageFrom', 'coverage', 'detail', 'kind', 'act', 'acts', 'beat', 'quest', 'order', 'state', 'origin', 'syn', 'tags', 'category', 'description', 'note', 'steps', 'text', 'key', 'home', 'shows', 'drawFrom', 'record', 'unreadable']);
 const COLUMNS_MAX = 8;
 const shown = (v: unknown): v is string | number | boolean => typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && v.length > 0 && v.length <= 60);
 
@@ -79,6 +79,9 @@ export function damagedWords(c: Collection, records: readonly GameRecord[]): str
   return said || undefined;
 }
 
+/** A collection the store counts and can not read: the tile and its room say this one sentence, never "no records". */
+export const lostRecordsWords = (count: number): string => `Its ${count === 1 ? 'record' : `${count} records`} could not be read. Nothing was deleted.`;
+
 export function ownCollection(game: FloorGame, own: OwnRoom, area: FloorL0Area | undefined): FloorL1 {
   const { collection: c, room } = own, records = ownRecords(game, c.id);
   const file = proofReader(game);
@@ -91,14 +94,19 @@ export function ownCollection(game: FloorGame, own: OwnRoom, area: FloorL0Area |
       id: r.id, name: r.name, subtitle: r.unreadable ? 'Can not be read' : trunc(r.summary, 400) ?? r.category, category: r.category, tags: r.tags?.length ? r.tags : undefined,
       ...Object.fromEntries(columns.flatMap((k) => { const v = r.data?.[k]; return shown(v) ? [[k, v]] : []; })),
       ...recordPicture(game, r), coverage: cover(r), detail: Object.keys(detail).length ? detail : undefined,
+      // How far the record is, as its tile counts it and its page says it: the room files it by this, never by its columns alone.
+      record: recordState(c, r, file), unreadable: r.unreadable,
     }) as Row;
   });
   const groups = tally(rows, (r) => (typeof r.category === 'string' ? r.category : undefined));
+  const lost = own.count && !rows.length ? lostRecordsWords(own.count) : undefined;
   return compact({
     gameId: game.id, node: room, title: area?.label ?? own.label, source: `The collection "${c.label}", written by ${c.by} and last changed on ${dayWords(c.updatedAt)}.`,
     real: true, kindHint: rows.length > 20 ? 'library' : 'table', rows, facets, columns: columns.length ? columns : undefined,
     groups: Object.keys(groups).length > 1 ? { by: 'category', counts: groups } : undefined,
-    facts: [{ label: 'records', value: rows.length, source: `the collection "${c.label}"` }], note: [areaCutWords(game), damagedWords(c, records) ?? c.about].filter(Boolean).join(' ') || undefined,
+    // A lost list has no count: zero would say the records were never written.
+    ...(lost ? { lists: [{ title: 'Can not be read', items: [lost], source: 'The store of this game, read now.' }] } : { facts: [{ label: 'records', value: rows.length, source: `the collection "${c.label}"` }] }),
+    note: [areaCutWords(game), lost ?? damagedWords(c, records) ?? c.about].filter(Boolean).join(' ') || undefined,
   }) as FloorL1;
 }
 

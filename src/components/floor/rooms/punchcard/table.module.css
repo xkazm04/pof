@@ -59,6 +59,7 @@ button.sorter:hover, .sorter[data-dir] { color: var(--accent); }
 .attr { padding: 0 8px; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .attr[data-numeric] { text-align: right; padding-right: 14px; font-weight: 600; color: var(--ink); }
 .ref { flex: none; font: 700 12px/1.4 var(--font-label); color: var(--partial-ink); background: var(--warm); padding: 0 5px; border-radius: 4px; white-space: nowrap; }
+.damaged { flex: none; font: 700 12px/1.4 var(--font-label); color: var(--signal-bad-ink); border: 1px solid var(--signal-bad); padding: 0 5px; border-radius: 4px; white-space: nowrap; }
 
 .cell { display: flex; align-items: center; height: 100%; min-width: 0; padding: 0 8px; border-left: 1px solid var(--hairline); }
 .cell:hover { background: var(--tint); }

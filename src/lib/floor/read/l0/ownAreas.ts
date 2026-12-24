@@ -7,7 +7,7 @@ import { ASSET_ROOM, assetFiles, countHomes } from '../assetFiles';
 import { proofReader } from '../claims';
 import { contentsOf } from './ownContents';
 import { tally } from '../derive';
-import { damagedWords } from '../l1/ownRecords';
+import { damagedWords, lostRecordsWords } from '../l1/ownRecords';
 import type { FloorGame } from '../game';
 import { resolveOnce } from '../once';
 import { ownRecords, ownRooms, recordState, type OwnRoom } from '../ownRecords';
@@ -21,7 +21,7 @@ function collectionArea(game: FloorGame, { room, label, group, collection, count
   const states = tally(graded, (s) => WORD[s] ?? s);
   const said = Object.keys(states).some((s) => s !== 'unknown');
   // The records are counted by the store and could not be read: that is damage, never an empty or ungraded list.
-  const lost = count && !records.length ? 'Its records could not be read.' : damaged?.slice(0, 4000);
+  const lost = count && !records.length ? lostRecordsWords(count) : damaged?.slice(0, 4000);
   return {
     id: room, group, label, state: 'measured',
     metrics: [{ label, value: count, ...(said ? { breakdown: states } : {}) }],

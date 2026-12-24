@@ -76,7 +76,7 @@ export function isOverview(idx: RoomIndex, v: PunchView): boolean {
 }
 
 /** Every record is exactly one of these: something is open, or not known, or finished by word only, or complete. */
-const kindOf = (d: Entry): Exclude<Show, 'all'> => (d.gap ? 'gaps' : d.unsure ? 'unknown' : d.states.includes('reported') ? 'reported' : 'clear');
+const kindOf = (d: Entry): Exclude<Show, 'all'> => (d.gap ? 'gaps' : d.unsure ? 'unknown' : (d.record ? d.record === 'reported' : d.states.includes('reported')) ? 'reported' : 'clear');
 
 const work = (d: Entry) => d.states.filter(isRowGap).length;
 
@@ -117,6 +117,8 @@ export function deriveView(idx: RoomIndex, v: PunchView): Derived {
   if (v.show !== 'all') scored = scored.filter(([d]) => kindOf(d) === v.show);
   const cmp = overview ? null : comparator(idx, v.order, v.q);
   if (cmp) scored.sort(cmp);
+  // In the room's own order a record that can not be read comes first; a search or a chosen sort keeps its own.
+  if (!v.q && (v.order === 'source' || v.order === 'work')) scored.sort((x, y) => Number(y[0].damaged) - Number(x[0].damaged));
   const visible = scored.map(([d]) => d);
   const patterns = v.mode === 'patterns' ? groupBy(visible, sigOf).sort((x, y) => y[1].length - x[1].length) : [];
   const total = v.mode === 'patterns' ? patterns.length : visible.length;
@@ -146,6 +148,8 @@ export function patternName(idx: RoomIndex, d: Entry, short: (i: number) => stri
   const names = (s: string) => idx.fs.map((_, i) => i).filter((i) => d.states[i] === s).map(short).join(', ');
   const missing = names('missing');
   const partial = names('partial');
+  if (d.damaged) return 'Can not be read';
+  if (!missing && !partial && d.gap) return `Not reported: ${names('unknown')}`;
   if (!missing && !partial && names('reported')) return `Reported done: ${names('reported')}`;
   if (!missing && !partial) return d.unsure ? 'No measured gaps \u00B7 Some unknowns' : 'Everything that applies is done';
   if (d.states.every((s) => s === 'missing')) return 'Nothing started';
