@@ -89,6 +89,16 @@ describe('moveGame', () => {
     expect(moveGame({ id: 'neon-run', root: folder('y') }, { env: { POF_GAME_ROOT_NEON_RUN: GAMES } })).toMatchObject({ ok: false, error: expect.stringContaining('POF_GAME_ROOT_NEON_RUN is set') });
   });
 
+  it('never advises to change the id in the folder of another game Poof knows', () => {
+    registered();
+    const other = folder('other', manifest('other-run', 'Other Run'));
+    expect(registerGame(other)).toMatchObject({ ok: true });
+    const r = moveGame({ id: 'neon-run', root: other, confirm: true });
+    expect(r).toMatchObject({ ok: false, error: expect.stringContaining('another game Poof knows, "Other Run"') });
+    if (!r.ok) expect(r.error).not.toContain('"id"');
+    expect(row().root).not.toBe(other);
+  });
+
   it('accepts a quoted path and the manifest file itself; answers the other mistakes with what to do', () => {
     const dir = folder('typed');
     for (const typed of [`"${dir}"`, `'${dir}'`, path.join(dir, 'pof.game.json'), `"${path.join(dir, 'pof.game.json')}"`]) {

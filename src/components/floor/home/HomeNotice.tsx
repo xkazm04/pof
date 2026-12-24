@@ -45,7 +45,7 @@ export function HomeNotice({ asked, game, games, unread, onRetry }: HomeNoticePr
             <p>Poof cannot read this game&rsquo;s folder:</p>
             <p>{game.problem}</p>
             <p>Your decisions, records and proofs are safe. Poof keeps them itself, not in that folder.</p>
-            {game.root && <><p>The folder was:</p><p className={s.path}>{game.root}</p></>}
+            {game.root && !game.problem?.includes(game.root) && <><p>The folder was:</p><p className={s.path}>{game.root}</p></>}
           </>
         )}
         {!unread && !game && asked && games.length > 0 && <p>The address names a game that is not registered in this Poof.</p>}

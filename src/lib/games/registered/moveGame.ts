@@ -37,11 +37,12 @@ export function moveGame(input: MoveGameInput, deps: RegisteredGamesDeps = {}): 
   const id = typeof input.id === 'string' && input.id ? input.id : manifest.id;
   const row = rows.find((r) => r.id === id);
   if (!row) return { ok: false, error: `"${id}" is not a registered game` };
+  const other = rows.find((r) => r.id !== id && rootKey(r.root) === rootKey(abs));
+  // Said first: advice to change the id in that file would break the other game.
+  if (other) return { ok: false, error: `${abs} is the folder of another game Poof knows, "${other.title ?? other.id}" (${other.id}). Give the folder where "${id}" is now` };
   if (manifest.id !== id) {
     return { ok: false, error: `pof.game.json in ${abs} names "${manifest.id}", and this game is "${id}". If it is the same game, put "id": "${id}" in that file and try again; nothing is lost. If not, that is another game's folder.` };
   }
-  const other = rows.find((r) => r.id !== id && rootKey(r.root) === rootKey(abs));
-  if (other) return { ok: false, error: `${abs} is already registered as "${other.id}"; its manifest now names "${id}"` };
   const variable = gameRootEnvVar(id);
   if ((deps.env ?? process.env)[variable]?.trim()) {
     return { ok: false, error: `${variable} is set where Poof runs, and it decides the folder of this game. Change or remove it and restart Poof` };
