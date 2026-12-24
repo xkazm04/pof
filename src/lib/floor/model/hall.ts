@@ -60,7 +60,7 @@ export type HallDecision = z.infer<typeof HallDecisionSchema>;
 
 export const HallMediaSchema = Open({
   path: z.string().min(1).max(400),
-  kind: z.enum(['image', 'page-poster', 'video-poster', 'video-clip']),
+  kind: z.enum(['image', 'page-poster', 'video-poster', 'video-clip', 'audio', 'model']),
   bytes: Count,
 });
 
@@ -75,7 +75,15 @@ export const HallVariantSchema = Open({
   ownerNote: Text.optional(),
   picked: z.boolean(),
   files: Count.optional(),
+  /** The first pictures, videos, sounds and models; `GET studio/option` has them all. */
   media: z.array(HallMediaSchema).optional(),
+  /** The page of a playable option, to be framed (`?play=1`). */
+  entry: z.string().min(1).max(600).optional(),
+  /** `body` is only the start of the text. */
+  longer: z.boolean().optional(),
+  /** How many of its files can be opened, and how many can not. */
+  holds: Count.optional(),
+  unshown: Count.optional(),
 });
 
 export const HallRoundSchema = Open({

@@ -3,7 +3,7 @@
  * `studio_rounds`, `studio_variants`, `studio_requests` and `council_runs`. Media are the files already in the Studio
  * file area, served by the existing Studio file route (`studioFileUrl`): `path` is relative to the explore root
  * (`<explorationId>/<roundId>/<file>`), `url` the route. Nothing is copied or re-encoded here; a file that is not on
- * disk is left out (never a broken picture).
+ * disk is counted in `unshown` (never a broken picture), and named with its reason when the option is opened.
  *
  * `studioStatus` follows the page's rules without the browser's seen-rounds memory: answered / deferred (picked or
  * parked), generating (a council run is running), with-agent (a request is pending and no round has come in since it),
@@ -11,10 +11,8 @@
  * therefore puts the question back with the owner; its note travels as the request's `agentReply`.
  */
 import { logDamaged } from '@/lib/game-status/damaged';
-import fs from 'node:fs';
-import path from 'node:path';
 import { exploreRoot } from '@/lib/decision-studio/fileArea';
-import { studioFileUrl } from '@/lib/decision-studio/urls';
+import { optionFiles } from '@/lib/decision-studio/optionFiles';
 import { jsonOf } from '@/lib/floor/door';
 import { compact, trunc } from '@/lib/floor/read/derive';
 import { hasTable, marks, type FloorGame } from '@/lib/floor/read/game';
@@ -27,8 +25,10 @@ interface VariantRow { id: string; round_id: string; position: number; label: st
 interface RequestRow { id: string; exploration_id: string; direction: string; kind: string | null; state: string; created_at: string; settled_at: string | null; note: string | null }
 interface CouncilRow { origin: string; state: string }
 
-const IMAGE = /\.(png|jpe?g|webp|gif)$/i;
-const VIDEO = /\.(mp4|webm)$/i;
+/** The read is taken often: it carries the start of a long text and the first files; `GET studio/option` has the rest. */
+const BODY_HELD = 600;
+const MEDIA_HELD = 8;
+const WIRE_KIND = { picture: 'image', video: 'video-clip', sound: 'audio', model: 'model' } as const;
 const DEFER = /^\s*(?:(?:decide|answer|settle|choose|pick)\s+(?:this\s+|it\s+)?later\b|defer(?:red)?\b|not\s+now\b)/i;
 const VARIANT_KINDS = new Set(['text', 'image', 'spike']);
 const VERDICTS = new Set(['keep', 'drop', 'none']);
@@ -70,27 +70,26 @@ export function buildExplorations(game: FloorGame, opts: { exploreDir?: string }
     const myRounds = rounds.filter((r) => r.exploration_id === e.id).map((r) => {
       const vs = variants.filter((v) => v.round_id === r.id).map((v) => {
         const { files, lost } = filesOf(game.id, v.id, v.files_json);
-        const media = files
-          .filter((f) => (v.kind === 'spike' ? VIDEO.test(f) : IMAGE.test(f) && !/\/(assets|art|frames?)\//.test(f)))
-          .flatMap((f) => {
-            let bytes: number;
-            try { bytes = fs.statSync(path.join(root, e.id, r.id, f)).size; } catch { return []; }
-            return [{ path: `${e.id}/${r.id}/${f}`, url: studioFileUrl(game.id, e.id, r.id, f), kind: VIDEO.test(f) ? 'video-clip' as const : 'image' as const, bytes }];
-          });
-        const entry = v.kind === 'spike' ? files.find((f) => /index\.html?$/i.test(f)) : undefined;
+        const held = optionFiles({ gameId: game.id, explorationId: e.id, roundId: r.id, kind: v.kind, root }, files);
+        const media = held.shown.filter((f) => f.kind !== 'text').slice(0, MEDIA_HELD)
+          .map((f) => ({ path: f.path, url: f.url, kind: WIRE_KIND[f.kind as keyof typeof WIRE_KIND], bytes: f.bytes }));
+        const text = [lost, v.body].filter(Boolean).join('\n\n');
         return compact({
           id: v.id,
           label: v.label,
           kind: VARIANT_KINDS.has(v.kind) ? v.kind : 'text',
           summary: trunc(v.summary, 4000),
-          body: trunc([lost, v.body].filter(Boolean).join('\n\n') || null, 4000),
+          body: trunc(text || null, BODY_HELD),
+          longer: text.length > BODY_HELD || undefined,
           recommended: v.recommended === 1,
           verdict: VERDICTS.has(v.verdict) ? v.verdict : 'none',
           ownerNote: trunc(v.note, 4000),
           picked: e.picked_variant_id === v.id,
           files: files.length || undefined,
           media: media.length ? media : undefined,
-          entry: entry ? studioFileUrl(game.id, e.id, r.id, entry) : undefined,
+          entry: held.entry,
+          holds: held.shown.length || undefined,
+          unshown: held.unshown.length || undefined,
         });
       });
       return compact({ id: r.id, n: r.n, direction: trunc(r.direction, 4000), by: r.by, blind: r.blind === 1, createdAt: r.created_at, councilRunId: r.council_run_id ?? undefined, variants: vs });

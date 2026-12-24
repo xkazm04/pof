@@ -143,7 +143,8 @@ export const DECIDE_TOOLS: ToolDef[] = [
     description:
       'Add a round of 1-12 variants to an open exploration; they are labelled A, B, ... in order. Write each variant\'s `summary` as the one-line answer it proposes. '
       + 'Images and spike pages: make them anywhere inside the game folder (or the Studio file area) and pass their absolute paths in `copyFrom`; Poof copies them into the round. '
-      + 'A spike is a self-contained page (index.html plus local assets, no network); the page runs it in a sandboxed frame. `blind: true` hides who made each variant until the owner picks. '
+      + 'A playable option is `kind: "spike"`: a page (entry `.html` first, `index.html` is found by itself) with its files in its own folder, self-contained. The owner presses Play; it runs with scripts only and NO network: nothing from a CDN, no other option\'s files, no forms, popups, localStorage or SharedArrayBuffer (export an engine web build without threads). '
+      + 'Poof opens png jpg webp gif svg, mp4 webm, mp3 ogg wav m4a flac, glb gltf fbx obj, txt md json, up to 128 MB each; a page may also read js css wasm pck data unityweb bin and fonts. The answer names in `notShown` any file the owner will not be able to open. `blind: true` hides who made each variant until the owner picks. '
       + 'When the round answers an owner request, settle the request afterwards with pof_decide_request_done.',
     inputSchema: obj({
       gameId: GAME_ID,
@@ -156,7 +157,11 @@ export const DECIDE_TOOLS: ToolDef[] = [
       const gameId = gameIdArg(args);
       const body: Rec = { direction: reqStr(args, 'direction'), variants: args.variants, by: 'agent' };
       if (typeof args.blind === 'boolean') body.blind = args.blind;
-      return pof.post(decidePaths.rounds(gameId, reqStr(args, 'explorationId')), body);
+      const res = await pof.post(decidePaths.rounds(gameId, reqStr(args, 'explorationId')), body);
+      const hidden = isObj(res) ? arr(res.notShown).filter(isObj) : [];
+      return hidden.length
+        ? { ...(res as Rec), note: `The round was added. The owner can not open ${hidden.length} file(s): ${hidden.map((h) => `${String(h.option)} ${String(h.file)} (${String(h.why)})`).join('; ')}` }
+        : res;
     },
   },
   {

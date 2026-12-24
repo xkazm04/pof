@@ -1,0 +1,27 @@
+/* The Hall's player and whole-option view: the frames of a playable option, side by side where they fit. */
+.actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.body { gap: 10px; }
+.panes { flex: 1 1 0 !important; min-height: 0; display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(0, 1fr); }
+.panes[data-many] { grid-template-columns: repeat(auto-fit, minmax(min(460px, 100%), 1fr)); grid-auto-rows: minmax(320px, 1fr); overflow: auto; }
+.pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; gap: 8px; background: var(--base); }
+.pane:fullscreen { padding: 10px; }
+.bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.screen { flex: 1; min-height: 0; position: relative; display: grid; background: var(--screen); color: var(--screen-label); border-radius: var(--r); overflow: hidden; }
+.frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.note { place-self: center; padding: 20px; text-align: center; max-width: 46ch; position: relative; pointer-events: none; }
+.foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+
+.whole { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.whole > h3 { font: 700 clamp(18px, 1.42vw, 24px)/1.3 var(--head); }
+.start { align-self: flex-start; }
+.pictures { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); }
+.pictures figure { margin: 0; min-width: 0; }
+.pictures figure[data-big] { grid-column: 1 / -1; }
+.pictures figcaption { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.picture { display: block; width: 100%; background: var(--screen); }
+.picture img { display: block; width: 100%; height: 190px; object-fit: contain; }
+.pictures figure[data-big] img { height: auto; max-height: 74vh; }
+.video { max-width: 960px; }
+.model { height: min(60vh, 520px); display: flex; flex-direction: column; }
+.textfile summary { cursor: pointer; font: 650 14px var(--lab); }
+.textfile pre { max-height: 50vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--soft); border-radius: var(--s); padding: 12px; font-size: 13px; }

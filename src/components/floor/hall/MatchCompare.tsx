@@ -3,7 +3,8 @@
 /**
  * The match-cut compare (prototype `match.js`): one held reference against any other take of any round, side by side
  * or as a slide wipe over the same frame, zoom and pan shared by both, clips on the round's one clock (C opens it at
- * that instant), the filmstrip across rounds, Pick from here. Controlled by `HallApp` (the keymap's `match` surface
+ * that instant), the filmstrip across rounds, Pick from here. Words beside a picture stand in its frame; two texts
+ * take the whole window. Controlled by `HallApp` (the keymap's `match` surface
  * steps, picks and plays); zoom, pan and the wipe position are local.
  */
 import { useRef, useState, type PointerEvent } from 'react';
@@ -11,6 +12,9 @@ import ClipPlayer from '../media/ClipPlayer';
 import type { Media } from './docket';
 import { HallDialog } from './HallDialog';
 import { Icon } from './Icon';
+import { OptionActions } from './OptionActions';
+import { PlayDialog, type Playable } from './PlayDialog';
+import { useSide, type Side } from './compareSide';
 import { Badges } from './parts';
 import { Prose } from './Prose';
 import type { Variant } from './docket';
@@ -56,15 +60,33 @@ export function stepCompare(items: CompareItem[], s: CompareState, n: number): C
   return s.pair ? { ...s, right: next } : { ...s, left: next };
 }
 
-function Film({ x, media, clips }: { x: CompareItem; media: MatchCompareProps['media']; clips: ClipClock }) {
-  if (!x.cover && !x.clip) return null;
+const visual = (s: Side) => !!s.pictures.length || !!s.x.clip;
+
+function Film({ side, shot, media, clips }: { side: Side; shot: number; media: MatchCompareProps['media']; clips: ClipClock }) {
+  const x = side.x, pic = side.pictures[shot % (side.pictures.length || 1)];
+  if (!pic && !x.clip) return null;
   return (
     <div className={css.film}>
       {x.clip
         ? <ClipPlayer src={media(x.clip.path)} kind="video" label={`${x.ref} · ${x.title}`} poster={x.cover ? media(x.cover.path) : undefined} syncGroup={clips.group} />
         // eslint-disable-next-line @next/next/no-img-element -- evidence image served as a file
-        : x.cover ? <img draggable={false} alt={x.title} src={media(x.cover.path)} /> : null}
+        : <img draggable={false} alt={x.title} src={media(pic.path)} />}
     </div>
+  );
+}
+
+/** Steps through the pictures of one side; a clip has its own player. */
+function Pager({ side, shot, onShot }: { side: Side; shot: number; onShot: (n: number) => void }) {
+  const n = side.pictures.length;
+  if (side.x.clip || n < 2) return null;
+  const at = shot % n;
+  const stop = (ev: PointerEvent) => ev.stopPropagation();
+  return (
+    <span className={css.pager} onPointerDown={stop}>
+      <button type="button" className={`${ui.btn} ${ui.sq}`} aria-label={`Previous picture of ${side.x.ref}`} onClick={() => onShot((at + n - 1) % n)}><Icon name="left" size={16} /></button>
+      <span>{at + 1} of {n}</span>
+      <button type="button" className={`${ui.btn} ${ui.sq}`} aria-label={`Next picture of ${side.x.ref}`} onClick={() => onShot((at + 1) % n)}><Icon name="right" size={16} /></button>
+    </span>
   );
 }
 
@@ -76,7 +98,12 @@ export function MatchCompare({ title, items, state, picked, notes, clips, media,
   const left = items.find((x) => x.id === state.left) ?? items[0];
   const right = items.find((x) => x.id === state.right);
   const set = state.pair && right ? [left, right] : [left];
-  const full = set.every((x) => !!x.cover || !!x.clip);
+  const first = useSide(set[0]) as Side, second = useSide(set[1]);
+  const sides = second ? [first, second] : [first];
+  const [shots, setShots] = useState<Record<string, number>>({});
+  const [playing, setPlaying] = useState<Playable[]>();
+  const full = sides.every(visual), any = sides.some(visual);
+  const playable = set.flatMap((x) => (x.variant?.entry ? [{ id: x.id, label: x.ref, src: x.variant.entry }] : []));
   const wipe = state.wipe && state.pair && full;
   const films = set.filter((x) => x.clip);
   // Clip lengths come from ingest; while a source omits them the slider spans a minute and the label says no length.
@@ -103,7 +130,8 @@ export function MatchCompare({ title, items, state, picked, notes, clips, media,
         ) : null}
         {state.pair && full ? <button type="button" className={`${ui.btn} ${ui.bordered}`} onClick={() => onState({ ...state, wipe: !state.wipe })}><Icon name={state.wipe ? 'compare' : 'wipe'} /> {state.wipe ? 'Side by side' : 'Slide compare'}</button> : null}
         <span className={ui.spacer} />
-        {full ? (
+        {playable.length > 1 ? <button type="button" className={`${ui.btn} ${ui.bordered}`} onClick={() => setPlaying(playable)}><Icon name="play" size={15} /> Play both</button> : null}
+        {any ? (
           <>
             <button type="button" className={`${ui.btn} ${ui.sq}`} aria-label="Zoom out" onClick={() => scale(-1)}><Icon name="minus" size={16} /></button>
             <button type="button" className={`${ui.btn} ${ui.text}`} aria-label="Fit" onClick={() => scale(0)}>{Math.round(zoom * 100)}%</button>
@@ -123,36 +151,50 @@ export function MatchCompare({ title, items, state, picked, notes, clips, media,
           <div key={x.id} className={css.action}>
             <b>{state.pair && !i ? <><Icon name="hold" size={15} /> Held · </> : null}{x.ref}</b>
             <span className={ui.spacer} />
+            {x.variant ? <OptionActions v={x.variant} /> : null}
             <button type="button" className={`${ui.btn} ${ui.bordered}`} aria-pressed={picked === x.id} onClick={() => onPick(x.id)}>
               <Icon name="check" size={15} /> {picked === x.id ? 'Selected' : 'Pick'} {x.ref}
             </button>
           </div>
         ))}
       </div>
-      {full ? (
+      {any ? (
         <div className={css.stage} onPointerDown={down} onPointerMove={move} onPointerUp={() => { drag.current = null; }}
           onWheel={(ev) => scale(ev.deltaY > 0 ? -1 : 1)} style={{ ['--pos' as string]: `${pos}%` }}>
-          {wipe ? (
+          {wipe && second ? (
             <div className={`${css.view} ${css.wipeView}`} data-role="hall-match-cut">
-              <div className={css.film} style={transform}><Film x={set[0]} media={media} clips={clips} /></div>
-              <div className={css.film} style={{ clipPath: `inset(0 0 0 ${pos}%)` }}><div className={css.film} style={transform}><Film x={set[1]} media={media} clips={clips} /></div></div>
+              <div className={css.film} style={transform}><Film side={first} shot={shots[first.x.id] ?? 0} media={media} clips={clips} /></div>
+              <div className={css.film} style={{ clipPath: `inset(0 0 0 ${pos}%)` }}><div className={css.film} style={transform}><Film side={second} shot={shots[second.x.id] ?? 0} media={media} clips={clips} /></div></div>
               <div className={css.divider}><Icon name="compare" size={22} /></div>
               <input className={css.wipeInput} type="range" min={0} max={100} value={pos} aria-label="Reveal the held option" onChange={(ev) => setPos(Number(ev.target.value))} />
             </div>
-          ) : set.map((x) => <div key={x.id} className={css.view}><div className={css.film} style={transform}><Film x={x} media={media} clips={clips} /></div></div>)}
+          ) : sides.map((side) => (visual(side) ? (
+            <div key={side.x.id} className={css.view}>
+              <div className={css.film} style={transform}><Film side={side} shot={shots[side.x.id] ?? 0} media={media} clips={clips} /></div>
+              <Pager side={side} shot={shots[side.x.id] ?? 0} onShot={(n) => setShots((all) => ({ ...all, [side.x.id]: n }))} />
+            </div>
+          ) : (
+            // Words beside a picture: read and scrolled as words, not dragged or zoomed as one.
+            <div key={side.x.id} className={`${css.info} ${css.sheet} ${ui.scroll}`} data-role="hall-match-words" onPointerDown={(ev) => ev.stopPropagation()} onWheel={(ev) => ev.stopPropagation()}>
+              <h3>{side.x.title}</h3>
+              <Prose text={side.text} />
+            </div>
+          )))}
         </div>
       ) : null}
-      <div className={`${css.detail} ${ui.scroll}`}>
-        {set.map((x) => (
-          <div key={x.id} className={css.info}>
-            {x.variant ? <Badges v={x.variant} /> : null}
-            <h3>{x.title}</h3>
-            <Prose text={x.text} />
-            {x.recorded ? <p>{x.recorded}</p> : null}
-            {onNote ? <input className={css.mnote} type="text" value={notes?.[x.id] ?? ''} placeholder={`Add a note on ${x.ref}…`} aria-label={`Note on ${x.ref}`} onChange={(ev) => onNote(x.id, ev.target.value)} /> : null}
-            {x.cover?.width ? <div className={ui.by}>{x.cover.path.split('/').pop()} · {x.cover.width} × {x.cover.height}{x.clip ? ` · Clip ${x.clip.seconds}s` : ''}</div> : null}
-          </div>
-        ))}
+      <div className={`${css.detail} ${any ? '' : css.words} ${ui.scroll}`}>
+        {sides.map((side) => {
+          const x = side.x;
+          return (
+            <div key={x.id} className={`${css.info} ${any ? '' : ui.scroll}`}>
+              {x.variant ? <Badges v={x.variant} /> : null}
+              {any && !visual(side) ? null : <><h3>{x.title}</h3><Prose text={side.text} /></>}
+              {x.recorded ? <p>{x.recorded}</p> : null}
+              {onNote ? <input className={css.mnote} type="text" value={notes?.[x.id] ?? ''} placeholder={`Add a note on ${x.ref}…`} aria-label={`Note on ${x.ref}`} onChange={(ev) => onNote(x.id, ev.target.value)} /> : null}
+              {x.cover?.width ? <div className={ui.by}>{x.cover.path.split('/').pop()} · {x.cover.width} × {x.cover.height}{x.clip ? ` · Clip ${x.clip.seconds}s` : ''}</div> : null}
+            </div>
+          );
+        })}
       </div>
       <div className={css.strip}>
         <button type="button" className={`${ui.btn} ${ui.sq}`} aria-label="Previous (←)" onClick={() => onState(stepCompare(items, state, -1))}><Icon name="left" size={19} /></button>
@@ -177,6 +219,7 @@ export function MatchCompare({ title, items, state, picked, notes, clips, media,
         </div>
         <button type="button" className={`${ui.btn} ${ui.sq}`} aria-label="Next (→)" onClick={() => onState(stepCompare(items, state, 1))}><Icon name="right" size={19} /></button>
       </div>
+      {playing ? <PlayDialog plays={playing} onClose={() => setPlaying(undefined)} /> : null}
     </HallDialog>
   );
 }

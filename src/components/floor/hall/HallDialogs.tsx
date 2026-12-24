@@ -94,7 +94,6 @@ export function BriefDialog({ e, q, onRecord, onClose }: { e: Entry; q: Draft; o
     <HallDialog title={`Round ${rd.n} · ${rd.blind ? 'Blind council' : cap(rd.by)}`} onClose={onClose}>
       <DialogEntry title="Brief" meta={hallDate(rd.createdAt, true)}><Prose text={rd.direction ?? 'No brief recorded.'} /></DialogEntry>
       {rd.variants.map((v) => <DialogEntry key={v.id} title={v.ref + (v.seat ? ` · ${v.seat}` : '')}><Prose text={v.summary} />{v.ownerNote ? <p>{v.ownerNote}</p> : null}</DialogEntry>)}
-      {rd.variants.some((v) => v.spike) ? <p>Spike pages are not served here: their posters stand in.</p> : null}
       <button type="button" className={`${ui.btn} ${ui.bordered}`} onClick={onRecord}>See full record</button>
     </HallDialog>
   );

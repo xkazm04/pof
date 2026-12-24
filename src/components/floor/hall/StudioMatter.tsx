@@ -68,7 +68,7 @@ export function StudioMatter(p: MatterProps) {
   const known = vids.map((b) => b.clip?.seconds).filter((x): x is number => x !== undefined && x > 0);
   const maxT = known.length ? Math.min(...known) : 60;
   const info = vids.length ? (known.length ? `${vids.some((b) => b.cover) ? 'Posters & clips' : 'Clips'} · Up to ${Math.round(Math.max(...known))}s` : `${count(vids.length, 'clip')} · lengths not measured yet`)
-    : bs.some((b) => b.spike) ? 'Posters only · the spike pages are not served here'
+    : bs.some((b) => b.entry) ? 'Press Play on an option to try it. Nothing runs until you do.'
       : rd.direction && rd.direction.length < 151 ? rd.direction : '';
   const cols = bs.length <= 3 ? bs.length : bs.length === 4 ? 2 : bs.length <= 6 ? 3 : bs.length <= 8 ? 4 : 5;
   const grid = [m.grid, pics ? m.visual : m.words, bs.length > 3 ? m.many : '', bs.length === 4 && pics === 4 ? m.four : '',

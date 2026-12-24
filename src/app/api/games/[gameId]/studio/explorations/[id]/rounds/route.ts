@@ -8,11 +8,14 @@
  * into `<round>/<label>/` (a folder's contents; `node_modules`, `.git` and links are skipped) and `files`, when given,
  * names them relative to that folder (default: every copied file, `index.html` first). Without `copyFrom`, `files`
  * must already be in the round folder. A spike's first file is its entry `.html`; an image variant needs a file.
- * Answers 201 `{ exploration }`. The owner's override is not made here: it goes through `submit`.
+ * Answers 201 `{ exploration }`, with `notShown` `[{ option, file, why }]` when the owner will not be able to open
+ * some file (the round is still added). The owner's override is not made here: it goes through `submit`.
  */
 import type { NextRequest } from 'next/server';
 import { requireOperator } from '@/lib/api-auth';
 import { apiError, apiSuccess, readJsonObject } from '@/lib/api-utils';
+import { exploreRoot } from '@/lib/decision-studio/fileArea';
+import { notShownIn } from '@/lib/decision-studio/optionFiles';
 import { studioGame } from '@/lib/decision-studio/routeHelpers';
 import { addRound, type RoundInput } from '@/lib/decision-studio/studio';
 
@@ -38,7 +41,9 @@ export async function POST(req: NextRequest, ctx: Ctx) {
       variants: b.variants as RoundInput['variants'],
     };
     const r = addRound(g.gameId, id, input);
-    return r.ok ? apiSuccess({ exploration: r.data }, 201) : apiError(r.error, r.status);
+    if (!r.ok) return apiError(r.error, r.status);
+    const notShown = notShownIn(exploreRoot(g.gameId), g.gameId, r.data.id, r.data.rounds.at(-1) ?? { id: '', variants: [] });
+    return apiSuccess({ exploration: r.data, ...(notShown.length ? { notShown } : {}) }, 201);
   } catch (e) {
     return apiError(e instanceof Error ? e.message : 'adding the round failed', 500);
   }

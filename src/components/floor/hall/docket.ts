@@ -23,6 +23,10 @@ export interface Variant {
   id: string; label: string; ref: string; round: number; kind: string; summary: string; body?: string;
   recommended: boolean; verdict: 'keep' | 'drop' | 'none'; picked: boolean; ownerNote?: string; seat?: string;
   media: Media[]; cover?: Media; clip?: Media; spike: boolean;
+  /** The page of a playable option. `longer`: `body` is its start. `holds` / `unshown`: its files. */
+  entry?: string; longer?: boolean; holds?: number; unshown?: number;
+  /** Whose game the option is, to ask for the whole of it. */
+  gameId: string;
 }
 export interface Round { id: string; n: number; direction?: string; by: string; blind: boolean; createdAt: string; variants: Variant[] }
 export interface Take {
@@ -81,7 +85,9 @@ function mediaOf(v: unknown): Media[] {
       trimmed: bool(at(m, 'trimmed')), poster: atStr(m, 'poster'), posterCaveat: atStr(m, 'posterCaveat') }];
   });
 }
-export const coverOf = (v: Variant | undefined) => v?.media.find((m) => m.kind !== 'video-clip');
+const PICTURE = new Set(['image', 'page-poster', 'video-poster']);
+export const picturesOf = (v: Variant | undefined) => v?.media.filter((m) => PICTURE.has(m.kind)) ?? [];
+export const coverOf = (v: Variant | undefined) => picturesOf(v)[0];
 /** A variant shows a picture or a clip (a clip-only variant has no poster: the player shows its first frame). */
 export const hasVisual = (v: Variant | undefined) => !!v && (!!v.cover || !!v.clip);
 export const clipOf = (v: Variant | undefined) => v?.media.find((m) => m.kind === 'video-clip');
@@ -95,6 +101,7 @@ function roundsOf(ex: HallExploration | undefined): Round[] {
       const v: Variant = {
         id: b.id, label: b.label, ref: `R${r.n} · ${b.label}`, round: r.n, kind: b.kind, summary: b.summary ?? b.label, body: b.body,
         recommended: b.recommended, verdict: b.verdict, picked: b.picked, ownerNote: b.ownerNote, seat, media, spike: b.kind === 'spike',
+        gameId: ex?.decisionId.split(':')[0] ?? '', entry: atStr(b, 'entry'), longer: bool(at(b, 'longer')), holds: atNum(b, 'holds'), unshown: atNum(b, 'unshown'),
       };
       return { ...v, cover: coverOf(v), clip: clipOf(v) };
     }),

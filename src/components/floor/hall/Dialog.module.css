@@ -46,6 +46,11 @@
 .wipeInput { position: absolute; margin: 0; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: ew-resize; }
 .wipeView:focus-within { box-shadow: inset 0 0 0 4px var(--a); }
 .detail { min-height: 0; font-size: 16px; flex: 0 1 auto; max-height: 21vh; }
+/* Nothing to look at: the two texts have the window, each scrolling on its own. */
+.detail.words { flex: 1 1 0; max-height: none; grid-auto-rows: minmax(0, 1fr); overflow: hidden; }
+.detail.words > .info { overflow: auto; align-content: start; min-height: 0; }
+.sheet { overflow: auto; align-content: start; min-height: 0; user-select: text; touch-action: pan-y; }
+.pager { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 3px 6px; border-radius: var(--s); background: var(--base); font: 650 13px var(--lab); }
 .info { padding: 18px 22px; background: var(--base); border-radius: var(--r); border: var(--edge-card); display: grid; gap: 10px; }
 .info h3 { margin: 0 auto 10px 0; font-size: clamp(18px, 1.42vw, 26px); line-height: 1.28; letter-spacing: -.02em; }
 .info p + p { margin-top: 8px; }
@@ -71,5 +76,6 @@
 /* one pane (onePane.ts): two studies compare one over the other */
 [data-pane] .wide .body.pair { --panes: 1; }
 [data-pane] .stage { grid-auto-rows: minmax(0, 1fr); }
+[data-pane] .detail.words { grid-auto-rows: minmax(0, 1fr); }
 [data-pane] .wide .head, [data-pane] .wide .body { padding-inline: 12px; }
 [data-pane] .playback { padding-left: 0; border-left: 0; }

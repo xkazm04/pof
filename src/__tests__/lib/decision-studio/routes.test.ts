@@ -95,12 +95,12 @@ describe('studio routes', () => {
     const rel = `${ex.id}/${ex.rounds[0].id}/A/index.html`;
     const r = await fileGET(req(`/file?path=${encodeURIComponent(rel)}`), ctx());
     expect(r.status).toBe(200);
-    expect(r.headers.get('content-security-policy')).toBe('sandbox allow-scripts');
+    expect(r.headers.get('content-security-policy')).toMatch(/^sandbox allow-scripts; default-src 'none';/);
     expect(r.headers.get('x-content-type-options')).toBe('nosniff');
     expect(r.headers.get('content-type')).toMatch(/^text\/html/);
     const js = await filePathGET(req(`/file/${ex.id}/${ex.rounds[0].id}/A/app.js`), { params: Promise.resolve({ gameId: GAME, path: [ex.id, ex.rounds[0].id, 'A', 'app.js'] }) });
     expect(js.status).toBe(200);
-    expect(js.headers.get('content-security-policy')).toBe('sandbox allow-scripts');
+    expect(js.headers.get('content-security-policy')).toMatch(/^sandbox allow-scripts; default-src 'none';/);
   });
 
   it('a clip can be scrubbed: a range is answered as that range, by both forms', async () => {
@@ -114,7 +114,7 @@ describe('studio routes', () => {
       expect(r.status).toBe(206);
       expect(r.headers.get('content-range')).toBe(`bytes 1-3/${size}`);
       expect(await r.text()).toBe('oid');
-      expect(r.headers.get('content-security-policy')).toBe('sandbox allow-scripts');
+      expect(r.headers.get('content-security-policy')).toMatch(/^sandbox allow-scripts; default-src 'none';/);
     }
     expect((await fileGET(req(`/file?path=${encodeURIComponent(rel)}`, undefined, { range: `bytes=${size}-` }), ctx())).status).toBe(416);
   });

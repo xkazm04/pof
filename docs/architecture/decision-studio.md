@@ -64,12 +64,22 @@ Studio always agree.
 - Agent side: pof-mcp `decide` group (`pof_decide_list`, `pof_decide_open`, `pof_decide_add_round`
   with `copyFrom`, `pof_decide_requests`, `pof_decide_answers`, `pof_decide_request_done`); seed script
   `scripts/decision-studio/import-spike.mjs`.
-- **Spikes are self-contained.** Files are served by `GET .../studio/file/<path>` with
-  `Content-Security-Policy: sandbox allow-scripts` and `nosniff`, into `sandbox="allow-scripts"`
-  frames (an opaque origin). The route also sends `Access-Control-Allow-Origin: *`, because module
-  scripts, `fetch()` and WebGL textures of such a frame are cross-origin loads: a built page (Vite
-  output) can then load its own files. It answers no credentials, so what it opens is reading the
-  Studio file area, nothing else of the app. Byte ranges are honoured, so a clip can be scrubbed.
+- **What opens** (`fileKinds.ts`): pictures (SVG only as a picture), videos, sounds, 3D models, text
+  files, and for a `spike` its page with the parts the page reads (js, css, wasm, pck, data, fonts).
+  128 MB a file; the types a web build adds are served only from inside a round folder. A file that
+  can not be shown is named with its reason when the option is opened, and in `notShown` of the
+  answer to the agent that added the round. `GET .../studio/option?variant=<id>` reads one option
+  whole (full text, every file); the Hall's own read carries 600 characters and eight files.
+- **A spike is a model's code** (`spikePage.ts`). It is served with `sandbox allow-scripts` (an opaque
+  origin) and `default-src 'none'`, its own option folder as the only source of anything: no other
+  address, not Poof's API, not another option. No forms, popups, top navigation, downloads or storage.
+  `Access-Control-Allow-Origin: *` lets its module scripts, `fetch()` and textures load from "null".
+  A page can always navigate itself, so the app frames a wrapper (`?play=1`, also served when the
+  address is opened in a window) whose `frame-src` keeps the frame inside the folder. Writing routes
+  refuse the origin `null`. **Still possible:** WebRTC and `preconnect` hints reach the network (no
+  content policy covers them), and a page can busy-loop its own frame. An engine web build that needs
+  `SharedArrayBuffer` (threads) does not run: that needs headers a sandboxed frame can not have.
+  Byte ranges are honoured, so a clip can be scrubbed.
 
 ## The council (`src/lib/council/`)
 
@@ -81,12 +91,43 @@ Studio always agree.
   seat folder).
 - Blind runs return no seats and no seat ids until `reveal`. At most 3 CLI children run at once
   across the machine (slot files in the temp folder); cancel kills each child by PID; a server
-  restart marks orphaned runs failed, and leaves a run another live server on the same database works on (`owner_pid`). Every run spends the owner's subscriptions.
+  restart marks orphaned runs failed (what an open image or page seat had written is kept, marked `partial`), and leaves a run another live server on the same database works on (`owner_pid`). Every run spends the owner's subscriptions.
+- **Refused before anything starts**: an image brief with a `claude` working seat (it can not make images; no preset in
+  code makes pictures for that reason), and an `outDir` a run already had or whose seat folders hold files (an old file
+  would pass as a new result). A CLI that ends in an error after writing its file fails the seat and keeps the file as
+  unfinished.
+- **A blind run tells no seat from another**: the order of a preset's seats is drawn (Studio and `POST /api/council/runs`;
+  explicitly listed seats keep the caller's order), and errors lose model and maker names.
 - `/api/council/presets`, `/api/council/runs` (POST start, GET list), `/api/council/runs/[runId]`
   (GET, DELETE cancel), `/api/council/runs/[runId]/reveal`; pof-mcp `council` group
-  (`pof_council_presets`, `_run`, `_runs`, `_get`, `_cancel_seat`).
+  (`pof_council_presets`, `_run`, `_runs`, `_get`, `_cancel_seat`). Stop (both DELETE/POST cancel routes) takes the
+  page's token or an operator.
+
+### The council in the Hall
+
+- **Asking** (an open question, the reply bar's "New round" → "Ask a council…", `hall/CouncilAsk.tsx`). Before the start
+  the owner reads each model and effort, the number of CLI runs, what comes back, the longest it can run, whose accounts
+  it uses, that no price is known beforehand, and what earlier runs of the same seats reported. No preset is chosen for
+  them and the start takes a second press. It goes through `studio/submit` with `more.preset` and the page's token, so
+  an agent gets 403.
+- **What can work** (`lib/council/facts.ts`, `GET /api/council/presets?facts=1`). A preset is not offered for a kind a
+  seat can not make, or with a CLI that is missing or signed out. That is read from `claude auth status` and
+  `codex login status` (`cliStatus.ts`), never from a model call; an unreadable answer is offered and said as unchecked.
+- **Watching** (`CouncilRunCard.tsx`): each seat waiting, working for N minutes, finished, or failed with why; a blind
+  run names its models as a set only. Stop for the run or one seat, each saying what is kept. A stopped, failed or
+  partial run stays on its question until a newer round that is not the council's.
+- **Every run is listed** in Operations (`lib/floor/read/hall/council.ts`, operation kind `council-run`), agents' too.
+  Its game is the first folder of `outDir` under `<db dir>/games/`. A working run whose folder names no known game is
+  shown in every game's Hall and said to name none; an ended one is only counted. Listed: all working runs, the newest
+  five ended, and the newest of each open question; the rest are counted. 201 stored runs: 3 KB, 3 ms (2026-12-24).
+- **Use** is shown as reported (CLI runs, tokens) or "not reported"; never a price. What a council says is an opinion:
+  nothing it returns marks anything proven.
 
 ## The Hall and the Studio
+
+A playable option has **Play** (on its tile, in Compare, in the whole-option view): the player is a
+window over the Hall with stop, restart, fullscreen and a close button outside the frame. Nothing runs
+until it is pressed. Compare gives two texts the whole window and puts a text beside a picture.
 
 The Hall (`src/components/floor/hall/`) reads the Studio through `src/lib/floor/read/hall/explorations.ts` (explorations, rounds and
 variants, with file URLs from `studioFileUrl`) and writes through `src/lib/floor/hallWrites.ts`: `studio/submit` for a pick, an own
@@ -100,9 +141,9 @@ settled, and the agent's note as `agentReply`), so what the Hall says does not d
 is pending and no round has come in since it, or a council run is working (`studioStatus` `with-agent` / `generating`), the
 question does not wait for the owner: the docket puts it in "With the agent", and it can still be opened and answered. It
 comes back when a round is added, or when the agent settles the request without one; the Record dialog shows the reply.
-The Hall only reads. A finished council run becomes a round through `syncRounds`: at once when the process that started
-it sees it end (`councilPort.startCouncilRun`), else (after a restart) on the next `GET /studio`; a Hall read lands
-nothing.
+The Hall writes nothing of the owner's when read, but it does settle the council: orphaned runs are marked failed and a
+finished run becomes a round through `syncRounds`, at once when the process that started it sees it end
+(`councilPort.startCouncilRun`), else (after a restart) on the next Hall read or `GET /studio`.
 
 **The open page hears of it.** Opening an exploration, a round, a submit that changed something, a settled request, a
 council run that landed or failed and the hand-off each publish one `status.changed` for the game after their commit
