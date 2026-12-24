@@ -41,6 +41,8 @@
 .dockRow { display: flex; align-items: center; gap: 12px; max-width: 1630px; margin: 0 auto; }
 .says { max-width: 1630px; margin: 7px auto 0; font: 500 13px/1.35 var(--lab); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .says b { color: var(--sub); font-weight: 650; }
+/* Ending a question with what was kept names every option: nothing of the line is cut. */
+.says.saysAll, [data-pane] .says.saysAll { white-space: normal; display: block; max-height: 5.4em; overflow-y: auto; }
 .compose {
   display: flex; align-items: center; gap: 10px; border: 1px solid var(--line-2); background: var(--wash); border-radius: var(--r); min-width: 0; flex: 1;
   color: var(--muted); padding: 4px 6px 4px 12px;

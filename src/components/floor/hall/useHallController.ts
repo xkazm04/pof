@@ -21,6 +21,7 @@ import { hallMemory, useHallMemory } from './hallMemory';
 import { count } from './format';
 import { isThought, thoughtSeen } from './thoughtModel';
 import { toggleVoiceMark } from './voiceReply';
+import { finishable, keyMark } from './finish';
 
 export type HallDialogKind = 'record' | 'brief' | 'agents' | 'session' | 'keys' | 'match' | 'edit' | 'rechecks';
 export interface HallItem { kind: HallKind; id: string }
@@ -172,6 +173,23 @@ export function useHallController(hall: FloorHall, l0: FloorL0 | null, item: Hal
     update({ pick: off ? '' : id, mode: 'pick', marks });
   };
 
+  /** Keep or drop from the keyboard: the option in focus, else the chosen one. */
+  const mark = (kind: 'keep' | 'drop', focusedId?: string) => {
+    if (!active || !q || !active.exploration) return;
+    if (recorded || (active.answered && !q.again)) { session.flash('Already recorded. Press Answer again to change it.'); return; }
+    const v = active.variants.find((b) => b.id === (focusedId ?? q.pick));
+    if (!v) { session.flash(`Choose an option (1-9) first, then ${kind === 'keep' ? 'Y keeps' : 'X drops'} it.`); return; }
+    update(keyMark(v, q, kind));
+  };
+
+  /** Turns the reply to finishing with what was kept; Enter then sends it. */
+  const finish = () => {
+    if (!active || !q) return;
+    if (recorded || (active.answered && !q.again)) { session.flash('Already recorded. Press Answer again to change it.'); return; }
+    if (!finishable(active, q)) { session.flash('Keep two or more options, with none chosen, to finish with them.'); return; }
+    update({ mode: 'kept' });
+  };
+
   /** Opens a recorded item for another answer: a settled one takes the owner's words, the others the same choices. */
   const again = () => { if (active) update({ again: true, mode: active.decision?.settled ? 'own' : newDraft(active).mode }); };
 
@@ -256,11 +274,11 @@ export function useHallController(hall: FloorHall, l0: FloorL0 | null, item: Hal
   return {
     d, done, recorded, view, rail, active, missing, q, plan, tabs, drafts, dialog, setDialog, compare, setCompare, items, listening, setListening,
     history, pendingText, queueSize: queueOf(d, doneSet).length,
-    select, selectTab, patchView, step, jump, back, update, pick, again, confirm, stale, recheckAll, openMatch, pickFromMatch,
+    select, selectTab, patchView, step, jump, back, update, pick, mark, finish, again, confirm, stale, recheckAll, openMatch, pickFromMatch,
   };
 }
 
 /** A Studio write that picks nothing, parks nothing and carries no words for the agent to act on. */
-const marksOnly = (w: HallWrite) => w.door === 'studio/submit' && !w.body.pickVariantId && !w.body.override && !w.body.more && w.body.park === undefined && !w.body.note;
+const marksOnly = (w: HallWrite) => w.door === 'studio/submit' && !w.body.pickVariantId && !w.body.finish && !w.body.override && !w.body.more && w.body.park === undefined && !w.body.note;
 
 export type HallController = ReturnType<typeof useHallController>;

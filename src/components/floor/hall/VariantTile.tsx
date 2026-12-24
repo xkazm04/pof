@@ -68,7 +68,7 @@ export function VariantTile({ v, i, total, pics, q, media, pick, compare, update
           {actions}
           <div className={m.fourfoot}>
             <PickButton id={v.id} n={i + 1} caption="Pick" pressed={chosen} onPick={pick} label={v.ref} className={m.pickSm} />
-            <Tooltip content={`Note on ${v.ref}`}><button type="button" className={`${ui.btn} ${ui.sq}`} aria-label={`Note on ${v.ref}`} aria-pressed={!!q.notes[v.id]} onClick={() => edit(v.id)}><Icon name="note" size={16} /></button></Tooltip>
+            <div className={m.marks}><Marks v={v} q={q} update={update} edit={edit} /></div>
           </div>
         </div>
       </article>
@@ -84,6 +84,7 @@ export function VariantTile({ v, i, total, pics, q, media, pick, compare, update
           <b className={`${ui.letter} ${m.letterSm}`}>{v.label}</b>
           <Tooltip content={v.summary} multiline><button type="button" className={`${ui.btn} ${m.boardname}`} onClick={() => compare(v.id, false)}>{headline(v.summary)}</button></Tooltip>
           <PickButton id={v.id} n={i + 1} caption="Pick" pressed={chosen} onPick={pick} label={v.ref} className={m.pickSm} />
+          <div className={m.marks}><Marks v={v} q={q} update={update} edit={edit} /></div>
         </div>
       </article>
     );
@@ -101,13 +102,15 @@ export function VariantTile({ v, i, total, pics, q, media, pick, compare, update
         {!visual || total === 1 ? <Prose text={v.body} className={m.body} /> : null}
         {actions}
         {v.ownerNote ? <div className={ui.remark}>Your note · {v.ownerNote}</div> : null}
-        {!compact ? (
-          <div className={m.tileactions}>
-            <Marks v={v} q={q} update={update} edit={edit} />
-            <span className={ui.spacer} />
-            <button type="button" className={`${ui.btn} ${ui.text}`} onClick={() => compare(v.id, false)}><Icon name="expand" size={15} /> Details</button>
-          </div>
-        ) : null}
+        <div className={m.tileactions}>
+          <Marks v={v} q={q} update={update} edit={edit} />
+          {!compact ? (
+            <>
+              <span className={ui.spacer} />
+              <button type="button" className={`${ui.btn} ${ui.text}`} onClick={() => compare(v.id, false)}><Icon name="expand" size={15} /> Details</button>
+            </>
+          ) : null}
+        </div>
       </div>
     </article>
   );

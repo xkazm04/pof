@@ -49,7 +49,8 @@
 .four .tilemedia > :first-child { height: 100%; aspect-ratio: auto; }
 .four .tilebody { justify-content: space-between; gap: 7px; }
 .four .summary { display: block; font: 700 clamp(16px, 1.22vw, 22px)/1.21 var(--head); letter-spacing: -.02em; -webkit-line-clamp: unset; }
-.fourfoot, .boardfoot { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.fourfoot, .boardfoot { display: flex; align-items: center; justify-content: space-between; gap: 4px; flex-wrap: wrap; }
+.marks { display: flex; gap: 4px; margin-left: auto; }
 .est { color: var(--muted); font: 500 14px/1.28 var(--lab); }
 .board .badgesOver { position: absolute; top: 8px; left: 8px; pointer-events: none; gap: 4px; }
 .boardfoot { padding: 8px 10px; gap: 7px; }

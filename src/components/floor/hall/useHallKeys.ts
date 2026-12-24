@@ -72,6 +72,9 @@ export function useHallKeys({ c, clips, session, root, search, playTake, onExit,
       void c.confirm();
     },
     'hall.undo': () => session.flash('A recorded answer cannot be undone. Open it and press Answer again to change it.'),
+    'hall.keep': () => c.mark('keep', focused()?.closest<HTMLElement>('[data-option]')?.dataset.option),
+    'hall.drop': () => c.mark('drop', focused()?.closest<HTMLElement>('[data-option]')?.dataset.option),
+    'hall.finish': () => c.finish(),
     'hall.pickVoice': () => {
       if (c.active?.kind !== 'voice') return;
       if (c.listening) { c.pick(c.listening); focusQuestion(root.current); } else session.flash('Play a candidate to select a voice.');

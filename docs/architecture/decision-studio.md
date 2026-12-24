@@ -160,6 +160,13 @@ Studio always agree.
 
 ## The Hall and the Studio
 
+**Keeping several.** Every option tile has Keep, Drop and Note; by keyboard, `Y` and `X` mark the option in focus or the
+chosen one (and un-choose it), so `1 Y 2 Y` marks two. With two or more marked keep (recorded and unsent marks of every
+round, `hall/finish.ts`) and none chosen, the reply bar offers **Finish with N kept** (`F`, also a response type). Choosing
+it sends nothing: the line under the bar then says how many and which, that the question ends and that the agent is told,
+and Confirm or Enter sends it. Until then Enter is still Save feedback. A question already ended takes another set, or one
+pick.
+
 A playable option has **Play** (on its tile, in Compare, in the whole-option view): the player is a
 window over the Hall with stop, restart, fullscreen and a close button outside the frame. Nothing runs
 until it is pressed. Compare gives two texts the whole window and puts a text beside a picture.

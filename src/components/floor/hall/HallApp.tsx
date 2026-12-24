@@ -141,7 +141,7 @@ function HallBody({ source, gameId, item, onSelect, onExit, onOpen, reads, hall,
         }}
         onBack={c.back} onList={toList} onStep={c.step} onEmpty={() => (queueLeft ? c.selectTab('queue') : c.setDialog({ kind: 'session' }))}
         onHandoff={() => { void session.send('handoff', 'Hand-off', 'Hand off', { door: 'studio/handoff', says: 'Hand off to the agent.' }); }}
-        onAgain={c.again} onNote={(n) => c.update({ note: n })} onMode={(m) => { c.update({ mode: m }); requestAnimationFrame(() => note.current?.focus()); }}
+        onAgain={c.again} onNote={(n) => c.update({ note: n })} onMode={(m) => { c.update({ mode: m }); if (m !== 'kept') requestAnimationFrame(() => note.current?.focus()); }}
         onExpand={() => c.setDialog({ kind: 'edit', of: e })} onConfirm={() => { void c.confirm(); }} notice={replying ? session.notice : null} />
       <HallFooter voice={e?.kind === 'voice'} recorded={session.log.filter((l) => l.status === 'recorded').length}
         onPlan={onExit} onKeys={() => c.setDialog({ kind: 'keys' })} onSession={() => c.setDialog({ kind: 'session' })} />

@@ -39,7 +39,7 @@ export interface Take {
 }
 export interface VoiceRound { n: number; status: string; id?: string; gameId?: string; writable?: boolean; brief?: string; sampleText?: string; ownerNote?: string; createdAt?: string; takes: Take[] }
 /** One side of a conflict: the choice, and the real study that shows it. */
-export interface Choice { id: string; label: string; title: string; then?: string; study?: Variant; studyOf?: string; baseId?: string }
+export interface Choice { id: string; label: string; title: string; then?: string; study?: Variant; studyOf?: string; baseId?: string; studyPicks?: number }
 
 export interface Entry {
   id: string; kind: EntryKind; urlKind: HallKind; name: string; sub: string; state: string; bucket: string;
@@ -257,7 +257,7 @@ export function buildDocket(hall: FloorHall, l0: FloorL0 | null): Docket {
       const title = atStr(ch, 'label') ?? `Choice ${i + 1}`;
       // Named by its words, not its place: a kept pick must not turn into another choice when the agent reorders them.
       return { id: `${o.id}#${title}`, label: String.fromCharCode(65 + i), title, then: atStr(ch, 'then'), study,
-        studyOf: otherEntry?.name, baseId: i === 0 ? other?.id : linkedId };
+        studyOf: otherEntry?.name, studyPicks: pool.filter((b) => b.picked).length, baseId: i === 0 ? other?.id : linkedId };
     }) : [];
     const click = conflict ? hall.operations.find((x) => x.kind === 'inbox' && x.status === 'pending' && atStr(x.links, 'problem') === o.id) : undefined;
     const failing = atArr(o, 'failing');

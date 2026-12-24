@@ -33,11 +33,14 @@ export function RecordDialog({ e, d, hall, onJump, onClose }: { e: Entry; d: Doc
   const dec = e.decision;
   const ex = e.exploration;
   const reqs = ex?.requests ?? [];
+  // Several kept: the recorded sentence may be cut, so the record lists every one.
+  const kept = e.variants.filter((v) => v.picked);
   return (
     <HallDialog title={`${e.name} · Record`} onClose={onClose} testId="hall-record">
       {dec ? (
         <div className={ui.rounded}>
           {dec.answer ? <><strong>{draftOf(dec) ? 'Recorded answer' : dec.stateLabel}</strong> <PickStamp who={dec.answeredBy} when={dec.answeredAt ? hallDate(dec.answeredAt) : undefined} /><p>{dec.answer}</p></> : null}
+          {kept.length > 1 ? <><strong>Kept · {kept.length}</strong><ul>{kept.map((v) => <li key={v.id}>{v.ref} · {v.summary}</li>)}</ul></> : null}
           {draftOf(dec) ? <><strong>Proposed draft</strong><p>{draftOf(dec)}</p></> : dec.answer ? null : dec.reason ? <><strong>{dec.stateLabel}</strong><p>{dec.reason}</p></> : 'No recorded answer.'}
         </div>
       ) : null}

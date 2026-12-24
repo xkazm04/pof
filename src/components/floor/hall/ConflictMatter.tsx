@@ -31,7 +31,7 @@ export function ConflictMatter({ e, d, q, media, pick, jump, compare }: MatterPr
                 <button type="button" className={ui.photo} aria-label={`Enlarge ${c.title}`} onClick={(ev) => { ev.stopPropagation(); compare(c.id, false); }}>
                   {/* eslint-disable-next-line @next/next/no-img-element -- Studio evidence served as a file */}
                   <img src={media(cover.path, 384)} alt={c.study.summary} />
-                  <span className={ui.stamp}>{[c.studyOf, c.study.ref, c.study.picked ? 'Picked' : 'Study'].filter(Boolean).join(' · ')}</span>
+                  <span className={ui.stamp}>{[c.studyOf, c.study.ref, c.study.picked ? ((c.studyPicks ?? 0) > 1 ? `1 of ${c.studyPicks} picked` : 'Picked') : 'Study'].filter(Boolean).join(' · ')}</span>
                   <span className={ui.zoom}><Icon name="expand" size={18} /></span>
                 </button>
               ) : null}
