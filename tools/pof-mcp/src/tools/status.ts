@@ -1,6 +1,8 @@
 import { type ToolDef, reqStr, optStr, gameIdArg, EXAMPLE_GAME, obj, STR, BOOL, readOnly, writes, qs } from './shared.js';
 import { emptyNote, ownerInbox, phrasePick, phraseStudioItem } from './waiting.js';
 import { LORE_GUIDE } from './loreGuide.js';
+import { STORY_GUIDE } from './storyGuide.js';
+import { storyRead } from './storyRead.js';
 import { LORE_SECTIONS, loreRead } from './loreRead.js';
 import { PRODUCTION_PARTS, productionPart, type ProductionPart } from './productionParts.js';
 import { DECISION_STATES, STATUS_PARTS, decisionRows, statusPart, turnRead, type OwnerRead } from './turn.js';
@@ -70,8 +72,12 @@ export const statusPaths = {
   register: () => '/api/games',
   where: (g: string) => `/api/games/${g}/where`,
   lore: (g: string) => `/api/games/${g}/floor/lore?written=1`,
+  story: (g: string) => `/api/games/${g}/floor/story`,
   records: (g: string, q: Record<string, string | undefined>) => `/api/games/${g}/records${qs(q)}`,
 } as const;
+
+/** The subjects `poof_status_guide` has a long part about. */
+const GUIDE_TOPICS = { lore: LORE_GUIDE, story: STORY_GUIDE } as const;
 
 /** The most entries any one list in a bounded read carries; the rest are counted, never silently dropped. */
 export const LIST_CAP = 40;
@@ -356,7 +362,7 @@ After a pass, say briefly what the Floor Plan now shows and what waits for them.
 ## Rooms
 The Floor Plan draws one room for each thing that has a source, so fill the source. No page draws a view (\`setView\`): write none.
 - Each collection of records is a room, and the imported files make Asset files. Each \`inventory\` group is a room too (weapons in Equipment, environments in Story, the rest in Assets). \`acts\` make Story acts, \`characters\` Characters, \`achievements\` Achievements, indicators (\`recordMetric\`) Tech, lore (\`setLore\`) Codex.
-- Poof reads quests, enemies and abilities from the game's files when it knows them: do not write those again.
+- Poof reads quests, enemies and abilities from the game's files when it knows them: do not write those again. Story map: guide topic \`story\`.
 - A subject decided but not counted has a room too. Vision shows how each group of decisions stands; the Hall shows work runs and what waits for the owner.
 Never restate what Poof derives. **Ask, never invent**: every number comes from a file, a count or a check.
 
@@ -581,10 +587,10 @@ export const STATUS_TOOLS: ToolDef[] = [
     name: 'poof_status_guide',
     annotations: readOnly('Poof status: guide'),
     description:
-      'The procedure for onboarding a game into Poof\'s project status and keeping it current: register, read before writing, draft decisions from files with sources, flag problems, import evidence and assets, mark not-needed, ask one question at a time, record what the game is made of, process the inbox every turn, and fill the Floor Plan\'s rooms. Read it once before the first status write of a session.',
-    inputSchema: obj({ topic: { type: 'string', enum: ['lore'], description: 'The long part about one subject: lore = the story world (pof.lore/1).' } }),
+      'The procedure for onboarding a game into Poof\'s project status and keeping it current: register, read before writing, draft decisions from files with sources, flag problems, import evidence and assets, mark not-needed, ask one question at a time, record what the game is made of, process the inbox every turn, and fill the Floor Plan\'s rooms. Read it once before the first status write of a session. Before writing quests, read topic "story".',
+    inputSchema: obj({ topic: { type: 'string', enum: Object.keys(GUIDE_TOPICS), description: 'The long part about one subject: lore = the story world (pof.lore/1); story = how a quest gets on the Story map.' } }),
     example: { args: {}, note: 'Read-only; returns the guide text from this server.' },
-    handler: async (args) => (args.topic === undefined ? STATUS_GUIDE : (oneOf(args, 'topic', ['lore'] as const), LORE_GUIDE)),
+    handler: async (args) => (args.topic === undefined ? STATUS_GUIDE : GUIDE_TOPICS[oneOf(args, 'topic', ['lore', 'story'] as const)]),
   },
   {
     name: 'poof_status_get',
@@ -593,15 +599,15 @@ export const STATUS_TOOLS: ToolDef[] = [
       'Call it at the start of every turn. With only gameId it answers where the game stands: `next` (what to do, in order, who must act and with which call), what the owner did (`owner`, in full with poof_inbox), '
       + 'every decision by id with its state and a short answer, the claims that do not stand (`unproven`), running and planned work, live thoughts and anything unreadable. '
       + 'Pass `dimension` for one decision in full (answer, proposal, reason, provenance, problems, history); `state` and/or `area` for those decisions with their questions and answers; '
-      + '`part` for every open problem, every work run, or what the rooms draw (meta, areas, assets, production counts), or one part of the stored production in full (acts, characters, inventory, metrics, economy, achievements) in the shape setProduction takes, with its `mark`; `part: "lore"` for the stored story world (ids and open holes; with `section` its entries; with `id` one, in changeLore\'s shape); `thought` for one thought: the owner\'s words, its parts and the brief to work it by.',
+      + '`part` for every open problem, every work run, or what the rooms draw (meta, areas, assets, production counts), or one part of the stored production in full (acts, characters, inventory, metrics, economy, achievements) in the shape setProduction takes, with its `mark`; `part: "lore"` for the stored story world (ids and open holes; with `section` its entries; with `id` one, in changeLore\'s shape); `part: "story"` for the Story map (counts, what is not recorded, the problems; with `id` one quest, what it needs and opens); `thought` for one thought: the owner\'s words, its parts and the brief to work it by.',
     inputSchema: obj({
       gameId: GAME_ID, dimension: DIMENSION, thought: { type: 'string', description: 'A thought id (t-<8 hex>).' },
       state: { type: 'string', enum: [...DECISION_STATES], description: 'Only decisions in this state.' },
       area: { type: 'string', enum: [...AREA_IDS], description: 'Only decisions of this area.' },
-      part: { type: 'string', enum: [...STATUS_PARTS, ...PRODUCTION_PARTS, 'lore'] },
+      part: { type: 'string', enum: [...STATUS_PARTS, ...PRODUCTION_PARTS, 'lore', 'story'] },
       section: { type: 'string', enum: [...LORE_SECTIONS], description: 'With part lore: that section\'s entries.' },
-      id: { type: 'string', description: 'With a production part or a lore section: only the entry with this id.' },
-      from: { type: 'integer', minimum: 0, description: 'With a production part or a lore section: where the page starts (the answer\'s `next`).' },
+      id: { type: 'string', description: 'With a production part or a lore section: only the entry with this id. With part story: one quest.' },
+      from: { type: 'integer', minimum: 0, description: 'With a production part, a lore section or part story: where the page starts (the answer\'s `next`).' },
     }, ['gameId']),
     handler: async (args, pof) => {
       const gameId = gameIdArg(args);
@@ -614,7 +620,10 @@ export const STATUS_TOOLS: ToolDef[] = [
       if (dimension !== undefined && !DIMENSION_ID.test(dimension)) throw new Error(`"dimension" must be a decision id like "vision.pitch"; got "${dimension}"`);
       const state = optStr(args, 'state');
       const area = optStr(args, 'area');
-      const part = args.part === undefined ? undefined : oneOf(args, 'part', [...STATUS_PARTS, ...PRODUCTION_PARTS, 'lore'] as const);
+      const part = args.part === undefined ? undefined : oneOf(args, 'part', [...STATUS_PARTS, ...PRODUCTION_PARTS, 'lore', 'story'] as const);
+      if (part === 'story') {
+        return storyRead(await pof.get(statusPaths.story(gameId)), gameId, { id: optStr(args, 'id'), ...(typeof args.from === 'number' ? { from: args.from } : {}) });
+      }
       if (part === 'lore') {
         const section = args.section === undefined ? undefined : oneOf(args, 'section', LORE_SECTIONS);
         return loreRead(await pof.get(statusPaths.lore(gameId)), gameId, { section, id: optStr(args, 'id'), ...(typeof args.from === 'number' ? { from: args.from } : {}) });

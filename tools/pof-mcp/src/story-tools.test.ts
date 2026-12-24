@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   STORY_TOOLS, projectStoryGraph, waitForWalk, LEAD_LABEL,
   STORY_WINDOW_DEFAULT, STORY_FINDINGS_DEFAULT, STORY_WALK_WAIT_MAX_S,
@@ -345,6 +348,14 @@ test('waitForWalk: an expired wait returns the last real state, unsettled, never
 
   const once = await waitForWalk(async () => ({ state: 'queued' }), 0, { pollMs: 1 });
   assert.equal(once.wait.polls, 1, 'waitSeconds 0 reads once and returns');
+});
+
+test('a walk the owner stopped has ended: no more waiting for it', async () => {
+  const out = await waitForWalk(async () => ({ state: 'stopped' }), 30, { pollMs: 1 });
+  assert.equal(out.wait.settled, true);
+  assert.equal(out.wait.polls, 1);
+  const jobs = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'src', 'lib', 'story', 'walk-jobs.ts'), 'utf8');
+  assert.match(jobs, /WalkJobState = 'queued' \| 'running' \| 'done' \| 'failed' \| 'stopped';/, 'a new walk state: say here whether it ends a wait');
 });
 
 // ── pof_story_import ─────────────────────────────────────────────────────────
