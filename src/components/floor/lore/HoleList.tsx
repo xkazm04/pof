@@ -16,7 +16,7 @@ import s from './LoreReader.module.css';
 function where(b: Board, h: RankedHole): string {
   const t = h.at >= 0 ? b.ev[h.at] : null;
   const on = [h.evs ? plural(h.evs, 'event') : '', h.rows ? plural(h.rows, 'row') : ''].filter(Boolean).join(', ');
-  if (!t) return on || 'not on the board';
+  if (!t) return on || (Object.values(h.gap.about ?? {}).some((ids) => ids?.length) ? 'names something not on the board' : 'about the game as a whole');
   return `${h.group === 'story' ? '' : 'next needed in '}${actLabel(t.act)[1]} #${t.order}${on ? ` · ${on}` : ''}`;
 }
 
@@ -51,7 +51,7 @@ export function HoleList({ b, a, by, onBy, sel }: { b: Board; a: ReaderActions; 
             </div>
           )}
         </div>
-        <p>{ranked.length ? 'A hole is something the story needs and no document settles. They stand in story order: the top one comes up first in the game.' : 'The documents name no hole. Missing cells on the board are still open.'}</p>
+        <p>{ranked.length ? 'A hole is something the story needs and no document settles. They stand in story order: the top one comes up first in the game.' : 'The documents name no hole. What the board shows as missing is still open.'}</p>
       </div>
       <div className={s['lx-rscroll']} data-reader-scroll="">
         {groups.filter((x) => x.hs.length).map((x, gi) => (

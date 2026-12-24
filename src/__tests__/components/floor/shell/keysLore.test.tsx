@@ -20,7 +20,7 @@ const text = (surface: Surface, handlers: KeyHandlers) => {
 
 it('lists N, F and O and explains the board\u2019s marks', () => {
   const t = text('lore', { 'lore.search': no, 'lore.nextHole': no, 'lore.prevHole': no });
-  for (const x of ['Search the board', 'Next missing cell or event', 'Open the page of the selected row', 'Squares after a name', 'Writing stops here', 'Pays off here']) expect(t).toContain(x);
+  for (const x of ['Search the board', 'Next missing detail or event', 'Open the page of the selected row', 'Squares after a name', 'Writing stops here', 'Pays off here']) expect(t).toContain(x);
   expect(t).not.toContain('What the marks mean');
 });
 

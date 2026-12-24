@@ -34,7 +34,8 @@ function ReadOut({ b, cap, hot }: { b: Board; cap: number; hot: HotStore }) {
   if (h.facet) {
     const r = b.rows[h.facet.n], x = r.f[h.facet.k];
     const st = x.state ?? null;
-    const say = noteWords(x.note, b.ids) || plain(x.excerpt ?? x.quotes?.[0]?.excerpt) || (st === 'unknown' ? 'No document has a place for it.' : '');
+    const say = noteWords(x.note, b.ids) || plain(x.excerpt ?? x.quotes?.[0]?.excerpt)
+      || (st !== 'unknown' ? '' : r.sec === 'threads' ? 'Where it is planted is not recorded.' : 'No document has a place for it.');
     return (
       <>
         <span className={cx(s, 'lx-cst', st ? `c-${st}` : 'c-unknown')}>{x.tl ? timelineWord(x.tl) : st ? facetWord(st) : x.flag ? 'yes' : 'no'}</span>
@@ -180,7 +181,7 @@ export const LoreBody = memo(function LoreBody({ b, show, qn, order, only, marks
               : !fams ? rows.map(row)
                 : fams.map((f) => (
                   <Fragment key={f.fam}>
-                    <div role="row"><div className={s['lx-fam']} role="rowheader"><span>{FAMILY_NAME[f.fam]}</span><small>{plural(f.rows.length, sec.one)} · {f.written} of {f.of} cells written{f.missing ? <> · <b className={s.m}>{f.missing} missing</b></> : ''}</small></div></div>
+                    <div role="row"><div className={s['lx-fam']} role="rowheader"><span>{FAMILY_NAME[f.fam]}</span><small>{plural(f.rows.length, sec.one)} · {f.written} of {f.of} details written{f.missing ? <> · <b className={s.m}>{f.missing} missing</b></> : ''}</small></div></div>
                     {f.rows.map(row)}
                   </Fragment>
                 ))}

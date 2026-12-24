@@ -10,6 +10,9 @@ import { plural } from './words';
 import { cx } from './select';
 import s from './LoreBoard.module.css';
 
+/** The day the story was read: what the documents said then, not now. */
+const readOn = (asOf: string): string => new Date(asOf).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+
 interface GaugeProps { label: string; sub: string; t: Tally; jump: string; onJump: (sec: string) => void; onMissing: (sec: string) => void }
 
 function Gauge({ label, sub, t, jump, onJump, onMissing }: GaugeProps) {
@@ -17,7 +20,7 @@ function Gauge({ label, sub, t, jump, onJump, onMissing }: GaugeProps) {
   return (
     <div className={s['lx-g']} data-gauge={jump}>
       <button type="button" className={s['lx-gt']} onClick={() => onJump(jump)}><b>{label}</b><span>{sub}</span></button>
-      <div className={s['lx-gb']} role="img" aria-label={`${label}: ${t.done} of ${t.cells} cells written, ${t.partial} started, ${t.missing} missing, ${t.unknown} unknown`}>
+      <div className={s['lx-gb']} role="img" aria-label={`${label}: ${t.done} of ${t.cells} details written, ${t.partial} started, ${t.missing} missing, ${t.unknown} unknown`}>
         <span className={s['lx-gm']} style={{ flex: measured }}>
           <i className={s['g-done']} style={{ flex: t.done }} />
           <i className={s['g-partial']} style={{ flex: t.partial }} />
@@ -26,10 +29,10 @@ function Gauge({ label, sub, t, jump, onJump, onMissing }: GaugeProps) {
         {t.unknown > 0 && <span className={s['lx-gu']} style={{ flex: t.unknown }} data-unknown={t.unknown} />}
       </div>
       <div className={s['lx-gn']}>
-        <span className={s.unit}>Cells</span>
+        <span className={s.unit}>Details</span>
         <span><b>{t.done}</b> written</span>
         <span><b>{t.partial}</b> started</span>
-        <button type="button" aria-label={`${plural(t.missing, 'cell')} missing: show only rows with a missing cell`} onClick={() => onMissing(jump)}><b className={s.m}>{t.missing}</b> missing</button>
+        <button type="button" aria-label={`${plural(t.missing, 'detail')} missing: show only rows with a missing detail`} onClick={() => onMissing(jump)}><b className={s.m}>{t.missing}</b> missing</button>
         <span className={s.u}><b>{t.unknown}</b> unknown</span>
       </div>
     </div>
@@ -79,8 +82,8 @@ export const LoreMast = memo(function LoreMast({ b, heroSrc, onJump, onMissing, 
         <Symbol src={heroSrc} className={s['lx-hero']} />
         <div className={s['lx-idt']}>
           <div className={s['lx-eye']}><i />How much of the story is written</div>
-          <h1 tabIndex={-1}>Codex / lore</h1>
-          <button type="button" className={s['lx-src']} onClick={onSources}><Icon name="info" size={14} />Read from {plural(b.lore.sources.length, 'document')}</button>
+          <h1 tabIndex={-1}>Lore</h1>
+          <button type="button" className={s['lx-src']} onClick={onSources}><Icon name="info" size={14} />Read from {plural(b.lore.sources.length, 'document')} on {readOn(b.lore.asOf)}</button>
         </div>
       </div>
       <div className={s['lx-gauges']} data-role="lore-gauges">
@@ -96,7 +99,7 @@ export const LoreLegend = memo(function LoreLegend() {
   const k = (...n: string[]) => cx(s, 'k', ...n);
   return (
     <div className={s['lx-legend']} aria-label="Key">
-      <div><b>Cells</b>
+      <div><b>Details</b>
       <span><i className={k('f-done')} />written</span>
       <span><i className={k('f-partial')} />started</span>
       <span><i className={k('f-missing')} />missing</span>
@@ -108,10 +111,11 @@ export const LoreLegend = memo(function LoreLegend() {
       <span><i className={s['fg-prop']}>+</i>only proposed</span>
       </div>
       <div><b>Names</b>
-      <span><i className={cx(s, 'lx-dm', 'dm-ok')}>✓</i>approved</span>
+      <span><i className={cx(s, 'lx-dm', 'dm-ok')}>✓</i>says approved</span>
       <span><i className={cx(s, 'lx-dm', 'dm-design')}>◦</i>design only</span>
       <span><i className={cx(s, 'lx-dm', 'dm-draft')}>D</i>draft</span>
       <span><i className={cx(s, 'lx-dm', 'dm-prop')}>P</i>proposal</span>
+      <span><i className={cx(s, 'lx-dm', 'dm-other')}>?</i>other status</span>
       <span><em>italic</em>not in the game data</span>
       </div>
       <div><b>Lines</b>

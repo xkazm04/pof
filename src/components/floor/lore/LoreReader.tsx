@@ -12,7 +12,7 @@ import { cx, l2ForAct, l2ForEvent, l2ForRow, type L2Target, type Sel } from './s
 import { askForHole, askForRow, askable } from './ask';
 import { noteWords } from './cite';
 import { holeTitle } from './holes';
-import { CopyAsk, EventChips, Face, Facets, HolesAbout, Quote, Quotes, RowChips, TlWord, type Proof } from './proof';
+import { AlsoQuotes, CopyAsk, EventChips, Face, Facets, HolesAbout, NoPages, Quote, Quotes, RowChips, TlWord, type Proof } from './proof';
 import { plainNote } from './plain';
 import { HoleList } from './HoleList';
 import { Icon } from './Icon';
@@ -70,6 +70,7 @@ function ProofRow({ p, r, focusKey }: { p: Proof; r: Row; focusKey?: string }) {
           <L2Button t={l2} label={r.sec === 'cast' ? 'Character page' : 'Zone page'} p={p} />
           <button type="button" className={s[l2 ? 'lx-act2' : 'lx-l2']} data-record="" onClick={() => p.a.record(r.n)}><Icon name="record" size={15} />Full record {!l2 && <kbd>O</kbd>}</button>
         </div>
+        {'l1' in r.raw && r.raw.l1 && <NoPages p={p} />}
       </div>
       <div className={s['lx-rscroll']} data-reader-scroll="">
         <Facets p={p} r={r} focus={focusKey} />
@@ -95,11 +96,12 @@ function ProofEvent({ p, i, only }: { p: Proof; i: number; only: OnlyToggle }) {
           {t.proposal && <span className={cx(s, 'lx-doc', 'dm-prop')}>only proposed</span>}
         </div>
         <div className={s['lx-acts']}><L2Button t={l2ForEvent(p.ix, t)} p={p} /><Only only={only} /></div>
+        <NoPages p={p} />
       </div>
       <div className={s['lx-rscroll']} data-reader-scroll="">
         <section className={s['lx-fx']}>
           <Quote p={p} x={t} />
-          {(t.also ?? []).slice(0, 2).map((x, j) => <Quote key={j} p={p} x={x} lab="Also" />)}
+          <AlsoQuotes key={t.id} p={p} xs={t.also ?? []} first={2} />
           {note && <p className={s['lx-note']}>{note}</p>}
           <p className={s['lx-note']}>Why it stands here: {ORDER_BASIS[t.orderBasis] ?? t.orderBasis}{order ? ` (${order})` : ''}.</p>
         </section>
@@ -117,13 +119,16 @@ function ProofHole({ p, id, only }: { p: Proof; id: string; only: OnlyToggle }) 
   if (!x) return null;
   const hr = b.holeRows.get(id) ?? { rows: [], evs: [] }, ab = x.about ?? {}, note = noteWords(x.note, b.ids), say = holeTitle(b, x);
   const touches = [hr.evs.length ? plural(hr.evs.length, 'event') : '', hr.rows.length ? plural(hr.rows.length, 'row') : ''].filter(Boolean).join(', ');
+  const named = (ab.characters?.length ?? 0) + (ab.places?.length ?? 0) + (ab.threads?.length ?? 0) + (ab.timeline?.length ?? 0);
+  const lost = named - hr.rows.length - hr.evs.length;
+  const gone = lost > 0 ? `It names ${lost === 1 ? 'something' : `${lost} things`} that ${lost === 1 ? 'is' : 'are'} not on this board.` : '';
   return (
     <>
       <div className={s['lx-rhead']}>
         <Back p={p} />
         <div className={s['lx-pk']}><span className={cx(s, 'lx-hg', `hk-${x.kind}`)} aria-hidden="true">{holeGlyph(x.kind)}</span>{holeWord(x.kind)}</div>
         <h2 className={cx(s, 'lx-pt', 'long')} tabIndex={-1}>{say}</h2>
-        <p>{sentence(holeAsk(x.kind))}. {touches ? `Lit on the board: ${touches}.` : 'It is about the project as a whole, not one row.'}</p>
+        <p>{sentence(holeAsk(x.kind))}. {touches ? `Lit on the board: ${touches}. ${gone}` : gone || 'It is about the game as a whole, not one row.'}</p>
         <div className={s['lx-acts']}><CopyAsk text={askForHole(b, id, p.gameId)} /><Only only={only} /></div>
       </div>
       <div className={s['lx-rscroll']} data-reader-scroll="">
@@ -155,6 +160,7 @@ function ProofAct({ p, act }: { p: Proof; act: string }) {
         <h2 className={s['lx-pt']} tabIndex={-1}>{actLabel(act)[1]}</h2>
         <p>{w ? `${w} of ${r.n} events have a written scene` : 'No event here has a written scene yet'}.</p>
         <div className={s['lx-acts']}><L2Button t={l2ForAct(p.ix, act)} p={p} /></div>
+        <NoPages p={p} />
       </div>
       <div className={s['lx-rscroll']} data-reader-scroll="">
         <ol className={s['lx-evlist']}>
@@ -179,18 +185,20 @@ export interface LoreReaderProps {
   p: Proof;
   sel: Sel | null;
   only: OnlyToggle;
+  /** The address named an entry that is not on the board (any more). */
+  gone?: boolean;
   holesBy: 'order' | 'kind';
   onHolesBy: (by: 'order' | 'kind') => void;
   readerRef: Ref<HTMLElement>;
 }
 
-export function LoreReader({ p, sel, only, holesBy, onHolesBy, readerRef }: LoreReaderProps) {
+export function LoreReader({ p, sel, only, gone, holesBy, onHolesBy, readerRef }: LoreReaderProps) {
   const { b } = p;
   let body: ReactNode;
   if (sel?.t === 'row' && b.rows[sel.n]) body = <ProofRow p={p} r={b.rows[sel.n]} focusKey={sel.f} />;
   else if (sel?.t === 'ev' && b.ev[sel.i]) body = <ProofEvent p={p} i={sel.i} only={only} />;
   else if (sel?.t === 'hole') body = <ProofHole p={p} id={sel.id} only={only} />;
   else if (sel?.t === 'act') body = <ProofAct p={p} act={sel.act} />;
-  else body = <HoleList b={b} a={p.a} by={holesBy} onBy={onHolesBy} sel={null} />;
+  else body = <>{gone && <p className={s['lx-gone']} role="status" data-role="lore-gone">The entry this link points to is not on the board any more.</p>}<HoleList b={b} a={p.a} by={holesBy} onBy={onHolesBy} sel={null} /></>;
   return <section ref={readerRef} className={s['lx-reader']} aria-label="Holes and proof" data-role="lore-hole-reader">{body}</section>;
 }

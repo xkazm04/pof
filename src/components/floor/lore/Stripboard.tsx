@@ -38,6 +38,7 @@ export interface StripboardProps {
   room: string;
   lore: Lore;
   ix: FloorL2Index | null;
+  noPages?: boolean;
   heroSrc: string;
   onOpen: (room: string, kind: string, key: string) => void;
   onBack?: () => void;
@@ -59,7 +60,7 @@ function HotBand({ b, hot }: { b: Board; hot: HotStore }) {
   return i >= 0 ? <Band b={b} kind="hot" i={i} /> : null;
 }
 
-export function Stripboard({ source, gameId, room, lore, ix, heroSrc, onOpen, onBack, selection, onSelect }: StripboardProps) {
+export function Stripboard({ source, gameId, room, lore, ix, noPages = false, heroSrc, onOpen, onBack, selection, onSelect }: StripboardProps) {
   const b = useMemo(() => buildBoard(lore), [lore]);
   const cites = useMemo(() => citeIndex(lore), [lore]);
   const acts = useMemo(() => new Set(b.runs.map((r) => r.act)), [b]);
@@ -88,6 +89,7 @@ export function Stripboard({ source, gameId, room, lore, ix, heroSrc, onOpen, on
   const controlled = onSelect !== undefined;
   const sel: Sel | null = controlled && !sameAddress(toAddress(b, local), selection ?? null) ? fromAddress(b, selection) : local;
   const record = sel?.t === 'row' && sel.rec ? b.rows[sel.n] : undefined;
+  const gone = !sel && !!selection && !fromAddress(b, selection);
   const at = toAddress(b, sel);
   const atKey = at ? `${at.kind}:${at.key}` : '';
   const its = useMemo(() => (sel?.t === 'hole' ? b.holeRows.get(sel.id)?.rows ?? [] : sel?.t === 'ev' ? b.evRows[sel.i] : []), [b, sel]);
@@ -218,7 +220,8 @@ export function Stripboard({ source, gameId, room, lore, ix, heroSrc, onOpen, on
     if (el) box.scrollTo?.({ top: el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - measure.headH, behavior });
   }, [reduced, measure.headH]);
 
-  const onMissing = useCallback((sec: string) => { setShowRaw((x) => (x === 'missing' ? 'all' : 'missing')); setHole(0); jump(sec); }, [jump]);
+  // A gauge's "missing" always shows them; the tool bar is where the filter is taken off.
+  const onMissing = useCallback((sec: string) => { setShowRaw('missing'); setHole(0); jump(sec); }, [jump]);
   const onSources = useCallback(() => setSources({ at: null }), []);
 
   const nextMissing = useCallback((dir: 1 | -1) => {
@@ -240,7 +243,7 @@ export function Stripboard({ source, gameId, room, lore, ix, heroSrc, onOpen, on
     recordOpen: record ? () => { const t = l2ForRow(ix, record); if (t) open(t); } : null,
     leaveRecord: record ? leaveRecord : null, stepRecord,
     clearSearch: q ? () => setQ('') : null,
-    clearSelection: sel ? () => select(null, { focus: sel.t === 'hole' ? holeButton(sel.id) : null }) : null,
+    clearSelection: sel || gone ? () => select(null, { focus: sel?.t === 'hole' ? holeButton(sel.id) : null }) : null,
     clearFilters: filtered ? () => { setShow('all'); setFsort(null); setOrd('story'); setQ(''); } : null,
     back: onBack ?? null, closeSources: sources ? () => setSources(null) : null,
   });
@@ -252,7 +255,7 @@ export function Stripboard({ source, gameId, room, lore, ix, heroSrc, onOpen, on
     source: (path, said) => setSources({ at: path, said }),
     preview: (id) => setPreview(id),
   }), [go, open, openRecord, select, sel]);
-  const proof = useMemo<Proof>(() => ({ b, ix, gameId, cites, acts, faces, a: actions }), [b, ix, gameId, cites, acts, faces, actions]);
+  const proof = useMemo<Proof>(() => ({ b, ix, noPages, gameId, cites, acts, faces, a: actions }), [b, ix, noPages, gameId, cites, acts, faces, actions]);
 
   /** The event column under a pointer on a row's timeline. */
   const colAt = (tl: HTMLElement, x: number) => { const r = tl.getBoundingClientRect(); return r.width ? eventAt(b, ((x - r.left) / r.width) * 100) : -1; };
@@ -299,11 +302,11 @@ export function Stripboard({ source, gameId, room, lore, ix, heroSrc, onOpen, on
 
   return (
     <section data-testid="floor-lore" data-room={room} data-wing="story" data-lore-root="" className={s.lx}
-      style={{ '--lx-headh': `${measure.headH}px` } as CSSProperties} aria-label="Codex / lore">
+      style={{ '--lx-headh': `${measure.headH}px` } as CSSProperties} aria-label="Lore">
       <div className={s['lx-under']} inert={!!record}>
         <LoreMast b={b} heroSrc={heroSrc} onJump={jump} onMissing={onMissing} onSources={onSources} />
         <div className={s['lx-main']}>
-          <section className={s['lx-wrap']} aria-label="Lore stripboard">
+          <section className={s['lx-wrap']} aria-label="Lore board">
             <LoreTools q={q} onQ={(x) => { setQ(x); setHole(0); }} onSubmit={keys.submitSearch} inputRef={inputRef} show={show} counts={counts} onShow={(x) => setShow(show === x && x !== 'all' ? 'all' : x)}
               ord={ord} sorted={!!fsort} onOrd={(o) => { setOrd(o); setFsort(null); setHole(0); }} onNext={nextMissing} cells={holeTotal - b.tally.tl.missing} events={b.tally.tl.missing} at={hole} />
             <div ref={boardRef} className={cx(s, 'lx-board', measure.wide && 'wide', marks.lensing && 'lensing')} role="grid" data-board=""
@@ -330,7 +333,7 @@ export function Stripboard({ source, gameId, room, lore, ix, heroSrc, onOpen, on
             </div>
             <LoreLegend />
           </section>
-          <LoreReader p={proof} sel={sel} only={{ on: onlyOn, n: its.length, set: (on) => { setOnlyFor(on ? atKey : null); setHole(0); } }}
+          <LoreReader p={proof} sel={sel} gone={gone} only={{ on: onlyOn, n: its.length, set: (on) => { setOnlyFor(on ? atKey : null); setHole(0); } }}
             holesBy={holesBy} onHolesBy={setHolesBy} readerRef={readerRef} />
         </div>
       </div>

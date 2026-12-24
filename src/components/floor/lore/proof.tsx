@@ -39,7 +39,13 @@ export interface Proof {
   cites: CiteIndex;
   acts: ReadonlySet<string>;
   faces: Faces;
+  /** The index of the game's pages could not be read: no button to a page can be drawn. */
+  noPages: boolean;
   a: ReaderActions;
+}
+/** Why the button to a page of its own is not there. */
+export function NoPages({ p }: { p: Proof }) {
+  return p.noPages ? <p className={s['lx-basis']} data-role="lore-no-pages">The list of this game’s pages could not be read, so no button here opens one. Reload to try again.</p> : null;
 }
 
 export function Quote({ p, x, lab }: { p: Proof; x: { source?: string; excerpt?: string }; lab?: string }) {
@@ -53,6 +59,17 @@ export function Quote({ p, x, lab }: { p: Proof; x: { source?: string; excerpt?:
         : <p className={s['lx-code']}>The passage is written for the project’s tools. Read it under Sources.</p>)}
       {c && <cite><button type="button" aria-label={`${c.words}. Show the source`} onClick={() => p.a.source(c.path, x.excerpt)}>{c.words}</button></cite>}
     </blockquote>
+  );
+}
+/** The further quotes for one claim: the first few, and a press for the rest. */
+export function AlsoQuotes({ p, xs, first }: { p: Proof; xs: readonly LoreEvidence[]; first: number }) {
+  const [all, setAll] = useState(false);
+  const rest = xs.length - first;
+  return (
+    <>
+      {xs.slice(0, all ? xs.length : first).map((x, i) => <Quote key={i} p={p} x={x} lab="Also" />)}
+      {rest > 0 && <button type="button" className={s['lx-raw']} data-role="lore-more-quotes" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show fewer quotes' : `Show ${rest} more ${rest === 1 ? 'quote' : 'quotes'}`}</button>}
+    </>
   );
 }
 export const Quotes = ({ p, xs }: { p: Proof; xs: readonly LoreEvidence[] }) => <>{xs.map((x, i) => <Quote key={i} p={p} x={x} />)}</>;
@@ -108,7 +125,7 @@ function Facet({ p, k, f, focus }: { p: Proof; k: string; f: Cell; focus: boolea
     <section className={cx(s, 'lx-fx', focus && 'focus', st === 'partial' && 'dashed', st === 'missing' && 'bad')} data-focus={focus ? '' : undefined} data-facet={k}>
       <h3>{facetLong(k)}<StWord st={st} prop={f.prop} /></h3>
       {(f.excerpt || f.source) && <Quote p={p} x={f} />}
-      {(f.also ?? []).slice(0, 1).map((x, i) => <Quote key={i} p={p} x={x} lab="Also" />)}
+      <AlsoQuotes p={p} xs={f.also ?? []} first={1} />
       {note && <p className={s['lx-note']}>{note}</p>}
       {st === 'unknown' && !note && <p className={s['lx-note']}>{NOWHERE}</p>}
     </section>
@@ -117,19 +134,19 @@ function Facet({ p, k, f, focus }: { p: Proof; k: string; f: Cell; focus: boolea
 
 /** What the documents say about a row, one section per facet; a thread reads as planted, then paid off. */
 export function Facets({ p, r, focus }: { p: Proof; r: Row; focus?: string }) {
-  if (r.sec !== 'threads') return <>{r.keys.map((k) => <Facet key={k} p={p} k={k} f={r.f[k]} focus={focus === k} />)}</>;
+  if (r.sec !== 'threads') return <>{r.keys.map((k) => <Facet key={`${r.key}:${k}`} p={p} k={k} f={r.f[k]} focus={focus === k} />)}</>;
   const t = r.raw, note = noteWords(t.note, p.b.ids), pay = focus === 'payoff';
   return (
     <>
-      <section className={cx(s, 'lx-fx', focus === 'setup' && 'focus', !t.setup.length && 'bad')} data-focus={focus === 'setup' ? '' : undefined}>
-        <h3>Planted<StWord st={t.setup.length ? 'done' : 'missing'} /></h3>
+      <section className={cx(s, 'lx-fx', focus === 'setup' && 'focus')} data-focus={focus === 'setup' ? '' : undefined}>
+        <h3>Planted<StWord st={t.setup.length ? 'done' : 'unknown'} /></h3>
         <Quotes p={p} xs={t.setup} />
-        {!t.setup.length && <p className={s['lx-note']}>Nothing plants it yet.</p>}
+        {!t.setup.length && <p className={s['lx-note']}>Where it is planted is not recorded.</p>}
       </section>
       <section className={cx(s, 'lx-fx', pay && 'focus', t.payoffState === 'missing' && 'bad', t.payoffState === 'outlined' && 'dashed')} data-focus={pay ? '' : undefined}>
         <h3>Paid off<TlWord st={t.payoffState} /></h3>
         <Quotes p={p} xs={t.payoff} />
-        {!t.payoff.length && <p className={s['lx-note']}>No document says how it pays off.</p>}
+        {!t.payoff.length && <p className={s['lx-note']}>No document is quoted for how it pays off.</p>}
       </section>
       {t.conflictWith && <section className={cx(s, 'lx-fx', 'bad')}><h3>Contradicted by</h3><Quotes p={p} xs={t.conflictWith} /></section>}
       {(t.flags.length > 0 || note) && (

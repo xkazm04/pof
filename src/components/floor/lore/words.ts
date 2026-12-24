@@ -13,7 +13,9 @@ export const timelineWord = (s: LoreTimelineState): string => LORE_TIMELINE_STAT
 
 export const HOLE_KINDS = Object.keys(LORE_GAP_KIND);
 export const holeGlyph = (k: string): string => LORE_GAP_KIND[k]?.glyph ?? '?';
-export const holeWord = (k: string): string => LORE_GAP_KIND[k]?.word ?? k;
+/** The kinds whose shared word speaks of measuring, said as a game's owner would. */
+const HOLE_WORD: Readonly<Record<string, string>> = { unmeasured: 'Not covered', 'measured-missing': 'Stated as missing' };
+export const holeWord = (k: string): string => HOLE_WORD[k] ?? LORE_GAP_KIND[k]?.word ?? k;
 
 /** What each kind of hole asks of a person, in words. */
 const HOLE_ASK: Readonly<Record<string, string>> = {
@@ -42,24 +44,36 @@ export function actLabel(act: string): readonly [string, string] {
   return [w, w];
 }
 
-/** Character kind -> family (the builder's kinds); places pick `city` or `arenas`. */
-const FAMILY_OF_KIND: Readonly<Record<string, string>> = {
-  protagonist: 'souls', ghost: 'souls', antagonist: 'foes', boss: 'foes', 'mini-boss': 'foes', ally: 'allies', giver: 'allies',
-  radio: 'allies', npc: 'allies', concept: 'allies', enemy: 'crowd', 'enemy-group': 'crowd', 'civilian-group': 'crowd',
+/** Character kind -> family, by the words games use. A kind that is not here goes under "Others", never under allies. */
+const KINDS_OF_FAMILY: Readonly<Record<string, string>> = {
+  souls: 'protagonist ghost hero player player-character main-character',
+  foes: 'antagonist villain boss mini-boss enemy-leader nemesis rival',
+  allies: 'ally companion friend merchant vendor mentor sidekick giver quest-giver radio npc concept',
+  crowd: 'enemy enemy-group civilian-group civilian monster creature minion crowd',
 };
-export const familyOfKind = (kind: string): string => FAMILY_OF_KIND[kind] ?? 'allies';
-/** A place's family: a boss arena or the finale, or the city. */
+const FAMILY_OF_KIND = new Map(Object.entries(KINDS_OF_FAMILY).flatMap(([fam, kinds]) => kinds.split(' ').map((k) => [k, fam] as const)));
+const kindKey = (kind: string): string => kind.trim().toLowerCase().replace(/[\s_]+/g, '-');
+export const familyOfKind = (kind: string): string => FAMILY_OF_KIND.get(kindKey(kind)) ?? 'others';
+/** A place's family: a boss arena or the finale, or a place of the story. */
 export const placeFamily = (p: { l1?: { node: string }; relatedL1?: string; kind: string }): string =>
-  (p.l1?.node === 'boss-arenas' || /^boss-arenas/.test(p.relatedL1 ?? '') || /finale/.test(p.kind) ? 'arenas' : 'city');
-export const FAMILY_ORDER = ['souls', 'foes', 'allies', 'crowd', 'city', 'arenas'] as const;
+  (p.l1?.node === 'boss-arenas' || /^boss-arenas/.test(p.relatedL1 ?? '') || /finale/i.test(p.kind) ? 'arenas' : 'places');
+export const FAMILY_ORDER = ['souls', 'foes', 'allies', 'crowd', 'places', 'arenas', 'others'] as const;
 export const FAMILY_NAME: Readonly<Record<string, string>> = {
-  souls: 'Protagonist and ghosts', foes: 'Antagonist, bosses, mini-bosses', allies: 'Allies, givers, voices, concepts',
-  crowd: 'Enemies and crowds', city: 'City, districts and story places', arenas: 'Boss arenas and the finale',
+  souls: 'Protagonist and ghosts', foes: 'Antagonists and bosses', allies: 'Allies, companions and voices',
+  crowd: 'Enemies and crowds', places: 'Places of the story', arenas: 'Boss arenas and the finale', others: 'Others',
 };
 
-/** Document statuses ranked: owner-approved outranks a draft outranks a proposal. */
+/** A status as it is compared: any case, spaces and hyphens alike. */
+export const statusKey = (status: string): string => status.trim().toLowerCase().replace(/[\s_-]+/g, ' ');
+/** Document statuses ranked, by `statusKey`: approved outranks a draft outranks a proposal. A status not here claims nothing. */
 export const DOC_RANK: Readonly<Record<string, number>> = {
-  'owner-approved': 6, 'owner-cast': 5, 'owner-kept target': 4, 'owner: concept to keep': 4, design: 3, 'game data': 3, draft: 2, proposal: 1,
+  'owner approved': 6, approved: 6, final: 6, canon: 6, locked: 6, 'owner cast': 5, 'owner kept target': 4, 'owner: concept to keep': 4,
+  design: 3, 'game data': 3, draft: 2, proposal: 1, proposed: 1,
+};
+/** `draft` or `proposal` when the status says so: what a corner mark on a cell names. */
+export const unfinishedStatus = (status: string | undefined): '' | 'draft' | 'proposal' => {
+  const r = DOC_RANK[statusKey(status ?? '')];
+  return r === 2 ? 'draft' : r === 1 ? 'proposal' : '';
 };
 
 /** The same three, after a count of events (the Sources sheet). */
@@ -75,11 +89,13 @@ export const THREAD_FLAG_WORD: Readonly<Record<string, string>> = {
 };
 
 /** What a row still needs, in one sentence, from its own cells: a missing one first, then a started one, then one nobody covers. */
-export function nextCell(r: { keys: readonly string[]; f: Readonly<Record<string, { state?: LoreFacetState }>> }): string {
+export function nextCell(r: { keys: readonly string[]; f: Readonly<Record<string, { state?: LoreFacetState; tl?: LoreTimelineState }>> }): string {
   const find = (st: LoreFacetState) => r.keys.find((k) => r.f[k]?.state === st);
   const miss = find('missing'), part = find('partial'), unk = find('unknown');
-  if (miss) return `Next: ${facetLong(miss)}, which a document says is missing`;
+  // A payoff that is missing is the story needing it with nothing outlining it, not a sentence in a document.
+  if (miss) return r.f[miss].tl ? `Next: ${facetLong(miss)}, which nothing outlines yet` : `Next: ${facetLong(miss)}, which a document says is missing`;
   if (part) return `Next: ${facetLong(part)}, started but not finished`;
+  if (unk === 'setup') return 'Where it is planted is not recorded';
   return unk ? `No document covers ${facetLong(unk)}` : 'Everything about it is written';
 }
 

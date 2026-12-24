@@ -20,7 +20,7 @@ import { quoteWords } from './cite';
 import { holeTitle } from './holes';
 import { plainQuote } from './plain';
 import { MarkdownInline } from '@/components/floor/md/Markdown';
-import { CopyAsk, Face, Facets, StWord, TlWord, type Proof } from './proof';
+import { CopyAsk, Face, Facets, NoPages, StWord, TlWord, type Proof } from './proof';
 import { rowKind } from './LoreReader';
 import { Symbol } from './LoreMast';
 import { Icon } from './Icon';
@@ -57,7 +57,8 @@ function figures(b: Board, r: Row, holes: number) {
     : r.sec === 'threads'
       ? [<Fig key="c" n={r.raw.characters.length} label={r.raw.characters.length === 1 ? 'character' : 'characters'} />, <Fig key="e" n={r.ev.length} label={r.ev.length === 1 ? 'payoff event' : 'payoff events'} />]
       : [<Fig key="w" n={r.states.filter((x) => x === 'done').length} label={`of ${r.states.length} written`} />, <Fig key="e" n={r.ev.length} label={r.ev.length === 1 ? 'story event' : 'story events'} />];
-  out.push(<Fig key="h" n={holes} label={holes === 1 ? 'hole' : 'holes'} bad={holes > 0} />);
+  // No hole can name a faction, so a faction carries no figure for them.
+  if (r.sec !== 'factions') out.push(<Fig key="h" n={holes} label={holes === 1 ? 'hole' : 'holes'} bad={holes > 0} />);
   return out;
 }
 
@@ -120,7 +121,7 @@ export function LoreRecord({ p, r, heroSrc, onBack, sliceRef }: LoreRecordProps)
   return (
     <article ref={root} className={s.record} data-role="lore-record" data-key={r.key} aria-label={r.name}>
       <header className={s.head}>
-        <button type="button" className={s.back} onClick={onBack}><Icon name="back" size={16} />{backsOntoRoom(LORE_ROOM) ? 'Stripboard' : 'Back'} <kbd>Esc</kbd></button>
+        <button type="button" className={s.back} onClick={onBack}><Icon name="back" size={16} />{backsOntoRoom(LORE_ROOM) ? 'Lore' : 'Back'} <kbd>Esc</kbd></button>
         <div className={s.id}>
           {'l1' in r.raw && r.raw.l1 ? face : <Symbol src={heroSrc} className={s.symbol} />}
           <div>
@@ -128,7 +129,7 @@ export function LoreRecord({ p, r, heroSrc, onBack, sliceRef }: LoreRecordProps)
             <h1 tabIndex={-1}>{r.name}</h1>
             <div className={s.stand}>
               <span className={s.next}><StWord st={standing(r)} />{nextCell(r)}</span>
-              {r.sec === 'threads' ? <><span>Planted <StWord st={r.f.setup.state ?? 'unknown'} /></span><span>Paid off <TlWord st={r.raw.payoffState} /></span></>
+              {r.sec === 'threads' ? <><span>{r.raw.setup.length ? <>Planted <StWord st="done" /></> : 'Planting not recorded'}</span><span>Paid off <TlWord st={r.raw.payoffState} /></span></>
                 : r.sec === 'factions' ? <span>{r.raw.leader ? <>Led by <b>{b.byKey.get(`cast:${r.raw.leader}`)?.name ?? r.raw.leader}</b></> : 'No document names a leader'}{r.raw.proposal ? ' · only proposed so far' : ''}</span>
                   : (r.dm.w || r.docOnly) ? <span>{sentence([r.dm.w, r.docOnly ? 'not in the game data yet' : ''].filter(Boolean).join(', '))}</span> : null}
             </div>
@@ -138,6 +139,7 @@ export function LoreRecord({ p, r, heroSrc, onBack, sliceRef }: LoreRecordProps)
         <div className={s.acts}>
           {l2 && <button type="button" className={rd['lx-l2']} data-l2={l2.join('|')} onClick={() => p.a.open(l2)}><Icon name="open" size={15} />{r.sec === 'cast' ? 'Character page' : 'Zone page'} <kbd>O</kbd></button>}
           {askable(b, r) && <CopyAsk text={askForRow(b, r, p.gameId)} label="Copy a request to finish it" />}
+          {'l1' in r.raw && r.raw.l1 && <NoPages p={p} />}
         </div>
       </header>
       <div className={s.main}>
@@ -176,7 +178,7 @@ export function LoreRecord({ p, r, heroSrc, onBack, sliceRef }: LoreRecordProps)
                 </ol>
               </section>
             )}
-            {!holes.length && !r.ev.length && <p className={s.none}>No document ties {r.sec === 'factions' ? 'the faction itself' : 'it'} to a story event or a hole.</p>}
+            {!holes.length && !r.ev.length && <p className={s.none}>No document ties {r.sec === 'factions' ? 'the faction itself to a story event' : 'it to a story event or a hole'}.</p>}
           </div>
         </div>
       </div>

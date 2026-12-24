@@ -8,6 +8,7 @@ import type { LoreGap } from '@pof-std/contracts';
 import { isInternalWording, readable } from '@/lib/floor/read/internalWords';
 import type { Board, Row, Sec } from './model';
 import { actLabel, facetLong, plural } from './words';
+import { citeIndex, citeOf } from './cite';
 
 /** Words of the production, not of the story: a first-time reader cannot know what they name. */
 const INSIDER = /voice bible|moveset|outline rows?|\btemplates?\b|leaked|regist(?:er|ry|ers|ries)\b|\bintake\b|descoped|host proposal|cast reset|week plan|owner-only|\b[\w-]+\/(?=\s|\)|$)/i;
@@ -66,10 +67,24 @@ const RECORDS: readonly [RegExp, string][] = [
   [/\bcanon\b.*\b(?:empty|no|never)\b|\bno canon\b/i, 'No story fact has been agreed as fixed yet: the list is empty'],
 ];
 
+/** What a hole of each kind is, when its own title can not be said and it is tied to no entry. */
+const KIND_SAY: Readonly<Record<string, string>> = {
+  unwritten: 'Something the story needs is not written yet', 'open-decision': 'A decision about the story is still open',
+  unmeasured: 'No document covers part of the story', conflict: 'Two documents disagree', stale: 'A document is out of date',
+  unapproved: 'Something waits for your approval', 'measured-missing': 'A document says something is missing',
+};
+/** What it is and where it is said, so two such holes do not read the same. */
+function fromKind(b: Board, g: LoreGap): string {
+  const say = KIND_SAY[g.kind] ?? 'Something is still open';
+  const from = g.evidence[0]?.source;
+  const where = from ? citeOf(citeIndex(b.lore), from).words : '';
+  return where && !isInsider(where, b.ids) ? `${say} (${where})` : say;
+}
+
 /** The hole's title for the page. */
 export function holeTitle(b: Board, g: LoreGap): string {
   if (!isInsider(g.title, b.ids)) return g.title;
   const known = RECORDS.find(([re]) => re.test(g.title));
   const plain = readable(g.title, b.ids);
-  return fromData(b, g) || known?.[1] || (plain && !isInsider(plain, b.ids) ? plain : 'A gap in the project\u2019s own records');
+  return fromData(b, g) || known?.[1] || (plain && !isInsider(plain, b.ids) ? plain : fromKind(b, g));
 }

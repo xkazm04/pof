@@ -35,9 +35,10 @@ const GROUPS: readonly (readonly [string, readonly Line[]])[] = [
     [<i key="life" className={k.pair}>{line('w')}{line('o')}</i>, 'From first to last event', 'dashed after the writing stops; events it only crosses do not count'],
   ]],
   ['Names', [
-    [letter('dm-ok', '\u2713'), 'Approved', 'its document has your approval'],
+    [letter('dm-ok', '\u2713'), 'Says approved', 'its document says it is approved; nobody checked that'],
     [letter('dm-design', '\u25E6'), 'Design only', 'it stands in a design document'],
-    [<i key="dp" className={k.pair}>{letter('dm-draft', 'D')}{letter('dm-prop', 'P')}</i>, 'Draft, proposal', 'waits for your approval'],
+    [<i key="dp" className={k.pair}>{letter('dm-draft', 'D')}{letter('dm-prop', 'P')}</i>, 'Draft, proposal', 'its document calls it that'],
+    [letter('dm-other', '?'), 'Other status', 'its document uses its own word; nothing is claimed from it'],
     [<em key="it">Abc</em>, 'Italic', 'named in documents, not in the game data'],
   ]],
 ];
