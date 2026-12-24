@@ -20,6 +20,8 @@ import { questLedger, questLedgerId } from '../sources';
 import { rowKey, type Board, type Ref } from './draft';
 import { capital, quoted, shortSteps, spoken, SUMMARY_CHARS } from './words';
 
+const FOLDERS_NAMED = 8;
+
 const titleOfId = (id: string) => spoken(id).split(' ').map(capital).join(' ');
 
 /** The quests that write what `q` reads: one must come first, of several any one does. A campaign's own flags are no need. */
@@ -42,12 +44,19 @@ function giver(game: FloorGame, q: QuestPackage): string | undefined {
   return own?.name ?? characterRow(game, { id, name: id })?.name ?? titleOfId(id);
 }
 
+/** The quest folders that could not be read, by the name the owner finds them by. */
+export function unread(folders: readonly string[]): string {
+  const named = folders.slice(0, FOLDERS_NAMED).map(quoted).join(', ');
+  const more = folders.length > FOLDERS_NAMED ? ` and ${folders.length - FOLDERS_NAMED} more` : '';
+  return `${folders.length === 1 ? 'The quest folder' : 'The quest folders'} ${named}${more} could not be read.`;
+}
+
 export function addFileQuests(game: FloorGame, board: Board, sources: string[], notes: string[]): void {
   if (!questLedgerId(game)) return addCatalogQuests(game, board, sources);
   const docs = questDocs(game);
   dependOnFile(path.join(resolveGamesRoot(), QUESTS_REL));
-  const bad = listQuestIds(resolveGamesRoot()).filter((id) => !docs.some((d) => d.id === id)).length;
-  if (bad) notes.push(`${bad} ${bad === 1 ? 'quest file' : 'quest files'} could not be read.`);
+  const bad = listQuestIds(resolveGamesRoot()).filter((id) => !docs.some((d) => d.id === id));
+  if (bad.length) notes.push(unread(bad));
   const ledger = questLedger(game);
   if (!ledger) { notes.push('The quest files could not be read.'); return; }
   const rows = new Map(questRows(game).filter((r) => r.kind === 'quest').map((r) => [r.id, r]));
