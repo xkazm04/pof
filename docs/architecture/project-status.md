@@ -87,7 +87,7 @@ It adds missing columns, and moves rows to the current decision ids:
 | `decidedBy` | `you \| <person name> \| Claude Code` |
 | Problem `severity` | `blocked \| attention` |
 | Problem `status` | `open \| fixed` |
-| Inbox `kind` | `answer \| decide-for-me \| move \| recheck \| reviewed \| thought` |
+| Inbox `kind` | `answer \| decide-for-me \| move \| recheck \| reviewed \| thought \| voice` (`voice`: what the owner did with the game's voices, `VoiceClickSchema`; queued for the registered game bound to the voice store's folder, else `gtai`) |
 | Inbox `state` | `pending \| applied \| expired \| failed` |
 | Area `status` | `na \| blocked \| attention \| asked \| done \| waiting \| partial` |
 | Area id | `vision \| play \| story \| systems \| look \| tech \| ship \| rights` |

@@ -117,7 +117,10 @@ proven says why (`unproven`: a failing check, no readable file, a changed file).
   inventory item is, `read/l2/enemyChecks.ts` reads the enemy register, `read/l2/rules/agree.ts` finds linked records that
   disagree. `voiceLines` and `voiceTakes` (`sources.ts`) are the one read of lines and takes, for the Hall's casting too: a cut
   line is gone, a take belongs to a line of its own quest, and the voice a character has is `voice_voices.status = 'cast'`, not
-  an old round's verdict. `speakersOf` (`questVoice.ts`) matches a quest's own cast to the Characters room, `pointsAt` (`rules/record.ts`)
+  an old round's verdict. A line's voice is `final` only when its approved take still counts by the Voice page's rule and the
+  game's `quest.json` names it in `audioTake.takeId`; else it is `approved` (not in the game) or `outdated`, with the reason
+  or that a new recording waits (`read/l2/approvedVoice.ts`). A quest with no readable record says it is not known.
+  `speakersOf` (`questVoice.ts`) matches a quest's own cast to the Characters room, `pointsAt` (`rules/record.ts`)
   reads a stored address, `rollSteps` adds up a record's steps, and `sources.ts` holds the one reader of each stored
   document and of the combat tables. Do not count the same thing again somewhere else.
 - **The room and the page are compared, not trusted.** `l2-conformance.test.ts` gives every catalog mixed step results and
@@ -348,6 +351,9 @@ The Hall writes the owner's decisions (through the status, Studio and thought do
   until it is read on the new one. A session thought whose inbox item is unread says so; once read, a `running` or
   `applying` one offers **Tell my session again** (the resume route, `canTellSessionAgain`), which waits for nobody, and an expired or failed item
   never asks beside the thought it left waiting.
+- **Voices are asked for in the Hall and on the Voice page** ("Ask for voices", when no round is open): it starts nothing and
+  waits for an agent, which reads it in its inbox. A casting item is the owner's while a round waits for verdicts, or when
+  nobody is cast and nothing was asked for or brought yet; otherwise, uncast, it is with the agent.
 - **A voice is cast from the Hall** (`hall/voiceReply.ts`): every voice of the open round is marked cast, iterate or
   decline, with a note per voice and one for the round, and sent once through the Voice room's door with its own page
   token, under the round's game. With a cast, unmarked voices go as declined and the bar says how many; without one
