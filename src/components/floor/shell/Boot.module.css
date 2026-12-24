@@ -25,7 +25,7 @@
 .root[data-layer="plan"] .shape[data-shape="plan"], .root[data-layer="room"] .shape[data-shape="room"], .root[data-layer="item"] .shape[data-shape="item"], .root[data-layer="hall"] .shape[data-shape="hall"] { display: grid; }
 @media (max-width: 720px) { .root { grid-template-rows: 90px minmax(0, 1fr) 44px; } .top { align-items: flex-start; padding: 13px 10px 0; } }
 
-.error { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 24px; text-align: center; background: var(--ground); }
+.error { position: absolute; inset: 0; overflow: auto; display: grid; place-content: safe center; justify-items: center; gap: 12px; padding: 24px; text-align: center; background: var(--ground); }
 .error h2 { margin: 0; font: 400 36px/1.1 var(--font-display); text-transform: uppercase; color: var(--ink); }
 .error p { margin: 0; max-width: 56ch; color: var(--ink-2); font-size: 15px; }
 .error details { max-width: 70ch; font-size: 13px; color: var(--ink-3); }

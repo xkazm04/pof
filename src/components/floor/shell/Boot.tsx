@@ -11,6 +11,8 @@
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import '../tokens/tokens.generated.css';
 import b from './Boot.module.css';
+import { useCopies } from './copies/client';
+import { DamagedNotice } from './copies/DamagedNotice';
 import { PAINT_SCRIPT, applyPaint } from './paint';
 import { useFloorAt } from './route';
 
@@ -59,19 +61,22 @@ export function FloorBoot({ gameId }: { gameId?: string }) {
 }
 
 /** A failure in plain words; the technical text is one press away, for the agent who fixes it. */
-export function plainReason(error: string): string {
+export function plainReason(error: string, databaseOk = false): string {
   if (/no fixture|HTTP 404|not found|unknown game/i.test(error)) return 'Poof has no plan for this game yet. An agent working on the game writes it.';
   if (/failed to fetch|network|load failed|offline/i.test(error)) return 'The Poof server did not answer. Check that it is running, then try again.';
-  return 'Poof could not read this game\u2019s plan. Nothing is lost: the plan is read from the game\u2019s own files.';
+  // "Nothing is lost" is said only when the database was looked at and is whole.
+  return `Poof could not read this game\u2019s plan.${databaseOk ? ' Nothing is lost: the plan is read from the game\u2019s own files.' : ''}`;
 }
 
 export function FloorError({ title, error, onRetry }: { title: string; error: string; onRetry: () => void }) {
+  const copies = useCopies();
+  const database = copies.status?.database.state;
   return (
     <div className={b.error} role="alert" data-testid="floor-error">
       <h2>{title || 'This game'} did not open</h2>
-      <p>{plainReason(error)}</p>
+      {database === 'damaged' ? <DamagedNotice copies={copies} /> : <p>{plainReason(error, database === 'ok')}</p>}
       <button type="button" className={b.retry} onClick={onRetry}>Try again</button>
-      <details><summary>What the server said</summary><code>{error}</code></details>
+      <details><summary>What the server said</summary><code>{error}</code>{database === 'damaged' && <code>{copies.status?.database.said}</code>}</details>
     </div>
   );
 }

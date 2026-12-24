@@ -4,6 +4,8 @@ import os from 'os';
 import fs from 'fs';
 import { logger } from '@/lib/logger';
 import { normalizeProjectId } from '@/lib/project-id';
+import { applyPendingRestore } from '@/lib/copies/apply';
+import { makeCopyNow } from '@/lib/copies/make';
 
 // POF_DB_PATH overrides the SQLite location — used by the vitest containment floor, the
 // Playwright e2e and the pof-mcp integration suite to run against a throwaway DB instead of
@@ -27,8 +29,26 @@ const SCHEMA_VERSION = 6;
 
 let db: Database.Database | null = null;
 
+/** The only place a SQLite connection is constructed: the copies module opens its files through here too. */
+export function openSqliteFile(file: string, options?: Database.Options): Database.Database {
+  return new Database(file, options);
+}
+
+const restoreGate = globalThis as typeof globalThis & { __pofRestoreHeld?: boolean };
+
+/** A process that has opened the database, or was just asked to restore, leaves the restore to the next start. */
+export function holdRestoreForNextStart(): void {
+  restoreGate.__pofRestoreHeld = true;
+}
+
 export function getDb(): Database.Database {
   if (db) return db;
+
+  // Before the first open of this process (`@/lib/copies/apply`). It throws when opening would not be safe.
+  if (!restoreGate.__pofRestoreHeld) {
+    applyPendingRestore(DB_PATH, openSqliteFile);
+    holdRestoreForNextStart();
+  }
 
   if (!fs.existsSync(DB_DIR)) {
     fs.mkdirSync(DB_DIR, { recursive: true });
@@ -41,7 +61,7 @@ export function getDb(): Database.Database {
   // rest of the process. Nothing "retried next time" — the cache short-circuited
   // the retry. A failed bootstrap now closes the handle and leaves the singleton
   // null, so the next call re-attempts against the real state of the file.
-  const conn = new Database(DB_PATH);
+  const conn = openSqliteFile(DB_PATH);
   try {
     bootstrap(conn);
   } catch (err) {
@@ -87,11 +107,19 @@ function bootstrap(conn: Database.Database): void {
     applySchema(conn, false);
     return;
   }
+  copyBeforeUpgrade(conn);
   // An upgrade looks at the columns and then adds the missing ones. Scripts and the command-line
   // harness open this file too, so it holds the write lock from the first look to the version stamp, and asks for the
   // version again once it has the lock: whoever came second finds the work done. The migrations'
   // own transactions become savepoints inside this one.
   conn.transaction(() => applySchema(conn, isBehind())).immediate();
+}
+
+/** A safe copy before the schema of a database that holds something is changed. A failed one does not stop the start. */
+function copyBeforeUpgrade(conn: Database.Database): void {
+  if (!conn.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' LIMIT 1").get()) return;
+  const r = makeCopyNow(conn, { dbPath: DB_PATH, reason: 'before-migration', open: openSqliteFile });
+  if (!r.ok) logger.warn(`[db] before the schema upgrade: ${r.error}`);
 }
 
 function applySchema(conn: Database.Database, needsMigrations: boolean): void {

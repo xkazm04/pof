@@ -47,6 +47,35 @@ Each module creates its own tables on first use:
   windows are half open, so nothing is counted twice.
 - A test never touches the real file ([test-infrastructure.md](test-infrastructure.md)).
 
+## Safe copies
+
+`src/lib/copies` keeps copies of the database in `<db dir>/copies/` (a keeper for the storage sweep). A copy is made by
+SQLite itself (the online backup; `VACUUM INTO` where the opening of the database cannot wait), under a temporary name,
+checked with `integrity_check` and only then given its name, `pof-<time>-<reason>.db`.
+
+| When | Who |
+|---|---|
+| shortly after a server start, then once a day, only when the data changed | `startSafeCopies()` (`start.ts`) |
+| before a schema upgrade | `getDb()` |
+| before a restore, when asked for and again when done | `service.ts`, `apply.ts` |
+| on "Copy now" | `POST /api/copies` |
+
+A damaged database gives no copy, so it pushes none out, and an empty one is not kept. Pruning (`prune.ts`) runs only
+after a new good copy: it keeps the newest 3, one a day for 7 days, one a week for 4 earlier weeks, 2 of each "before"
+kind and the copy with the most rows, and deletes only files with that name pattern in a folder carrying its marker.
+
+A copy is the database only: not `~/.pof/games/`, voice takes, audio or a game's folder. It is on the same drive.
+
+**Restore** (`POST /api/copies/restore`: this computer and the page token) is recorded and done at the **next start**,
+before the first open (`apply.ts`, called by `getDb()`). It cannot be done live: other modules hold statements and
+table guards on the open handle, and each route bundle may hold a handle of its own. The database, `-wal` and `-shm`
+are moved together to `<db dir>/set-aside/<time>/` and never deleted. While another process holds the file nothing is
+moved and the request waits; a swap that was cut off is put right at the following start.
+
+The routes never call `getDb()`. When the Floor Plan cannot be read, the start screen asks `GET /api/copies`; if
+SQLite answers `SQLITE_CORRUPT` or `SQLITE_NOTADB` (or its check finds errors) it says the database is damaged and
+offers the newest good copy.
+
 ## Files beside the database
 
 All of these move with `POF_DB_PATH`:
