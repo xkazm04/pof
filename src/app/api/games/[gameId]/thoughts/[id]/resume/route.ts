@@ -4,7 +4,8 @@
  * runs it on (`continueThought(..., 'resume')`) and moves its state. Answers `{ thought, runner? }`: a runner that
  * refuses leaves the thought as it was and says why. Any other state is a 409. A `session` thought is not run: it is
  * set going again and the session is told in the inbox; a `running` or `applying` one is told again once the session has
- * read every message, else 409 (`resumeSessionThought`).
+ * read every message, else 409 (`resumeSessionThought`). A resume that leads to the recipe's commands takes
+ * `{ commandsSeen }`, the fingerprint of the list the page showed; another list, or none, is a 409 (`gateCommands.ts`).
  */
 import type { NextRequest } from 'next/server';
 import { apiError, apiSuccess } from '@/lib/api-utils';
@@ -12,7 +13,8 @@ import { getOriginFromRequest } from '@/lib/constants';
 import { ensurePofMcpConfig } from '@/lib/dispatch/pofMcpConfig';
 import { isWellFormedGameId } from '@/lib/games/types';
 import { statusGateRefusal } from '@/lib/game-status/gate';
-import { getThought, resumeSessionThought } from '@/lib/dispatch/thoughtStore';
+import { getRunState, getThought, resumeSessionThought } from '@/lib/dispatch/thoughtStore';
+import { commandsRefusal } from '@/lib/dispatch/gateCommands';
 import { continueThought } from '@/lib/dispatch/runner';
 
 type Ctx = { params: Promise<{ gameId: string; id: string }> };
@@ -25,6 +27,9 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     if (refusal) return apiError(refusal, 403);
     const cur = getThought(gameId, id);
     if (!cur) return apiError(`no thought ${JSON.stringify(id)} for ${gameId}`, 404);
+    const sent = await req.json().catch(() => null) as { commandsSeen?: unknown } | null;
+    const stale = commandsRefusal(cur, getRunState(gameId, id)?.recipe?.apply.gates ?? [], 'resume', sent?.commandsSeen);
+    if (stale) return apiError(stale, 409);
     if (cur.worker === 'session') {
       const r = resumeSessionThought(gameId, id);
       return r.ok ? apiSuccess({ thought: r.data.thought }) : apiError(r.error, r.status);

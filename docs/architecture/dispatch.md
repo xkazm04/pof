@@ -69,9 +69,9 @@ then the runner; **a runner refusal never fails the route** (except a cancel, be
 | Route | Body | Store | Then the runner |
 | --- | --- | --- | --- |
 | `POST /api/games/[gameId]/thoughts` | `CreateThoughtBody { kind, text, worker?, records? }` | `createThought` (the game must resolve) | `startThought` |
-| `POST .../thoughts/[id]/review` | `ReviewThoughtBody { action, partIndex, note?, itemId?, variantId? }` | `reviewThought` | on `next` `continue` / `apply`: `continueThought(gameId, id, 'apply' \| 'sent-back' \| 'approved')` |
+| `POST .../thoughts/[id]/review` | `ReviewThoughtBody { action, partIndex, note?, itemId?, variantId? }` + `commandsSeen?` | `reviewThought` | on `next` `continue` / `apply`: `continueThought(gameId, id, 'apply' \| 'sent-back' \| 'approved')` |
 | `POST .../thoughts/[id]/cancel` | none | `cancelThought` (after the stop) | `stopThought` first (the worktree and branch stay); a merge that has begun is a 409 and nothing changes |
-| `POST .../thoughts/[id]/resume` | none | only a `stuck` or `interrupted` thought, else 409 | `continueThought(gameId, id, 'resume')` |
+| `POST .../thoughts/[id]/resume` | `{ commandsSeen? }` | only a `stuck` or `interrupted` thought, else 409 | `continueThought(gameId, id, 'resume')` |
 
 Review rules (`reviewThought`): the part must be the thought's current part and in `review`, else 409. The one
 exception is `send-back` on a thought stuck in apply (below).
@@ -252,6 +252,14 @@ For `poof` thoughts only. `src/lib/dispatch/runner.ts` runs them; `thoughtWorktr
   (fast-forward when possible, else a merge commit; a conflict is aborted, leaving the checkout as it was) only when that
   checkout is on the main branch with no tracked change. Merged -> `done`, the worktree is removed (top-level junctions
   unlinked first, then `git worktree remove --force`, which submodules need), the branch is kept.
+- **The commands are read before they run.** `apply.gates` is shell an agent wrote. Where the owner's click leads to it
+  (approving the last part or a fitted recipe; resuming, or telling a session again, once the last part is approved:
+  `gateClick` in `gateCommands.ts`), the Hall shows every command in full, hidden and direction-changing characters
+  written out, with the merge branch (`hall/ApplyCommands.tsx`). The click sends `commandsSeen`, a fingerprint of that
+  list; the review and resume routes refuse another one, or none when there are commands (409, nothing approved). What
+  a command runs (a game's own script) is not shown.
+- **A gate's environment** is the server's without the model and voice provider keys and `POF_OPERATOR_TOKEN`
+  (`GATE_STRIP_ENV`, `apply.ts`).
 - **An apply that stops** leaves the thought `stuck`, the part `approved`, the branch and worktree kept; Resume runs the
   checks and the merge again. The reason (<= 400 chars) names the step, the tail of what the tool printed and what the
   owner can do: a red or timed-out check, a commit failure, a failed merge (send-back is also open for these three), a

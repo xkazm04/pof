@@ -9,8 +9,9 @@
  */
 import { handedView } from '@/lib/dispatch/handedView';
 import { logDamaged } from '@/lib/game-status/damaged';
-import { ProblemActionSchema, THOUGHT_ENDED, type ThoughtItem, type ThoughtState, type WorkState } from '@pof-std/contracts';
+import { ProblemActionSchema, RecipeSchema, THOUGHT_ENDED, type ThoughtItem, type ThoughtState, type WorkState } from '@pof-std/contracts';
 import { APPLY_FAILED_MARK, applyStopOf } from '@/lib/dispatch/apply';
+import { commandsMark, gateClick, mergeBranchOf } from '@/lib/dispatch/gateCommands';
 import { canTellSessionAgain } from '@/lib/dispatch/thoughtPending';
 import { checkKey } from '@/lib/game-status/proof';
 import { wireDimension } from '@/lib/game-status/snapshot';
@@ -94,6 +95,23 @@ function thoughtReview(game: FloorGame, t: ThoughtRow, parts: readonly ThoughtPa
       });
     }),
   };
+}
+
+/**
+ * The shell commands the owner's next click leads to, in full (never cut), parsed as the runner parses them: what is
+ * shown is what runs. `mark` goes back with the click.
+ */
+function thoughtRuns(game: FloorGame, t: ThoughtRow, parts: readonly ThoughtPartRow[]): Record<string, unknown> | undefined {
+  const worker = t.worker === 'session' ? 'session' : 'poof';
+  const click = gateClick({ state: t.state, worker, partIndex: t.part_index, parts: parts.map((p) => ({ index: p.idx, id: p.part_id, state: p.state })) });
+  if (!click) return undefined;
+  const raw = jsonOf(t.recipe_json);
+  const recipe = raw.ok ? RecipeSchema.safeParse(raw.data) : undefined;
+  const commands = recipe?.success ? recipe.data.apply.gates : undefined;
+  return compact({
+    move: click.move, fit: click.fit || undefined, commands, mark: commands && commandsMark(commands),
+    branch: worker === 'poof' ? mergeBranchOf(game.id, game.root) : undefined,
+  });
 }
 
 /** A part whose stored items can not be read says so: an empty review would look like nothing to look at. */
@@ -249,6 +267,7 @@ export function buildOperations(game: FloorGame): { operations: HallOperation[];
         recipe: recipe ? compact({ title: trunc(str(recipe.title), 600), summary: trunc(str(recipe.summary), 4000) }) : undefined,
         ...thoughtReview(game, t, parts, unread.has(t.id)),
         handed: handedView(game, t.records_json),
+        runs: open ? thoughtRuns(game, t, parts) : undefined,
         // The resume route's own rule: a session that read every message and went quiet can be told again.
         tellAgain: hasTable(db, 'gs_inbox') && canTellSessionAgain(db, t as Parameters<typeof canTellSessionAgain>[1]) || undefined,
         at: t.created_at, settledAt: t.ended_at ?? undefined,

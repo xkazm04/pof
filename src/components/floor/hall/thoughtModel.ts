@@ -12,7 +12,13 @@ export interface ThoughtItemView {
   choices: ThoughtChoice[]; needsPick: boolean; picked?: string;
 }
 export interface ThoughtPartView { index: number; title: string; gate?: string; state: string; note?: string; applyFailed?: string; items: ThoughtItemView[] }
+/** The commands the owner's next click leads to; `commands` absent when they can not be read. */
+export interface ThoughtRuns {
+  move: 'approve' | 'resume'; fit: boolean; worker: 'session' | 'poof'; tell: boolean; branch?: string;
+  commands?: string[]; mark?: string;
+}
 export interface ThoughtView {
+  runs?: ThoughtRuns;
   id: string; state: string; live: boolean; partIndex: number; worker: 'session' | 'poof'; branch?: string;
   canSendBack: boolean; noteMax: number; unread: boolean; tellAgain: boolean; parts: ThoughtPartView[]; current?: ThoughtPartView;
 }
@@ -44,6 +50,16 @@ function itemOf(e: Entry, i: unknown): ThoughtItemView {
   };
 }
 
+function runsOf(v: unknown, worker: 'session' | 'poof', tell: boolean): ThoughtRuns | undefined {
+  const move = atStr(v, 'move');
+  if (move !== 'approve' && move !== 'resume') return undefined;
+  const list = at(v, 'commands');
+  return {
+    move, fit: bool(at(v, 'fit')) ?? false, worker, tell, branch: atStr(v, 'branch'), mark: atStr(v, 'mark'),
+    commands: Array.isArray(list) ? list.filter((c): c is string => typeof c === 'string') : undefined,
+  };
+}
+
 export function thoughtView(e: Entry): ThoughtView {
   const op = e.op;
   const live = atArr(op, 'parts');
@@ -53,9 +69,11 @@ export function thoughtView(e: Entry): ThoughtView {
     note: atStr(p, 'note'), applyFailed: atStr(p, 'applyFailed'), items: atArr(p, 'items').map((i) => itemOf(e, i)),
   }));
   const partIndex = atNum(op, 'partIndex') ?? 0;
+  const worker = atStr(op, 'worker') === 'session' ? 'session' : 'poof';
   return {
+    runs: runsOf(at(op, 'runs'), worker, bool(at(op, 'tellAgain')) ?? false),
     id: e.id.slice(e.id.lastIndexOf(':') + 1), state: String(op?.status ?? ''), live: !!op?.open, partIndex,
-    worker: atStr(op, 'worker') === 'session' ? 'session' : 'poof', branch: atStr(op, 'branch'),
+    worker, branch: atStr(op, 'branch'),
     unread: bool(at(op, 'unread')) ?? false, tellAgain: bool(at(op, 'tellAgain')) ?? false, canSendBack: bool(at(op, 'canSendBack')) ?? false, noteMax: atNum(op, 'noteMax') ?? 2000,
     parts, current: parts.find((p) => p.index === partIndex),
   };
@@ -74,5 +92,6 @@ export function thoughtPickOrder(e: Entry): string[] {
 export function thoughtSeen(e: Entry | undefined): string | undefined {
   if (!e || !isThought(e)) return undefined;
   const t = thoughtView(e);
-  return t.current?.items.length ? JSON.stringify([t.partIndex, t.current.items.map((i) => ({ ...i, picked: undefined }))]) : undefined;
+  const items = t.current?.items ?? [];
+  return items.length || t.runs ? JSON.stringify([t.partIndex, items.map((i) => ({ ...i, picked: undefined })), t.runs?.mark]) : undefined;
 }

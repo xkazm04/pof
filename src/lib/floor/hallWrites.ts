@@ -86,9 +86,9 @@ export type HallWrite =
   | { door: 'studio/handoff'; says: string }
   /** `gameId`: the ROUND's game, which may differ from the Hall's. */
   | { door: 'voice/casting'; gameId: string; body: CastingBody; says: string }
-  | { door: 'thoughts'; id: string; move: 'review'; body: ReviewThoughtBody; says: string }
+  | { door: 'thoughts'; id: string; move: 'review'; body: ReviewThoughtBody & { commandsSeen?: string }; says: string }
   /** `again`: the thought was not stopped; the owner only sends its message to their session once more. */
-  | { door: 'thoughts'; id: string; move: 'resume' | 'cancel'; again?: boolean; says: string };
+  | { door: 'thoughts'; id: string; move: 'resume' | 'cancel'; again?: boolean; commandsSeen?: string; says: string };
 
 /** What the door answered, in words for the session log. */
 export interface WriteReceipt {
@@ -209,7 +209,7 @@ export async function sendNewThought(gameId: string, body: CreateThoughtBody): P
 
 /** A thought move. A hidden run that refused to start does not undo the owner's answer; its words come back as `warning`. */
 async function sendThought(gameId: string, w: Extract<HallWrite, { door: 'thoughts' }>, token: string): Promise<Result<WriteReceipt, string>> {
-  const r = await call<unknown>(hallDoors.thought(gameId, w.id, w.move), post(w.move === 'review' ? w.body : {}, token), CHANGED);
+  const r = await call<unknown>(hallDoors.thought(gameId, w.id, w.move), post(w.move === 'review' ? w.body : w.commandsSeen ? { commandsSeen: w.commandsSeen } : {}, token), CHANGED);
   if (!r.ok) return r;
   const runner = str((r.data as { runner?: unknown } | undefined)?.runner);
   const done = w.move === 'review' ? { approve: 'Approved', 'send-back': 'Sent back', pick: 'Variant picked' }[w.body.action]

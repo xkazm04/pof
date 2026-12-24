@@ -25,12 +25,14 @@ export function thoughtPlan(e: Entry, q: Draft): ReplyPlan {
   const noWords = !modes.some(([m]) => m === 'own');
   const base = { noWords, placeholder: mode === 'own' ? 'What should change?' : 'To send it back, choose Send back and write what should change…' };
   const none = (label: string, says: string): ReplyPlan => ({ ...base, label, valid: false, write: null, says });
+  /** The fingerprint of the commands this page shows: the door refuses the click when they are others by now. */
+  const seen = (move: 'approve' | 'resume') => (t.runs?.move === move && t.runs.mark ? { commandsSeen: t.runs.mark } : {});
   const part = t.current;
   const name = part?.title ?? 'this part';
   const mine = t.worker === 'session';
   const who = mine ? 'Your session' : "Poof's agent";
   const note = q.note.trim();
-  const review = (body: ReviewThoughtBody, label: string, says: string): ReplyPlan =>
+  const review = (body: ReviewThoughtBody & { commandsSeen?: string }, label: string, says: string): ReplyPlan =>
     ({ ...base, label, valid: true, write: { door: 'thoughts', id: t.id, move: 'review', body, says: '' }, says });
 
   if (mode === 'park') {
@@ -42,7 +44,7 @@ export function thoughtPlan(e: Entry, q: Draft): ReplyPlan {
       : { ...base, label: 'Cancel thought', valid: true, write: null, arm: { armed: true }, says: `${ends} You are asked to press twice.` };
   }
   if (mode === 'ask') {
-    return { ...base, label: 'Tell my session again', valid: true, write: { door: 'thoughts', id: t.id, move: 'resume', again: true, says: '' },
+    return { ...base, label: 'Tell my session again', valid: true, write: { door: 'thoughts', id: t.id, move: 'resume', again: true, ...seen('resume'), says: '' },
       says: 'Enter only sends the message to your session again. Nothing else changes.' };
   }
   if (mode === 'own') {
@@ -58,7 +60,7 @@ export function thoughtPlan(e: Entry, q: Draft): ReplyPlan {
       : `Enter sends "${name}" back with your note. ${who} redoes it and it comes back to you.`);
   }
   if (stopped(t)) {
-    return { ...base, label: 'Resume', valid: true, write: { door: 'thoughts', id: t.id, move: 'resume', says: '' },
+    return { ...base, label: 'Resume', valid: true, write: { door: 'thoughts', id: t.id, move: 'resume', ...seen('resume'), says: '' },
       says: mine ? 'Enter tells your session to go on. It reads it on its next turn.'
         : part?.state === 'approved' ? 'Enter runs the checks and the merge again.' : `Enter starts "${name}" again. ${who} goes on from where it stopped.` };
   }
@@ -82,7 +84,7 @@ export function thoughtPlan(e: Entry, q: Draft): ReplyPlan {
   if (note) return none('Approve', 'Approving sends no words. Choose Send back to send your note, or clear it.');
   const fit = t.parts.length === 1 && part.title === 'Fit the recipe';
   const next = t.parts.find((p) => p.index === t.partIndex + 1);
-  return review({ action: 'approve', partIndex: t.partIndex }, 'Approve', fit
+  return review({ action: 'approve', partIndex: t.partIndex, ...seen('approve') }, 'Approve', fit
     ? 'Enter approves the recipe. It is saved in the game folder and the first part starts.'
     : next ? `Enter approves "${name}". ${who} starts "${next.title}" next.`
       : `Enter approves "${name}", the last part. ${mine ? "Your session runs the game's checks and commits the work." : "Poof runs the game's checks and merges the work."}`);

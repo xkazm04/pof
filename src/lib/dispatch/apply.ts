@@ -13,6 +13,7 @@
  * The caller (the runner) moves the thought and removes the worktree; this module never touches the store.
  */
 import { exec } from 'node:child_process';
+import { childEnv } from '@pof-std/bridge';
 import { killProcessTree } from '@/lib/process-tree-kill';
 import { runGit, type GitRun } from '@/lib/dispatch/git';
 import { thoughtBranch, type ThoughtPaths } from '@/lib/dispatch/thoughtWorktree';
@@ -26,6 +27,12 @@ export interface GateOutcome { code: number; output: string; timedOut: boolean }
 /** `signal` aborted = the owner cancelled: end the command now. */
 export type GateRun = (command: string, cwd: string, timeoutMs: number, signal?: AbortSignal) => Promise<GateOutcome>;
 
+/** A gate is a command an agent wrote: it gets no provider key and not Poof's own token. */
+const GATE_STRIP_ENV = [
+  'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'OPENAI_API_KEY', 'CODEX_API_KEY',
+  'ELEVENLABS_API_KEY', 'LEONARDO_API_KEY', 'POF_OPERATOR_TOKEN',
+];
+
 /**
  * One gate through the platform shell; stdout and stderr together. The time limit is kept here, not by `exec`: its own
  * `timeout` ends only the shell on Windows, and the test runner under it would go on writing in the worktree.
@@ -33,7 +40,7 @@ export type GateRun = (command: string, cwd: string, timeoutMs: number, signal?:
 export const runGateCommand: GateRun = (command, cwd, timeoutMs, signal) => new Promise((resolve) => {
   let timedOut = false;
   const since = Date.now();
-  const child = exec(command, { cwd, windowsHide: true, maxBuffer: 32 * 1024 * 1024, env: { ...process.env, CI: '1' } }, (e, stdout, stderr) => {
+  const child = exec(command, { cwd, windowsHide: true, maxBuffer: 32 * 1024 * 1024, env: { ...childEnv(GATE_STRIP_ENV), CI: '1' } }, (e, stdout, stderr) => {
     clearTimeout(timer);
     signal?.removeEventListener('abort', stop);
     const output = `${stdout ?? ''}${stderr ? `\n${stderr}` : ''}`;

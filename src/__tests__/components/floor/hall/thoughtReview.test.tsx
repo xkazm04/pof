@@ -21,6 +21,7 @@ import { ensureStatusTables } from '@/lib/game-status/statusDb';
 import { setMeta } from '@/lib/game-status/writes';
 import { resumeSessionThought, reviewThought } from '@/lib/dispatch/thoughtStore';
 import { APPLY_FAILED_MARK } from '@/lib/dispatch/apply';
+import { commandsMark } from '@/lib/dispatch/gateCommands';
 import { UI_TIMEOUTS } from '@/lib/constants';
 
 const NOW = new Date('2026-12-21T12:00:00.000Z');
@@ -49,13 +50,17 @@ beforeEach(() => {
 });
 afterEach(() => { off(); heard.mockClear(); cleanup(); hallMemory.forget(); vi.unstubAllGlobals(); vi.restoreAllMocks(); db.close(); });
 
+const recipeOf = (gates: string[]) => JSON.stringify({
+  format: 'pof.recipe/1', kind: 'character', title: 'A character', room: 'characters',
+  parts: [{ id: 'concept', title: 'Concept', gate: 'review', produces: [{ id: 'lore', label: 'Lore', type: 'text' }] }], apply: { gates },
+});
 interface Part { title: string; state: string; items?: object[]; note?: string }
-function seed(state: string, partIndex: number, parts: Part[], reason: string | null = null) {
+function seed(state: string, partIndex: number, parts: Part[], reason: string | null = null, gates?: string[]) {
   const run = logWork(G, { title: 'Sir Aldric', state: 'paused', by: 'agent' }, { db, now: NOW });
   if (!run.ok) throw new Error(run.error);
   db.prepare(`INSERT INTO gs_thoughts (game_id, id, kind, text, title, room, state, part_index, reason, branch, work_run_id, fitting, recipe_json, session_id, worktree, turns, created_at, updated_at, ended_at)
-    VALUES (?, ?, 'character', 'A turncoat knight who sells the gate', 'Sir Aldric', 'characters', ?, ?, ?, 'thought/t-0000000a', ?, 0, NULL, NULL, NULL, 0, ?, ?, NULL)`)
-    .run(G, T, state, partIndex, reason, run.data.id, AT, AT);
+    VALUES (?, ?, 'character', 'A turncoat knight who sells the gate', 'Sir Aldric', 'characters', ?, ?, ?, 'thought/t-0000000a', ?, 0, ?, NULL, NULL, 0, ?, ?, NULL)`)
+    .run(G, T, state, partIndex, reason, run.data.id, gates ? recipeOf(gates) : null, AT, AT);
   const put = db.prepare(`INSERT INTO gs_thought_parts (game_id, thought_id, idx, part_id, title, gate, state, items_json, note, updated_at)
     VALUES (?, ?, ?, ?, ?, 'review', ?, ?, ?, ?)`);
   parts.forEach((p, i) => put.run(G, T, i, `part-${i}`, p.title, p.state, JSON.stringify(p.items ?? []), p.note ?? null, AT));
@@ -292,4 +297,37 @@ it('a picture named by asset is drawn from the game, and one Poof does not hold 
   expect((alt.variants as object[])[0]).toMatchObject({ gameImage: 'sheet.png' });
   const c = await open(); // read without the game folder: neither picture is served
   expect(c.querySelector('[data-item="art"]')?.textContent).toContain('Its picture cannot be shown here.');
+});
+
+const commandsOf = (c: HTMLElement) => [...c.querySelectorAll('[data-role="hall-commands"] li')].map((li) => li.textContent);
+
+it('shows every command in full before the last approval, hidden characters written out, and sends their fingerprint', async () => {
+  const long = `npm run lint -- ${'x'.repeat(200)}`;
+  const gates = [long, 'echo safe\u202e; rm\u00a0-x\nnext'];
+  seed('review', 0, [{ title: 'Concept', state: 'review', items: [ITEMS[0]] }], null, gates);
+  const c = await open();
+  expect(commandsOf(c)).toEqual([long, 'echo safe\u27e8U+202E\u27e9; rm\u27e8U+00A0\u27e9-x\u27e8U+000A\u27e9next']);
+  expect(c.textContent).toContain("on this computer, in the thought's own copy of the game, after you approve.");
+  expect(c.textContent).toContain('merged into the branch main.');
+  await press(c);
+  await waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0].body).toEqual({ action: 'approve', partIndex: 0, commandsSeen: commandsMark(gates) });
+});
+
+it('a resume into the checks shows them and sends their fingerprint; a part still being made shows none', async () => {
+  seed('stuck', 0, [{ title: 'Final', state: 'approved' }], 'gate `npm test` exited 1', ['npm test']);
+  const c = await open();
+  expect(commandsOf(c)).toEqual(['npm test']);
+  expect(c.textContent).toContain('after you press Resume.');
+  await press(c);
+  await waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0].body).toEqual({ commandsSeen: commandsMark(['npm test']) });
+  db.prepare("UPDATE gs_thought_parts SET state = 'running'").run();
+  expect(sent().runs).toBeUndefined();
+});
+
+it('says so when the recipe names no commands', async () => {
+  seed('review', 0, [{ title: 'Concept', state: 'review', items: [ITEMS[0]] }], null, []);
+  const c = await open();
+  expect(c.querySelector('[data-role="hall-commands"]')?.textContent).toContain('names no commands: nothing is run after you approve.');
 });

@@ -29,7 +29,8 @@ import { GET as fileGET } from '@/app/api/games/[gameId]/thoughts/[id]/file/rout
 import { POST as writePOST } from '@/app/api/games/[gameId]/status/write/route';
 import { GET as inboxGET } from '@/app/api/games/[gameId]/status/inbox/route';
 import { POST as ackPOST } from '@/app/api/games/[gameId]/status/inbox/ack/route';
-import { getThought } from '@/lib/dispatch/thoughtStore';
+import { getRunState, getThought } from '@/lib/dispatch/thoughtStore';
+import { commandsMark } from '@/lib/dispatch/gateCommands';
 import { pofGameDir } from '@/lib/floor/read/places';
 import { STATUS_GATE_HEADER } from '@/lib/game-status/gate';
 import { getStatusDb } from '@/lib/game-status/statusDb';
@@ -63,7 +64,10 @@ const itemOf = async (id: string) => {
 };
 const ack = async (itemId: string, state = 'applied', note = 'read') => (await ackPOST(req('/status/inbox/ack', { id: itemId, state, note }), ctx())).status;
 const brief = async (id: string) => (await json(await thoughtGET(req(`/thoughts/${id}`), ctx(id)))).data!.brief as string;
-const review = async (id: string, body: unknown) => json(await reviewPOST(req(`/thoughts/${id}/review`, body, gated()), ctx(id)));
+/** What the Hall sends back with a click that leads to the recipe's commands. */
+const seen = (id: string) => ({ commandsSeen: commandsMark(getRunState(GAME, id)?.recipe?.apply.gates ?? []) });
+const review = async (id: string, body: { action: string } & Record<string, unknown>) =>
+  json(await reviewPOST(req(`/thoughts/${id}/review`, body.action === 'approve' ? { ...body, ...seen(id) } : body, gated()), ctx(id)));
 const send = async (text: string) => (await json(await createPOST(req('/thoughts', { kind: 'quest', text }, gated()), ctx()))).data!;
 
 const outline = [{ id: 'outline', label: 'Outline', type: 'text', text: 'three beats' }];
@@ -175,7 +179,11 @@ describe("a thought worked by the owner's own session", () => {
     expect(red.data).toMatchObject({ thought: { state: 'stuck' } });
     expect(red.data!.thought.reason).toContain('1 test failed');
 
-    const resumed = await json(await resumePOST(req(`/thoughts/${id}/resume`, {}, gated()), ctx(id)));
+    const unseen = await resumePOST(req(`/thoughts/${id}/resume`, {}, gated()), ctx(id));
+    expect([unseen.status, (await json(unseen)).error]).toEqual([409, expect.stringContaining('Nothing was run')]);
+    expect(getThought(GAME, id)?.state).toBe('stuck');
+
+    const resumed = await json(await resumePOST(req(`/thoughts/${id}/resume`, seen(id), gated()), ctx(id)));
     expect(resumed.data).toMatchObject({ thought: { state: 'applying' } });
     expect((await itemOf(id)).payload).toMatchObject({ event: 'resumed' });
 

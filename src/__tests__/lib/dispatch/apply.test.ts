@@ -169,6 +169,18 @@ describe('runGateCommand', () => {
     expect(fs.statSync(beat).size).toBe(at);
   });
 
+  it('a check gets no provider key and not Poof\'s token; the rest of the environment stays', async () => {
+    const names = ['ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'ELEVENLABS_API_KEY', 'LEONARDO_API_KEY', 'POF_OPERATOR_TOKEN', 'POF_GATE_KEEP'];
+    const before = names.map((n) => process.env[n]);
+    for (const n of names) process.env[n] = 'set';
+    try {
+      const r = await runGateCommand(`node -e "const e=process.env;console.log(${JSON.stringify(names).replaceAll('"', "'")}.filter((n)=>e[n]).join()+'|'+Boolean(e.PATH||e.Path)+'|'+e.CI)"`, repos.root, 60_000);
+      expect(r.output.trim()).toBe('POF_GATE_KEEP|true|1');
+    } finally {
+      names.forEach((n, i) => { if (before[i] === undefined) delete process.env[n]; else process.env[n] = before[i]; });
+    }
+  });
+
   it('reports the exit code and both streams of a check that ends by itself', async () => {
     const r = await runGateCommand(`node -e "console.log('out');console.error('err');process.exit(4)"`, repos.root, 60_000);
     expect(r).toMatchObject({ code: 4, timedOut: false });

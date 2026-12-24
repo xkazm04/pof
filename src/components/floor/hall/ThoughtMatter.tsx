@@ -3,6 +3,7 @@
  * The moves (approve, send back, pick, resume, cancel) are in the reply bar.
  */
 import type { HandedView } from '@/lib/dispatch/handedView';
+import { ApplyCommands } from './ApplyCommands';
 import { HandedList } from '../thoughts/HandedList';
 import { Prose } from './Prose';
 import { Question, Related, type MatterProps } from './parts';
@@ -63,6 +64,7 @@ export function ThoughtMatter(p: MatterProps) {
           {handed ? <><div className={`${ui.label} ${o.labelDeep}`}>Records you handed over</div><HandedList handed={handed} onOpen={p.openRoom} /></> : null}
           {view.unread ? <p className={ui.local} data-role="hall-session-unread">Sent to your session; it has not read it yet.</p> : null}
           {waiting && op.open ? <><div className={`${ui.label} ${o.labelDeep}`}>Waiting</div><Prose text={sentence(waiting)} /></> : null}
+          {view.runs && view.live ? <ApplyCommands runs={view.runs} /> : null}
           {reason ? <><div className={`${ui.label} ${o.labelDeep}`}>{op.status === 'cancelled' ? 'Why it was cancelled' : 'Why it failed'}</div><Prose text={reason} /></> : null}
           {recipe ? <><h3>{atStr(recipe, 'title')}</h3><Prose text={atStr(recipe, 'summary')} /></> : null}
           <Timeline parts={view.parts} live={view.live} partIndex={view.partIndex} />
