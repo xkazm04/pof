@@ -4,7 +4,7 @@
  * reply bar. On a question, a council stands above the matter (`CouncilSection`), asked for from the reply bar. An
  * empty view offers the way back, or the hand-off when the queue is clear.
  */
-import { useState, type RefObject } from 'react';
+import { useState, type ReactNode, type RefObject } from 'react';
 import type { Entry } from './docket';
 import type { ReplyPlan, ReplyMode } from './reply';
 import { Icon, type IconName } from './Icon';
@@ -25,6 +25,8 @@ import { Tooltip } from '@/components/ui/Tooltip';
 
 export interface HallWorkProps {
   p: MatterProps | null;
+  /** The named item is not in the Hall: this stands in the matter's place, with no reply bar. */
+  gone?: ReactNode;
   plan: ReplyPlan | null;
   index: number;
   total: number;
@@ -90,6 +92,7 @@ export function HallWork(props: HallWorkProps) {
   const { p, plan, index, total, back, sending, noteRef, empty, onBack, onList, onStep, onEmpty, onHandoff } = props;
   /** The matter a council is being asked about. */
   const [asking, setAsking] = useState('');
+  if (props.gone) return <main className={w.work} aria-label="The matter">{props.gone}</main>;
   if (!p || !plan) {
     return (
       <main className={w.work} aria-label="The matter">

@@ -315,7 +315,11 @@ What a file can be shown as, and in whose words, comes from `lookAt` in `read/lo
 The Hall writes the owner's decisions (through the status, Studio and thought doors, `hallWrites.ts`), and no door it writes through has an undo. Six rules keep an answer with its question:
 
 - **The item on the page stays until the owner leaves it.** A refresh can reorder the queue or settle the item; it never puts
-  another one under the note field and Enter (`useHallController.ts`, `held`).
+  another one under the note field and Enter (`useHallController.ts`, `held`). That holds when the item is not there at all: a
+  link to something the Hall does not have, or an open item that left, is said in the matter's place (`GoneMatter.tsx`, no
+  reply bar, no answering key) with a button to what waits; J / K and the list lead on, and words typed for it are shown to
+  copy. A link is looked for in one more read, made after it was followed, before it is called gone (`useGone.ts`), and opens
+  by itself when a later read brings it.
 - **One press, one write.** A held Enter is ignored, Confirm waits `UI_TIMEOUTS.arrivalGuard` after the Hall moved on by
   itself, and a write that lands after the owner moved leaves them where they are.
 - **A decision is answered through its open Studio question.** It can have several. A set-aside one takes no pick; a
