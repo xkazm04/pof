@@ -138,7 +138,7 @@ export function buildL0(game: FloorGame): FloorL0 {
       readiness: snap.readiness,
       // `FloorL0Schema` requires an action; a problem stored without one says so instead of inventing a move.
       blockers: snap.blockers.map((b, i) => ({
-        ...b, rank: b.rank ?? i + 1,
+        ...b, rank: b.rank ?? i + 1, ...(snap.inbox.pendingProblems?.includes(b.id) ? { answered: true as const } : {}),
         action: b.action ?? { who: b.owner ?? 'unassigned', what: unreadChoices(snap, b.id) ?? 'No action is recorded for this problem.', needsHuman: false, choices: [] },
       })),
       decisionAreas: snap.areas.map((a) => ({ id: a.id, label: a.label, dimensions: a.dimensions, counts: a.counts, status: a.status })),

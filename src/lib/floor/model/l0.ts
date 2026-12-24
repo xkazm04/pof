@@ -49,6 +49,8 @@ export const FloorL0AreaSchema = z.strictObject({
   label: ShortText,
   state: AreaStateSchema,
   note: Text.optional(),
+  /** What of this area's data is lost or can not be read, in one sentence; absent = nothing is known to be. */
+  damage: Text.optional(),
   source: Text.optional(),
   metrics: z.array(MetricSchema),
   /** Structure fields (`pof.floor-structure/1`): absent = placed by the derived default. */
@@ -106,6 +108,8 @@ export const BlockerSchema = z.strictObject({
   cause: Text.optional(),
   owner: ShortText.optional(),
   openedAt: z.string().max(40),
+  /** The owner has answered it and the agent has not settled the answer yet: it asks nothing of the owner. */
+  answered: z.literal(true).optional(),
   action: z.strictObject({
     who: ShortText,
     what: Text,
