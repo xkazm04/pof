@@ -201,6 +201,11 @@ export const FloorHallSchema = z.strictObject({
   decisions: z.array(HallDecisionSchema),
   explorations: z.array(HallExplorationSchema),
   voice: z.array(HallVoiceSchema),
+  /**
+   * Open story holes only the owner can close (a decision, an approval), as one line, never a Hall item: `waiting` for
+   * the owner, `withAgent` already in a live thought. `only` names the one that waits. Absent: none, or no lore.
+   */
+  holes: z.strictObject({ waiting: Count, withAgent: Count, only: Id.optional() }).optional(),
   operations: z.array(HallOperationSchema),
   agents: z.strictObject({
     measured: z.strictObject({ value: Count, state: z.literal('measured'), at: At.optional(), source: Text }),

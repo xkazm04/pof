@@ -31,6 +31,7 @@ import { isPlainAnswer, newDraft } from './reply';
 import { isThought } from './thoughtModel';
 import { useGone, type HallReads } from './useGone';
 import { GoneMatter } from './GoneMatter';
+import { HoleLine, holesSaid } from './HoleLine';
 import { SlowRead } from '../shell/SlowRead';
 import { useFloorKeys } from '../keys';
 import { paneOf, usePane } from './onePane';
@@ -114,6 +115,8 @@ function HallBody({ source, gameId, item, onSelect, onExit, onOpen, reads, hall,
   } : null;
   const backName = c.history.at(-1)?.id ? c.d.byId.get(c.history.at(-1)?.id ?? '')?.name ?? null : c.history.length ? 'the previous view' : null;
   const queueLeft = c.queueSize > 0;
+  // Holes are no items of the queue, so an empty queue must not read as "nothing waits for you".
+  const holesWait = hall.holes?.waiting ? hall.holes : null;
   const dlg = c.dialog;
   const edited = dlg?.kind === 'edit' && dlg.of ? c.d.byId.get(dlg.of.id) ?? dlg.of : null;
   const eq = edited ? c.drafts[edited.id] ?? newDraft(edited) : null;
@@ -125,15 +128,16 @@ function HallBody({ source, gameId, item, onSelect, onExit, onOpen, reads, hall,
       <HallHeader hallArt={art('hall')} agentArt={art('agent')} pendingText={c.pendingText} tabs={c.tabs}
         active={c.view.search ? null : c.view.tab} working={hall.agents.measured.value}
         onTab={c.selectTab} onAgents={() => c.setDialog({ kind: 'agents' })} />
+      {hall.holes ? <HoleLine holes={hall.holes} onOpen={onOpen} /> : null}
       <HallRail docket={c.d} view={c.view} rail={c.rail} active={e} done={c.done} drafts={c.drafts} areas={hall.areas}
         searchRef={search} picture={picture} onView={c.patchView} onRow={c.select}
         onWithAgents={() => { c.selectTab('ops'); c.patchView({ filter: 'agent' }); }} onSession={() => c.setDialog({ kind: 'session' })}
-        rechecks={c.stale.length} sending={session.sending} onRechecks={() => c.setDialog({ kind: 'rechecks' })} />
+        rechecks={c.stale.length} holesWait={!!holesWait} sending={session.sending} onRechecks={() => c.setDialog({ kind: 'rechecks' })} />
       <HallWork p={p} gone={c.missing ? <GoneMatter kind={c.missing.kind} state={gone.state} draft={c.drafts[c.missing.id]} onList={toList} onAgain={gone.again} onQueue={() => c.selectTab('queue')} /> : null}
         plan={c.plan} index={e ? c.rail.visible.indexOf(e) : 0} total={c.rail.visible.length} back={backName} sending={session.sending} noteRef={note}
         empty={{
-          title: c.view.search ? 'No matches in this game' : queueLeft ? 'No items in this view' : 'Your queue is clear',
-          text: c.view.search ? 'Try a name, room or decision.' : 'What you send from here is recorded at once; the session log lists it.',
+          title: c.view.search ? 'No matches in this game' : queueLeft ? 'No items in this view' : holesWait ? 'Nothing else in your queue' : 'Your queue is clear',
+          text: c.view.search ? 'Try a name, room or decision.' : !queueLeft && holesWait ? `${holesSaid(holesWait)}. The line above leads to the Lore room.` : 'What you send from here is recorded at once; the session log lists it.',
           action: queueLeft ? 'Back to your queue' : 'View session', art: art(queueLeft ? 'vision' : 'hall'),
           handoff: !queueLeft && c.d.hasDecisionSource && !c.view.search
             ? { says: 'Moves the game to production and asks the agent to fill the rooms. Pressing it again changes nothing.', busy: session.sending }

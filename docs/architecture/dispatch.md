@@ -165,6 +165,9 @@ the thought. Without lore, a built-in game's stored `codex` catalog is read as a
   settled hole is removed by id. For `open-decision` and `unapproved` holes: write exactly what the owner's words
   settle; otherwise lay out the options and ask. Nothing is marked decided by sending.
 - **The Hall** names each entry with what was open when sent and links to it. A hole that is gone reads as closed.
+- **The Hall's line about holes** (`read/hall/holes.ts`, `floor/hall/HoleLine.tsx`): open `open-decision` and
+  `unapproved` holes, "3 story holes need you", with a link to the Lore room. A hole a live thought is about is said
+  apart ("1 more is with your agent"). It is a line, not a Hall item; no holes or no readable lore, no line.
 - **`TellLore`** (`floor/thoughts/TellLore.tsx`), mounted by the Lore room: the button, the `t` shortcut and the "+"
   menu for the entry on screen, and a line when a thought about it is open. The composer shows "Hole: <title>" with
   "Remove", and for a hole that needs the owner says that the answer goes to the agent.

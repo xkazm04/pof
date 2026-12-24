@@ -68,8 +68,16 @@
 
 .status { display: grid; place-items: center; place-content: center; gap: 12px; grid-column: 1 / -1; grid-row: 1 / -1; color: var(--muted); font: 600 15px var(--lab); }
 
+/* The line about story holes: a row of its own under the head, so it covers nothing. */
+.holes { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 14px; min-width: 0;
+  padding: 0 var(--pad); border-bottom: var(--edge); background: var(--soft); font: 600 14px/1.4 var(--lab); }
+.holes a { display: inline-flex; align-items: center; min-height: 36px; color: var(--deep); text-decoration: underline; }
+.holes a:focus-visible { outline: 3px solid var(--a); outline-offset: -3px; }
+.root:has(> .holes) { grid-template-rows: clamp(72px, 9vh, 94px) auto minmax(0, 1fr) 40px; }
+
 @media (max-height: 840px) {
   .root { grid-template-rows: 65px minmax(0, 1fr) 34px; }
+  .root:has(> .holes) { grid-template-rows: 65px auto minmax(0, 1fr) 34px; }
 }
 @media (max-width: 1300px) {
   .root { --pad: 21px; --rail: 264px; }
@@ -89,6 +97,12 @@
 .root[data-pane='matter'] > .head, .root[data-pane='matter'] > aside, .root[data-pane='empty'] > aside, .root[data-pane='list'] > main { display: none; }
 .root[data-pane] > .head { grid-row: 1; flex-wrap: wrap; }
 .root[data-pane] > .foot { grid-row: 3; padding: 0 12px; }
+/* The matter alone has no line: it is read with the list and on an empty queue. */
+.root[data-pane='matter'] > .holes { display: none; }
+.root[data-pane]:not([data-pane='matter']):has(> .holes) { grid-template-rows: auto auto minmax(0, 1fr) 44px; }
+.root[data-pane]:not([data-pane='matter']):has(> .holes) > .holes { grid-row: 2; }
+.root[data-pane]:not([data-pane='matter']):has(> .holes) > .foot { grid-row: 4; }
+.root[data-pane] .holes a { min-height: 44px; }
 .root[data-pane] .brand { flex: 1 1 0; width: auto; min-width: 0; height: 58px; padding: 4px 8px 4px 14px; }
 .root[data-pane] .brandSub { margin-top: 3px; }
 .root[data-pane] .tabs { order: 3; flex: 1 0 100%; height: 44px; padding: 0 6px; gap: 0; }
