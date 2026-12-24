@@ -13,7 +13,7 @@ const SAY: Readonly<Partial<Record<StoryFindingCode, string>>> = {
   NO_ENDING_REACHABLE: 'leads to no ending',
   UNDECLARED_TERMINAL: 'stops with nothing after it and no ending',
   VAR_NO_REACHING_WRITE: 'depends on something that nothing before it does',
-  FALSE_CHOICE: 'has a choice that changes nothing',
+  FALSE_CHOICE: 'has a choice where two answers do the same',
   CHOICE_TOO_FEW_OPTIONS: 'has a choice with fewer than two answers',
   GATE_WITHOUT_CONDITION: 'has a gate that stops nobody',
   DANGLING_EDGE: 'has a link to a part that is missing',

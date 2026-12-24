@@ -12,7 +12,7 @@ import type { FloorStory } from '@/lib/floor/model/story';
 import { trunc } from '../derive';
 import { hasTable, marks, type FloorGame } from '../game';
 import type { Board, Draft, Ref } from './draft';
-import { quoted, shortSteps, spoken, SUMMARY_CHARS } from './words';
+import { shortSteps, spoken, SUMMARY_CHARS } from './words';
 
 export interface Imported { meta: NonNullable<FloorStory['imported']>; graph: StoryGraph; ownerOf: (nodeId: string) => Draft | undefined; others: number }
 
@@ -26,7 +26,7 @@ function newest(game: FloorGame, notes: string[]): { row: Row; graph: StoryGraph
     const parsed = parseJsonWith(storyGraphSchema, row.json);
     if (parsed.ok) return { row, graph: parsed.data as StoryGraph };
     logDamaged(game.id, 'story graph', row.graphId, row.json);
-    notes.push(`The imported story ${quoted(row.name)} can not be read.`);
+    notes.push('The imported story can not be read.');
   }
   return undefined;
 }
@@ -62,17 +62,17 @@ export function readImported(game: FloorGame, board: Board, sources: string[], n
       owners.set(n.id, board.add({
         id: `story:${n.id}`, title: n.title ?? spoken(n.id), kind: 'quest', from: 'import', rows: [], act: act ? act.title ?? spoken(act.id) : undefined,
         state: 'unknown', why: 'The imported story does not say how far it is built.', summary: trunc(n.text, SUMMARY_CHARS),
-        steps: shortSteps(inside.map((x) => x.title ?? '')), source: `The imported story ${quoted(row.name)}.`,
+        steps: shortSteps(inside.map((x) => x.title ?? '')), source: 'The imported story.',
       }));
     }
-    if (owners.size) sources.push(`The imported story ${quoted(row.name)} (${owners.size}).`);
+    if (owners.size) sources.push(`The imported story (${owners.size}).`);
   } else {
     for (const n of graph.nodes) {
       const named = [...(n.realises ?? []).flatMap((r) => [`${r.catalogId}/${r.entityId}`, r.entityId]), n.id];
       const d = named.map((id) => board.find(id)).find((x) => x?.kind === 'quest');
       if (d) owners.set(n.id, d);
     }
-    if (owners.size) sources.push(`The imported story ${quoted(row.name)}, for what leads where.`);
+    if (owners.size) sources.push('The imported story, for what leads where.');
   }
   const ownerOf = (id: string) => { for (const at of chain(id)) { const d = owners.get(at); if (d) return d; } return undefined; };
   const others = graph.nodes.filter((n) => {

@@ -42,7 +42,7 @@ export function Wires({ what }: { what: string }) {
   }, []);
   return (
     <svg ref={svg} className={s.wires} aria-hidden="true" data-role="story-wires">
-      {lines.map((l) => <path key={`${l.side}${l.d}`} d={l.d} data-side={l.side} />)}
+      {lines.map((l, i) => <path key={i} d={l.d} data-side={l.side} />)}
     </svg>
   );
 }

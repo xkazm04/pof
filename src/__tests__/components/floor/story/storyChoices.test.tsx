@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** What each choice changes, in the quest's pane, and the list of endings beside the problems. */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup } from '@testing-library/react';
 import { forgetStoryViews } from '@/components/floor/story/session';
 import { bigStory } from './bigStory';
@@ -12,7 +12,7 @@ const title = (id: string) => story.quests.find((q) => q.id === id)!.title;
 const button = (root: Element, text: string) => [...root.querySelectorAll('button')].find((b) => b.textContent === text)!;
 
 beforeEach(() => window.history.replaceState(null, '', '/?g=smoke-run&at=story-map'));
-afterEach(() => { cleanup(); forgetStoryViews(); });
+afterEach(() => { cleanup(); forgetStoryViews(); vi.restoreAllMocks(); });
 
 describe('what each choice changes', () => {
   it('says what is asked, where each answer goes and what it matters for, six at first', async () => {
@@ -33,6 +33,22 @@ describe('what each choice changes', () => {
     expect(list.querySelectorAll('[data-choice]')).toHaveLength(7);
     await click(list.querySelector('[data-to]')!);
     expect(chosenInAddress()).toContain(told.choices![0].answers[0].to![0]);
+  });
+});
+
+describe('one quest after another', () => {
+  it('keeps one set of actions in the pane, and no key is said twice', async () => {
+    const told3 = story.quests.filter((q) => q.kind === 'quest').slice(0, 3);
+    const three = { ...story, quests: story.quests.map((q) => (told3.some((t) => t.id === q.id) ? { ...q, choices: told.choices } : q)) };
+    const errors = vi.spyOn(console, 'error');
+    const c = await mountMap(three);
+    for (const q of told3) {
+      await click(mark(c, q.id));
+      expect(c.querySelectorAll('[data-role="story-acts"]')).toHaveLength(1);
+      expect([...c.querySelectorAll('button')].filter((b) => b.textContent === 'Copy a link')).toHaveLength(1);
+      expect(c.querySelectorAll('[data-list="What each choice changes"]')).toHaveLength(1);
+    }
+    expect(errors.mock.calls.filter((a) => String(a[0]).includes('same key'))).toEqual([]);
   });
 });
 

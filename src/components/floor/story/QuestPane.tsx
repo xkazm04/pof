@@ -70,7 +70,7 @@ export function QuestPane({ q, names, links, onPick, onClose, actions, leads }: 
       {list('It needs first', q.needs, q.after.length ? undefined : 'Nothing recorded that comes first.')}
       {list('One of these leads here', q.after)}
       {list('It opens', links.opens(q.id), 'Nothing is recorded that it opens.')}
-      {q.choices?.length ? <Choices key={q.id} choices={q.choices} by={links.by} onPick={onPick} /> : null}
+      {q.choices?.length ? <Choices key={`choices:${q.id}`} choices={q.choices} by={links.by} onPick={onPick} /> : null}
       {(q.summary || q.steps?.length) && (
         <section className={s.sec}>
           <h3>What happens in it</h3>

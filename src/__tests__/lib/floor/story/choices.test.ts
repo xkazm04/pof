@@ -1,5 +1,6 @@
 /** What a choice of the imported story changes, said in the board's words, and its endings. */
 import { describe, expect, it } from 'vitest';
+import { storyChecks } from '@/lib/floor/read/story/checks';
 import { addChoices } from '@/lib/floor/read/story/choices';
 import type { Draft } from '@/lib/floor/read/story/draft';
 import { resolveContainment } from '@/lib/story/structure';
@@ -74,6 +75,22 @@ describe('what a choice changes', () => {
       link('START', 'ask'), option('ask', 'after', 'Take it', { writes: set('paid') }), option('ask', 'after', 'Leave it'), link('after', 'reply', { when: is('paid') }),
     ], { variables: [flag('paid')] }).choices('dock');
     expect(got[0]).toMatchObject({ verdict: 'later', here: true });
+  });
+});
+
+describe('a choice with two answers alike among three', () => {
+  it('is said as that, so the problem and the verdict can both be true', () => {
+    const nodes = [...base, ask('dock'), node('other', 'ending')];
+    const edges = [
+      link('START', 'ask'), option('ask', 'after', 'Take it', { writes: set('paid') }), option('ask', 'after', 'Leave it'), option('ask', 'after', 'Walk off'),
+      link('after', 'end'), link('after', 'other'),
+    ];
+    const extra = { variables: [flag('paid')], endings: [{ node: 'end', label: 'Rich', when: is('paid') }, 'other'] };
+    expect(read(nodes, edges, extra).choices('dock')[0].verdict).toBe('ending');
+    const graph = story({ nodes: [node('START', 'entry'), ...nodes], edges, ...extra });
+    const found = storyChecks(graph, () => ({ id: 'story:dock', title: 'The dock' })).problems.map((p) => p.say);
+    expect(found).toContain('\u201CThe dock\u201D has a choice where two answers do the same.');
+    expect(found.join(' ')).not.toContain('changes nothing');
   });
 });
 

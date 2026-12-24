@@ -11,7 +11,7 @@ import s from '../Story.module.css';
 /** A job the server no longer knows: it was restarted. */
 const said = (message: string): string => (/walk job .* not found/.test(message) ? 'Poof was restarted, so the play-through is gone.' : message);
 
-export function PlaySection({ play, name, onPick }: { play: Play; name: string; onPick: (quest: string) => void }) {
+export function PlaySection({ play, onPick }: { play: Play; onPick: (quest: string) => void }) {
   const { phase, leads, old } = play;
   const busy = phase.kind === 'starting' || phase.kind === 'running' || play.reading;
   const again = phase.kind === 'failed' || phase.kind === 'stopped' || !!leads;
@@ -21,7 +21,7 @@ export function PlaySection({ play, name, onPick }: { play: Play; name: string; 
       {leads && !old && (
         <>
           <p className={s.muted}>
-            {count(leads.plays, 'play')} of {'\u201C'}{name}{'\u201D'}. {leads.items.length || leads.elsewhere
+            {count(leads.plays, 'play')} of the imported story. {leads.items.length || leads.elsewhere
               ? 'These are leads, not proof: look at each before you trust it.'
               : 'Nothing to look at was found. That is not proof that nothing is wrong.'}
           </p>
