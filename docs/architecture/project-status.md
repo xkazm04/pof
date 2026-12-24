@@ -55,6 +55,7 @@ shown, and it is logged once for each content it had (`src/lib/game-status/damag
 | `gs_assets` | `game_id, id` | name, category, stage, licence, source, tool, model, path, media_json (a media file's facts), home (`game`, `poof`, or null when the file was in neither folder: "Two homes for files"), file_at, file_size, file_mtime, file_hash, file_commit |
 | `gs_collections` | `game_id, id` | label, one (the word for one record), plan_group, about, parts_json (the parts every record goes through, in order) |
 | `gs_records` | `game_id, collection, id` | seq, name, body_json (`RecordBody`), by, created_at, updated_at, removed_at, removed_why. **Removing marks a record, it does not erase it** |
+| `gs_combat` | `game_id, id` | title, file (the result file, relative), note, by, created_at, updated_at, removed_at, removed_why ("Combat tests") |
 | `gs_history` | autoincrement id | at, who, kind, dimension, from_val, to_val, what. **Append-only**: no code updates or deletes it, and two triggers make the database refuse it. |
 | `gs_inbox` | `id` (uuid) | game_id, created_at, kind, dimension, problem_id, payload_json, state, expires_at, settled_at, settled_note, dismissed_at (the owner took a failed click off the list) |
 | `gs_views` | `game_id, target` | room_json, hall_json (each a `ViewBlock[]`, or null), by, updated_at. `target` is an area id or a current dimension id. |
@@ -110,6 +111,8 @@ refused with the reason it left.
 | `addEvidence` | `{ dimension, name, passed, runRef?, checked?, by? }` | records a check result without moving the decision |
 | `setRecords` | `{ collection, label?, one?, group?, about?, parts?, records: [...], by? }` | declares a collection and adds or updates records in it ("The game's own records"). `label` is required the first time. The answer: `{ added, updated, unchanged, total, notFound? }`. History kind `records-set`, only when something changed |
 | `removeRecords` | `{ collection, ids \| all: true, reason, by? }` | takes records out, with the reason; history kind `records-removed` |
+| `recordCombat` | `{ id, title, file, note?, by? }` | points the Combat lab at a test's result file ("Combat tests"); the file is read once and refused when missing, in no known format or naming something twice. The answer counts `weapons, enemies, views, measured, stillAlive, notMeasured` and names `recordsNotFound`. History kind `records-set`, only when something changed |
+| `removeCombat` | `{ id, reason, by? }` | takes a recorded test away (the row is marked); history kind `records-removed` |
 | `importAssets` | `{ assets: [{ id, name, category?, stage?, licence?, source?, tool?, model?, path?, home?, media? }], by? }` | upsert by id; a re-import of the same records writes nothing (idempotent). The answer counts `homes { game, poof, notFound }`; a `home` that contradicts the folder is refused. **Media facts are measured at import** (`mediaFacts.ts` `withMeasuredMedia`, before the write): a GIF's per-frame ms, duration, size and a frame strip (`~/.pof/games/<id>/strips/<path>.strip.png`, `sharp`), an audio file's duration and `PEAK_BUCKETS` (200) peaks (`ffmpeg`). A measured key replaces the agent's; a file Poof cannot read keeps the agent's values and is named in the answer's `mediaFacts.unmeasured` |
 | `setMeta` | `{ pitch?, genre?, engine?, phase?, launchAt?, launchLabel?, milestones?, by? }` | sets the given fields; the first write onboards the game. `launchLabel` is 1..60 characters ("Steam Next Fest"); `milestones` is 1..8 `{ label, date: YYYY-MM-DD, done? }`, stored sorted by date (the same set in another order is no change) |
 | `setView` | `{ target, room?, hall?, clear?, by? }` | stores a view (below); no page draws one; history kind `view-set` |
@@ -146,6 +149,28 @@ kinds, engines or genres is assumed. Poof draws one room for each collection and
 
 Readers: `src/lib/floor/read/ownRecords.ts` and its three layers ([floor-plan.md](floor-plan.md)). The stored catalogs of the two
 built-in games are another, older store (`src/lib/records/`); a registered game has none.
+
+## Combat tests
+
+How long each weapon takes to kill each enemy, **as the game itself measured it**. Poof never calculates a time to kill and no number is
+typed into a call: an agent hands over a result file (`recordCombat`), Poof keeps the pointer and reads the file from the game's folder (or
+`~/.pof/games/<id>/`) on every read. Code: `src/lib/game-status/combat.ts`, `src/lib/floor/read/combat/`, the model
+`src/lib/floor/model/combat.ts`.
+
+- **Formats** (`read/combat/format.ts`). `pof.combat/1`, any engine: `{ format, ranAt?, limitSeconds?, middle?, weapons: [{ id, name?,
+  record? }], enemies: [...], cells: [{ weapon, enemy, from?, seconds, runs? }] }`. `gtai.ttk/1`: `rows` of weapon, kind, face, median_s,
+  n; `rows_off` (the same test with a rule switched off) is left out and the result's note says so. `seconds` (or `median_s`) `null` = the
+  enemy was still alive when the time ran out; a pair that is not in the file was not measured; the three never merge. At most 200 weapons,
+  200 enemies, 4 sides, 8 MB.
+- **A game whose files Poof reads itself** needs no call: the grid is the file its enemy register names for the `ttk_band` check. Its arena
+  telemetry (every session) and station files are the other test runs and the test arena. A count of 0 that means nothing of the kind was
+  tried is left out; a delay counted in game ticks is shown in milliseconds or not at all.
+- **Names and pages**: `record: "<collection>/<id>"`; without it, the one weapon or enemy whose id or name fits (the game's tables and
+  inventory first, then collections about weapons or enemies). Two that fit: the name only.
+- **Dates**: `ranAt` from the file, else the commit that last changed the file, else `null`. Never the time of the copy on this disk. A file
+  that differs from its commit, an untracked one and a shallow clone are not dated (`read/combat/history.ts`, read-only git).
+- **Older**: the weapon or enemy tables, or a record of something tested, changed after the test ran. Where that can not be judged, nothing
+  is claimed. `unmeasured` names what the game has now and the test did not include.
 
 ## Proven
 
@@ -335,6 +360,7 @@ facts themselves. An agent has no reason to write one today.
 | GET | `/api/games/[gameId]/floor/directory` | - | every indexed row's name and picture, and the room titles, in one read |
 | GET | `/api/games/[gameId]/floor/lore` | `written=1`: with who wrote it and when | `FloorLore` from `gs_lore`, or `null`; an agent reads it with `poof_status_get { part: "lore", section?, id? }` |
 | GET | `/api/games/[gameId]/floor/story` | | `FloorStory` (the Story map), or `null` when nobody has recorded a quest; an agent reads it with `poof_status_get { part: "story", id?, from? }` |
+| GET | `/api/games/[gameId]/floor/combat` | - | `FloorCombat` (the Combat lab, "Combat tests"), or `null` when the game has no test run and no test arena |
 | GET | `/api/games/[gameId]/floor/hall` | - | `FloorHall`: decisions, Studio explorations, voice casting, operations, agents |
 | GET | `/api/games/[gameId]/floor/theme` | - | the game repo's `pof.theme.json` (`PofTheme`), or `null` (the universal theme) |
 

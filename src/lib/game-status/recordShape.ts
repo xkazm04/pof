@@ -102,6 +102,7 @@ export const SetRecordsSchema = z.strictObject({
 export const TAKEN_ROOMS: Readonly<Record<string, string>> = {
   vision: 'the decisions fill it (writeDecision)', tech: 'recordMetric fills it', codex: 'setLore fills it',
   acts: 'setProduction { acts } fills it', characters: 'setProduction { characters } fills it', achievements: 'setProduction { achievements } fills it',
+  'combat-lab': 'the Combat lab fills it from a test result file (recordCombat)',
   'story-map': 'the Story map fills it from the quests; record them in the collection "quests"',
   economy: 'the decisions and setProduction { economy } fill it', dialogue: 'the lines of the quests fill it',
   'asset-files': 'importAssets fills it', 'llm-cost': 'Poof counts it',

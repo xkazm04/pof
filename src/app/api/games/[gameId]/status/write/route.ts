@@ -22,6 +22,8 @@
  *  - `setSurvey`      `pof.survey/1` `{ items: [{ l1, file, boundsM, ... }], by? }` (zone and arena map captures)
  *  - `setRecords`     `{ collection, label?, one?, group?, about?, parts?, records?, by? }` (the game's own records; `@/lib/game-status/records`)
  *  - `removeRecords`  `{ collection, ids | all: true, reason, by? }`
+ *  - `recordCombat`   `{ id, title, file, note?, by? }` (a combat test's result file, read live for the Combat lab; `@/lib/game-status/combat`)
+ *  - `removeCombat`   `{ id, reason, by? }`
  * A refused or failed write answers an error envelope (400 / 404 / 409 / 500) and changes nothing.
  */
 import type { NextRequest } from 'next/server';
@@ -42,12 +44,13 @@ import { setLore } from '@/lib/game-status/loreWrites';
 import { changeLore } from '@/lib/game-status/loreChange';
 import { setRecords } from '@/lib/floor/read/recordsAnswer';
 import { removeRecords } from '@/lib/game-status/records';
+import { recordCombat, removeCombat } from '@/lib/game-status/combat';
 import { withMeasuredMedia } from '@/lib/game-status/mediaFacts';
 import type { FinishThoughtBody, SetRecipeBody, SubmitPartBody, ThoughtProgressBody } from '@pof-std/contracts';
 
 type Ctx = { params: Promise<{ gameId: string }> };
 
-const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView', 'setProduction', 'logWork', 'recordMetric', 'submitPart', 'thoughtProgress', 'setRecipe', 'finishThought', 'setStructure', 'setLore', 'changeLore', 'setSurvey', 'setRecords', 'removeRecords'] as const;
+const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView', 'setProduction', 'logWork', 'recordMetric', 'submitPart', 'thoughtProgress', 'setRecipe', 'finishThought', 'setStructure', 'setLore', 'changeLore', 'setSurvey', 'setRecords', 'removeRecords', 'recordCombat', 'removeCombat'] as const;
 
 type Body = Record<string, unknown>;
 
@@ -82,6 +85,8 @@ const HANDLERS: Record<(typeof STATUS_WRITE_OPS)[number], (gameId: string, b: Bo
   setSurvey: (g, b) => setSurvey(g, b),
   setRecords: (g, b) => setRecords(g, b),
   removeRecords: (g, b) => removeRecords(g, b),
+  recordCombat: (g, b) => recordCombat(g, b),
+  removeCombat: (g, b) => removeCombat(g, b),
 };
 
 export async function POST(req: NextRequest, ctx: Ctx) {
