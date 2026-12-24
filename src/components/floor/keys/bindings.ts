@@ -106,7 +106,7 @@ export const FLOOR_BINDINGS: readonly KeyBinding[] = [
   ...ARROWS.flatMap(([key, way]): KeyBinding[] => [
     { scope: 'item', surface: 'questmap', keys: [key], action: `questmap.${way}`, label: `Move the map ${way}`, line: 'Move the map', source: 'v2: MapPieceStage' },
     { scope: 'item', surface: 'questmap', keys: [`Shift+${key}`], action: `questmap.${way}Far`, label: `Move the map ${way}, a larger step`, line: 'Move it in larger steps', source: 'v2: MapPieceStage' },
-    { scope: 'item', surface: 'diagram', keys: [key], action: `diagram.${way}`, label: `The nearest box ${way === 'up' ? 'above' : way === 'down' ? 'below' : `on the ${way}`}`, line: 'Go to the nearest box', source: 'v2: Diagram' },
+    { scope: 'item', surface: 'diagram', keys: [key], action: `diagram.${way}`, label: `The nearest box or row ${way === 'up' ? 'above' : way === 'down' ? 'below' : `on the ${way}`}`, line: 'Go to the nearest box or row', source: 'v2: Diagram' },
   ]),
   { scope: 'item', surface: 'diagram', keys: ['Enter'], action: 'diagram.select', label: 'Select it, to read it in full', yields: true, source: 'v2: Diagram' },
   { scope: 'item', surface: 'diagram', keys: ['Escape'], action: 'diagram.clear', label: 'Clear the selection, then back to the room', source: 'v2: Diagram' },

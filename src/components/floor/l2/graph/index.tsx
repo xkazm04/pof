@@ -34,7 +34,9 @@ const RELATION = { own: '', shared: 'Shared.', exemplar: 'Stand-in.' } as const;
 function figuresOf(item: GraphItem): StatItem[] {
   const g = item.graph; const c = item.clip; const k = item.controls;
   if (k) return [{ label: 'Actions', value: new Set(k.layers.flatMap((l) => l.bindings.map((b) => b.action))).size }, { label: 'Situations', value: k.layers.length }, { label: 'Clashes', value: k.conflicts.length }];
-  if (g && item.form === 'dialogue') return [{ label: 'Lines', value: g.nodes.filter((n) => n.speaker).length }, { label: 'Answers', value: g.edges.filter((e) => e.kind === 'choice').length }, { label: 'Endings', value: g.nodes.filter((n) => n.role === 'end').length }];
+  // A talk written without its speakers or choices marked is counted as it is drawn, never as 0 lines.
+  const lines = g?.nodes.filter((n) => n.speaker).length; const answers = g?.edges.filter((e) => e.kind === 'choice').length;
+  if (g && item.form === 'dialogue') return [lines ? { label: 'Lines', value: lines } : { label: 'Lines and outcomes', value: g.nodes.length }, answers ? { label: 'Answers', value: answers } : { label: 'Branches', value: g.edges.length }, { label: 'Endings', value: g.nodes.filter((n) => n.role === 'end').length }];
   if (g && g.relation === 'own') return [{ label: g.words.nodes.charAt(0).toUpperCase() + g.words.nodes.slice(1), value: g.nodes.length }, { label: g.words.edges.charAt(0).toUpperCase() + g.words.edges.slice(1), value: g.edges.length }];
   if (c) return [{ label: 'Seconds', value: c.seconds }, { label: 'Frames', value: c.frames }, { label: 'MB in memory', value: c.memoryMB }];
   return [];

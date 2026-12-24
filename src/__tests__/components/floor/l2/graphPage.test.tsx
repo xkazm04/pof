@@ -199,6 +199,15 @@ describe('graph page parts', () => {
     expect(wide()).toBe(false);
   });
 
+  it('counts a talk without marked speakers as it is drawn, never as 0 lines', () => {
+    const head = (graph: GraphDoc) => page({ ...RECORD, form: 'dialogue', graph }).container.querySelector('[data-role="graph-head"]')?.textContent ?? '';
+    const plainTalk = head(doc([node('a', { role: 'entry' }), node('b', { role: 'end' })], [edge('a', 'b')]));
+    expect(plainTalk).toMatch(/2\s*Lines and outcomes/);
+    expect(plainTalk).toMatch(/1\s*Branches/);
+    cleanup();
+    expect(head(doc([node('a', { speaker: 'Vael' }), node('b', { role: 'end' })], [edge('a', 'b', 'Follow', 'choice')]))).toMatch(/1\s*Lines.*1\s*Answers/);
+  });
+
   it('says its state first and lists the production steps with their reasons', () => {
     const { container } = page(RECORD);
     const status = container.querySelector('[data-role="record-status"]')?.textContent ?? '';
