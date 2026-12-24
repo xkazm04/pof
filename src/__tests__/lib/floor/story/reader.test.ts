@@ -188,4 +188,34 @@ describe('at 800 quests', () => {
     expect(ms).toBeLessThan(1000);
     expect(kb).toBeLessThan(1500);
   });
+
+  it('stays small and quick with a choice in every quest and twelve endings', () => {
+    const id = 'vast-told', nodes: unknown[] = [], edges: unknown[] = [];
+    game(id);
+    for (let i = 0; i < 800; i++) {
+      const q = `q${i}`;
+      nodes.push({ id: q, kind: 'container', class: 'quest', title: `Quest number ${i} of a long road` }, { id: `${q}c`, kind: 'choice', parent: q, text: 'Do you take what the harbour master offers you tonight?' });
+      for (const way of ['a', 'b']) nodes.push({ id: `${q}${way}`, kind: 'event', parent: q });
+      edges.push(
+        { ...link(`${q}c`, `${q}a`), kind: 'option', label: 'Take it and keep quiet about it', writes: [{ var: `v${i}`, op: 'set', value: true }] },
+        { ...link(`${q}c`, `${q}b`), kind: 'option', label: 'Leave it where it is' },
+        link(`${q}a`, `q${i + 1}c`), link(`${q}b`, `q${i + 1}c`, i % 7 ? {} : { when: { var: `v${i}`, op: '==', value: true } }),
+      );
+    }
+    const endings = Array.from({ length: 12 }, (_, k) => ({ node: `e${k}`, label: `Ending number ${k}` }));
+    nodes.push({ id: 'q800c', kind: 'event' }, ...endings.map((e) => ({ id: e.node, kind: 'ending' })));
+    edges.push(link('go', 'q0c'), ...endings.map((e) => link('q800c', e.node)));
+    const variables = Array.from({ length: 800 }, (_, i) => ({ name: `v${i}`, type: 'bool', domain: { values: [true, false] }, initial: false, writers: [], scope: 'playthrough', external: false }));
+    ok(saveStoryGraph(graph(id, nodes, edges, { endings, variables }), 'h9', []));
+    const g = read(id);
+    const at = performance.now();
+    const built = buildStory(g);
+    const ms = performance.now() - at;
+    const s = FloorStorySchema.parse(built);
+    const kb = (x: object) => Math.round(Buffer.byteLength(JSON.stringify(x)) / 1024);
+    const bare = { ...s, endings: undefined, quests: s.quests.map((q) => ({ ...q, choices: undefined })) };
+    process.stdout.write(`[story] 800 imported quests read in ${Math.round(ms)} ms, answer ${kb(bare)} KB without choices and endings, ${kb(s)} KB with\n`);
+    expect([s.quests.length, s.quests.filter((q) => q.choices?.length).length, s.endings?.length]).toEqual([800, 800, 12]);
+    expect(kb(s)).toBeLessThan(1500);
+  }, 30000);
 });

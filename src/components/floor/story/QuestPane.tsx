@@ -7,6 +7,7 @@ import { HALL_KINDS, type FloorAt, type HallKind } from '@/lib/floor/url';
 import type { StoryQuest } from '@/lib/floor/model/story';
 import type { StoryLinks } from '@/lib/floor/story/links';
 import { hrefWithAt, navigate } from '../shell/route';
+import { Choices } from './Choices';
 import { count, type Names } from './model';
 import type { StoryLeadItem } from '@/lib/floor/model/storyPlay';
 import { Capped, QuestRow } from './QuestList';
@@ -69,6 +70,7 @@ export function QuestPane({ q, names, links, onPick, onClose, actions, leads }: 
       {list('It needs first', q.needs, q.after.length ? undefined : 'Nothing recorded that comes first.')}
       {list('One of these leads here', q.after)}
       {list('It opens', links.opens(q.id), 'Nothing is recorded that it opens.')}
+      {q.choices?.length ? <Choices key={q.id} choices={q.choices} by={links.by} onPick={onPick} /> : null}
       {(q.summary || q.steps?.length) && (
         <section className={s.sec}>
           <h3>What happens in it</h3>

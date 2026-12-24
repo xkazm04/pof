@@ -9,6 +9,7 @@ import type { FloorGame } from '../game';
 import { found, type FloorBuild } from '../serve';
 import { assemble } from './assemble';
 import { storyChecks } from './checks';
+import { addChoices } from './choices';
 import { createBoard } from './draft';
 import { addFileQuests } from './files';
 import { readImported, type Imported } from './imported';
@@ -29,11 +30,12 @@ export function readStory(game: FloorGame): { story: FloorStory | null; imported
   addFileQuests(game, board, sources, notes);
   const acts = addMainStory(game, board, sources);
   const imported = readImported(game, board, sources, notes);
+  const endings = imported ? addChoices(imported.graph, imported.ownerOf) : [];
   addWaiting(game, board.drafts);
   if (!board.drafts.length && !notes.length) return { story: null };
   const checked = imported ? storyChecks(imported.graph, imported.ownerOf) : { problems: [], unsaid: 0 };
   if (checked.unsaid) notes.push(`${checked.unsaid} more ${checked.unsaid === 1 ? 'finding' : 'findings'} of the story check ${checked.unsaid === 1 ? 'is' : 'are'} about no one quest or can only be read in code terms.`);
-  const story = { gameId: game.id, ...assemble(board, acts, checked.problems), sources, notes, ...(imported ? { imported: imported.meta } : {}) };
+  const story = { gameId: game.id, ...assemble(board, acts, checked.problems), sources, notes, ...(endings.length ? { endings } : {}), ...(imported ? { imported: imported.meta } : {}) };
   return { story, imported };
 }
 

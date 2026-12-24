@@ -39,7 +39,7 @@ export function walkCond(
 
 const varOf = (atom: Cond): string | null => ('var' in atom && typeof atom.var === 'string' ? atom.var : null);
 
-function readVars(cond: Cond | undefined, definitions?: Readonly<Record<string, Cond>>): string[] {
+export function readVars(cond: Cond | undefined, definitions?: Readonly<Record<string, Cond>>): string[] {
   const out = new Set<string>();
   walkCond(cond, (a) => { const v = varOf(a); if (v !== null) out.add(v); }, definitions);
   return [...out];

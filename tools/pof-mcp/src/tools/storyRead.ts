@@ -34,7 +34,7 @@ function overview(story: Rec, head: Rec, from: number): Rec {
     ...head,
     counts: {
       quests: side.length, mainStory: quests.length - side.length, acts: rows(story.acts).length, places: rows(story.places).length, storylines: rows(story.lines).length,
-      states: tally(quests.map((q) => String(q.state))), waitingForOwner: quests.filter((q) => q.you).length, cannotBeReached: quests.filter((q) => q.stuck).length,
+      states: tally(quests.map((q) => String(q.state))), endings: rows(story.endings).length, waitingForOwner: quests.filter((q) => q.you).length, cannotBeReached: quests.filter((q) => q.stuck).length,
     },
     notRecorded: Object.fromEntries(Object.entries(notRecorded).map(([k, n]) => [k, { count: n, ...(n && none[k] ? gap(none[k]) : {}) }])),
     problems: { total: all.length, items: page.map(problemOf), ...(next < all.length ? { next, note: `${all.length - next} more with from: ${next}` } : {}) },
@@ -55,8 +55,10 @@ function one(story: Rec, head: Rec, id: string): Rec {
     return [...some.shown.map((x) => ({ id: x, title: by.get(x)?.title, state: by.get(x)?.state })), ...(some.more ? [{ more: some.more }] : [])];
   };
   const opens = quests.filter((x) => strings(x.needs).includes(id) || strings(x.after).includes(id)).map((x) => String(x.id));
+  // A quest's choices are bounded like every list here.
+  const choices = first(rows(q.choices), NAMED_SHOWN);
   return {
-    ...head, quest: q, needs: brief(strings(q.needs)), after: brief(strings(q.after)), opens: brief(opens),
+    ...head, quest: q.choices ? { ...q, choices: choices.shown, ...(choices.more ? { moreChoices: choices.more } : {}) } : q, needs: brief(strings(q.needs)), after: brief(strings(q.after)), opens: brief(opens),
     problems: rows(story.problems).filter((p) => strings(p.quests).includes(id)).slice(0, STORY_PROBLEMS_SHOWN).map(problemOf),
   };
 }

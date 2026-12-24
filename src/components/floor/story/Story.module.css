@@ -35,6 +35,11 @@
 .problem { padding: 4px 0; border-bottom: 1px solid var(--hairline); }
 .say { display: block; width: 100%; background: none; border: 0; padding: 3px 0; text-align: left; }
 button.say:hover { text-decoration: underline; }
+.choice { padding: 6px 0; border-bottom: 1px solid var(--hairline); }
+.choice small { display: block; color: var(--ink-3); }
+.verdict { font-weight: 700; }
+.quiet { color: var(--ink-3); }
+.link { display: inline; background: none; border: 0; padding: 0; color: var(--accent); text-align: left; text-decoration: underline; text-underline-offset: 3px; }
 .state { display: flex; align-items: center; gap: 7px; margin-top: 6px !important; }
 .note { margin-top: 10px !important; padding: 9px 11px; border-radius: var(--radius-s); }
 .note[data-tone='bad'] { background: color-mix(in srgb, var(--signal-bad) 10%, var(--paper)); color: var(--signal-bad-ink); }
@@ -71,6 +76,7 @@ button.say:hover { text-decoration: underline; }
   .boardWrap { flex: none; }
   .side { flex: none; overflow: visible; }
   .row, .button, .back, .more, .say, .sources summary { min-height: 44px; }
+  .link { display: inline-flex; align-items: center; min-height: 44px; }
   .room[data-pane='quest'] .head, .room[data-pane='quest'] .strip, .room[data-pane='quest'] .boardWrap { display: none; }
   .room[data-pane='quest'] .body { padding-top: 12px; }
 }

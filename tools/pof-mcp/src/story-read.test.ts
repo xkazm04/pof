@@ -43,6 +43,16 @@ test('with an id: that quest, what it needs and what it opens', async () => {
   await assert.rejects(read(story(800), { id: 'q-9999' }), /no quest "q-9999"/);
 });
 
+test('counts the endings, and with an id gives the quest its choices, bounded', async () => {
+  const data = story(10) as any;
+  data.endings = [{ id: 'ending-1', name: 'Home', from: ['q-1'] }];
+  data.quests[5].choices = Array.from({ length: 25 }, (_, i) => ({ ask: `Question ${i}`, verdict: 'nothing', answers: [{ say: 'Yes' }] }));
+  assert.equal((await read(data)).counts.endings, 1);
+  const out = await read(data, { id: 'q-5' });
+  assert.equal(out.quest.choices[0].ask, 'Question 0');
+  assert.deepEqual([out.quest.choices.length, out.quest.moreChoices], [20, 5]);
+});
+
 test('a game with no quest says how to record one; the guide answers the topic', async () => {
   assert.match(String((await read(null)).note), /topic: "story"/);
   assert.match(String(await tool('poof_status_guide').handler({ topic: 'story' }, client(null))), /## A record's `data`/);

@@ -46,11 +46,22 @@ export function bigStory(size: number, gameId = 'smoke-run'): FloorStory {
     for (const q of side) if (q.needs.includes(early.id)) q.stuck = { kind: 'after', say: `\u201C${early.title}\u201D before it can not be reached.` };
     side[7].you = { say: 'Which of two versions do you want?', hall: { kind: 'decision', id: 'two-versions' } };
     side[11].choice = true;
+    // Choices with every verdict, more than the six a pane shows first, and one of long names.
+    side[11].choices = [
+      { ask: 'Do you take the money?', verdict: 'later', on: [side[12].id, side[13].id], more: 3, answers: [{ say: 'Take it', to: [side[12].id], parts: ['A quiet shrug'] }, { say: 'Leave it', to: [side[13].id] }] },
+      { ask: 'Who do you tell?', verdict: 'ending', answers: [{ say: 'Nobody', opens: ['Going home'] }, { say: 'The harbour master', closes: ['Going home'] }] },
+      { ask: 'Which road?', verdict: 'nothing', answers: [{ say: 'By the quay' }, { say: 'By the hill' }] },
+      { ask: 'Do you wait?', unsaid: true, answers: [{ say: 'Wait' }, { say: 'Go now' }] },
+      ...[1, 2, 3].map((n) => ({ ask: `A small question ${n}`, verdict: 'nothing' as const, here: true, answers: [{ say: 'Yes' }, { say: 'No' }] })),
+    ];
     Object.assign(side[20], { act: null }); Object.assign(side[21], { place: null, line: null });
   }
+  const endings: FloorStory['endings'] = size >= 60
+    ? ['Going home', 'The long night', 'A quiet year', 'The last boat', 'Ashes', 'Nobody knows', 'The open gate'].map((name, i) => ({ id: `ending-${i + 1}`, name, from: i === 5 ? [] : [quests[quests.length - 1 - i].id], ...(i === 5 ? { unreached: true } : {}) }))
+    : undefined;
   const lacks = (f: (q: StoryQuest) => boolean) => quests.filter(f).length;
   return {
-    gameId, acts: ACTS.map((title, i) => ({ id: `a${i}`, title })), places: PLACES.map((name, i) => ({ id: `p${i}`, name })).filter((p) => lines.some((l) => l.place === p.id)), lines, quests, problems,
+    gameId, acts: ACTS.map((title, i) => ({ id: `a${i}`, title })), places: PLACES.map((name, i) => ({ id: `p${i}`, name })).filter((p) => lines.some((l) => l.place === p.id)), lines, quests, problems, ...(endings ? { endings } : {}),
     notRecorded: { act: lacks((q) => q.act === null), place: lacks((q) => q.kind === 'quest' && q.place === null), line: lacks((q) => q.kind === 'quest' && q.line === null), needs: 0 },
     sources: ['An invented story'], notes: [],
   };

@@ -3,6 +3,7 @@
 /** The side pane with nothing chosen: what waits for the owner, what is wrong, and what nobody has recorded. */
 import type { ReactNode } from 'react';
 import type { FloorStory, StoryProblem, StoryQuest } from '@/lib/floor/model/story';
+import { Endings } from './Endings';
 import { count, type Names } from './model';
 import { Capped, QuestRow } from './QuestList';
 import { askForFacts } from './ask';
@@ -52,6 +53,7 @@ export function Look({ story, names, onPick, problemActions, play }: {
         </section>
       )}
       {play}
+      {story.endings?.length ? <Endings endings={story.endings} by={by} onPick={onPick} /> : null}
       {lacks.length > 0 && (
         <section className={s.sec} data-role="story-not-recorded">
           <h3>Not recorded</h3>
