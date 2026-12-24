@@ -76,6 +76,22 @@ Two React 19 rules that catch people:
 - `Date.now()` and `Math.random()` while rendering are errors (`react-hooks/purity`), `useMemo` included. Take the time from a
   record or a prop.
 
+## Checks
+
+There is no commit hook and no CI: a hook over a shared checkout would put one session's half-written file on everybody.
+Two commands stand in for them.
+
+- **`npm run check:scoped -- <files>`** is the check of one piece of work (`scripts/scoped-check.mjs`; what it runs is in
+  `CLAUDE.md`). A new guard needs no registration: a test that lists a folder is one (`scripts/guard-tests.mjs`).
+- **`npm run validate`** is the full check (`scripts/validate.mjs`, its `PARTS`). Every part runs also after a red one, and
+  it ends with a table of part, result, time and the first lines that say why; the exit code is 1 when any part is not green.
+  Each part's output stays in `node_modules/.cache/pof-validate/`. `--only lint,build` runs some of them. The short parts
+  run side by side, the test runners one at a time. The `build` part collects page data with a throwaway database, and is
+  left out while `next start` serves this repository (`next dev` writes `.next/dev` and is not disturbed).
+
+The MCP server's `build` moves new files into `tools/pof-mcp/dist` one by one, `index.js` last, so a session that starts
+from it during a check finds a whole server (`tools/pof-mcp/scripts/build.mjs`).
+
 ## Timers and polls
 
 A poll is a plain `useEffect` with an interval from `UI_TIMEOUTS`. It skips its turn while the tab is hidden

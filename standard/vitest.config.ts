@@ -28,6 +28,8 @@ export default defineConfig({
     // Headless-browser files in the gate compete for the CPU with everything else, and vitest's 5 s default turned
     // that load into failures of unrelated tests. A test that needs longer still says so itself.
     testTimeout: 20_000,
+    // Closing a headless browser on a busy machine takes longer than the 10 s default for a hook.
+    hookTimeout: 60_000,
     fsModuleCachePath: `${hostModules}.vitest-cache/pof-standard`,
   },
 });

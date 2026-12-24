@@ -11,7 +11,7 @@
     "typecheck": "node node_modules/@typescript/native/bin/tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "validate": "npm run typecheck && npm run lint && npm run test && npm run check:standard && npm run check:marketplace && npm run check:agents",
+    "validate": "node scripts/validate.mjs",
     "check:standard": "node node_modules/@typescript/native/bin/tsc -p standard/tsconfig.json --noEmit && vitest run --config standard/vitest.config.ts",
     "play": "node standard/packages/engine-play/src/cli.ts",
     "bridge": "node standard/packages/bridge/src/cli.ts",
@@ -27,7 +27,6 @@
     "check:agents": "npm --prefix tools/pof-mcp run build && npm --prefix tools/pof-mcp test && node --test plugins/poof/test/plugin.test.mjs",
     "check:scoped": "node scripts/scoped-check.mjs",
     "check:fleet-memory": "node scripts/fleet-memory-cap.mjs",
-    "check:tokens": "node scripts/token-parity.mjs",
     "kpi:sweep": "node --no-warnings scripts/kpi-scan-sweep-debt.mjs",
     "typecheck:tsc6": "tsc6 --noEmit"
   },
