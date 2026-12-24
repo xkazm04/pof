@@ -13,8 +13,11 @@ export function trackedOnce<T>(game: FloorGame, key: string, find: () => T): T {
   return had.value;
 }
 
+/** The folders this read has looked up: every way to a file of the game shares them. */
+export const realDirsOf = (game: FloorGame) => perRead(game, 'real-dirs', () => new Map<string, string | null>());
+
 /** `resolveGameFile` with all its guards, once per path and folders in a read. `from`: where to look (default: both). */
 export function resolveOnce(game: FloorGame, rel: string, from: PlacesDeps = { gameRoot: game.root }): Result<ResolvedFile, ResolveError> {
-  const pofDir = from.pofDir ?? pofGameDir(game.id), realRoots = perRead(game, 'real-roots', () => new Map<string, string>());
-  return trackedOnce(game, `file\u0000${String(from.gameRoot)}\u0000${pofDir}\u0000${rel}`, () => resolveGameFile(game.id, rel, { ...from, pofDir, realRoots }));
+  const pofDir = from.pofDir ?? pofGameDir(game.id), realDirs = realDirsOf(game);
+  return trackedOnce(game, `file\u0000${String(from.gameRoot)}\u0000${pofDir}\u0000${rel}`, () => resolveGameFile(game.id, rel, { ...from, pofDir, realDirs }));
 }

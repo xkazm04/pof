@@ -50,7 +50,7 @@ const isAbsolute = (t: string): boolean => path.isAbsolute(t) || /^[A-Za-z]:[\\/
 function resolveOne(gameId: string, candidate: string, places: PlacesDeps): ProofFile | undefined {
   const tries: { rel: string; deps: PlacesDeps }[] = [];
   if (isAbsolute(candidate)) {
-    for (const [root, deps] of [[places.gameRoot, places], [places.pofDir, { gameRoot: null, pofDir: places.pofDir }]] as const) {
+    for (const [root, deps] of [[places.gameRoot, places], [places.pofDir, { ...places, gameRoot: null }]] as const) {
       const rel = root ? path.relative(root, candidate) : '';
       if (rel && !rel.startsWith('..') && !isAbsolute(rel)) tries.push({ rel, deps });
     }

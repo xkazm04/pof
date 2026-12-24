@@ -10,6 +10,7 @@ import { hasTable, type FloorGame } from '../game';
 import { ownRecords, ownRooms } from '../ownRecords';
 import { fileCandidates, proofFile, type ProofFile } from '../proofFile';
 import { placesOf, type PlacesDeps } from '../places';
+import { realDirsOf } from '../once';
 import { storeRead } from '../storeRead';
 
 export interface NamedRef { ref: string; check?: EvidenceRow }
@@ -40,7 +41,7 @@ export function namedRefs(game: FloorGame): NamedRef[] {
   return [...plain, ...checkRows(game).flatMap((check) => (check.run_ref ? [{ ref: check.run_ref, check }] : []))];
 }
 
-export const gamePlaces = (game: FloorGame): PlacesDeps => ({ ...placesOf(game.id), gameRoot: game.root });
+export const gamePlaces = (game: FloorGame): PlacesDeps => ({ ...placesOf(game.id), gameRoot: game.root, realDirs: realDirsOf(game) });
 
 /** Whether the game names `rel`: the file it resolves to and the checks that name it, or `gone` when it is not there. */
 export function namedAs(game: FloorGame, rel: string): { file?: ProofFile & { ok: true }; checks: EvidenceRow[]; gone: boolean } {

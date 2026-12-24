@@ -19,6 +19,7 @@ import { wireDimension } from '@/lib/game-status/snapshot';
 import { fileReader } from '@/lib/game-status/proof';
 import { compact, trunc } from '../derive';
 import { hasTable, type FloorGame } from '../game';
+import { realDirsOf } from '../once';
 import { areasFor, buildDecisions, decisionId } from '../hall/decisions';
 import { buildExplorations } from '../hall/explorations';
 import { derivedAreas } from '../l0';
@@ -138,7 +139,7 @@ function page(game: FloorGame, id: string): L2Entry | null {
   const words = (t: string) => problems.reduce((s, p) => s.replaceAll(p.id, `\u201C${p.title}\u201D`), plainIds(t));
   const source = typeof d.source === 'string' ? d.source : undefined;
   const changedAt = wordingChangedAt(d.history);
-  const file = fileReader(game.id, { gameRoot: game.root }), seen = new Set<string>();
+  const file = fileReader(game.id, { gameRoot: game.root, realDirs: realDirsOf(game) }), seen = new Set<string>();
   const checks = linesOn<EvidenceRow>(game, 'gs_evidence', id, (e) => e.at).map((e) => {
     const at = e.checked ?? e.at, newest = !seen.has(e.name);
     seen.add(e.name);

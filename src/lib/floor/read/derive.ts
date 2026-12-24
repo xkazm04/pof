@@ -45,8 +45,14 @@ export function trunc(s: unknown, n = 600): string | undefined {
   return t.length > n ? `${t.slice(0, n - 1)}\u2026` : t;
 }
 
+/** Made once: a new formatter costs thirty times what it takes to write one day, and a room writes hundreds. */
+const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+
 /** A day as the pages write it: "23 Dec 2026", from an ISO date or instant. */
-export const dayWords = (iso: string): string => new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+export function dayWords(iso: string): string {
+  const day = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
+  return Number.isNaN(day.getTime()) ? 'Invalid Date' : DAY.format(day);
+}
 
 /** Count by a key. */
 export function tally<T>(items: readonly T[], key: (t: T) => string | undefined): Record<string, number> {

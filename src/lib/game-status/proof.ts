@@ -41,8 +41,8 @@ export function latestChecks<R extends EvidenceRow>(rows: readonly R[], dimOf: (
  * it was. The game's folders are looked up once, and only when first asked.
  */
 export function fileReader(gameId: string, places?: PlacesDeps) {
-  let at = places?.pofDir ? places : undefined;
-  const where = () => (at ??= { ...placesOf(gameId), ...places });
+  let at: PlacesDeps | undefined;
+  const where = () => (at ??= { ...(places?.pofDir ? {} : placesOf(gameId)), realDirs: new Map(), ...places });
   const budget = { left: READ_BUDGET_BYTES };
   // A file named twice is looked for once. What the look depended on is told again each time, so a part of the read
   // that is kept across requests (`@/lib/floor/read/keep`) still sees the file come and go.

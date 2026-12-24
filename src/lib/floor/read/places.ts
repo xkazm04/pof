@@ -54,8 +54,18 @@ export interface PlacesDeps {
   gameRoot?: string | null;
   /** Default `pofGameDir(gameId)`. */
   pofDir?: string;
-  /** The real paths of the two folders, as far as one read has looked them up (`./once`). Never kept longer. */
-  realRoots?: Map<string, string>;
+  /** The real path of each folder one read has looked up (`./once`), null for one that is not there. Never kept longer. */
+  realDirs?: Map<string, string | null>;
+}
+
+/** The real path of a folder, links followed; null when it cannot be read. */
+function realDir(dir: string, kept: PlacesDeps['realDirs']): string | null {
+  const had = kept?.get(dir);
+  if (had !== undefined) return had;
+  let real: string | null;
+  try { real = fs.realpathSync(dir); } catch { real = null; }
+  kept?.set(dir, real);
+  return real;
 }
 
 /** The roots to try for a game, game root first; a root not on disk is skipped. */
@@ -65,13 +75,16 @@ export function gameFileRoots(gameId: string, deps: PlacesDeps = {}): { place: R
   if (root) out.push({ place: 'game-root', root });
   const pof = deps.pofDir ?? pofGameDir(gameId);
   dependOnFile(pof);
-  if (fs.existsSync(pof)) out.push({ place: 'pof', root: pof });
+  if (realDir(pof, deps.realDirs) !== null) out.push({ place: 'pof', root: pof });
   return out;
 }
 
 /**
  * Resolve `rel` to an existing regular file inside one of the game's two places. `..`, an absolute path and a link that
  * leaves its root are 400; a file in neither place is 404.
+ *
+ * A read asks for thousands of files in few folders, so the real path is the folder's, looked up once, and the file's own
+ * name. Only a file that is itself a link is followed by itself. Either way the REAL path is what must stay inside.
  */
 export function resolveGameFile(gameId: string, rel: string, deps: PlacesDeps = {}): Result<ResolvedFile, ResolveError> {
   if (typeof rel !== 'string' || rel.trim() === '') return { ok: false, error: { error: 'path is required', status: 400 } };
@@ -81,17 +94,21 @@ export function resolveGameFile(gameId: string, rel: string, deps: PlacesDeps = 
     const lex = lexicalInside(root, rel);
     if (!lex.ok) return { ok: false, error: { error: lex.error.replace('file area', 'game folder'), status: 400 } };
     dependOnFile(lex.data);
-    let real: string;
-    let realRoot: string;
+    const realRoot = realDir(root, deps.realDirs), folder = realDir(path.dirname(lex.data), deps.realDirs);
+    if (realRoot === null || folder === null) continue;
+    let real = path.join(folder, path.basename(lex.data));
+    let stat: fs.Stats | undefined;
     try {
-      realRoot = deps.realRoots?.get(root) ?? fs.realpathSync(root);
-      deps.realRoots?.set(root, realRoot);
-      real = fs.realpathSync(lex.data);
+      stat = fs.lstatSync(real, { throwIfNoEntry: false });
+      if (stat?.isSymbolicLink()) {
+        real = fs.realpathSync(real);
+        stat = undefined;
+      } else if (!stat) continue;
     } catch {
       continue;
     }
     if (!isInside(realRoot, real)) return { ok: false, error: { error: 'the path leaves the game folder (through a link)', status: 400 } };
-    const stat = fs.statSync(real);
+    stat ??= fs.statSync(real);
     if (!stat.isFile()) continue;
     return { ok: true, data: { abs: real, place, size: stat.size } };
   }

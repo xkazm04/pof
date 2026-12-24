@@ -13,6 +13,7 @@ const TMP = vi.hoisted(() => {
 });
 
 import { AREA_LIMIT, areaOf, keptArea } from '@/lib/floor/read/area';
+import { proofReader } from '@/lib/floor/read/claims';
 import { dependOn, tracked, unchanged } from '@/lib/floor/read/deps';
 import { floorGame, type FloorGame } from '@/lib/floor/read/game';
 import { buildL1, l1Build } from '@/lib/floor/read/l1';
@@ -68,8 +69,43 @@ describe('one read', () => {
     for (const dir of [path.join(POOF, 'previews', 'Assets'), path.join(POOF, 'captures', 'a')]) expect(times(stats, dir)).toBe(1);
     // The area itself is asked twice: as a folder of its list, and as one of the two places a file is looked for.
     expect(times(stats, POOF)).toBe(2);
-    for (const n of NAMES) expect(times(reals, path.resolve(ROOT, n))).toBe(1);
+    // A file's real path comes from its folder's, looked up once; only a link is followed by itself.
+    for (const n of NAMES) expect(times(reals, path.resolve(ROOT, n))).toBe(0);
+    expect(times(reals, path.resolve(ROOT, path.dirname(NAMES[0])))).toBe(1);
     expect(times(reals, ROOT)).toBeLessThanOrEqual(1);
+  });
+
+  it('looks a folder up once for the proofs of a record too, which are asked through their own reader', () => {
+    const game = read(), reals = vi.spyOn(fs, 'realpathSync');
+    resolveOnce(game, NAMES[0]);
+    for (const n of NAMES) expect(proofReader(game).file(n)).toMatchObject({ ok: true, home: 'game' });
+    const asked = reals.mock.calls.map((c) => String(c[0])).filter((d) => d.startsWith(path.resolve(ROOT)));
+    expect(asked.sort()).toEqual([path.resolve(ROOT), ...[0, 1, 2].map((d) => path.resolve(ROOT, `Assets/d${d}`))]);
+  });
+
+  it('refuses every file behind a linked folder that leaves the game, also once the folder is known', () => {
+    const outside = path.join(TMP, 'outside');
+    for (const f of ['a.txt', 'b.txt', 'deep/c.txt']) put(outside, f);
+    put(ROOT, 'Kept/a.txt');
+    fs.symlinkSync(outside, path.join(ROOT, 'Leaves'), 'junction');
+    fs.symlinkSync(path.join(ROOT, 'Kept'), path.join(ROOT, 'Stays'), 'junction');
+    const game = read();
+    for (const f of ['a.txt', 'b.txt', 'deep/c.txt']) expect(resolveOnce(game, `Leaves/${f}`)).toMatchObject({ ok: false, error: { status: 400 } });
+    expect(resolveOnce(game, 'Leaves/none.txt')).toMatchObject({ ok: false, error: { status: 404 } });
+    expect(resolveOnce(game, 'Stays/a.txt')).toMatchObject({ ok: true, data: { abs: path.join(fs.realpathSync(ROOT), 'Kept', 'a.txt'), place: 'game-root' } });
+  });
+
+  it('follows a file that is itself a link, and refuses it when it leaves the game', () => {
+    // Played, not made: an ordinary Windows account may not make a link to a file.
+    put(TMP, 'secret.txt');
+    for (const f of ['out.txt', 'in.txt', 'real.txt']) put(ROOT, `Kept/${f}`);
+    const kept = path.join(fs.realpathSync(ROOT), 'Kept'), leads = new Map([[path.join(kept, 'out.txt'), path.join(TMP, 'secret.txt')], [path.join(kept, 'in.txt'), path.join(kept, 'real.txt')]]);
+    const lstat = fs.lstatSync, real = fs.realpathSync;
+    vi.spyOn(fs, 'lstatSync').mockImplementation(((p: string, o?: fs.StatSyncOptions) => (leads.has(p) ? { isSymbolicLink: () => true } : lstat(p, o))) as typeof fs.lstatSync);
+    vi.spyOn(fs, 'realpathSync').mockImplementation(((p: string) => leads.get(p) ?? real(p)) as typeof fs.realpathSync);
+    const game = read();
+    expect(resolveOnce(game, 'Kept/out.txt')).toMatchObject({ ok: false, error: { status: 400 } });
+    expect(resolveOnce(game, 'Kept/in.txt')).toMatchObject({ ok: true, data: { abs: path.join(kept, 'real.txt'), size: 1 } });
   });
 
   it('keeps an answer no longer than itself, and keeps refusing a path that leaves the folder', () => {

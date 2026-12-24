@@ -9,12 +9,13 @@ import type { L1Coverage } from '@/lib/floor/types';
 import { NAMES_NO_FILE } from './proofFile';
 import { itemCoverage } from './derive';
 import { perRead, type FloorGame } from './game';
+import { realDirsOf } from './once';
 
 export interface Claim { state: string; proof?: string }
 
 /** The one reader of proofs of a read: a game's folders are looked up once, and a file named twice is looked for once. */
 export const proofReader = (game: FloorGame): ProofRead =>
-  perRead(game, 'proof-reader', () => fileReader(game.id, { gameRoot: game.root }));
+  perRead(game, 'proof-reader', () => fileReader(game.id, { gameRoot: game.root, realDirs: realDirsOf(game) }));
 
 /** A state as the pages read it: `done` that is not proven is `reported`. */
 export const claimState = <S extends string>(x: { state: S; proof?: string }, read: ProofRead): S | 'reported' =>
