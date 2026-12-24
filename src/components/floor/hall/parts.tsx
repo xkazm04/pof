@@ -78,7 +78,6 @@ export function Badges({ v, className = '' }: { v: Variant; className?: string }
       {v.picked ? <Tag tone="success"><Icon name="check" size={14} /> Recorded pick</Tag>
         : v.verdict !== 'none' ? <Tag>{VARIANT_VERDICT[v.verdict].glyph} {VARIANT_VERDICT[v.verdict].word}</Tag> : null}
       {v.recommended ? <Tag tone="attn"><Icon name="star" size={13} /> Recommended</Tag> : null}
-      {v.seat ? <Tag>{v.seat}</Tag> : null}
     </div>
   );
 }

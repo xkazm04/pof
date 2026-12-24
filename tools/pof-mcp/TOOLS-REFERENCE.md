@@ -253,7 +253,7 @@ Decision Studio (answered in the Floor Plan's Hall, /?g=<gameId>&at=hall) — op
 
 ### `pof_decide_list`
 
-The Decision Studio of a game (answered by the owner in the Floor Plan's Hall, /?g=<gameId>&at=hall): its explorations of design decisions, newest first, each with its state (exploring, picked, parked) and its latest round of variants (label, kind, one-line summary, the owner's verdict and note). Also counts the owner's pending "more" requests and names running council runs. Pass `explorationId` for every round of one exploration, with each option's body and the path of each of its files, or `dimension` to filter. Seat identity stays hidden on blind rounds until the owner picks.
+The Decision Studio of a game (answered by the owner in the Floor Plan's Hall, /?g=<gameId>&at=hall): its explorations of design decisions, newest first, each with its state (exploring, picked, parked) and its latest round of variants (label, kind, one-line summary, the owner's verdict and note). Also counts the owner's pending "more" requests and names running council runs. Pass `explorationId` for every round of one exploration, with each option's body and the path of each of its files, or `dimension` to filter. Who made an option stays hidden on blind rounds until the owner picks or sets the question aside.
 
 **Annotations:** read-only · idempotent
 
@@ -274,7 +274,7 @@ The Decision Studio of a game (answered by the owner in the Floor Plan's Hall, /
 
 ### `pof_decide_open`
 
-Open an exploration of one design decision so the owner can compare variants in the Hall (/?g=<gameId>&at=hall/decision:<gameId>:<dimension>). `dimension` is a decision id of the game's status set (poof_status_get lists them); `question` is the question in plain words. One exploration per decision at a time: a second one is refused (409) naming the open one; add a round to it instead. Then add round 1 with pof_decide_add_round.
+Open an exploration of one design decision so the owner can compare variants in the Hall (/?g=<gameId>&at=hall/decision:<gameId>:<dimension>). `dimension` is a decision id of the game's status set (poof_status_get lists them); `question` is the question in plain words. One exploration per decision at a time: a second one is refused (409) naming the open one; add a round to it instead. A game with no status is refused, because the owner would see nothing. When the answer carries `settled`, the owner has already decided this: they are shown that you ask to reopen it. Then add round 1 with pof_decide_add_round.
 
 **Annotations:** write
 
@@ -282,12 +282,13 @@ Open an exploration of one design decision so the owner can compare variants in 
 - `gameId` **(required)**: string — The game id (a registered or built-in game, e.g. "my-game").
 - `dimension` **(required)**: string — A decision id, e.g. "look.animation".
 - `question` **(required)**: string
+- `by`: string — Who is asking (your agent or model name); the owner sees it.
 
 > No static example — write tool — opens a Decision Studio exploration (one per decision; a second is 409); covered by decide-tools.test.ts with a mocked client
 
 ### `pof_decide_add_round`
 
-Add a round of 1-12 variants to an open exploration; they are labelled A, B, ... in order. Write each variant's `summary` as the one-line answer it proposes. Images and spike pages: make them anywhere inside the game folder (or the Studio file area) and pass their absolute paths in `copyFrom`; Poof copies them into the round. A spike is a self-contained page (index.html plus local assets, no network); the page runs it in a sandboxed frame. `blind: true` hides who made each variant until the owner picks. When the round answers an owner request, settle the request afterwards with pof_decide_request_done.
+Add a round of 1-12 variants to an open exploration; they are labelled A, B, ... in order. Write each variant's `summary` as the one-line answer it proposes. Images and spike pages: make them anywhere inside the game folder (or the Studio file area) and pass their absolute paths in `copyFrom`; Poof copies them into the round. A playable option is `kind: "spike"`: a page (entry `.html` first, `index.html` is found by itself) with its files in its own folder, self-contained. The owner presses Play; it runs with scripts only and NO network: nothing from a CDN, no other option's files, no forms, popups, localStorage or SharedArrayBuffer (export an engine web build without threads). Poof opens png jpg webp gif svg, mp4 webm, mp3 ogg wav m4a flac, glb gltf fbx obj, txt md json, up to 128 MB each; a page may also read js css wasm pck data unityweb bin and fonts. The answer names in `notShown` any file the owner will not be able to open. Give each option its `source` so the owner learns who made it; `blind: true` hides it until the owner picks or sets the question aside. When the round answers an owner request, settle the request afterwards with pof_decide_request_done.
 
 **Annotations:** write
 

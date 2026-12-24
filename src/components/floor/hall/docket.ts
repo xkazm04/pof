@@ -22,8 +22,6 @@ export interface Media {
 export interface Variant {
   id: string; label: string; ref: string; round: number; kind: string; summary: string; body?: string;
   recommended: boolean; verdict: 'keep' | 'drop' | 'none'; picked: boolean; ownerNote?: string; maker?: string;
-  /** Read by `Badges`, never set: who made it is the wrapping line under the option (`maker`). */
-  seat?: string;
   media: Media[]; cover?: Media; clip?: Media; spike: boolean;
   /** The page of a playable option. `longer`: `body` is its start. `holds` / `unshown`: its files. */
   entry?: string; longer?: boolean; holds?: number; unshown?: number;
