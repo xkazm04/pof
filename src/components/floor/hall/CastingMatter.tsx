@@ -72,7 +72,11 @@ function TakeRow({ t, i, p }: { t: Take; i: number; p: MatterProps }) {
 function HallAsk({ e, gameId }: { e: MatterProps['e']; gameId: string }) {
   const { base } = voiceApiFor(e.voiceStore ?? gameId);
   const gate = useGateToken(`${base}/gate`);
-  return <AskForVoices base={base} characterId={e.voice?.characterId ?? ''} request={e.voiceAsk} gate={gate.token} onChanged={() => invalidateFloor(gameId)} />;
+  return (
+    <div className={c.ask}>
+      <AskForVoices base={base} characterId={e.voice?.characterId ?? ''} request={e.voiceAsk} gate={gate.token} onChanged={() => invalidateFloor(gameId)} />
+    </div>
+  );
 }
 
 export function CastingMatter(p: MatterProps) {
