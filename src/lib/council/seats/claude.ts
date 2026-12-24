@@ -131,9 +131,10 @@ export function claudeSeat(command = 'claude'): SeatAdapter {
           const why = parsed.ok ? tailOf(parsed.text ?? '', 300) : parsed.error;
           return { ok: false, error: `claude made no ${SPIKE_ENTRY} (exit ${String(r.code)}): ${why || tailOf(r.stderr)}`, transcript };
         }
+        // An error with a page on disk is still an error: the runner keeps the page, named unfinished.
         return parsed.ok
           ? { ...parsed, files: listOutputFiles(ctx.seatDir, ctx.runOutDir, SPIKE_ENTRY), transcript }
-          : { ok: true, files: listOutputFiles(ctx.seatDir, ctx.runOutDir, SPIKE_ENTRY), transcript };
+          : { ok: false, error: `claude ended in an error after writing ${SPIKE_ENTRY}: ${parsed.error}`, transcript };
       }
       // text and judge
       return withTempDir(async (dir): Promise<SeatResult> => {

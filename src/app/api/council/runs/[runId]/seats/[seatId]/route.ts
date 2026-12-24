@@ -6,12 +6,14 @@
  *    `error: "cancelled: <reason>"` (a spike/image seat whose entry file exists keeps its files, `partial: true`);
  *    the other seats go on. `reason` comes from the JSON body `{ reason }` or the query `?reason=` (1-200
  *    characters; default "cancelled by the operator"). `seatId` may also be the output's blind label (`A`, `B`).
- *    A finished seat or run is answered unchanged. Answers the run. Operator-guarded.
+ *    A finished seat or run is answered unchanged. Answers the run. For the owner's page
+ *    (page token) or an operator.
  *  - `POST` is the same cancel, for clients that cannot send DELETE (pof-mcp `pof_council_cancel_seat`).
  */
 import type { NextRequest } from 'next/server';
 import { apiError, apiSuccess, withRoute } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
+import { statusGateRefusal } from '@/lib/game-status/gate';
 import { cancelSeat } from '@/lib/council/runner';
 
 type Ctx = { params: Promise<{ runId: string; seatId: string }> };
@@ -41,7 +43,8 @@ async function readReason(req: NextRequest): Promise<{ ok: true; reason?: string
 }
 
 const cancel = withRoute(async (req: NextRequest, ctx: Ctx) => {
-  const denied = requireOperator(req);
+  // The owner's Stop on the page (its token), or an operator (the agent tools).
+  const denied = statusGateRefusal(req.headers) ? requireOperator(req) : null;
   if (denied) return denied;
   const { runId, seatId } = await ctx.params;
   const r = await readReason(req);

@@ -68,4 +68,8 @@ export const UI_TIMEOUTS = {
   floorWriteReply: 30_000,
   /** Floor Plan: how often what waits in one of the other games is counted again (one game per tick, in turn). */
   floorOtherGameCount: 30_000,
+  /** Longest a CLI's sign-in status may take before the Hall says it could not be checked. */
+  councilCliCheck: 10_000,
+  /** How often the Hall recounts how long a council seat has been working. */
+  councilClockTick: 30_000,
 } as const;

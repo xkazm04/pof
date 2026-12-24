@@ -47,7 +47,7 @@ export type SeatResult =
       usage?: { inputTokens?: number; outputTokens?: number };
       transcript?: SeatTranscript;
     }
-  | { ok: false; error: string; transcript?: SeatTranscript };
+  | { ok: false; error: string; usage?: { inputTokens?: number; outputTokens?: number }; transcript?: SeatTranscript };
 
 export interface SeatAdapter {
   run(seat: Seat, job: SeatJob, ctx: SeatContext): Promise<SeatResult>;

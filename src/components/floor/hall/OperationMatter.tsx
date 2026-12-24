@@ -1,7 +1,7 @@
 /**
  * Operations (prototype `hall.js` `judge` / `evidence` / `operation` / `reviewChoices`): a stale judge review with its
  * failing steps (lowest score first), a failed check beside the standard it measures against, and any other
- * operation as a folio with its cause, next action, recipe and delivery. Words come from the records.
+ * operation as a folio with its cause, next action, recipe and delivery; a council run has its own matter. Words come from the records.
  */
 import { Icon } from './Icon';
 import { Prose } from './Prose';
@@ -10,6 +10,7 @@ import { Question, Related, Tag, siblingsOf, type MatterProps } from './parts';
 import { draftOf, failingOf } from './reply';
 import { ThoughtMatter } from './ThoughtMatter';
 import { isThought } from './thoughtModel';
+import { CouncilRunMatter } from './CouncilRunMatter';
 import { cap, daysOld, hallDate, sentence } from './format';
 import { at, atArr, atNum, atStr, num } from './json';
 import o from './Ops.module.css';
@@ -172,6 +173,7 @@ function Generic({ e, d, art, media, jump }: MatterProps) {
 
 export function OperationMatter(p: MatterProps) {
   if (isThought(p.e)) return <ThoughtMatter {...p} />;
+  if (p.e.op?.kind === 'council-run') return <CouncilRunMatter {...p} />;
   if (p.e.stale) return <Judge {...p} />;
   if (p.e.gate && (p.e.op?.open || p.e.answered)) return <Evidence {...p} />;
   return <Generic {...p} />;

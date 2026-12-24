@@ -13,7 +13,10 @@
  *  - A spike/image seat stopped by timeout or cancel keeps its files when its entry file exists
  *    (`state: 'failed'`, `partial: true`), so the Studio can still land the work.
  *  - The job registry lives in this server process. A run still `running` in the DB with no job
- *    here was orphaned by a restart and is marked `failed` ("server restarted") on its next read.
+ *    here was orphaned by a restart and is marked `failed` ("server restarted") on its next read;
+ *    a web page or picture one of its seats had already written is kept as partial.
+ *  - A folder is used by one run only: an old file in it would pass as a new result.
+ *  - Every change of a seat or a run is announced to the game the run's folder belongs to (`runGame.ts`).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,11 +25,12 @@ import { logger } from '@/lib/logger';
 import { listGameSummaries } from '@/lib/games/gameList';
 import { checkOutDir, checkRefs, fileAreaRoot } from '@/lib/council/area';
 import {
-  failOpenOutputs, insertRun, readRun, readRuns, runOwnerPid, setRevealed, updateOutput, updateRunState, type OutputPatch,
+  failOpenOutputs, insertRun, outDirUsed, readRun, readRuns, runOwnerPid, setRevealed, updateOutput, updateRunState, type OutputPatch,
 } from '@/lib/council/councilDb';
 import { SEAT_EFFORTS, SUPPORTED_CLIS, labelFor } from '@/lib/council/presets';
 import { attemptJob, judgeJob, parseScores, sourceItem, synthesisJob, type SourceItem } from '@/lib/council/prompts';
 import { acquireSlot, pidAlive } from '@/lib/council/slots';
+import { announceRun } from '@/lib/council/runGame';
 import { defaultSeatAdapters } from '@/lib/council/seats';
 import { IMAGE_FILE, SPIKE_ENTRY, listOutputFiles } from '@/lib/council/seats/common';
 import { finishSeatLog, noteSeatLog, seatLogRel, startSeatLog } from '@/lib/council/seatLog';
@@ -219,7 +223,25 @@ function checkInput(raw: unknown): Result<Plan, string> {
     mode, brief, seats: seats.data, blind: raw.blind === true, origin: raw.origin, outDir: outDir.data, timeoutMs,
     ...(seatTimeoutMs !== undefined ? { seatTimeoutMs } : {}),
   };
-  return { ok: true, data: { input, working: mode === 'synthesis' ? [seats.data[0]] : seats.data, ...(source ? { source } : {}) } };
+  const working = mode === 'synthesis' ? [seats.data[0]] : seats.data;
+  if (brief.kind === 'image' && mode !== 'judge' && working.some((s) => s.cli === 'claude')) {
+    return { ok: false, error: `${NO_CLAUDE_IMAGES} Give an image brief codex seats only.` };
+  }
+  // An old file in the folder would be listed as what this run made.
+  if (outDirUsed(outDir.data) || working.some((s) => hasFiles(path.join(outDir.data, s.id)))) {
+    return { ok: false, error: `outDir ${outDir.data} was already used by a council run; give a fresh folder` };
+  }
+  return { ok: true, data: { input, working, ...(source ? { source } : {}) } };
+}
+
+export const NO_CLAUDE_IMAGES = 'A claude seat cannot make images (Claude Code has no image-generation tool).';
+
+function hasFiles(dir: string): boolean {
+  try {
+    return fs.readdirSync(dir).length > 0;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code !== 'ENOENT';
+  }
 }
 
 // ── jobs ─────────────────────────────────────────────────────────────────────────────────────────
@@ -271,11 +293,13 @@ async function runSeat(plan: Plan, run: CouncilRun, output: CouncilOutput, seat:
   const fail = (patch: OutputPatch & { error: string }): void => {
     const end = nowIso();
     updateOutput(output.id, { ...patch, state: 'failed', endedAt: end });
+    announceRun(outDir, deps.areaRoot);
     finishSeatLog(outDir, seat.id, transcript, `failed: ${patch.error}${patch.partial ? ' (partial output kept)' : ''}`, end);
   };
   const succeed = (patch: OutputPatch): void => {
     const end = nowIso();
     updateOutput(output.id, { ...patch, state: 'done', endedAt: end });
+    announceRun(outDir, deps.areaRoot);
     finishSeatLog(outDir, seat.id, transcript, 'done', end);
   };
   if ('error' in planned) {
@@ -325,6 +349,7 @@ async function runSeat(plan: Plan, run: CouncilRun, output: CouncilOutput, seat:
     const startedAt = nowIso();
     noteSeatLog(outDir, seat.id, `started ${startedAt} (holds a slot; seat timeout ${Math.round(seatMs / 1000)} s)`);
     updateOutput(output.id, { state: 'running', startedAt });
+    announceRun(outDir, deps.areaRoot);
     const r = await adapter.run(seat, planned.job, {
       seatDir,
       runOutDir: outDir,
@@ -341,7 +366,9 @@ async function runSeat(plan: Plan, run: CouncilRun, output: CouncilOutput, seat:
       return;
     }
     if (!r.ok) {
-      fail({ error: r.error });
+      // A CLI that ended in an error may have written its file first: it is kept, named unfinished.
+      const files = partialFiles(kind, seatDir, outDir);
+      fail({ error: r.error, ...(r.usage ? { usage: r.usage } : {}), ...(files ? { files, partial: true } : {}) });
       return;
     }
     if (planned.judged) {
@@ -403,6 +430,7 @@ async function execute(plan: Plan, run: CouncilRun, active: ActiveRun): Promise<
     failOpenOutputs(run.id, 'the seat never finished', end);
     updateRunState(run.id, anyDone ? 'done' : 'failed', end);
   }
+  announceRun(run.outDir, deps.areaRoot);
 }
 
 // ── the read path ────────────────────────────────────────────────────────────────────────────────
@@ -421,15 +449,25 @@ function ownedElsewhere(run: CouncilRun): boolean {
 function settleOrphan(run: CouncilRun): CouncilRun {
   if ((run.state !== 'running' && run.state !== 'queued') || registry().has(run.id) || ownedElsewhere(run)) return run;
   const end = nowIso();
+  // What an open seat had already written stays, named unfinished (judge seats write no files).
+  for (const o of run.outputs) {
+    if (run.mode === 'judge' || (o.state !== 'running' && o.state !== 'pending') || !o.seatId) continue;
+    const files = partialFiles(o.kind, path.join(run.outDir, o.seatId), run.outDir);
+    if (files) updateOutput(o.id, { files, partial: true });
+  }
   failOpenOutputs(run.id, 'server restarted', end);
   updateRunState(run.id, 'failed', end);
+  announceRun(run.outDir, deps.areaRoot);
   return readRun(run.id) ?? run;
 }
+
+/** Words that name a model or its maker: an error text says them though no seat is named. */
+const MAKER_WORDS = /\b(claude|codex|anthropic|openai|chatgpt|gpt)\b/gi;
 
 function scrub(text: string, seats: readonly Seat[]): string {
   let out = text;
   for (const s of seats) for (const word of [s.model, s.label]) if (word) out = out.split(word).join('<seat>');
-  return out;
+  return out.replace(MAKER_WORDS, '<seat>');
 }
 
 /** The run as a reader may see it: while blind and not revealed, no seat identity at all. */

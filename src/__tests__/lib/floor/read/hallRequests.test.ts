@@ -79,10 +79,10 @@ describe('a requested round', () => {
   });
 
   it('a running council keeps it away too', () => {
-    db.exec('CREATE TABLE IF NOT EXISTS council_runs (id TEXT PRIMARY KEY, origin TEXT, state TEXT)');
+    db.exec('CREATE TABLE IF NOT EXISTS council_runs (id TEXT PRIMARY KEY, origin TEXT, state TEXT, out_dir TEXT, created_at TEXT, ended_at TEXT)');
     const cols = db.prepare('PRAGMA table_info(council_runs)').all() as { name: string }[];
     expect(cols.map((c) => c.name)).toContain('origin');
-    db.prepare("INSERT INTO council_runs (id, origin, state) VALUES ('cr-1', 'studio:ex-1', 'running')").run();
+    db.prepare("INSERT INTO council_runs (id, origin, state, out_dir, created_at) VALUES ('cr-1', 'studio:ex-1', 'running', '', '2026-12-21T02:00:00.000Z')").run();
     expect(seen().e).toMatchObject({ waiting: false, state: 'Council working', bucket: 'With the agent' });
   });
 

@@ -1,9 +1,10 @@
 /**
  * The Hall's main surface (prototype `hall.js` `work` / `htop` / `links` / `steps` / `local`): the meta bar (back,
  * state tag, where the matter lives, Record, i / n with step buttons), the recorded banner, the matter, and the fixed
- * reply bar. An empty view offers the way back, or the hand-off when the queue is clear.
+ * reply bar. On a question, a council stands above the matter (`CouncilSection`), asked for from the reply bar. An
+ * empty view offers the way back, or the hand-off when the queue is clear.
  */
-import type { RefObject } from 'react';
+import { useState, type RefObject } from 'react';
 import type { Entry } from './docket';
 import type { ReplyPlan, ReplyMode } from './reply';
 import { Icon, type IconName } from './Icon';
@@ -13,6 +14,7 @@ import { DecisionMatter } from './DecisionMatter';
 import { OperationMatter } from './OperationMatter';
 import { CastingMatter } from './CastingMatter';
 import { ReplyBar } from './ReplyBar';
+import { CouncilSection, canAskCouncil } from './CouncilSection';
 import { Tag, type MatterProps } from './parts';
 import { cap, daysOld } from './format';
 import { atNum } from './json';
@@ -86,6 +88,8 @@ function Matter({ p }: { p: MatterProps }) {
 
 export function HallWork(props: HallWorkProps) {
   const { p, plan, index, total, back, sending, noteRef, empty, onBack, onList, onStep, onEmpty, onHandoff } = props;
+  /** The matter a council is being asked about. */
+  const [asking, setAsking] = useState('');
   if (!p || !plan) {
     return (
       <main className={w.work} aria-label="The matter">
@@ -127,6 +131,7 @@ export function HallWork(props: HallWorkProps) {
           </div>
           {p.recorded ? <div className={ui.local}><Icon name="check" /> Recorded · {p.recorded}</div> : null}
           {p.warning ? <div className={ui.local} role="alert">{p.warning}</div> : null}
+          <CouncilSection p={p} asking={asking === e.id} onClose={() => setAsking('')} />
           <Matter p={p} />
         </div>
       </div>
@@ -134,7 +139,7 @@ export function HallWork(props: HallWorkProps) {
         {props.notice ? <HallNotice text={props.notice} /> : null}
         <ReplyBar ref={noteRef} e={e} q={p.q} plan={plan} recorded={p.recorded} sending={sending}
           onAgain={props.onAgain} onNote={props.onNote} onMode={props.onMode} onExpand={props.onExpand} onSkip={() => onStep(1)} onConfirm={props.onConfirm}
-          onRecord={p.record} onJump={p.jump} />
+          onRecord={p.record} onJump={p.jump} onCouncil={canAskCouncil(p.d, e) ? () => setAsking(e.id) : undefined} />
       </div>
     </main>
   );

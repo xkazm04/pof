@@ -8,6 +8,8 @@
  *   - a whole casting round's verdicts                   -> `POST .../voice/casting/submit` (the Voice room's token)
  *   - a thought's review, resume or cancel               -> `POST .../thoughts/[id]/{review,resume,cancel}`
  *   - a new thought, sent from any place of the plan     -> `POST .../thoughts` (`sendNewThought`)
+ *   - a council round                                    -> `studio/submit` with `more.preset`; its facts from
+ *     `GET /api/council/presets?facts=1` (`readCouncilFacts`), its Stop `DELETE /api/council/runs/...` (`stopCouncil`)
  *
  * Neither door has an undo: a recorded write is recorded (a later answer supersedes a pending one). Every call answers
  * a `Result`, never throws and never waits longer than `UI_TIMEOUTS.floorWriteReply`; a write whose reply was lost
@@ -15,6 +17,7 @@
  * Client-safe: wire types only.
  */
 import type { CreateThoughtBody, ReviewThoughtBody } from '@pof-std/contracts';
+import type { CouncilFacts } from '@/lib/council/view';
 import { VOICE_GATE_HEADER } from '@/lib/voice/gateHeader';
 import { UI_TIMEOUTS } from '@/lib/constants';
 import { STATUS_GATE_HEADER } from '@/lib/game-status/gateHeader';
@@ -29,6 +32,8 @@ export const hallDoors = {
   handoff: (id: string) => `${g(id)}/studio/handoff`,
   voiceGate: (id: string) => `${g(id)}/voice/gate`,
   casting: (id: string) => `${g(id)}/voice/casting/submit`,
+  councilFacts: () => '/api/council/presets?facts=1',
+  councilRun: (run: string, seat?: string) => `/api/council/runs/${encodeURIComponent(run)}${seat ? `/seats/${encodeURIComponent(seat)}` : ''}`,
   thoughts: (id: string) => `${g(id)}/thoughts`,
   thought: (id: string, thought: string, move: ThoughtMove) => `${g(id)}/thoughts/${encodeURIComponent(thought)}/${move}`,
 } as const;
@@ -60,7 +65,8 @@ export interface StudioSubmitBody {
   verdicts: { variantId: string; verdict: 'keep' | 'drop' | 'none'; note?: string }[];
   pickVariantId?: string;
   override?: string;
-  more?: { direction: string };
+  /** `preset` = a council of those seats makes the round; without it the agent is asked. */
+  more?: { direction: string; preset?: string; kind?: 'text' | 'image' | 'spike' };
   /** true sets the question aside, false takes it up again. */
   park?: boolean;
   note?: string;
@@ -155,7 +161,10 @@ export async function sendHallWrite(gameId: string, w: HallWrite): Promise<Resul
     const r = await call<unknown>(hallDoors.submit(gameId), post(w.body, t.data));
     if (!r.ok) return r;
     const refs = pick(r.data, ['inboxId', 'requestId', 'roundId', 'councilRunId']);
-    const summary = refs.inboxId ? 'Recorded as the answer; the agent reads it next'
+    // A council that did not start says why; the direction is then with the agent.
+    const warning = str((r.data as { note?: unknown } | undefined)?.note);
+    if (warning) return ok({ door: w.door, refs, summary: warning, warning });
+    const summary = refs.councilRunId ? 'The council started' : refs.inboxId ? 'Recorded as the answer; the agent reads it next'
       : refs.requestId ? 'Recorded as a request to the agent' : 'Recorded in the Studio';
     return ok({ door: w.door, refs, summary });
   }
@@ -164,6 +173,22 @@ export async function sendHallWrite(gameId: string, w: HallWrite): Promise<Resul
   if (!r.ok) return r;
   const already = !!r.data && typeof r.data === 'object' && (r.data as Record<string, unknown>).already === true;
   return ok({ door: w.door, refs: pick(r.data, ['workId', 'requestId', 'phase']), summary: already ? 'Already handed off; nothing new was written' : 'Handed off to the agent' });
+}
+
+/** What the owner reads before a council starts. No model is called for it. */
+export async function readCouncilFacts(gameId: string): Promise<Result<CouncilFacts, string>> {
+  const t = await gateToken(hallDoors.gate(gameId), 'nothing was started');
+  if (!t.ok) return t;
+  return call<CouncilFacts>(hallDoors.councilFacts(), { headers: { [STATUS_GATE_HEADER]: t.data } });
+}
+
+/** The owner's Stop: the whole run, or one seat by its letter. Only that run's processes are ended. */
+export async function stopCouncil(gameId: string, runId: string, seat?: string): Promise<Result<null, string>> {
+  const t = await gateToken(hallDoors.gate(gameId), 'nothing was stopped');
+  if (!t.ok) return t;
+  const r = await call<unknown>(hallDoors.councilRun(runId, seat), { method: 'DELETE', headers: { [STATUS_GATE_HEADER]: t.data } });
+  if (r.ok) return ok(null);
+  return err(r.error === UNANSWERED || r.error === 'Poof could not be reached' ? 'No reply came back, so it may or may not have been stopped. The seats below say which.' : r.error);
 }
 
 /** The error of a new thought that left and got no reply. */

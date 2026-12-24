@@ -158,7 +158,7 @@ export function isSettled(s: DecisionState): boolean {
   return SETTLED.has(s);
 }
 
-export const OPERATION_KINDS = ['ask', 'problem', 'inbox', 'failing-gate', 'agent-request', 'work-run', 'thought-recipe', 'handoff'] as const;
+export const OPERATION_KINDS = ['ask', 'problem', 'inbox', 'failing-gate', 'agent-request', 'work-run', 'thought-recipe', 'handoff', 'council-run'] as const;
 export type OperationKind = (typeof OPERATION_KINDS)[number];
 /** Every operation kind has a word; `handoff` had none in the prototype (Q0 S13). */
 export const OPERATION_KIND: Readonly<Record<OperationKind, StateLook>> = {
@@ -170,6 +170,7 @@ export const OPERATION_KIND: Readonly<Record<OperationKind, StateLook>> = {
   'work-run': { glyph: '\u25B6', word: 'Work run', role: 'ink-2' },
   'thought-recipe': { glyph: '\u25C7', word: 'Thought', role: 'ink-2' },
   handoff: { glyph: '\u21C4', word: 'Hand-off', role: 'ink-2' },
+  'council-run': { glyph: '\u2234', word: 'Council run', role: 'ink-2' },
 };
 
 export const CASTING_STATES = ['picked', 'temp', 'open'] as const;

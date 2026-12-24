@@ -80,6 +80,10 @@ export function codexSeat(command = 'codex'): SeatAdapter {
             const ev = parseCodexEvents(r.stdout);
             return { ok: false, error: `codex made no ${entry} (exit ${String(r.code)}): ${ev.error ?? (text || tailOf(r.stderr || r.stdout))}`, transcript };
           }
+          if (r.code !== 0) {
+            const ev = parseCodexEvents(r.stdout);
+            return { ok: false, error: `codex ended in an error after writing ${entry} (exit ${String(r.code)}): ${ev.error ?? tailOf(r.stderr || r.stdout)}`, usage: usageOf(r.stdout), transcript };
+          }
           const files = job.kind === 'image' ? [path.relative(ctx.runOutDir, path.join(ctx.seatDir, IMAGE_FILE)).split(path.sep).join('/')] : listOutputFiles(ctx.seatDir, ctx.runOutDir, SPIKE_ENTRY);
           return { ok: true, files, ...(text ? { text } : {}), usage: usageOf(r.stdout), transcript };
         }

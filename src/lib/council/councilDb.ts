@@ -137,6 +137,12 @@ export function insertRun(run: CouncilRun, ownerPid: number = process.pid): void
   })();
 }
 
+/** True when a run was ever given this folder. Windows names the same folder in any case. */
+export function outDirUsed(outDir: string): boolean {
+  const match = process.platform === 'win32' ? 'lower(out_dir) = lower(?)' : 'out_dir = ?';
+  return getCouncilDb().prepare(`SELECT 1 FROM council_runs WHERE ${match} LIMIT 1`).get(outDir) !== undefined;
+}
+
 /** The process that started a run; null on a run from before it was recorded. */
 export function runOwnerPid(id: string): number | null {
   const r = getCouncilDb().prepare('SELECT owner_pid FROM council_runs WHERE id = ?').get(id) as { owner_pid: number | null } | undefined;

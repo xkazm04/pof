@@ -1,7 +1,7 @@
 /**
  * `FloorHall` (`GET /api/games/[gameId]/floor/hall`): everything waiting for the owner in one game, the server port of
  * the prototype's `derivations/hall/stage-hall.mjs` over the live stores. Pieces: `decisions.ts`, `explorations.ts`,
- * `voice.ts`, `operations.ts`, `agents.ts`; this file assembles them and names every source a row cites (`sources`).
+ * `voice.ts`, `operations.ts`, `council.ts`, `agents.ts`; this file assembles them and names every source a row cites (`sources`).
  *
  * Honesty: a game with no status snapshot has no decision source (`game.decisions.state = 'no-source'`), never a 0;
  * an answer is shown only as recorded; only `agents.demo` is invented, every row says `demo: true`, never in production.
@@ -13,6 +13,7 @@ import { buildDecisions, hallAreas, hallDecisionStates } from './decisions';
 import { buildExplorations } from './explorations';
 import { buildVoice } from './voice';
 import { buildOperations } from './operations';
+import { buildCouncil, settleCouncil } from './council';
 import { buildAgents, type AgentsOpts } from './agents';
 
 export interface HallOpts extends AgentsOpts {
@@ -34,6 +35,7 @@ export const HALL_SOURCES: Readonly<Record<string, { kind: string; ref: string }
   'db:gs_assets': { kind: 'db', ref: 'gs_assets.media_json: registered media facts (audio peaks measured at ingest)' },
   'db:studio': { kind: 'db', ref: 'studio_explorations / studio_rounds / studio_variants / studio_requests (files via GET /api/games/<id>/studio/file)' },
   'db:voice': { kind: 'db', ref: 'voice_voices / voice_cast_rounds / voice_cast_candidates / voice_lines / voice_takes (audio via GET /api/games/<id>/voice/audio)' },
+  'db:council': { kind: 'db', ref: 'council_runs / council_outputs: council runs and what their seats reported (GET /api/council/runs/<id>)' },
   'db:judge_verdicts': { kind: 'db', ref: 'judge_verdicts: the latest verdict per catalog entity and step' },
   'api:lanes': { kind: 'file', ref: 'the state files of the night lanes (readLanesBoard): lanes running or building' },
   'derived:links': { kind: 'derived', ref: "decision subject -> plan area ids (the prototype's staging rule), filtered to the plan's areas" },
@@ -69,12 +71,15 @@ function gameInfo(game: FloorGame): FloorHall['game'] {
 
 export function buildHall(game: FloorGame, opts: HallOpts = {}): FloorHall {
   const areaIds = opts.areaIds ?? structureAreaIds(game);
+  // First: a council that finished, or that nothing works on any more, is settled before its question is read.
+  settleCouncil(game);
   const ex = buildExplorations(game, { exploreDir: opts.exploreDir });
   const dec = buildDecisions(game, { areaIds, explorationsByDim: ex.byDim, studioQuestionByDim: ex.questionByDim, optionsByDim: ex.optionsByDim });
   const voice = buildVoice(game);
   const ops = buildOperations(game);
+  const council = buildCouncil(game);
   const agents = buildAgents(game, { ...opts, areaIds });
-  const used = new Set([...dec.used, ...ex.used, ...voice.used, ...ops.used, ...agents.used]);
+  const used = new Set([...dec.used, ...ex.used, ...voice.used, ...ops.used, ...council.used, ...agents.used]);
   const sources = Object.fromEntries([...used].sort().filter((k) => HALL_SOURCES[k]).map((k) => [k, HALL_SOURCES[k]]));
   return {
     gameId: game.id,
@@ -85,7 +90,7 @@ export function buildHall(game: FloorGame, opts: HallOpts = {}): FloorHall {
     decisions: dec.decisions,
     explorations: ex.explorations,
     voice: voice.voice,
-    operations: ops.operations,
+    operations: [...ops.operations, ...council.operations],
     agents: agents.agents,
     sources,
   };

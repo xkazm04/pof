@@ -25,11 +25,25 @@ export interface ReplyBarProps {
   onConfirm: () => void;
   onRecord: () => void;
   onJump: (id: string) => void;
+  /** Opens the council form; only on an open question with no council already working. */
+  onCouncil?: () => void;
 }
 
 export const ReplyBar = forwardRef<HTMLTextAreaElement, ReplyBarProps>(function ReplyBar(
-  { e, q, plan, recorded, sending, onAgain, onNote, onMode, onExpand, onSkip, onConfirm, onRecord, onJump }, noteRef,
+  { e, q, plan, recorded, sending, onAgain, onNote, onMode, onExpand, onSkip, onConfirm, onRecord, onJump, onCouncil }, noteRef,
 ) {
+  // A council run is watched and stopped on its own card; nothing is answered from here.
+  if (e.op?.kind === 'council-run') {
+    return (
+      <div className={w.dock} data-role="hall-reply-bar">
+        <div className={w.dockRow}>
+          <span className={ui.by}>A council run is watched here; there is nothing to answer.</span>
+          <span className={ui.spacer} />
+          <button type="button" className={`${ui.btn} ${ui.primary}`} onClick={onSkip}>Next <Icon name="arrow" /></button>
+        </div>
+      </div>
+    );
+  }
   if (recorded || isReadOnly(e, q)) {
     const linked = e.linkedId ? e.linkedId : undefined;
     return (
@@ -88,6 +102,7 @@ export const ReplyBar = forwardRef<HTMLTextAreaElement, ReplyBarProps>(function 
             )}
           </div>
         )}
+        {onCouncil && q.mode === 'ask' ? <button type="button" className={`${ui.btn} ${ui.bordered}`} data-testid="hall-council-open" onClick={onCouncil}>Ask a council…</button> : null}
         <Tooltip content="Skip for now (J)"><button type="button" className={`${ui.btn} ${ui.skip}`} onClick={onSkip}>Skip</button></Tooltip>
         <button type="button" className={`${ui.btn} ${ui.primary}`} disabled={!plan.valid || sending} onClick={onConfirm} data-testid="hall-confirm">
           {sending ? 'Sending…' : plan.label} <Icon name="arrow" size={18} />
