@@ -667,3 +667,18 @@ test('a voice click says what the owner did, where the next step is made, and th
   assert.match(voice({ event: 'round-submitted', character: 'dent', applied: 'x', cast: { voiceId: 'a', name: 'R1' } }).todo, /design no more voices/);
   assert.match(voice({ event: 'takes-judged', quest: 'alpha', applied: 'x', since: 5000 }).todo, /view=verdicts&since=4999/);
 });
+
+test('several kept options are all named, each with its note and files, and counted as the answer', () => {
+  const option = (round: number, label: string, files: number) => ({
+    round, label, variantId: `v-${round}${label}`, summary: `Shot ${round}${label}`,
+    files: Array.from({ length: files }, (_, i) => ({ path: `C:/p/${round}${label}-${i}.png`, folder: 'Poof' })),
+  });
+  const pick = {
+    explorationId: 'ex-1', dimension: 'look.art', question: 'Which frames?', round: 1, label: 'A', variantId: 'v-1A', summary: 'Shot 1A', files: option(1, 'A', 1).files,
+    kept: [{ ...option(1, 'A', 1), note: 'sharp' }, option(1, 'C', 30), option(2, 'B', 1)], others: [{ round: 1, label: 'B', verdict: 'drop' }],
+  };
+  const out = phraseInboxItem({ id: 'ib-2', gameId: 'demo', kind: 'answer', dimension: 'look.art', payload: { value: 'Kept 3', pick } }) as Record<string, any>;
+  assert.match(out.said, /kept 3 options for "Which frames\?" \(look\.art\), and all 3 are the answer: round 1 A: "Shot 1A" \(they wrote: "sharp"\); round 1 C: "Shot 1C"; round 2 B: "Shot 2B"\. On the other options: round 1 B dropped/);
+  assert.deepEqual(out.pick.kept.map((k: any) => [k.round, k.option, k.files.length]), [[1, 'A', 1], [1, 'C', 13], [2, 'B', 1]]);
+  assert.match(out.pick.kept[1].moreFiles, /17 more: pof_decide_list/);
+});

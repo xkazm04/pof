@@ -64,6 +64,8 @@ export interface StudioSubmitBody {
   explorationId: string;
   verdicts: { variantId: string; verdict: 'keep' | 'drop' | 'none'; note?: string }[];
   pickVariantId?: string;
+  /** Ends the question with every option marked keep. */
+  finish?: 'kept';
   override?: string;
   /** `preset` = a council of those seats makes the round; without it the agent is asked. */
   more?: { direction: string; preset?: string; kind?: 'text' | 'image' | 'spike' };

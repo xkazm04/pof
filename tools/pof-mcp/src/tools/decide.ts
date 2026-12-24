@@ -61,6 +61,7 @@ function explorationView(e: Rec, full: boolean): Rec {
   return {
     id: e.id, dimension: e.dimension, question: e.question, state: e.state,
     ...(e.pickedVariantId ? { pickedVariantId: e.pickedVariantId } : {}),
+    ...(e.pickedVariantIds ? { pickedVariantIds: e.pickedVariantIds } : {}),
     rounds: rounds.length,
     [full ? 'allRounds' : 'latestRound']: shownRounds.map((r) => ({
       id: r.id, n: r.n, by: r.by, blind: r.blind, direction: r.direction,
@@ -151,6 +152,7 @@ export const DECIDE_TOOLS: ToolDef[] = [
       + 'Images and spike pages: make them anywhere inside the game folder (or the Studio file area) and pass their absolute paths in `copyFrom`; Poof copies them into the round. '
       + 'A playable option is `kind: "spike"`: a page (entry `.html` first, `index.html` is found by itself) with its files in its own folder, self-contained. The owner presses Play; it runs with scripts only and NO network: nothing from a CDN, no other option\'s files, no forms, popups, localStorage or SharedArrayBuffer (export an engine web build without threads). '
       + 'Poof opens png jpg webp gif svg, mp4 webm, mp3 ogg wav m4a flac, glb gltf fbx obj, txt md json, up to 128 MB each; a page may also read js css wasm pck data unityweb bin and fonts. The answer names in `notShown` any file the owner will not be able to open, and in `leftOut` any file not copied because its name says it holds secrets. Give each option its `source` so the owner learns who made it; `blind: true` hides it until the owner picks or sets the question aside. '
+      + 'Pictures the owner must judge go here: one picture per option, at most 12 a round, more pictures as further rounds of the same question. The owner may keep several of any round and end the question with all of them; the answer lists every one. '
       + 'When the round answers an owner request, settle the request afterwards with pof_decide_request_done.',
     inputSchema: obj({
       gameId: GAME_ID,
@@ -191,7 +193,7 @@ export const DECIDE_TOOLS: ToolDef[] = [
     annotations: readOnly('Decision Studio: the owner\'s answers'),
     description:
       'What the owner did in the Hall, read here each turn instead of answers pasted into chat. Per exploration changed after `since` (every exploration without it), oldest change first: the decision id, question, state, '
-      + 'the picked variant (label + summary), the owner\'s own answer (override) if they wrote one, the owner\'s exploration note (latest, plus the notes sent since; "pick B but darker"), verdicts with notes, and pending "more" requests. '
+      + 'the picked variant (label + summary; when they kept several, `kept` lists every one with its round and label, and `picked` is only the first), the owner\'s own answer (override) if they wrote one, the owner\'s exploration note (latest, plus the notes sent since; "pick B but darker"), verdicts with notes, and pending "more" requests. '
       + 'Pass the answer\'s `next` as `since` on the following call. A pick is already written as the decision\'s answer in the status; act on the note and the requests.',
     inputSchema: obj({
       gameId: GAME_ID,

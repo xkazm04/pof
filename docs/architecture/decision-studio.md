@@ -26,9 +26,25 @@ Studio always agree.
   variants labelled A, B, ...; a round may be blind (seat identity hidden until the pick).
 - **Submit** (`POST /api/games/[gameId]/studio/submit`, human-gated with the `x-poof-gate` page
   token like the Floor Plan) carries verdicts (keep/drop) and notes plus ONE of: a pick, an
-  override (written as an `owner` round and picked), or `more` (a direction; with a council preset
-  it starts a blind council run whose outputs land as the next round, without one it queues a
-  request for the chat agent).
+  override (written as an `owner` round and picked), `finish: 'kept'` (below), or `more` (a direction;
+  with a council preset it starts a blind council run whose outputs land as the next round, without
+  one it queues a request for the chat agent).
+- **A question can end with several options kept** (`kept.ts`), of any kind of option. `finish: 'kept'`
+  takes the submit's verdicts first, then ends the question with every option of any round marked
+  `keep`, in order of round and label. None kept is refused (400); one kept is stored and worded as a
+  pick of it. It is a pick otherwise: state `picked`, one decision answer, history line and inbox
+  item, working council runs stopped, blind makers revealed.
+  - `studio_explorations.picked_ids_json` holds the set and `picked_variant_id` its first option, so a
+    reader of one pick still reads a real one. Every reader that shows or tells a pick names the set:
+    `pickedVariantIds` on an exploration, `kept` in the answers read, the media read and
+    `payload.pick`, `picked` on each kept option in the Hall and the decision page.
+  - The answer reads `Kept 3: round 1 A: <summary>; round 1 C: <summary>; ... (kept 3 in Decision
+    Studio: <dimension>)`, with the owner's note before the tail. A set too long for the text limit
+    ends "and N more".
+  - The owner can end it again with another set, or pick one. The same set is refused (409) while it is
+    still the answer.
+  - For pictures to judge: one picture per option, 12 a round, more pictures are more rounds of the
+    same question.
 - **A question stays true.**
   - Opened with no round yet, it shows its question, who opened it (`by`, stored as `opened_by`) and any agent draft, which
     can still be confirmed. It waits for the agent, so it is not counted for the owner unless there is a draft.

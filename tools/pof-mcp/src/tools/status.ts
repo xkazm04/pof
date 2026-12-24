@@ -198,7 +198,7 @@ function phraseClick(item: Rec, snap?: unknown): Rec {
 
   const pick = item.kind === 'answer' ? phrasePick(p.pick, str(item.gameId) ?? str(s.gameId) ?? '') : null;
   if (pick) {
-    return { ...base, target, ...pick.fields, said: pick.said, todo: `That is the owner's pick and it is written as the answer; do not re-ask it. Open its files before you build from it. ${ALIGN}; ${ack}` };
+    return { ...base, target, ...pick.fields, said: pick.said, todo: `That is what the owner picked and it is written as the answer; do not re-ask it. Open the files before you build from it. ${ALIGN}; ${ack}` };
   }
 
   if (item.kind === 'answer') {

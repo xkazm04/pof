@@ -71,9 +71,13 @@ function describe(item) {
   const target = item.kind === 'thought' ? `thought ${oneLine(p.thoughtId, 20)}`
     : item.kind === 'voice' ? (p.quest ? `takes of quest ${oneLine(p.quest, 40)}` : `the voice of ${oneLine(p.character, 40)}`)
     : item.problemId ? `problem ${item.problemId}` : item.dimension ? `decision ${item.dimension}` : 'the game';
-  const what = p.applied ?? (p.choice ? `Chose: ${p.choice}` : p.value ? `Answered: ${p.value}` : item.kind);
+  // Several kept: name every one; the answer's own words would be cut after the first.
+  const kept = Array.isArray(p.pick?.kept) && p.pick.kept.length > 1 ? p.pick.kept : null;
+  const what = kept
+    ? `kept ${kept.length} options: ${kept.slice(0, 16).map((k) => `round ${k.round} ${k.label}`).join(', ')}${kept.length > 16 ? ` and ${kept.length - 16} more` : ''}`
+    : p.applied ?? (p.choice ? `Chose: ${p.choice}` : p.value ? `Answered: ${p.value}` : item.kind);
   const note = p.note ? ` · owner's note: ${oneLine(p.note)}` : '';
-  return `- id ${item.id} · ${item.kind} on ${target} · ${oneLine(what)}${note} · at ${item.createdAt}`;
+  return `- id ${item.id} · ${item.kind} on ${target} · ${oneLine(what, kept ? 400 : 160)}${note} · at ${item.createdAt}`;
 }
 
 /** The context text for a list of pending items (empty string when there are none). */

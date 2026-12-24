@@ -18,7 +18,8 @@
  *  - `studio_notes` - the history of the owner's exploration-level notes (the latest is `studio_explorations.owner_note`).
  *  - `studio_notices` - what the owner did on a question that asks for no work: set aside, taken up again, saved
  *    marks (`./ownerNotices.ts`). The agent reads and settles them; no page shows them.
- * Later columns (`PRAGMA table_info` + `ALTER`): `studio_variants.recommended`, `studio_explorations.owner_note`.
+ * Later columns (`PRAGMA table_info` + `ALTER`): `studio_variants.recommended`, `studio_explorations.owner_note`,
+ * `pick_inbox_id`, `opened_by` and `picked_ids_json` (`./kept.ts`).
  */
 import type Database from 'better-sqlite3';
 import { getDb } from '@/lib/db';
@@ -114,7 +115,7 @@ export function ensureStudioTables(db: Database.Database): void {
   `);
   // Columns added after the first schema (pof.studio/1 stays: both are optional on the wire).
   addMissingColumns(db, 'studio_variants', { recommended: 'INTEGER NOT NULL DEFAULT 0' });
-  addMissingColumns(db, 'studio_explorations', { owner_note: 'TEXT', pick_inbox_id: 'TEXT', opened_by: 'TEXT' });
+  addMissingColumns(db, 'studio_explorations', { owner_note: 'TEXT', pick_inbox_id: 'TEXT', opened_by: 'TEXT', picked_ids_json: 'TEXT' });
   addMissingColumns(db, 'studio_notices', { words_json: 'TEXT' });
 }
 
@@ -137,6 +138,8 @@ export interface ExplorationRow {
   question: string;
   state: string;
   picked_variant_id: string | null;
+  /** Set only when the question ended with more than one option kept: all their ids (`./kept.ts`). */
+  picked_ids_json?: string | null;
   created_at: string;
   updated_at: string;
   owner_note: string | null;

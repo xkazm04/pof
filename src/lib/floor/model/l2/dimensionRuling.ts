@@ -1,7 +1,7 @@
 /**
  * A design decision's stored words as a reader sees them. The Studio appends its own bookkeeping to an answer
- * ("... - owner note: <words> (picked in Decision Studio: play.loop round 2 C)"): the page shows the ruling, the
- * owner's note and the pick as three things. Decision ids inside free text read as the decision's name. Pure; shared
+ * ("... - owner note: <words> (picked in Decision Studio: play.loop round 2 C)", or "... (kept 3 in Decision Studio:
+ * play.loop)" for a kept set): the page shows the ruling, the owner's note and the pick as three things. Decision ids inside free text read as the decision's name. Pure; shared
  * by the read model and the rooms, so a card and its page cannot word one ruling two ways.
  */
 import { DEFAULT_DIMENSIONS } from '@pof-std/contracts';
@@ -11,9 +11,12 @@ export interface Ruling {
   /** What the owner added when they picked. */
   note?: string;
   pick?: { round: number; label: string };
+  /** How many options the owner kept, when a question ended with several. */
+  kept?: number;
 }
 
 const PICK = /\s*\(picked in Decision Studio: [\w.]+ round (\d+) ([^)\s]+)\)\s*$/i;
+const KEPT = /\s*\(kept (\d+) in Decision Studio: [\w.]+\)\s*$/i;
 const NOTE = /\s+- owner note: ([\s\S]+)$/i;
 const NAMES = new Map(DEFAULT_DIMENSIONS.dimensions.map((d) => [d.id, d.label]));
 const IDS = /\b(?:vision|play|story|systems|look|tech|ship|rights)\.[a-z][A-Za-z]+\b/g;
@@ -30,6 +33,11 @@ export function parseRuling(raw: string): Ruling {
   if (pick) {
     out.pick = { round: Number(pick[1]), label: pick[2] };
     text = text.slice(0, pick.index).trim();
+  }
+  const kept = KEPT.exec(text);
+  if (kept) {
+    out.kept = Number(kept[1]);
+    text = text.slice(0, kept.index).trim();
   }
   const note = NOTE.exec(text);
   if (note) {

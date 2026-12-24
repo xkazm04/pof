@@ -40,6 +40,8 @@ work with your own tools and report it as facts. Arguments and example answers: 
 - `pof_decide_open {gameId, dimension, question}`, then `pof_decide_add_round` with 1-12 variants (text, an image or a
   self-contained page). The owner compares them in the Floor Plan's Hall (`/?g=<gameId>&at=hall`) and picks. Give the
   owner that link; never pick for them.
+- Pictures the owner must judge go to the Hall as a round of a question (`pof_decide_open`, `pof_decide_add_round` with
+  `copyFrom`), no longer to a folder for the Art page; they may keep several, and the answer lists them all.
 - `pof_council_run` puts one brief on several model seats and **spends one model call per seat**: start it only when the
   owner asked. Poll `pof_council_get`; `pof_council_runs` finds a run whose id you lost.
 

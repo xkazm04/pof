@@ -5,6 +5,7 @@
 import type Database from 'better-sqlite3';
 import { isSettled, type DecisionState } from '@/lib/floor/states';
 import { wireDimension } from '@/lib/game-status/snapshot';
+import { keptTail, pickedIds } from './kept';
 
 export interface DecisionNow { state: string; settled: boolean; answer?: string }
 
@@ -21,7 +22,7 @@ export function decisionNow(db: Database.Database, gameId: string, dimension: st
   return { state, settled: isSettled(state as DecisionState), ...(row?.answer ? { answer: row.answer } : {}) };
 }
 
-export interface PickedRow { dimension: string; picked_variant_id: string | null; pick_inbox_id?: string | null }
+export interface PickedRow { dimension: string; picked_variant_id: string | null; picked_ids_json?: string | null; pick_inbox_id?: string | null }
 
 /** The answer a pick wrote: kept on its inbox item. */
 function written(db: Database.Database, inboxId: string | null | undefined): string | undefined {
@@ -42,6 +43,8 @@ export function pickStands(db: Database.Database, gameId: string, ex: PickedRow)
   const wrote = written(db, ex.pick_inbox_id);
   if (wrote !== undefined) return answer === wrote;
   // A pick from before its inbox item was kept: the answer still names the round and option it was picked from.
+  const count = pickedIds(ex).length;
+  if (count > 1) return !!answer?.endsWith(keptTail(count, ex.dimension));
   const v = db.prepare('SELECT v.label, r.n FROM studio_variants v JOIN studio_rounds r ON r.id = v.round_id WHERE v.id = ?')
     .get(ex.picked_variant_id) as { label: string; n: number } | undefined;
   return !!v && !!answer?.endsWith(`(picked in Decision Studio: ${ex.dimension} round ${v.n} ${v.label})`);
