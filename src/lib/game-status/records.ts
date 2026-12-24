@@ -95,6 +95,9 @@ export interface SetRecordsResult {
   total: number;
   /** Paths the records name that are in neither folder (the first 20). */
   notFound?: string[];
+  /** Links of this call that lead to no record with a page, as `collection/id` (the first 20). They are stored.
+   *  Added by `@/lib/floor/read/recordsAnswer`, which knows the pages. */
+  linksNotFound?: string[];
   /** Parts reported done by this call that are not proven, and what each is missing. */
   notProven?: string;
 }

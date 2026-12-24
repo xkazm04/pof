@@ -31,6 +31,7 @@ import type { MediaFactsLookup } from './media';
 import DeskDialog from './DeskDialog';
 import BrowseDialog from './BrowseDialog';
 import DeskSkeleton from './DeskSkeleton';
+import { LinkNotes } from './LinkNotes';
 import MissingRecord from './MissingRecord';
 import SourcesBody from './SourcesDialog';
 import { SurfaceBoundary } from './SurfaceBoundary';
@@ -232,6 +233,7 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
       </nav>
       <OpenThoughtLine source={source} gameId={gameId} target={target} />
       {body}
+      {page && ctx ? <LinkNotes ctx={ctx} item={page.item} /> : null}
       {dialog && 'browse' in dialog
         ? <BrowseDialog dir={dir} kind={kind} current={itemKey} onClose={close} onPick={(e) => { close(); onOpen(e.room, e.kind, e.key); }} onRetry={() => setListAttempt((n) => n + 1)} />
         : dialog ? <DeskDialog title={dialog.title} variant={dialog.variant} onClose={close}><SurfaceBoundary of={dialog} name={dialog.title} backTitle="the record" onBack={close}>{dialog.body}</SurfaceBoundary></DeskDialog> : null}

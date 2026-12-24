@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { SurveyItemSchema } from '@pof-std/contracts';
 import { EDGE_TYPES, ECONOMY_KINDS } from '@/lib/floor/states';
 import { Count, Id, JsonObjectSchema, JsonValueSchema, L1RefSchema, MediaItemSchema, RawState, ShortText, Text } from './shared';
-import { Open, StageSchema } from './l2Base';
+import { LinkFields, Open, StageSchema } from './l2Base';
 import { AssetSchema } from './l2/asset';
 import { AudioSchema } from './l2/audio';
 import { EnemySchema } from './l2/enemy';
@@ -112,6 +112,7 @@ const EconomySchema = z.strictObject({
   title: ShortText,
   item: z.enum(ECONOMY_KINDS),
   record: JsonObjectSchema,
+  ...LinkFields,
   sources: z.array(Text),
 });
 
@@ -120,6 +121,7 @@ const AchievementSchema = z.strictObject({
   l1: L1RefSchema,
   title: ShortText,
   record: JsonObjectSchema,
+  ...LinkFields,
   sources: z.array(Text),
 });
 

@@ -1,0 +1,7 @@
+/* A strip under the page, only when there is something to say; it scrolls on its own so the page keeps its height. */
+.notes { flex: none; max-height: 28%; overflow: auto; padding: 8px var(--pad); border-top: var(--rim); font-size: 13px; color: var(--ink-2); }
+.notes p { margin: 4px 0; }
+.notes ul { margin: 4px 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.notes li { min-width: 0; overflow-wrap: anywhere; }
+.notes li span { color: var(--ink-3); }
+.notes li small { display: block; color: var(--ink-3); }

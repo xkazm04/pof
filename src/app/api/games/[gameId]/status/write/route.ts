@@ -37,7 +37,8 @@ import { setRecipe, submitPart, thoughtProgress } from '@/lib/dispatch/thoughtSt
 import { sessionBrief } from '@/lib/dispatch/sessionBrief';
 import { finishThought } from '@/lib/dispatch/sessionFinish';
 import { setLore, setStructure, setSurvey } from '@/lib/game-status/floorWrites';
-import { removeRecords, setRecords } from '@/lib/game-status/records';
+import { setRecords } from '@/lib/floor/read/recordsAnswer';
+import { removeRecords } from '@/lib/game-status/records';
 import { withMeasuredMedia } from '@/lib/game-status/mediaFacts';
 import type { FinishThoughtBody, SetRecipeBody, SubmitPartBody, ThoughtProgressBody } from '@pof-std/contracts';
 

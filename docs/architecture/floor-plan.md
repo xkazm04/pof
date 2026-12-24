@@ -247,6 +247,10 @@ Every row of every room opens a record. A kind is four files:
 | `dimension` | one design decision, read from the Hall's builders. A decision has this page only |
 | `pipeline` | every record of a game's own collections, the page of each imported asset file (`read/l2/assetFile.ts`), and the fallback for every catalog no other family draws. A new family adds its catalog to `DRAWN` in `read/l2/pipeline.ts` |
 
+**Links.** A link from a game's own record is followed to any page Poof has, and the target's page lists the records that
+name it, with the writer's reason (`read/linkTargets.ts`, `read/l2/linked.ts`). A link that leads nowhere is shown by name
+as not found. A page lists at most 40 such links and says how many more there are.
+
 **Open the proof.** Where a record or decision page says something is done, passed or failed and a file is named for it, one
 control opens that file (`l2/proof/`, the payload's `open` from `read/proof/open.ts`): pictures, videos, models and
 sounds in the viewers, everything else in a plain text reader. The reader is `GET .../floor/proof?path=`
@@ -335,6 +339,9 @@ The Hall writes the owner's decisions (through the status, Studio and thought do
 
 The owner says what to make or change from any place of a game (`floor/thoughts/`); the Hall reviews it
 ([dispatch.md](dispatch.md)).
+
+A record page can send a thought about that record ('Tell an agent about this', `t`, +); see dispatch.md,
+'One record, from its own page'.
 
 - **Two ways in**: the header's `+` (which also offers Propose an area; a press on a free lot still opens Propose at
   once) and the key `T`, which does nothing while a text field or an open dialog has the keys. Find lists no actions.

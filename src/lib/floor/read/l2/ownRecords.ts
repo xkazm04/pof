@@ -5,7 +5,6 @@
  */
 import type { PipelineStep } from '@/lib/floor/model/l2/pipeline';
 import type { Block } from '@/lib/floor/model/l2/pipelineBlocks';
-import type { L2Link } from '@/lib/floor/model/l2Base';
 import type { GameRecord } from '@/lib/game-status/records';
 import type { CollectionPart, JsonObject, RecordFile, StoredPart } from '@/lib/game-status/recordShape';
 import { cannotRead } from '@/lib/game-status/damaged';
@@ -61,25 +60,13 @@ function lostStanding(own: OwnRoom, r: GameRecord): string | undefined {
   return own.collection.partsUnreadable ? LOST_PARTS_WORDS : undefined;
 }
 
-/** The records it names, then the ones that name it. */
-function linksOf(game: FloorGame, own: OwnRoom, r: GameRecord): L2Link[] {
-  const rooms = ownRooms(game), here = own.collection.id;
-  const out = (r.links ?? []).flatMap((l): L2Link[] => (rooms.some((x) => x.collection.id === l.collection) && ownRecords(game, l.collection).some((x) => x.id === l.id)
-    ? [{ kind: 'pipeline', key: ownKey(l.collection, l.id), desc: l.why ?? 'Named in this record' }] : []));
-  const back = rooms.flatMap((x) => ownRecords(game, x.collection.id).flatMap((o): L2Link[] => {
-    const l = o.links?.find((k) => k.collection === here && k.id === r.id);
-    return l ? [{ kind: 'pipeline', key: ownKey(x.collection.id, o.id), desc: l.why ?? 'Names this record' }] : [];
-  }));
-  return [...new Map([...back, ...out].map((l) => [l.key, l])).values()].reverse().slice(0, 40);
-}
-
 function build(ctx: L2Ctx, own: OwnRoom, r: GameRecord): L2Entry {
   const { game } = ctx, { collection: c, room } = own, key = ownKey(c.id, r.id);
   // The picture the record names leads; without one, or when it names a model or a video, those lead themselves.
   const { image, imageFrom, shows } = r.image ? recordPicture(game, r) : {}, face = shows ? namedImagePath(game, r.image) : undefined;
   const files = looksOf(game, [...new Map([...(face ? [{ path: face }] : []), ...(r.files ?? []), ...filed(ctx, own, r.id)].map((f) => [f.path, f])).values()]);
   const stage = stageBlock(files, image && !shows ? lookAt(game, image, files.find((f) => f.path === image)?.what ?? r.name, imageFrom).shown : undefined);
-  const lead = r.unreadable ? `${cannotRead('record', [r.name])}` : headline(r.summary), steps = stepsOf(ctx, own, r), links = linksOf(game, own, r);
+  const lead = r.unreadable ? `${cannotRead('record', [r.name])}` : headline(r.summary), steps = stepsOf(ctx, own, r);
   const overview: Block[] = [
     ...stage, ...(r.summary && r.summary !== lead ? [{ t: 'prose' as const, text: r.summary, lead: true, wide: !stage.length }] : []),
     ...dataBlocks(r.data), ...fileBlocks(files.filter((f) => f.path !== image || files.length > 1)),
@@ -87,7 +74,7 @@ function build(ctx: L2Ctx, own: OwnRoom, r: GameRecord): L2Entry {
   const tags = [r.category, ...(r.tags ?? [])].filter((t): t is string => !!t);
   const item = asItem(`pipeline/${key}`, compact({
     kind: 'pipeline', l1: { node: room, id: r.id, name: r.name }, title: r.name, subtitle: lead, state: recordState(c, r, proofReader(game)), shelf: c.one ?? c.label, tags: tags.length ? tags : undefined,
-    overview, steps, links: links.length ? links : undefined, stands: lostStanding(own, r), written: `Reported by ${r.by} on ${dayWords(r.updatedAt)}.`,
+    overview, steps, stands: lostStanding(own, r), written: `Reported by ${r.by} on ${dayWords(r.updatedAt)}.`,
     sources: [...(r.source ? [`Read from ${r.source}`] : []), `Written by ${r.by} on ${dayWords(r.updatedAt)}`, `Record "${r.id}" of the collection "${c.id}"`].map((x) => trunc(x, 4000) ?? ''),
   }));
   return { kind: 'pipeline', key, from: { node: room, id: r.id }, item };

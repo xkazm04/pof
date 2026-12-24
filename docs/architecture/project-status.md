@@ -132,6 +132,10 @@ kinds, engines or genres is assumed. Poof draws one room for each collection and
   game's own names, and the state of each part. A field left out stays, `null` clears it, a part that is given replaces that part.
 - **A part's state is what its writer reported**: `done`, `partial`, `todo` or `na`, with a note and `proof` (what shows it). The page says
   who reported it, when, and whether a proof was named. **A part nobody reported on reads unknown**, never missing, and keeps the record from reading done.
+- **A link** `{ collection, id, why? }` names a record of the game's own collections, or else a row of a room that has a page
+  (`characters`, `acts`, `quests`, `achievements`, `enemies`, `abilities`, `asset-files`, an inventory group, a catalog), by
+  its id, its name written as an id, or an asset file's name (`read/linkTargets.ts`). Both pages show it with the reason. A link
+  that leads nowhere is stored, named in the write's answer (`linksNotFound`) and shown as not found on the record.
 - A collection without parts takes one `state` for the whole record. It has no `proof`, so `done` reads Reported done.
 - A part reported `done` whose proof does not stand reads **Reported done** on the Floor Plan, not Done
   ([floor-plan.md](floor-plan.md), "Reported done is a state of its own"). A record whose parts are all done or reported

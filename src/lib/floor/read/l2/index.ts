@@ -15,6 +15,7 @@ import { createKeep } from '../keep';
 import { dependOnGameFiles } from '../sources';
 import { armsPages } from './arms';
 import { withRecords } from './related';
+import { withLinks } from './linked';
 import { characterPages } from './character';
 import { l2Ctx } from './entry';
 import { eager, type L2Family, type L2IndexEntry } from './family';
@@ -97,8 +98,8 @@ export function buildL2Page(game: FloorGame, kind: string, key: string): FloorL2
   if (!isL2Kind(kind)) return null;
   if (STORY_KINDS.has(kind)) {
     const page = storyOf(game).pages.find((p) => p.item.kind === kind && p.key === key);
-    return page ? withFacts(game, page) : null;
+    return page ? withFacts(game, withLinks(game, page)) : null;
   }
   const hit = FAMILIES.find((f) => f.kinds.includes(kind))?.page(l2Ctx(game), kind, key);
-  return hit ? withFacts(game, { gameId: game.id, key: hit.key, item: hit.item }) : null;
+  return hit ? withFacts(game, withLinks(game, { gameId: game.id, key: hit.key, item: hit.item })) : null;
 }
