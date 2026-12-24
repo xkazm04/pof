@@ -145,3 +145,19 @@ it('a run an agent started stands in Operations with its brief, its starter, Sto
   const text = c.querySelector('main')?.textContent ?? '';
   for (const said of ['Name the fortress', 'calls itself "mcp"', 'Fable', 'Stop the whole run', '3 older council runs of this game are not listed here', 'nothing to answer']) expect(text).toContain(said);
 });
+
+it('a run watched while it worked says once that its options are in', async () => {
+  const props = { gameId: G, item: { kind: 'decision' as const, id: DECISION }, onSelect: vi.fn(), onExit: vi.fn(), onOpen: vi.fn() };
+  // The shell hands the Hall a new source when the game's facts move; so does this.
+  const view = render(<HallApp {...props} source={withRun(run({ runId: 'cr-watched' }))} />);
+  const c = view.container;
+  await waitFor(() => expect(c.querySelector('[data-role="hall-council-run"]')).not.toBeNull());
+  const done = () => withRun(run({ runId: 'cr-watched', state: 'done', seats: [{ label: 'A', state: 'done' }, { label: 'B', state: 'done' }] }));
+  view.rerender(<HallApp {...props} source={done()} />);
+  const told = () => c.querySelector('[data-role="hall-council-done"]');
+  await waitFor(() => expect(told()?.textContent).toContain('The council finished. Its options are round'));
+  fireEvent.click((told() as Element).querySelector('button') as HTMLButtonElement);
+  expect(told()).toBeNull();
+  await act(async () => { view.rerender(<HallApp {...props} source={done()} />); });
+  expect(told()).toBeNull();
+});
