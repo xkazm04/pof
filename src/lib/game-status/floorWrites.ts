@@ -8,7 +8,7 @@
  *  - `setStructure` (`pof.floor-structure/1`): the area structure of the plan (groups, areas, lots, sizes, symbols,
  *    honesty states) replacing Poof's derived default. `reason` is required: why the agent overrides it. `{ clear: true,
  *    reason }` drops the override and the plan returns to the derived default.
- *  - `setLore` (`pof.lore/1`): the story world's coverage, the agent's recipe output (`derivations/lore`).
+ *  - `setLore` (`pof.lore/1`): the story world's coverage; it lives in `loreWrites.ts`.
  *  - `setSurvey` (`pof.survey/1`): the zone and arena map captures; every `file` must exist in the game root or in
  *    `~/.pof/games/<id>/` (the readers try both, game root first).
  *
@@ -16,7 +16,7 @@
  * No inbox item: the inbox carries the owner's clicks to the agent, and these are the agent's own writes.
  */
 import type Database from 'better-sqlite3';
-import { LoreSchema, SurveySchema, FloorStructureSchema, runParse, type HistoryKind } from '@pof-std/contracts';
+import { SurveySchema, FloorStructureSchema, runParse, type HistoryKind } from '@pof-std/contracts';
 import { resolveGameFile } from '@/lib/floor/read/places';
 import { appendHistory, byOf, issuesText, refuse, run, touchMeta, type WriteOpts, type WriteResult } from './writes';
 import type { FloorDocRow } from './statusDb';
@@ -39,7 +39,7 @@ function storeDoc(db: Database.Database, doc: FloorDoc, gameId: string, json: st
 }
 
 /** Store a validated document; no-op (no history) when the same document by the same writer is already stored. */
-function writeDoc(
+export function writeDoc(
   db: Database.Database, doc: FloorDoc, gameId: string, value: unknown, who: string, at: string,
   line: { kind: HistoryKind; what: string },
 ): { value: FloorWriteResult; changed: boolean } {
@@ -81,25 +81,7 @@ export function setStructure(gameId: string, input: Body, opts: WriteOpts = {}):
   });
 }
 
-/* ------------------------------------------------------------ setLore */
-
-export function setLore(gameId: string, input: Body, opts: WriteOpts = {}): WriteResult<FloorWriteResult> {
-  return run<FloorWriteResult>(gameId, opts, (db, at) => {
-    if (!input || typeof input !== 'object') refuse('body must be an object');
-    const who = byOf(input.by);
-    const body: Body = { ...input };
-    delete body.by;
-    const parsed = runParse(LoreSchema, body);
-    if (!parsed.ok) return refuse(issuesText('', parsed.issues));
-    const lore = parsed.value;
-    if (lore.game !== undefined && lore.game !== gameId) refuse(`game is "${lore.game}" but the door names ${gameId}`);
-    const c = lore.counts;
-    return writeDoc(db, 'lore', gameId, lore, who, at, {
-      kind: 'lore-set',
-      what: `Lore set: ${plural(c.characters.total, 'character')}, ${plural(c.places.total, 'place')}, ${plural(c.timeline.total, 'event')}, ${plural(c.gaps.total, 'gap')}`,
-    });
-  });
-}
+export { setLore } from './loreWrites';
 
 /* ------------------------------------------------------------ setSurvey */
 

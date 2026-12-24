@@ -17,7 +17,7 @@
  *  - `setRecipe`      `{ thoughtId, recipe, by? }` (the recipe fitted to the game, part 0 of a fit)
  *  - `finishThought`  `{ thoughtId, commit?, checks?, by? }` (a session thought's end; `@/lib/dispatch/sessionFinish`)
  *  - `setStructure`   `pof.floor-structure/1` `{ groups, areas, reason, by? }` or `{ clear: true, reason, by? }` (the Floor Plan's areas)
- *  - `setLore`        `pof.lore/1` `{ asOf, facetKeys, counts, characters, places, timeline, ..., by? }` (the Codex / lore room)
+ *  - `setLore`        `pof.lore/1` `{ asOf, characters, places, timeline, ..., by? }` (the Codex / lore room; Poof counts it)
  *  - `setSurvey`      `pof.survey/1` `{ items: [{ l1, file, boundsM, ... }], by? }` (zone and arena map captures)
  *  - `setRecords`     `{ collection, label?, one?, group?, about?, parts?, records?, by? }` (the game's own records; `@/lib/game-status/records`)
  *  - `removeRecords`  `{ collection, ids | all: true, reason, by? }`
@@ -36,7 +36,8 @@ import { logWork, recordMetric, setProduction, type MetricInput, type Production
 import { setRecipe, submitPart, thoughtProgress } from '@/lib/dispatch/thoughtStore';
 import { sessionBrief } from '@/lib/dispatch/sessionBrief';
 import { finishThought } from '@/lib/dispatch/sessionFinish';
-import { setLore, setStructure, setSurvey } from '@/lib/game-status/floorWrites';
+import { setStructure, setSurvey } from '@/lib/game-status/floorWrites';
+import { setLore } from '@/lib/game-status/loreWrites';
 import { setRecords } from '@/lib/floor/read/recordsAnswer';
 import { removeRecords } from '@/lib/game-status/records';
 import { withMeasuredMedia } from '@/lib/game-status/mediaFacts';

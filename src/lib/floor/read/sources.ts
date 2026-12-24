@@ -24,6 +24,7 @@ import { contractsLedger } from '@/lib/games/quests/questLedger';
 import { getSpendDashboard } from '@/lib/cli-spend-db';
 import { spendShare } from '@/lib/claude-terminal/spendShare';
 import { floorDocRow, type FloorDoc } from '@/lib/game-status/floorWrites';
+import { countLore } from '@/lib/game-status/loreCounts';
 import { parseJsonWith } from '@/lib/floor/door';
 import fs from 'node:fs';
 import { QUESTS_REL } from '@/lib/games/quests/questSnapshot';
@@ -176,7 +177,11 @@ export function floorDoc<T>(game: FloorGame, doc: FloorDoc, what: string, schema
   });
 }
 
-const loreDoc = (game: FloorGame) => floorDoc(game, 'lore', 'the lore', LoreSchema);
+/** The stored lore, with its figures worked out from its rows (`loreCounts`), whatever was stored beside them. */
+const loreDoc = (game: FloorGame) => perRead(game, 'lore-counted', () => {
+  const d = floorDoc(game, 'lore', 'the lore', LoreSchema);
+  return d && d !== 'broken' ? { ...d, data: countLore(d.data) } : d;
+});
 
 /** The agent-written lore of the game (`setLore`), or undefined when none can be read (`loreBroken` tells the two apart). */
 export function storedLore(game: FloorGame): { lore: Lore; by: string; at: string } | undefined {

@@ -8,7 +8,8 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { setLore, setSurvey } from '@/lib/game-status/floorWrites';
+import { setSurvey } from '@/lib/game-status/floorWrites';
+import { setLore } from '@/lib/game-status/loreWrites';
 import { importAssets, type AssetInput } from '@/lib/game-status/writes';
 
 const REPO = path.resolve(__dirname, '../../../../..');

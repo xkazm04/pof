@@ -14,6 +14,7 @@ import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { setProduction } from '@/lib/game-status/productionWrites';
 import { importAssets, setMeta } from '@/lib/game-status/writes';
 import { setLore, setSurvey } from '@/lib/game-status/floorWrites';
+import { wholeLore } from '@/__tests__/helpers/wholeLore';
 import { floorFixture } from '@/lib/floor/fixtures';
 
 const G = 'lanternfall';
@@ -55,7 +56,7 @@ function seed(): void {
   delete lore.game;
   lore.characters = lore.characters.slice(0, 1).map((c) => ({ ...c, id: 'ines', l1: { node: 'characters', id: 'ines' } }));
   lore.places = lore.places.slice(0, 1).map((p) => ({ ...p, l1: { node: 'districts', id: 'districts-1' } }));
-  must(setLore(G, lore, o));
+  must(setLore(G, wholeLore(lore), o));
   must(setSurvey(G, { items: [{ l1: 'districts-1', file: 'survey/cellar.webp', widthM: 20, heightM: 10, pxPerM: 10, boundsM: [0, 0, 20, 10], scene: 'res://cellar.tscn', capturedAt: '2026-12-20T10:00:00.000Z' }] }, { ...o, fileExists: () => true }));
 }
 

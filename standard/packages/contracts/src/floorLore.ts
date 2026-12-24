@@ -181,3 +181,15 @@ export type LoreEvent = z.infer<typeof LoreEventSchema>;
 export type LoreFaction = z.infer<typeof LoreFactionSchema>;
 export type LoreThread = z.infer<typeof LoreThreadSchema>;
 export type LoreGap = z.infer<typeof LoreGapSchema>;
+
+/**
+ * A lore document as an agent SENDS it: the same document without the figures Poof works out from the rows (`counts`
+ * and each entry's `score`; a writer strips them before it parses) and with `facetKeys` optional (they are fixed).
+ * What is stored and read is always `LoreSchema`.
+ */
+export const LoreWriteSchema = LoreSchema.omit({ counts: true, facetKeys: true, characters: true, places: true }).extend({
+  facetKeys: LoreSchema.shape.facetKeys.optional(),
+  characters: z.array(LoreCharacterSchema.omit({ score: true })).max(2000),
+  places: z.array(LorePlaceSchema.omit({ score: true })).max(2000),
+});
+export type LoreWrite = z.infer<typeof LoreWriteSchema>;

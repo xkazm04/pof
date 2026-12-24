@@ -9,9 +9,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { setLore, setStructure, setSurvey } from '@/lib/game-status/floorWrites';
+import { setStructure, setSurvey } from '@/lib/game-status/floorWrites';
+import { setLore } from '@/lib/game-status/loreWrites';
 import { importAssets } from '@/lib/game-status/writes';
 import { buildSnapshot } from '@/lib/game-status/snapshot';
+import { wholeLore } from '@/__tests__/helpers/wholeLore';
 import { floorFixture } from '@/lib/floor/fixtures';
 
 const G = 'lanternfall';
@@ -73,7 +75,7 @@ describe('setStructure', () => {
 });
 
 describe('setLore', () => {
-  const lore = () => floorFixture('rtai').lore;
+  const lore = () => wholeLore(floorFixture('rtai').lore!);
 
   it('stores a pof.lore/1 document; by stays outside the document', () => {
     const doc = lore();

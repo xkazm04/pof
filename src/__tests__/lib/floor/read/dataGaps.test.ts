@@ -24,6 +24,7 @@ import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { setProduction } from '@/lib/game-status/productionWrites';
 import { setMeta, writeDecision } from '@/lib/game-status/writes';
 import { setLore } from '@/lib/game-status/floorWrites';
+import { wholeLore } from '@/__tests__/helpers/wholeLore';
 import { floorFixture } from '@/lib/floor/fixtures';
 import { achievementsPayload, buildSeed, economyPayload, structurePayload, DEFAULT_PROTO } from '../../../../../scripts/floor/seed-rtai.mjs';
 
@@ -145,7 +146,7 @@ describe('dialogue, codex and missing rooms', () => {
     if (!fx) throw new Error('the rtai fixture carries lore');
     const lore = { ...fx };
     delete lore.game;
-    must(setLore(G, lore, o()));
+    must(setLore(G, wholeLore(lore), o()));
     const codex = FloorL0Schema.parse(buildL0(game())).areas.find((a) => a.id === 'codex');
     expect(codex?.state).toBe('measured');
     expect(codex?.note).toMatch(/^\d+% of facets written \(\d+ of \d+/);

@@ -1,5 +1,6 @@
 import { type ToolDef, reqStr, optStr, gameIdArg, EXAMPLE_GAME, obj, STR, BOOL, readOnly, writes, qs } from './shared.js';
 import { emptyNote, ownerInbox, phrasePick, phraseStudioItem } from './waiting.js';
+import { LORE_GUIDE } from './loreGuide.js';
 import { PRODUCTION_PARTS, productionPart, type ProductionPart } from './productionParts.js';
 import { DECISION_STATES, STATUS_PARTS, decisionRows, statusPart, turnRead, type OwnerRead } from './turn.js';
 
@@ -395,7 +396,7 @@ Work the owner asks for, in recipe parts, done by YOU in the game's folder; it a
 
 ## Floor Plan structure, lore and maps
 Poof derives each game's areas (rooms) from its data. Override them with \`{ op: "setStructure", groups: [{ id, label, order }], areas: [{ id, group, label, state, symbol?, lot?, size?, source?, note? }], reason }\` after onboarding, or when the game gains or drops an area: one write carries the whole structure. \`state\` is the area's honesty: ${FLOOR_AREA_STATES.join(', ')}; an unmeasured area gets no number. Leave \`lot\` out and a new area takes the nearest free lot; nothing else moves unless you move it. \`reason\` says why, in a sentence. \`{ op: "setStructure", clear: true, reason }\` returns to the derived default.
-After reading the game's story documents with the lore recipe, write the result whole: \`{ op: "setLore", lore: <pof.lore/1 document> }\` (characters, places, timeline, factions, threads, gaps, counts; \`unknown\` is never \`missing\`, every written facet cites its source).
+For the story read \`poof_status_guide { topic: "lore" }\` (states, sources, example), then write it whole: \`{ op: "setLore", lore: <pof.lore/1 document> }\`. \`unknown\` is never \`missing\`.
 After capturing top-down maps of zones and arenas, copy the images into the game folder or \`~/.pof/games/<gameId>/\`, then \`{ op: "setSurvey", survey: { items: [{ l1, file, widthM, heightM, pxPerM, boundsM, scene, capturedAt, commit?, name?, note? }] } }\`; each write replaces the list.
 
 ## Rules
@@ -476,7 +477,7 @@ const WRITE_FIELDS: Record<string, unknown> = {
       lot: obj({ x: { type: 'integer' }, y: { type: 'integer' } }, ['x', 'y']), size: { type: 'string', enum: [...FLOOR_AREA_SIZES] }, source: STR, note: STR,
     }, ['id', 'group', 'label', 'state']),
   },
-  lore: { type: 'object', description: 'setLore: the whole pof.lore/1 document (asOf, facetKeys, counts, characters, places, timeline, factions, threads, gaps, sources); sent as the body.' },
+  lore: { type: 'object', description: 'setLore: the whole pof.lore/1 document (asOf, characters, places, timeline, factions, threads, gaps, sources; poof_status_guide { topic: "lore" } says how); sent as the body.' },
   survey: { type: 'object', description: 'setSurvey: the whole pof.survey/1 document, { items: [{ l1, file, widthM, heightM, pxPerM, boundsM: [x0, y0, x1, y1], scene, capturedAt, commit?, name?, note? }] }; sent as the body.' },
   pitch: STR,
   genre: STR,
@@ -579,9 +580,9 @@ export const STATUS_TOOLS: ToolDef[] = [
     annotations: readOnly('Poof status: guide'),
     description:
       'The procedure for onboarding a game into Poof\'s project status and keeping it current: register, read before writing, draft decisions from files with sources, flag problems, import evidence and assets, mark not-needed, ask one question at a time, record what the game is made of, process the inbox every turn, and fill the Floor Plan\'s rooms. Read it once before the first status write of a session.',
-    inputSchema: obj({}),
+    inputSchema: obj({ topic: { type: 'string', enum: ['lore'], description: 'The long part about one subject: lore = the story world (pof.lore/1).' } }),
     example: { args: {}, note: 'Read-only; returns the guide text from this server.' },
-    handler: async () => STATUS_GUIDE,
+    handler: async (args) => (args.topic === undefined ? STATUS_GUIDE : (oneOf(args, 'topic', ['lore'] as const), LORE_GUIDE)),
   },
   {
     name: 'poof_status_get',

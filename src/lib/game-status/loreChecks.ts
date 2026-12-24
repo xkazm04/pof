@@ -1,0 +1,98 @@
+/**
+ * What a lore WRITE is checked for beyond its shape. Never on a read: a document stored before these checks reads as it
+ * always did (so none of this is in `LoreSchema`).
+ */
+import type { LoreWrite } from '@pof-std/contracts';
+
+export const LORE_SECTIONS = ['characters', 'places', 'timeline', 'factions', 'threads', 'gaps'] as const;
+export type LoreSection = (typeof LORE_SECTIONS)[number];
+export const LORE_NOUN: Readonly<Record<LoreSection, string>> = { characters: 'character', places: 'place', timeline: 'event', factions: 'faction', threads: 'thread', gaps: 'hole' };
+
+/** How to get the long description of the format (`tools/pof-mcp`). */
+export const LORE_HELP = 'poof_status_guide { topic: "lore" } has a small valid example.';
+const SHOWN = 5;
+
+const listed = (names: readonly string[], shown = SHOWN) => `${names.slice(0, shown).join(', ')}${names.length > shown ? ` (+${names.length - shown} more)` : ''}`;
+const blank = (s: string | undefined) => !s?.trim();
+
+/** Why the document is refused, or undefined. Each reason names the first entries and how many more. */
+export function loreRefusal(lore: LoreWrite): string | undefined {
+  const unsourced: string[] = [];
+  for (const section of ['characters', 'places', 'factions'] as const) {
+    for (const e of lore[section]) for (const [facet, f] of Object.entries(e.facets)) {
+      if ((f.state === 'done' || f.state === 'partial') && blank(f.source)) unsourced.push(`${LORE_NOUN[section]} "${e.id}" (${facet} is ${f.state})`);
+    }
+  }
+  const unquoted = lore.timeline.filter((e) => e.state === 'written' && (blank(e.source) || blank(e.excerpt))).map((e) => `"${e.id}"`);
+  const twice = LORE_SECTIONS.flatMap((section) => {
+    const seen = new Set<string>(), again = new Set<string>();
+    for (const e of lore[section]) (seen.has(e.id) ? again : seen).add(e.id);
+    return [...again].map((id) => `${LORE_NOUN[section]} "${id}"`);
+  });
+  const known = new Set(LORE_SECTIONS.filter((s) => s !== 'gaps').flatMap((s) => lore[s].map((e) => e.id)));
+  const nowhere = lore.gaps.flatMap((g) => Object.values(g.about ?? {}).flat().filter((id) => !known.has(id!)).map((id) => `hole "${g.id}" (about "${id}")`));
+  const reasons = [
+    unsourced.length ? `A topic that is done or partial needs a source (the file and line it was read from). Without one: ${listed(unsourced)}` : '',
+    unquoted.length ? `A written event needs a source and an excerpt (the words quoted). Without both: ${listed(unquoted)}` : '',
+    twice.length ? `The same id is used twice: ${listed(twice)}` : '',
+    nowhere.length ? `A hole is about an id that is in no section: ${listed(nowhere)}` : '',
+  ].filter(Boolean);
+  return reasons.length ? `${reasons.join('. ')}. ${LORE_HELP}` : undefined;
+}
+
+/** References inside the document that lead nowhere. They are kept, and the writer is told. */
+export function loreLinksNotFound(lore: LoreWrite): string[] {
+  const ids = (s: LoreSection) => new Set(lore[s].map((e) => e.id));
+  const have = { characters: ids('characters'), places: ids('places'), timeline: ids('timeline'), factions: ids('factions'), threads: ids('threads') };
+  const lost: string[] = [];
+  const check = (section: LoreSection, id: string, field: string, to: keyof typeof have, refs: readonly (string | undefined)[]) => {
+    for (const r of refs) if (r !== undefined && !have[to].has(r)) lost.push(`${LORE_NOUN[section]} "${id}": ${field} "${r}"`);
+  };
+  for (const c of lore.characters) {
+    check('characters', c.id, 'faction', 'factions', [c.faction]);
+    check('characters', c.id, 'mentions.events', 'timeline', c.mentions.events);
+    check('characters', c.id, 'mentions.places', 'places', c.mentions.places);
+    check('characters', c.id, 'mentions.threads', 'threads', c.mentions.threads);
+  }
+  for (const p of lore.places) {
+    check('places', p.id, 'factions', 'factions', p.factions);
+    check('places', p.id, 'mentions.events', 'timeline', p.mentions.events);
+    check('places', p.id, 'mentions.characters', 'characters', p.mentions.characters);
+  }
+  for (const e of lore.timeline) {
+    check('timeline', e.id, 'characters', 'characters', e.characters);
+    check('timeline', e.id, 'places', 'places', e.places);
+  }
+  for (const f of lore.factions) {
+    check('factions', f.id, 'leader', 'characters', [f.leader]);
+    check('factions', f.id, 'territory', 'places', f.territory);
+    check('factions', f.id, 'members', 'characters', f.members);
+  }
+  for (const t of lore.threads) {
+    check('threads', t.id, 'payoffEvents', 'timeline', t.payoffEvents);
+    check('threads', t.id, 'characters', 'characters', t.characters);
+  }
+  for (const g of lore.gaps) for (const [to, refs] of Object.entries(g.about ?? {})) {
+    // An id no section has was refused; this is one listed under the wrong section.
+    check('gaps', g.id, `about.${to}`, to as keyof typeof have, refs ?? []);
+  }
+  return lost;
+}
+
+/** A shape refusal in words: which entry, which field. `doc` is what was checked, for the entry's id. */
+export function loreShapeRefusal(doc: unknown, issues: readonly { path: string; message: string }[]): string {
+  const say = issues.map(({ path, message }) => {
+    const parts = path ? path.split('.') : [];
+    const [section, index, ...rest] = parts;
+    const rows = (doc as Record<string, unknown> | null)?.[section];
+    let where = parts.join(' > ');
+    if ((LORE_SECTIONS as readonly string[]).includes(section) && index !== undefined) {
+      const entry = Array.isArray(rows) ? (rows[Number(index)] as { id?: unknown } | undefined) : undefined;
+      const name = typeof entry?.id === 'string' ? `"${entry.id}"` : `number ${Number(index) + 1}`;
+      where = [`${LORE_NOUN[section as LoreSection]} ${name}`, ...rest].join(' > ');
+    }
+    const what = /received undefined/.test(message) ? 'is missing' : message;
+    return where ? `${where}: ${what}` : what;
+  });
+  return `The lore was not saved. ${listed(say)}. ${LORE_HELP}`;
+}

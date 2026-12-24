@@ -24,6 +24,7 @@ import type { FloorGame } from '../game';
 import { reviewedChecks } from '../gates';
 import { checkKey } from '@/lib/game-status/proof';
 import { combatTables, LORE_BROKEN, loreBroken, questLedger, questLedgerId, storedLore, voiceLines } from '../sources';
+import { catalogsOf } from '../l2/catalog';
 import { resolveOnce } from '../once';
 import { achievementsArea } from './productionAreas';
 import { claimState, proofReader } from '../claims';
@@ -190,7 +191,8 @@ export function snapshotAreas(game: FloorGame): Area[] {
       ],
       source: `lore written by ${lore.by} (setLore, ${lore.at}): ${c.characters.total} characters, ${c.places.total} places, ${c.threads.total} threads, ${c.factions.total} factions; ${c.gaps.total} named holes`,
     });
-  } else if (snap || out.length || loreBroken(game)) {
+  } else if (loreBroken(game) || ((snap || out.length) && !catalogsOf(game).some((c) => c.catalogId === 'codex' && c.entityCount !== 0))) {
+    // Records in a `codex` catalog keep that room: an empty lore room would only take its place.
     out.push({ id: 'codex', group: 'story', label: 'Codex / lore', state: 'no-source', metrics: [], ...(loreBroken(game) ? lost(LORE_BROKEN) : { note: 'No agent has read this game\u2019s story documents yet' }) });
   }
   const achievements = achievementsArea(prod?.achievements, proofReader(game));
