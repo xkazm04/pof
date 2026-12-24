@@ -58,6 +58,7 @@
   .head .back { justify-self: start; min-height: 44px; border-right: 0; }
   .head .back kbd, .acts kbd { display: none; }
   .acts button { min-height: 44px; }
+  .acts [data-role='lore-thought-open'] a { display: inline-flex; align-items: center; min-height: 44px; }
   .main { flex: none; display: block; }
   .says, .right { overflow: visible; border-right: 0; }
   .says > h2 { position: static; }

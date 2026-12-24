@@ -27,6 +27,7 @@ import { createHot, useHotCol, type HotStore } from './hot';
 import { recordSteps } from './steps';
 import { keepView, recallView } from './session';
 import { useFaces } from './load';
+import { useCanHand } from '../thoughts/thoughtMemory';
 import { useLoreKeys } from './useLoreKeys';
 import { showPane, stepOut, useLorePane, type Pane } from './onePane';
 import { LorePaneSwitch } from './LorePaneSwitch';
@@ -285,7 +286,10 @@ export function Stripboard({ source, gameId, room, lore, ix, noPages = false, he
     source: (path, said) => setSources({ at: path, said }),
     preview: (id) => setPreview(id),
   }), [go, open, openRecord, select, sel, one]);
-  const proof = useMemo<Proof>(() => ({ b, ix, noPages, gameId, cites, acts, faces, a: actions }), [b, ix, noPages, gameId, cites, acts, faces, actions]);
+  const canHand = useCanHand(gameId);
+  const proof = useMemo<Proof>(() => ({ b, ix, noPages, source, hand: canHand ? 'tell' : 'copy', gameId, cites, acts, faces, a: actions }), [b, ix, noPages, source, canHand, gameId, cites, acts, faces, actions]);
+  /* under an open record the reader is out of reach: it speaks for nothing */
+  const beside = useMemo<Proof>(() => (record ? { ...proof, hand: 'none' } : proof), [proof, record]);
 
   /** The event column under a pointer on a row's timeline. */
   const colAt = (tl: HTMLElement, x: number) => { const r = tl.getBoundingClientRect(); return r.width ? eventAt(b, ((x - r.left) / r.width) * 100) : -1; };
@@ -364,7 +368,7 @@ export function Stripboard({ source, gameId, room, lore, ix, noPages = false, he
             </div>
             <LoreLegend />
           </section>
-          <LoreReader p={proof} sel={sel} gone={gone} only={{ on: onlyOn, n: its.length, set: (on) => { setOnlyFor(on ? atKey : null); setHole(0); } }}
+          <LoreReader p={beside} sel={sel} gone={gone} only={{ on: onlyOn, n: its.length, set: (on) => { setOnlyFor(on ? atKey : null); setHole(0); } }}
             holesBy={holesBy} onHolesBy={setHolesBy} readerRef={readerRef} />
         </div>
       </div>

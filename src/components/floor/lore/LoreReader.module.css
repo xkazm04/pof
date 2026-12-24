@@ -125,4 +125,6 @@ button.lx-chip.lx-chip:hover { border-color: var(--ink); }
   .lx-reader .lx-back kbd, button.lx-l2.lx-l2 kbd { display: none; }
   .lx-hrow2 button { min-height: 44px; }
   .sheet header button { width: 44px; height: 44px; }
+  .lx-reader [data-role='lore-tell'] button, .lx-reader [data-role='lore-thought-open'] a { min-height: 44px; }
+  .lx-reader [data-role='lore-thought-open'] a { display: inline-flex; align-items: center; }
 }
