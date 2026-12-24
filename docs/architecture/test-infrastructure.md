@@ -47,14 +47,21 @@ Name the file or folder with the process id **and** the start time (`${process.p
 `src/__tests__/infra/throwaway-db-names.test.ts` fails on a new one. `vitest.global-setup.ts` deletes files `pof-test-*.db` in the temp
 folder that are older than 30 minutes; it does not touch the folders in `pof-vitest/`.
 
-## 5. Measuring how fast it is
+## 5. The tests of one change
+
+`npm run check:scoped` checks what is not committed yet: types of the whole project, lint of the changed files, every test that imports a
+changed file however far away, and every test that lists source files by itself (it calls `readdirSync`, `globSync` or `git ls-files`), since
+no import leads to those. From a third of the suite on it runs all of it. It prints failures and totals only. Run it before a commit; it
+sees nothing after one.
+
+## 6. Measuring how fast it is
 
 `scripts/perf/` measures a production build of a throwaway Poof; the scripts that write refuse port 3001. `seed.mjs` fills it, `server.mjs`
 times the reads, `browser.mjs` the pages, `open-page.mjs` what an open page costs the server, `bundle.mjs` the JavaScript a page loads,
 `agent-cost.mjs` what an agent has to read. How to start them and which numbers a scan stores: [the lens-scan overlay](../../.claude/lens-scan/config.md).
 Compare times only on a quiet computer; sizes and counts repeat on any.
 
-## 6. Working in a git worktree
+## 7. Working in a git worktree
 
 `git worktree add .claude/worktrees/<name> -b <branch>`, then work and test in that folder. It needs no `node_modules`: Node finds the packages
 in the main checkout around it, so make it there and nowhere else, and never link or copy a `node_modules` into it. These start in it with no

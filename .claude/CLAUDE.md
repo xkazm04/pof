@@ -26,6 +26,7 @@ npm run build        # Type-check with TypeScript 7, then the production build (
 npm run lint         # ESLint
 npm run typecheck    # tsc --noEmit
 npm run test         # vitest run (all tests)
+npm run check:scoped # your uncommitted change: types, its lint, and every test it can break
 npm run validate     # typecheck + lint + test, then standard/, the marketplace and the agent tools (full CI check)
 ```
 
