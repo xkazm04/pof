@@ -742,7 +742,7 @@ export const STATUS_TOOLS: ToolDef[] = [
     name: 'pof_game_where',
     annotations: readOnly('Game: where it stands'),
     description:
-      'Where a game stands right now: its two folders (`folders.game` for what the game uses, `folders.poof` for what only helps to make it), the game repo\'s main tip, the newest night with a page, open decisions and unjudged art, each counted by its own reader. '
+      'Where a game stands right now: its two folders (`folders.game` for what the game uses, `folders.poof` for what only helps to make it), the game repo\'s main tip, the newest night with a page, open decisions, each counted by its own reader. '
       + 'A reader that failed is named in `problems` and its figure is OMITTED (absent = unknown, never 0).',
     inputSchema: obj({ game: GAME_ID }, ['game']),
     example: { args: { game: EXAMPLE_GAME }, note: 'Read-only; a reader that cannot reach the game repo names itself in `problems` instead of failing.' },
