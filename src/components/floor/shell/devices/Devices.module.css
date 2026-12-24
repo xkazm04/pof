@@ -1,0 +1,20 @@
+/* The device band under the header and the "This Poof" dialog. Tokens only. */
+.band { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 6px 16px; border-bottom: var(--edge); background: var(--surface); color: var(--ink); font-size: 13px; }
+.band:empty { display: none; }
+.line { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.code { font: 700 16px var(--font-label); letter-spacing: .1em; white-space: nowrap; }
+.button { min-height: 32px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: var(--radius-s); background: var(--paper); color: var(--ink); font: 650 13px var(--font-label); cursor: pointer; }
+.button:hover { border-color: var(--accent); color: var(--accent); }
+.button[aria-disabled="true"] { opacity: .5; cursor: default; }
+.button[data-allow] { margin-left: 14px; }
+.asks, .devices { list-style: none; margin: 0; padding: 0; width: 100%; }
+.ask { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.ask + .ask { margin-top: 6px; border-top: 1px solid var(--hairline); padding-top: 6px; }
+.sections { min-height: 0; overflow: auto; }
+.sections > section { padding: 16px 24px 22px; }
+.sections > section + section { border-top: 1px solid var(--line); }
+.section h3 { margin: 0 0 8px; font: 700 14px/1.4 var(--font-label); }
+.section p { margin: 0 0 8px; }
+.device { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; padding: 6px 0; border-top: 1px solid var(--hairline); }
+.device span { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.device small, .note { color: var(--ink-2); font-size: 13px; }

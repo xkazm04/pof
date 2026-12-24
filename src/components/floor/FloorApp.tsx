@@ -20,6 +20,8 @@ import { Footer } from './shell/Footer';
 import { PageNotice } from './shell/PageNotice';
 import { KeysDialog } from './shell/KeysDialog';
 import { ProposeMenu, type ProposeAt } from './shell/ProposeMenu';
+import { DeviceBand } from './shell/devices/DeviceBand';
+import { ThisPoofDialog } from './shell/devices/ThisPoofDialog';
 import { AddMenu } from './thoughts/AddMenu';
 import { Thoughts, type ThoughtsHandle } from './thoughts/Thoughts';
 import { FloorBoot, FloorError, LayerSkeleton } from './shell/Boot';
@@ -88,6 +90,7 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
   const [wingFocus, setWingFocus] = useState<string | null>(null);
   const [zoom] = useState(createZoomStore);
   const [keysOpen, setKeysOpen] = useState(false);
+  const [thisPoof, setThisPoof] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
   const [propose, setPropose] = useState<ProposeAt | null>(null);
   const [adding, setAdding] = useState<DOMRect | null>(null);
@@ -228,6 +231,8 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
     }));
   }, []);
 
+  const openThisPoof = useCallback(() => { setKeysOpen(false); setPropose(null); setAdding(null); setThisPoof(true); }, []);
+
   useShellKeys(at, findOpen, inLore, {
     openFind,
     sendThought,
@@ -311,11 +316,12 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
       <Header at={at} gameId={gameId} games={games} addOpen={!!adding || !!propose}
         crumb={{ ...(wingInfo ? { wing: { id: wingInfo.id, label: wingInfo.label } } : {}), ...(crumbRoom ? { room: { id: crumbRoom.id, label: crumbRoom.label } } : {}), ...(loreSelected ? { selection: true } : itemName ? { item: itemName } : {}) }}
         theme={{ available: !!theme, on: themeOn, hidden: loaded && !theme, label: theme?.label ?? '', reason: !theme ? 'Reading the game\u2026' : themeOn ? `Showing the game\u2019s own look${theme.label ? ` (${theme.label})` : ''}. Switch off to compare with Poof\u2019s.` : 'Showing Poof\u2019s own look. Switch on for the game\u2019s.' }}
-        onPlan={toPlan} onRoom={upToRoom} onGame={switchGame} onFind={openFind} onTheme={toggleTheme} onAdd={onAdd} />
+        onPlan={toPlan} onRoom={upToRoom} onGame={switchGame} onFind={openFind} onTheme={toggleTheme} onAdd={onAdd} onThisPoof={openThisPoof} />
       <div className={styles.body}>
         <Thoughts key={gameId} handle={thoughts} gameId={gameId} title={ok?.l0.meta.title ?? title} demo={ok?.mode === 'fixture'}
           room={at.layer === 'room' || at.layer === 'item' ? at.room : undefined} />
         <PageNotice sample={ok?.mode === 'fixture'} stale={ok ? trouble.stale : null} theme={ok ? themeProblem : null} onRetry={trouble.retry} />
+        <DeviceBand gameId={gameId} />
         <div className={styles.main}>
           {!picked && <LayerSkeleton layer={at.layer} word={title ? `Opening ${title}\u2026` : 'Opening the game\u2026'} />}
           {picked && !picked.ok && <FloorError title={title} error={picked.error} onRetry={onRetry} />}
@@ -364,6 +370,7 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
       {!model && (at.layer === 'plan' || roomShown) && <div className={styles.footless} />}
       <Toast handle={toast} />
       {keysOpen && at.layer !== 'hall' && <KeysDialog onClose={() => setKeysOpen(false)} />}
+      {thisPoof && <ThisPoofDialog gameId={gameId} onClose={() => setThisPoof(false)} />}
       {adding && (
         <AddMenu anchor={adding} onClose={() => setAdding(null)} onThought={sendThought} onPropose={() => onPropose(adding)} />
       )}

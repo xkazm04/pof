@@ -16,7 +16,7 @@ const no = () => {};
 const games = Array.from({ length: 7 }, (_, i) => ({ id: `g${i}`, title: `Game ${i}`, line: 'Web', hint: `Game ${i}` }));
 const props: HeaderProps = {
   at: { layer: 'plan' }, crumb: {}, games, gameId: 'g0', theme: { available: false, on: true, label: '', reason: '' }, addOpen: false,
-  onPlan: no, onRoom: no, onGame: no, onFind: no, onTheme: no, onAdd: no,
+  onPlan: no, onRoom: no, onGame: no, onFind: no, onTheme: no, onAdd: no, onThisPoof: no,
 };
 
 describe('header', () => {

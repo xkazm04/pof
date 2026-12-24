@@ -69,9 +69,16 @@ export const useGamesListStore = create<GamesListState>()((set, get) => ({
   },
   register: async (root) => {
     const body: RegisterGameRequest = { root };
-    const r = await tryApiFetch<{ game: unknown; created: boolean }>(GAMES_URL, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    const send = (proof: Record<string, string> = {}) => tryApiFetch<{ game: unknown; created: boolean }>(GAMES_URL, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...proof }, body: JSON.stringify(body),
     });
+    let r = await send();
+    // With `POF_OPERATOR_TOKEN` set the server asks for proof that this is the owner's page, which has only its page
+    // token (any game id mints it).
+    if (!r.ok && r.error.startsWith('Unauthorized')) {
+      const gate = await tryApiFetch<{ token?: unknown }>(`/api/games/${encodeURIComponent(get().games[0]?.id ?? 'poof')}/status/gate`);
+      if (gate.ok && typeof gate.data?.token === 'string') r = await send({ [STATUS_GATE_HEADER]: gate.data.token });
+    }
     if (!r.ok) return r;
     if (!isGameSummary(r.data?.game)) return { ok: false, error: 'unexpected response shape from POST /api/games' };
     await get().load({ force: true });

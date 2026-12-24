@@ -39,6 +39,14 @@ removed. It is read on every request, so Remove works from the next request. A d
 A cookie is trusted on this app's own origin only (`sameOriginRequest`, `src/lib/devices/access.ts`): a page on another
 port of the same address gets the cookie from the browser, but its writes name its `Origin` and it cannot read a reply.
 
+## In the pages
+
+`src/components/floor/shell/devices/`. A band under the Floor Plan's header, on every layer: on another device it says the
+device can look, not answer, with "Ask to use this device" and then the code; on the computer Poof runs on it shows who
+asks, with Refuse and Allow (nothing takes the focus, and Allow waits `arrivalGuard`). The header's "This Poof" button opens
+a dialog of sections; Devices lists the approved ones with Remove. A new section is one entry in `SECTIONS`
+(`ThisPoofDialog.tsx`). The other pages (Voice, Art) show the server's own refusal, which says where to ask.
+
 ## Honest limits
 
 - Over plain http, somebody able to read the traffic of the network could copy the credential and use it until it is
