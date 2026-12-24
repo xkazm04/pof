@@ -62,8 +62,6 @@ export const UI_TIMEOUTS = {
   cliExecutionTimeout: 100 * 60 * 1000,
   /** Keepalive comment interval on SSE streams, so proxies and browsers do not time them out. */
   sseKeepalive: 30_000,
-  /** Interval the Combat lab re-reads the combat tables and arena telemetry while visible: the arena writes a session file every few minutes. */
-  combatLabPoll: 20_000,
   /** Longest the Hall waits for the reply to an answer (or its page token) before it says that none came. */
   floorWriteReply: 30_000,
   /** Floor Plan: how often what waits in one of the other games is counted again (one game per tick, in turn). */

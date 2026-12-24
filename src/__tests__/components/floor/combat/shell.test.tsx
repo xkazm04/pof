@@ -55,4 +55,14 @@ describe('the Combat lab on the Floor Plan', () => {
     await click(button(c, 'Copy a link') as HTMLElement);
     expect(written[0]).toContain('?g=rtai&at=combat-lab/weapon:weapons-0');
   }, 60000);
+
+  it('is a door of the Weapons room, followed in the app', async () => {
+    window.history.replaceState(null, '', '/?g=rtai&sample=1&at=weapons');
+    const { container: c } = render(<FloorApp gameId="rtai" title="RTAI" />);
+    const door = () => c.querySelector<HTMLAnchorElement>('[data-testid="room-combat-lab"]');
+    await waitFor(() => expect(door()).not.toBeNull(), { timeout: 10000 });
+    await click(door() as HTMLElement);
+    expect(at()).toBe('combat-lab');
+    await waitFor(() => expect(c.querySelector('[data-role="combat-grid"]')).not.toBeNull(), { timeout: 10000 });
+  }, 60000);
 });

@@ -49,20 +49,6 @@ export const SHELL_SURFACES: readonly ShellSurface[] = [
     },
   },
   {
-    route: '/sim',
-    name: 'Combat lab',
-    detail: "a game's own combat tables, time to kill (measured and designed) and arena telemetry",
-    isHome: false,
-    navigable: false,
-    unlistedReason: "it belongs to one game: the Floor Plan's Enemies and Abilities rooms open it with ?g=",
-    crash: {
-      headline: 'The combat lab crashed',
-      body:
-        'Something in the combat lab threw while rendering: a time-to-kill chart, a game table, or the arena sessions they are read from.',
-      stateClaim: "Nothing was written or deleted: the combat lab only reads the game's tables and telemetry files.",
-    },
-  },
-  {
     route: '/voice',
     name: 'Voice',
     detail: "a game's takes to approve and its parts to cast",

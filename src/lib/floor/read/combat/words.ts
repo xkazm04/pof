@@ -3,6 +3,7 @@
  * out, never shown as a result; a figure whose measure is not known is not shown.
  */
 import type { ArenaStation } from '@/lib/games/combatLab/combatTypes';
+import { ttkOf } from '@/lib/games/combatLab/parseSession';
 import { titleOf } from '../l2/entry';
 
 type Fact = { label: string; value: string };
@@ -15,18 +16,19 @@ const round = (n: number, places = 1): string => String(Number(n.toFixed(places)
 const TICKING = 'gtai.arena-telemetry/1';
 const TICKS_PER_S = 60;
 
-/** Spawn ids of the arena: what the target did and how far it stood (`strafe_10m`). */
-const SPAWN = /^([a-z]+)_(\d+(?:\.\d+)?)m$/i;
+/** What the target did, by the first word of the arena's spawn ids (`strafe_10m`). */
 const MOTION: Readonly<Record<string, string>> = { static: 'a target standing still', strafe: 'a target moving side to side', approach: 'a target walking closer' };
 
-function killFacts(v: unknown): Fact[] {
-  if (typeof v !== 'object' || v === null || Array.isArray(v)) return [];
-  return Object.entries(v as Rec).flatMap(([spawn, times]) => {
-    const m = SPAWN.exec(spawn), got = Array.isArray(times) ? times.map(num).filter((x): x is number => x !== undefined) : [];
-    if (!m || !got.length) return [];
-    const what = MOTION[m[1].toLowerCase()] ?? 'a target', mean = got.reduce((a, b) => a + b, 0) / got.length;
-    const value = `${round(mean, 2)} s${got.length > 1 ? ` (average of ${got.length} kills)` : ''}`;
-    return [{ label: `Time to kill ${what}, ${round(Number(m[2]))} m away`, value }];
+/** The times to kill a run recorded, per distance, with the weapon when the run names it. */
+function killFacts(doc: Rec): Fact[] {
+  return ttkOf(doc).map((p) => {
+    // The arena's own list per spawn id is counted in kills, and names what the target did (after the weapon, if named).
+    const parts = p.weapon.split(' \u00B7 ');
+    const [weapon, motion] = p.kills === undefined ? [p.weapon, undefined] : parts.length > 1 ? parts : [undefined, parts[0]];
+    const what = motion === undefined ? '' : ` ${MOTION[motion.toLowerCase()] ?? 'a target'}`;
+    const withIt = weapon === undefined ? '' : `, with the ${titleOf(weapon).toLowerCase()}`;
+    const average = p.kills !== undefined && p.kills > 1 ? ` (average of ${p.kills} kills)` : '';
+    return { label: `Time to kill${what}, ${round(p.rangeM)} m away${withIt}`, value: `${round(p.seconds, 2)} s${average}` };
   });
 }
 
@@ -58,7 +60,7 @@ export function sessionFacts(doc: unknown): Fact[] {
   // The game writes -1, or no sample at all, for a delay it never measured.
   const delay = num(d.input_latency_mean_ticks), samples = Array.isArray(d.input_latency_ticks) ? d.input_latency_ticks.length : 0;
   if (ticking && samples && delay !== undefined && delay >= 0) add('Delay from a button to the move', (delay * 1000) / TICKS_PER_S, ' ms', 0);
-  return [...out, ...killFacts(d.ttk_s)];
+  return [...out, ...killFacts(d)];
 }
 
 export function stationFacts(s: ArenaStation): Fact[] {

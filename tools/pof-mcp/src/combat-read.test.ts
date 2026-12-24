@@ -46,7 +46,7 @@ test('a game with none says how to record one', async () => {
 
 test('part rooms says which of quests, enemies and abilities Poof reads from the game, and says when it can not tell', async () => {
   const areas = [
-    { id: 'enemies', source: 'combat lab (GET /api/games/demo/combat-lab) tables.enemies' }, { id: 'quests', source: 'catalog quests' },
+    { id: 'enemies', source: 'combat lab (the game tables of demo) tables.enemies' }, { id: 'quests', source: 'catalog quests' },
     { id: 'codex', source: 'quest ledger (x)' },
   ];
   const rooms = (floor: () => unknown) => get.handler({ gameId: 'demo', part: 'rooms' }, mock((p) => (p.endsWith('/floor') ? floor() : { gameId: 'demo' }))) as Promise<any>;

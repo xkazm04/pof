@@ -21,6 +21,8 @@ import type { HeadStatus } from '../recordStatus';
 import { AttackCard, Defence, totalOf } from './Attacks';
 import { Figures } from './Figures';
 import s from './enemy.module.css';
+import { OnCombatLab } from '../../combat/OnCombatLab';
+import d from '../L2Page.module.css';
 
 const STATUS: Readonly<Record<string, string>> = { deployed: 'Cleared for the game', in_pipeline: 'Still in production', retired: 'Retired' };
 
@@ -92,7 +94,9 @@ export default function EnemyPage({ ctx, item }: { ctx: DeskContext; item: Enemy
   ) : null;
   return (
     <Page dataRole="l2-enemy">
-      <RecordHead stamp={item.body ? `${item.body} enemy` : 'Enemy'} meta={meta} title={item.title} intro={intro} status={statusOf(item)} />
+      <RecordHead stamp={item.body ? `${item.body} enemy` : 'Enemy'} meta={meta} title={item.title} intro={intro} status={statusOf(item)}>
+        <OnCombatLab source={ctx.source} gameId={ctx.gameId} page={{ kind: 'enemy', key: ctx.page.key }} className={d.textBtn} />
+      </RecordHead>
       <Sheet columns="minmax(248px, .82fr) minmax(0, 1.12fr) minmax(0, 1fr) minmax(0, 1.12fr)">
         <Panel title="Look" more="More checks"><Look key={ctx.page.key} ctx={ctx} item={item} /></Panel>
         <Panel title="Attacks" meta="on one clock" more="More on its attacks">

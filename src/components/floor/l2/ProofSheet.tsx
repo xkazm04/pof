@@ -20,6 +20,8 @@ import ProofLedger from './ProofLedger';
 import ProofStage, { type Arms } from './ProofStage';
 import ProofTabs, { type FrameBus } from './ProofTabs';
 import s from './ProofSheet.module.css';
+import { OnCombatLab } from '../combat/OnCombatLab';
+import d from './L2Page.module.css';
 
 function createBus(): FrameBus {
   const at = new Map<string, number>();
@@ -63,6 +65,7 @@ function Headline({ ctx, item }: { ctx: DeskContext; item: Arms }) {
           {acts.map((a) => <button key={a} type="button" onClick={() => ctx.open('questmap', `act:${a}`)}>{findEntry(ctx.dir, 'questmap', `act:${a}`)?.name ?? human(a).replace(/^Act(\d)/, 'Act $1')}</button>)}
         </div>
       ) : null}
+      {item.kind === 'weapon' || item.kind === 'ability' ? <OnCombatLab source={ctx.source} gameId={ctx.gameId} page={{ kind: item.kind, key: ctx.page.key }} className={d.textBtn} /> : null}
     </RecordHead>
   );
 }

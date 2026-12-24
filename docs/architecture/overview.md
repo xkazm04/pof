@@ -19,7 +19,7 @@ game ([project-status.md](project-status.md), "Two homes for files"). Why the ap
 
 ```
   owner (browser)                        owner's agent (Claude Code session)
-     |  /  /voice  /art  /sim              |  pof-mcp tools, the Poof plugin
+     |  /  /voice  /art                    |  pof-mcp tools, the Poof plugin
      v                                      v
   +---------------- Next.js app: pages and /api routes ----------------+
   |  Floor Plan reads   status writes   Studio and council   thoughts  |

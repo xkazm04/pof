@@ -31,7 +31,6 @@ const PAGES = {
   hall: ['floor-hall', `/?g=${g}&at=hall`, null],
   voice: ['voice-page', `/voice?g=${g}`, null],
   art: ['art-page', `/art?g=${g}`, null],
-  sim: ['combat-lab-page', `/sim?g=${g}`, null],
 };
 const watch = () => {
   const w = window; w.__p = { block: 0, raf: 0, timers: 0, events: [], frames: [] };

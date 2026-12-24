@@ -87,10 +87,10 @@ export function combatTables(game: FloorGame): { gameId: string; tables: Partial
     for (const id of game.dataIds) {
       const lab = labSources(id);
       if (!lab) continue;
-      const read = readCombatLab(id, { ...lab.cfg, telemetryDirs: [] }, lab.set.selected.filter((d) => !d.telemetryDirs), lab.set.pickable, 'auto', game.now);
+      const read = readCombatLab(lab.cfg, lab.set.selected);
       const tables: Partial<Record<CombatTableKey, CombatRows>> = {};
-      for (const t of read.tables) if (t.state === 'ok') tables[t.key] = t.rows;
-      return { gameId: id, tables, unread: new Set(read.tables.filter((t) => t.state === 'invalid').map((t) => t.key)) };
+      for (const t of read) if (t.state === 'ok') tables[t.key] = t.rows;
+      return { gameId: id, tables, unread: new Set(read.filter((t) => t.state === 'invalid').map((t) => t.key)) };
     }
     return undefined;
   });

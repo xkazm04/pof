@@ -29,12 +29,6 @@ const SENT = 'you had already sent are saved';
 describe('app/error.tsx names the page it is on', () => {
   afterEach(() => { cleanup(); pathname.current = '/'; vi.restoreAllMocks(); });
 
-  it('names the combat lab on /sim', () => {
-    const { text, container } = renderAt('/sim');
-    expect(container.querySelector('h1')?.textContent).toBe('The combat lab crashed');
-    expect(text).not.toContain(SENT);
-  });
-
   it('names the Floor Plan on /, and promises only what was sent', () => {
     const { text, container } = renderAt('/');
     expect(container.querySelector('h1')?.textContent).toBe('The Floor Plan crashed');
@@ -106,7 +100,7 @@ describe('app/not-found.tsx gives a mistyped URL a route home', () => {
 
 describe('the surface map itself', () => {
   it('resolves the longest matching page, and an unknown path to the one that guesses nothing', () => {
-    expect(resolveSurface('/sim/station-1').route).toBe('/sim');
+    expect(resolveSurface('/art/round-1').route).toBe('/art');
     expect(resolveSurface('/voice/').route).toBe('/voice');
     expect(resolveSurface('/nope')).toBe(UNKNOWN_SURFACE);
     expect(resolveSurface(null)).toBe(UNKNOWN_SURFACE);

@@ -30,12 +30,10 @@ shows (`record` on the row): a declared step nobody reported on leaves the recor
 report of that step; the mast still names such a column once. A record that can not be read is incomplete, not unknown:
 it is in view by default, first and marked. A collection the store counts and can not read says so, never "0 records".
 
-A room's rail ends in doors: Graphics, and **Combat lab** for a room the combat lab's tables built (its L0 area
-`source` starts with `combat lab`: Enemies, Abilities). That door leaves the Floor Plan for `/sim?g=<game>&from=<room>`
-(`src/components/sim/`): the game's own combat tables, time to kill measured in the arena and designed from the weapons
-table, arena stations and sessions. The page renders with its first read already in it (`serveCombatLab`), and the
-client re-reads through `GET /api/games/<g>/combat-lab`, which answers from the same function. Its way back returns to
-the room. The other doors (`rooms/model/doors.ts`) are **Story map** (`at=story-map`, from Quests and Story acts; followed in the app, not a page load), **Voice** (from Quests,
+A room's rail ends in doors: Graphics, and **Combat lab** in Weapons, Enemies and Abilities when the game has a combat
+test (`floor/combat/useCombatTest.ts`). A weapon's and an enemy's own page links to its row or column of the newest test
+when that test has it (`floor/combat/OnCombatLab.tsx`). `/sim`, where the combat tables once had a page, redirects to the
+Combat lab of the game in `?g=`, else to the plan. The other doors (`rooms/model/doors.ts`) are **Story map** (`at=story-map`, from Quests and Story acts; followed in the app, not a page load), **Voice** (from Quests,
 Dialogue, Voice lines, Characters) and **Old picture rounds** (from the rooms whose records are pictures); the last two show only
 for a game whose plan lists them (`FloorL0.workRooms`, from `src/lib/workroom/workrooms.ts`).
 
