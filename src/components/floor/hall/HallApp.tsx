@@ -31,6 +31,7 @@ import { isPlainAnswer, newDraft } from './reply';
 import { isThought } from './thoughtModel';
 import { useGone, type HallReads } from './useGone';
 import { GoneMatter } from './GoneMatter';
+import { SlowRead } from '../shell/SlowRead';
 import { useFloorKeys } from '../keys';
 import { paneOf, usePane } from './onePane';
 import css from './HallApp.module.css';
@@ -57,7 +58,7 @@ export default function HallApp(props: HallAppProps) {
     <div ref={root} className={css.root} data-testid="floor-hall" data-item={props.item ? `${props.item.kind}:${props.item.id}` : ''}>
       {read.kind === 'ok'
         ? <HallBody key={gameId} {...props} reads={reads} hall={read.hall} l0={read.l0} theme={read.theme} art={art} root={root} />
-        : read.kind === 'loading' ? <div className={css.status} role="status">Opening the Hall…</div>
+        : read.kind === 'loading' ? <><div className={css.status} role="status">Opening the Hall…</div><SlowRead what={gameId} /></>
           : <HallUnread message={read.message} onRetry={retry} onExit={props.onExit} />}
     </div>
   );

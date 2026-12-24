@@ -122,8 +122,10 @@ export function tips(ix: GameIndex | undefined, room: string | undefined, games:
   return out.slice(0, 4);
 }
 
-/** Before a word is typed: where you were, what waits for you, every room. */
-/** `waiting`: the Hall's queue as documents, or why there is none; left out, the index's own marks are read. */
+/**
+ * Before a word is typed: where you were, what waits for you, every room. `waiting`: the Hall's queue as documents, or
+ * why there is none; left out, the index's own marks are read.
+ */
 export function homeSections(ix: GameIndex | undefined, recent: readonly FindDoc[], scope: FindScope, waiting?: readonly FindDoc[] | 'checking' | 'unread'): FindSection[] {
   const out: FindSection[] = [];
   const list = (docs: readonly FindDoc[]): FindItem[] => docs.map(hitOf);

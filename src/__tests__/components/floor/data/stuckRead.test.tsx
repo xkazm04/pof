@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiSource, retryReads } from '@/components/floor/data/floorSource';
 import { LayerSkeleton, plainReason } from '@/components/floor/shell/Boot';
+import { SlowRead } from '@/components/floor/shell/SlowRead';
 import { UI_TIMEOUTS } from '@/lib/constants';
 
 interface Sent { url: string; signal: AbortSignal; answer: (data: unknown) => void; headersOnly: () => void }
@@ -72,5 +73,15 @@ describe('a stuck read', () => {
     expect(sent.filter((s) => s.url.includes('skeleton'))).toHaveLength(2);
     expect(container.querySelector('button')).toBeNull();
     expect(container.textContent).toContain('Opening the game');
+  });
+
+  it('is said the same way where a room, a record, the Hall or the lore board waits', async () => {
+    void apiSource.hall('waiting');
+    const { container } = render(<SlowRead what="waiting" />);
+    await pass(UI_TIMEOUTS.floorReadSlow);
+    expect(container.textContent).toContain('taking longer than usual');
+    fireEvent.click(container.querySelector('button') as HTMLButtonElement);
+    expect(sent.filter((s) => s.url.includes('waiting'))).toHaveLength(2);
+    expect(container.textContent).toBe('');
   });
 });

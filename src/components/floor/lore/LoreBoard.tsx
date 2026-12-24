@@ -10,6 +10,7 @@
  */
 import type { FloorSource } from '../data/floorSource';
 import { useFloorKeys } from '../keys';
+import { SlowRead } from '../shell/SlowRead';
 import { Stripboard } from './Stripboard';
 import { useL2Index, useLore } from './load';
 import { LoreEmpty, LoreError, LoreLoading } from './LoreStates';
@@ -48,7 +49,7 @@ export default function LoreBoard(props: LoreBoardProps) {
   return (
     <section data-testid="floor-lore" data-room={props.room} data-wing="story" className={s.lx} aria-label="Codex / lore" aria-busy={loading || undefined}>
       {props.onBack && <BackKey onBack={props.onBack} />}
-      {loading ? <LoreLoading /> : read.status === 'error' ? <LoreError error={read.error ?? 'no answer'} onRetry={read.retry} /> : <LoreEmpty gameId={gameId} heroSrc={heroSrc} />}
+      {loading ? <><LoreLoading /><SlowRead what={props.gameId} /></> : read.status === 'error' ? <LoreError error={read.error ?? 'no answer'} onRetry={read.retry} /> : <LoreEmpty gameId={gameId} heroSrc={heroSrc} />}
     </section>
   );
 }

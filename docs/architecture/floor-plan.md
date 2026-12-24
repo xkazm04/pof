@@ -172,6 +172,11 @@ that the facts may be old, since when, why, and **Try again**. It asks again by 
 while hidden) and at once when the browser comes online or the tab returns; a read that works takes the line away. A
 theme file that can not be used (`pof.theme.json`) is named in the same band and the page wears the normal look.
 
+**A read ends.** One read, headers and body, ends after `UI_TIMEOUTS.floorReadReply` (60 s) as a failed read; so does the
+list of games. After `floorReadSlow` (8 s) the plan, a room, a record, the Hall and the lore board say that it is taking
+longer than usual (`shell/SlowRead.tsx`). **Try again** there and in the band gives up the reads on their way
+(`retryReads`) and sends new ones; a given-up answer never lands.
+
 **New things appear by themselves.** Every write that changes what a floor route answers tells the page after it
 committed (`publishStatusChanged`, `lib/game-status/events.ts`): the status writes, the Decision Studio (also when a
 council run it started ends and lands as a round) and the voice stores (`lib/voice/announce.ts`). A write that changed
@@ -413,12 +418,16 @@ A game whose plan and Hall were both read and hold nothing says so (`plan/NewGam
   an open dialog takes every key. The shortcuts dialog lists only what is wired in the current view.
 - `[` and `]` step to the neighbour: a room, a record, or on a full lore record the next one of its kind.
 - What waits for the owner is one list, the Hall's queue (`hall/docket.ts`): the switcher's number and Find's "Waiting for you" read it.
+  Folded into one button, the switcher shows the other games' total beside the open game's number, "at least" while one is not counted.
   The plan and the tab's number follow it on every layer (`data/prefetch.ts`, `modelsOf`); the other games are counted again
   one per `UI_TIMEOUTS.floorOtherGameCount`, in turn. The Hall's tile gives the time Poof last checked, not the model's
   `asOf`, and says when a count is being read or could not be. A recorded problem the owner has answered is held by an agent.
   A Studio question with a pending request or a running council is with the agent and not in it; it returns with a new round, or when the request is settled without one. So is one with no options yet, unless the agent's draft waits beside it.
 - Find (`Ctrl+K`, `floor/find/`) indexes all games in the page, the open one first, in slices of a few milliseconds. Filters: `in:`, `game:`,
-  `type:`, `<state>:<column>`.
+  `type:`, `<state>:<column>`. It keeps what it read of each game part by part (`find/kept.ts`): every game gets old after a
+  minute and is read again quietly at the next opening, confirmed by the server, one game at a time. A part that failed keeps its last
+  lines, is named with its time in the footer and is asked again at the next opening; a 404 goes. "Waiting for you" leaves out
+  what this visit recorded, and from a write until the Hall is read again it says that it is checking.
 
 ## Gates
 

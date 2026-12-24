@@ -31,6 +31,7 @@ import type { MediaFactsLookup } from './media';
 import DeskDialog from './DeskDialog';
 import BrowseDialog from './BrowseDialog';
 import DeskSkeleton from './DeskSkeleton';
+import { SlowRead } from '../shell/SlowRead';
 import { LinkNotes } from './LinkNotes';
 import MissingRecord from './MissingRecord';
 import SourcesBody from './SourcesDialog';
@@ -187,7 +188,7 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
   );
 
   let body: ReactNode;
-  if (!state || (failed && !page && !dir)) body = <DeskSkeleton kind={kind} entry={findEntry(dir, kind, itemKey)} />;
+  if (!state || (failed && !page && !dir)) body = <><DeskSkeleton kind={kind} entry={findEntry(dir, kind, itemKey)} /><SlowRead what={want} /></>;
   else if (!page || !ctx) {
     body = (
       <MissingRecord dir={dir} kind={kind} itemKey={itemKey} backTitle={backTitle} error={gone ? undefined : state.error} onBack={toRoom} onOpen={open}

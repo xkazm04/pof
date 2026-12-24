@@ -17,6 +17,7 @@ import { FindRow, markPattern, type MediaUrl } from './FindRow';
 import { FindPreview } from './FindPreview';
 import { useFloorAt } from '../shell/route';
 import { useFocusBack } from '../shell/focusBack';
+import { sinceWords } from '../shell/PageNotice';
 import { ArtImg } from '../plan/pictures';
 import type { ArtResolver } from '../plan/symbols';
 import { encodeAt } from '@/lib/floor/url';
@@ -46,8 +47,6 @@ function selectedLine(items: readonly FindItem[], picked: { key: string; at: num
   items.forEach((it, i) => { if (itemKey(it) === picked.key && (best < 0 || Math.abs(i - picked.at) < Math.abs(best - picked.at))) best = i; });
   return best >= 0 ? best : Math.max(0, Math.min(picked.at, items.length - 1));
 }
-
-const clock = (at: number) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 export function FindDialog({ handle, gameId, room, games, art, media, onOpen, onClose }: FindDialogProps) {
   const dlg = useRef<HTMLDialogElement>(null);
@@ -136,7 +135,7 @@ export function FindDialog({ handle, gameId, room, games, art, media, onOpen, on
   const manyGames = !onlyHere && games.length > 1;
   const busy = reading?.rooms ? `Reading ${reading.rooms.read} of ${reading.rooms.of} rooms` : reading ? `Reading ${reading.games} more ${reading.games === 1 ? 'game' : 'games'}` : '';
   const answer = found ? (found.total ? `${count(found.total)} ${found.total === 1 ? 'match' : 'matches'} in ${count(found.rooms)} ${found.rooms === 1 ? 'group' : 'groups'}` : busy ? '' : 'No matches') : `${count(indexes.reduce((t, x) => t + x.docs.length, 0))} places to go`;
-  const lost = old ? `${old.title ?? `${old.parts} ${old.parts === 1 ? 'part' : 'parts'}`} could not be refreshed, shown from ${clock(old.since)}` : '';
+  const lost = old ? `${old.title ?? `${old.parts} ${old.parts === 1 ? 'part' : 'parts'}`} could not be refreshed, shown from ${sinceWords(old.since)}` : '';
   // Parts with nothing to show of them; a whole game that was not opened is said by `lost`.
   const unread = failed - (old ? old.parts || 1 : 0);
   const missing = unread > 0 ? `${unread} ${unread === 1 ? 'part' : 'parts'} could not be read` : '';
