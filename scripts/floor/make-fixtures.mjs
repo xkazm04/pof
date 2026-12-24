@@ -5,7 +5,7 @@
  *
  *   node scripts/floor/make-fixtures.mjs [--from <prototype data dir>]
  *
- * Default source: `.contest/prototypes/floorplan-v2-baseline/data` (a keeper outside git). Writes, for rtai,
+ * The source was never in git and may be gone (`--from` names a copy). Writes, for rtai,
  * castra-clausa and pof, `src/lib/floor/fixtures/<game>.json` = `{ l0, l1[], l2: { index, pages[] }, lore?, hall,
  * survey? }` plus `fixtures/themes/rtai.theme.json` (`pof.theme/1`, from the prototype's `app/themes.js`).
  *
@@ -25,6 +25,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const fromArg = process.argv.indexOf('--from');
 const DATA = fromArg > 0 ? path.resolve(process.argv[fromArg + 1]) : path.join(ROOT, '.contest', 'prototypes', 'floorplan-v2-baseline', 'data');
 const APP = path.join(DATA, '..', 'app');
+if (!fs.existsSync(DATA)) {
+  console.error(`make-fixtures: no prototype data at ${DATA}. It was never in git; the fixtures in src/lib/floor/fixtures are the copy that is left. Pass --from <folder> if you have it.`);
+  process.exit(1);
+}
 const OUT = path.join(ROOT, 'src', 'lib', 'floor', 'fixtures');
 const GAMES = ['rtai', 'castra-clausa', 'pof'];
 const MAX_ROWS = 8;

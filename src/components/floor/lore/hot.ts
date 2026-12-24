@@ -3,7 +3,7 @@
  * header strip and one column band, never the rows (measured before: every column crossed re-rendered the board).
  */
 import { useSyncExternalStore } from 'react';
-import type { Sec } from './model';
+import type { Sec } from '@/lib/floor/lore/model';
 
 export interface HotAt {
   /** The event column (-1: none). */

@@ -11,12 +11,12 @@ Poof project status (the Floor Plan) — the onboarding guide, register a game f
 
 ### `poof_status_guide`
 
-The procedure for onboarding a game into Poof's project status and keeping it current: register, read before writing, draft decisions from files with sources, flag problems, import evidence and assets, mark not-needed, ask one question at a time, record what the game is made of, process the inbox every turn, and fill the Floor Plan's rooms. Read it once before the first status write of a session.
+The procedure for onboarding a game into Poof's project status and keeping it current: register, read before writing, draft decisions from files with sources, flag problems, import evidence and assets, mark not-needed, ask one question at a time, record what the game is made of, hand over measured combat tests (topic "combat"), process the inbox every turn, and fill the Floor Plan's rooms. Read it once before the first status write of a session. Before writing quests, read topic "story".
 
 **Annotations:** read-only · idempotent
 
 **Arguments:**
-_(no arguments)_
+- `topic`: `lore` \| `story` \| `combat` — The long part about one subject: lore = the story world (pof.lore/1); story = how a quest gets on the Story map; combat = how a measured combat test gets into the Combat lab.
 
 **Example call:**
 ```json
@@ -71,7 +71,7 @@ A file has one of two homes; `pof_game_where` names both folders.
 
 ### `poof_status_get`
 
-Call it at the start of every turn. With only gameId it answers where the game stands: `next` (what to do, in order, who must act and with which call), what the owner did (`owner`, in full with poof_inbox), every decision by id with its state and a short answer, the claims that do not stand (`unproven`), running and planned work, live thoughts and anything unreadable. Pass `dimension` for one decision in full (answer, proposal, reason, provenance, problems, history); `state` and/or `area` for those decisions with their questions and answers; `part` for every open problem, every work run, or what the rooms draw (meta, areas, assets, production counts), or one part of the stored production in full (acts, characters, inventory, metrics, economy, achievements) in the shape setProduction takes, with its `mark`; `thought` for one thought: the owner's words, its parts and the brief to work it by.
+Call it at the start of every turn. With only gameId it answers where the game stands: `next` (what to do, in order, who must act and with which call), what the owner did (`owner`, in full with poof_inbox), every decision by id with its state and a short answer, the claims that do not stand (`unproven`), running and planned work, live thoughts and anything unreadable. Pass `dimension` for one decision in full (answer, proposal, reason, provenance, problems, history); `state` and/or `area` for those decisions with their questions and answers; `part` for every open problem, every work run, or what the rooms draw (meta, areas, assets, production counts), or one part of the stored production in full (acts, characters, inventory, metrics, economy, achievements) in the shape setProduction takes, with its `mark`; `part: "lore"` for the stored story world (ids and open holes; with `section` its entries; with `id` one, in changeLore's shape); `part: "story"` for the Story map (counts, what is not recorded, the problems; with `id` one quest, what it needs and opens); `part: "combat"` for the measured combat tests (counts, date, what may be old, what was not measured; with `id` one weapon's or enemy's row); `thought` for one thought: the owner's words, its parts and the brief to work it by.
 
 **Annotations:** read-only · idempotent
 
@@ -81,21 +81,22 @@ Call it at the start of every turn. With only gameId it answers where the game s
 - `thought`: string — A thought id (t-<8 hex>).
 - `state`: `open` \| `asked` \| `proposed` \| `confirmed` \| `locked` \| `evidenced` \| `blocked` \| `na` — Only decisions in this state.
 - `area`: `vision` \| `play` \| `story` \| `systems` \| `look` \| `tech` \| `ship` \| `rights` — Only decisions of this area.
-- `part`: `problems` \| `work` \| `rooms` \| `acts` \| `characters` \| `inventory` \| `metrics` \| `economy` \| `achievements`
-- `id`: string — With a production part: only the entry with this id.
-- `from`: integer — With a production part: where the page starts (the answer's `next`).
+- `part`: `problems` \| `work` \| `rooms` \| `acts` \| `characters` \| `inventory` \| `metrics` \| `economy` \| `achievements` \| `lore` \| `story` \| `combat`
+- `section`: `characters` \| `places` \| `timeline` \| `factions` \| `threads` \| `gaps` \| `sources` — With part lore: that section's entries.
+- `id`: string — With a production part or a lore section: only the entry with this id. With part story: one quest. With part combat: one weapon or enemy.
+- `from`: integer — With a production part, a lore section or part story: where the page starts (the answer's `next`).
 
 > No static example — needs a game with a project status — a fresh DB has none (the route answers 404 until the first write), so a static example would fail; covered by status.test.ts with a stubbed client and the WP2 live smoke
 
 ### `poof_status_write`
 
-One write to a game's project status (passes through to the app's write door; every write is recorded in the game's history). `op` and its fields: writeDecision { dimension, action, value?, proposal?, reason?, source?, by?, evidence? } (action: ask, propose, confirm, change, lock, na, evidence, block, reopen); openProblem { id?, kind, dimension, severity, title, detail?, cause?, owner?, action? }; fixProblem { id, note? }; addEvidence { dimension, name, passed, runRef?, checked? }; importAssets { assets }; setMeta { pitch?, genre?, engine?, phase?, launchAt?, launchLabel?, milestones? }; setView { target, room?, hall?, clear? } (stored, but no page draws it); setProduction { acts?, characters?, inventory?, metrics?, economy?, achievements?, basedOn? } (each part replaces that part: read it first with poof_status_get { part }); logWork { id?, title?, state, room?, note? } (no id plans or starts a run and returns its id); recordMetric { id, label?, kind?, value, unit?, target?, better?, device?, note?, at? } (one tech indicator as measured); for a thought: submitPart { thoughtId, partIndex, items, title? }, thoughtProgress { thoughtId, note } (a heartbeat), setRecipe { thoughtId, recipe } (part 0 of a fit), finishThought { thoughtId, commit?, checks? } (its end, after the last approval); the Floor Plan: setStructure { groups, areas, reason } or { clear: true, reason } (the area structure), setLore { lore } (the pof.lore/1 document), setSurvey { survey } (the pof.survey/1 map captures); the game's own records: setRecords { collection, label?, one?, group?, about?, parts?, records? }, removeRecords { collection, ids | all, reason }. A refusal comes back as an error with the app's message word for word: fix the call, do not retry it unchanged. Read poof_status_guide first.
+One write to a game's project status (passes through to the app's write door; every write is recorded in the game's history). `op` and its fields: writeDecision { dimension, action, value?, proposal?, reason?, source?, by?, evidence? } (action: ask, propose, confirm, change, lock, na, evidence, block, reopen); openProblem { id?, kind, dimension, severity, title, detail?, cause?, owner?, action? }; fixProblem { id, note? }; addEvidence { dimension, name, passed, runRef?, checked? }; importAssets { assets }; setMeta { pitch?, genre?, engine?, phase?, launchAt?, launchLabel?, milestones? }; setView { target, room?, hall?, clear? } (stored, but no page draws it); setProduction { acts?, characters?, inventory?, metrics?, economy?, achievements?, basedOn? } (each part replaces that part: read it first with poof_status_get { part }); logWork { id?, title?, state, room?, note? } (no id plans or starts a run and returns its id); recordCombat { id, title, file, note? } and removeCombat { id, reason } (a measured combat test, by its result file: guide topic combat); recordMetric { id, label?, kind?, value, unit?, target?, better?, device?, note?, at? } (one tech indicator as measured); for a thought: submitPart { thoughtId, partIndex, items, title? }, thoughtProgress { thoughtId, note } (a heartbeat), setRecipe { thoughtId, recipe } (part 0 of a fit), finishThought { thoughtId, commit?, checks? } (its end, after the last approval); the Floor Plan: setStructure { groups, areas, reason } or { clear: true, reason } (the area structure), setLore { lore } (the pof.lore/1 document), changeLore { lore: { asOf, the entries that change, remove? } } (some entries of the stored lore), setSurvey { survey } (the pof.survey/1 map captures); the game's own records: setRecords { collection, label?, one?, group?, about?, parts?, records? }, removeRecords { collection, ids | all, reason }. A refusal comes back as an error with the app's message word for word: fix the call, do not retry it unchanged. Read poof_status_guide first.
 
 **Annotations:** write · destructive
 
 **Arguments:**
 - `gameId` **(required)**: string — The game id: the `id` in the game folder's pof.game.json (a registered game, e.g. "my-game").
-- `op` **(required)**: `writeDecision` \| `openProblem` \| `fixProblem` \| `addEvidence` \| `importAssets` \| `setMeta` \| `setView` \| `setProduction` \| `logWork` \| `recordMetric` \| `submitPart` \| `thoughtProgress` \| `setRecipe` \| `finishThought` \| `setStructure` \| `setLore` \| `setSurvey` \| `setRecords` \| `removeRecords` — Which write.
+- `op` **(required)**: `writeDecision` \| `openProblem` \| `fixProblem` \| `addEvidence` \| `importAssets` \| `setMeta` \| `setView` \| `setProduction` \| `logWork` \| `recordMetric` \| `submitPart` \| `thoughtProgress` \| `setRecipe` \| `finishThought` \| `setStructure` \| `setLore` \| `changeLore` \| `setSurvey` \| `setRecords` \| `removeRecords` \| `recordCombat` \| `removeCombat` — Which write.
 - `dimension`: string — A decision id, `<area>.<camelCaseKey>` (e.g. "vision.pitch"), as poof_status_get lists them.
 - `action`: `ask` \| `propose` \| `confirm` \| `change` \| `lock` \| `na` \| `evidence` \| `block` \| `reopen` or object — writeDecision: one of ask | propose | confirm | change | lock | na | evidence | block | reopen. openProblem: the problem's action { who, what, needsHuman, choices[{ label, then }] }.
 - `value`: string or number — writeDecision confirm/change/lock: the answer. recordMetric: the measured number, or a version string.
@@ -119,7 +120,7 @@ One write to a game's project status (passes through to the app's write door; ev
 - `assets`: array of object — importAssets: one record per file; id = the repo-relative path (1..256 letters, digits, spaces, ".", "_", "-", "/"; no ".."). `media`: a media file's facts, measured at ingest: { type, basis: real|derived, from, for?: { node, id, stage? }, kind?, cells?, frames?, durationMs?, poster?, peaks? (0..1), w?, h?, bytes?, timing?, text?, temp?, concept?, note?, order? }.
 - `groups`: array of object — setStructure: the plan's groups (wings), { id, label, order }.
 - `areas`: array of object — setStructure: every area of the plan, { id, group, label, state (measured, partial, decision-only, no-source, not-in-genre, proposed), symbol?, lot?: { x, y } (the Hall is 0,0; omit for the nearest free lot), size?: S|M|L, source?, note? }.
-- `lore`: object — setLore: the whole pof.lore/1 document (asOf, facetKeys, counts, characters, places, timeline, factions, threads, gaps, sources); sent as the body.
+- `lore`: object — setLore: the whole pof.lore/1 document (asOf, characters, places, timeline, factions, threads, gaps, sources), sent as the body. changeLore: { asOf, characters?, places?, timeline?, factions?, threads?, gaps?, sources?, remove?: { <section>: ids } }. poof_status_guide { topic: "lore" } says how.
 - `survey`: object — setSurvey: the whole pof.survey/1 document, { items: [{ l1, file, widthM, heightM, pxPerM, boundsM: [x0, y0, x1, y1], scene, capturedAt, commit?, name?, note? }] }; sent as the body.
 - `pitch`: string
 - `genre`: string
@@ -452,7 +453,7 @@ Read stored pof.storygraph/1 decision graphs. Without graphId: the stored graph 
 **Annotations:** read-only · idempotent
 
 **Arguments:**
-- `project`: string — Story project slug the graph belongs to (e.g. "pof", "mage-arena") — the `project` field of the storygraph document, NOT a UE project path. Exact match. Omit to search every project; a graphId held by several projects is then a 409 that names them.
+- `project`: string — Story project slug the graph belongs to (e.g. "pof", "mage-arena") — the `project` field of the storygraph document, NOT a UE project path. Exact match. Omit to search every project; a graphId held by several projects is then a 409 that names them. For the story of a game in Poof, `project` is the game's id.
 - `graphId`: string — Graph to read. Omit to list summaries.
 - `full`: boolean — true returns the whole stored document unprojected (can be MBs). Default false.
 - `nodeOffset`: number — First node index of the window (default 0).
@@ -513,7 +514,7 @@ Run the structural pass (storygraph standard §8) over one STORED graph: danglin
 
 **Arguments:**
 - `graphId` **(required)**: string — Stored graph to check.
-- `project`: string — Story project slug the graph belongs to (e.g. "pof", "mage-arena") — the `project` field of the storygraph document, NOT a UE project path. Exact match. Omit to search every project; a graphId held by several projects is then a 409 that names them.
+- `project`: string — Story project slug the graph belongs to (e.g. "pof", "mage-arena") — the `project` field of the storygraph document, NOT a UE project path. Exact match. Omit to search every project; a graphId held by several projects is then a 409 that names them. For the story of a game in Poof, `project` is the game's id.
 - `code`: string — Only findings with this code (e.g. ORPHAN_NODE). Counts still cover every finding.
 - `severity`: `error` \| `warn` \| `info` — Only findings of this severity. Counts still cover every finding.
 - `limit`: number — Findings to return (default 50, max 500).
@@ -529,7 +530,7 @@ Run the bounded walker (storygraph standard §8 state pass / §9a) over one STOR
 
 **Arguments:**
 - `graphId` **(required)**: string — Stored graph to walk (also required when polling, and checked against the job).
-- `project`: string — Story project slug the graph belongs to (e.g. "pof", "mage-arena") — the `project` field of the storygraph document, NOT a UE project path. Exact match. Omit to search every project; a graphId held by several projects is then a 409 that names them.
+- `project`: string — Story project slug the graph belongs to (e.g. "pof", "mage-arena") — the `project` field of the storygraph document, NOT a UE project path. Exact match. Omit to search every project; a graphId held by several projects is then a 409 that names them. For the story of a game in Poof, `project` is the game's id.
 - `jobId`: string — Poll this existing walk job instead of starting a new one.
 - `seed`: number — Integer seed (default 1). Same seed + samples + cohorts = same report.
 - `samples`: number — Walks per cohort (route default 2000, max 20000).
@@ -543,7 +544,7 @@ Run the bounded walker (storygraph standard §8 state pass / §9a) over one STOR
 
 ### `pof_story_import`
 
-Import one pof.storygraph/1 document into the story store (POST /api/story/graphs). `document` is the document object or its JSON string; its own `project` and `graphId` say where it lands. Returns `status` (created / replaced / unchanged), the stored summary and `unknownKinds` (node/edge kinds outside the standard, stored as written). Refusals come back verbatim: 400 for a document the schema rejects or a contentHash that does not match, 409 for an older revision or a re-used revision number with different content. Operator-guarded on the backend.
+Import one pof.storygraph/1 document into the story store (POST /api/story/graphs). `document` is the document object or its JSON string; its own `project` and `graphId` say where it lands. For a game in Poof, `project` must be the game's id, else the game's Story map does not show it. Returns `status` (created / replaced / unchanged), the stored summary and `unknownKinds` (node/edge kinds outside the standard, stored as written). Refusals come back verbatim: 400 for a document the schema rejects or a contentHash that does not match, 409 for an older revision or a re-used revision number with different content. Operator-guarded on the backend.
 
 **Annotations:** write · destructive · idempotent
 

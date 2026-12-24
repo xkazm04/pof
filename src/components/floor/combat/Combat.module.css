@@ -1,0 +1,28 @@
+/* What the Combat lab adds to the Story map's heading, pane and states (`story/Story.module.css`). Tokens only. */
+.room h2 { font: 700 18px/1.25 var(--font-label); }
+.sort { display: inline-flex; align-items: center; gap: 6px; font: 600 12px/1 var(--font-label); color: var(--ink-2); }
+.sort select { height: 32px; max-width: 230px; padding: 0 6px; border: 1px solid var(--line-2); border-radius: var(--radius-s); background: var(--paper); color: var(--ink); font: 600 13px/1 var(--font-label); }
+.sort small { font-size: 12px; font-weight: 500; color: var(--ink-3); }
+.views { display: flex; flex-wrap: wrap; gap: 6px; }
+.values { display: grid; gap: 4px; margin: 8px 0; }
+.values div { display: flex; justify-content: space-between; gap: 10px; padding: 3px 8px; border-left: 3px solid transparent; }
+.values div[data-shown] { border-left-color: var(--ink); background: var(--sky-2); }
+.values dd { margin: 0; font-weight: 700; text-align: right; }
+.facts { margin: 4px 0; }
+.facts div { display: flex; justify-content: space-between; gap: 10px; }
+.facts dd { margin: 0; text-align: right; }
+.block { padding: 6px 0; border-bottom: 1px solid var(--hairline); }
+.key { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; list-style: none; padding: 0 4px !important; font-size: 12px; color: var(--ink-2); }
+.key li { display: inline-flex; align-items: center; gap: 5px; }
+.key .swatch { min-height: 16px; min-width: 26px; padding: 0 2px; border: 1px solid var(--line); cursor: default; font-size: 12px; }
+.emptyScroll { height: 100%; overflow: auto; display: flex; flex-direction: column; }
+.emptyExtras { width: min(520px, 100%); margin: 0 auto; padding: 0 24px 24px; }
+.phone { display: flex; flex-direction: column; gap: 10px; padding: 0 12px 12px; }
+.phone h2 { font: 700 18px/1.25 var(--font-label); }
+.list { list-style: none; padding: 0 !important; }
+.list li { border-bottom: 1px solid var(--hairline); }
+
+@media (max-width: 720px) {
+  .sort, .sort select, .phone button, .phone a, .phone summary { min-height: 44px; }
+  .phone [data-role='combat-back'] { align-self: flex-start; }
+}

@@ -318,7 +318,7 @@ reachable (node, state) pair from which no guard evaluates true.**
 | `PRECEDENCE_NOT_TOTAL` | **error / warn.** Where endings declare `precedence`, it must be a total order (§6, lower number wins). Two or more endings tying at one value is **error** and names the tied endings. When some endings declare a precedence and others do not, that is **warn** and names the endings that declare none. A non-finite value is already a schema error. This is the one code with two severities, documented in `STRUCTURAL_SEVERITY`. |
 | `INFLUENCES_UNSUPPORTED` | **warn.** A declared `influences` edge X → Y that the data does not support (§5: "a reader MUST report a declared `influences` that the data does not support"). The edge is **supported** when some variable written by X is read by a guard that belongs to Y. *Written by X* means the `writes[].var` of every traversal edge whose `from` is X or a descendant of X (a container owns the writes made inside it). *Read by Y* means every variable referenced (with `ref` definitions resolved) in the `when` of any edge out of Y or a descendant of Y, and in the `when` of any `endings[]` entry whose node is Y or a descendant of Y. Option guards are the `when` of the option edges, so they are already counted. One finding per unsupported edge, `nodes: [X, Y]`, with no `variables`. The detail names X's written set and Y's read set (long sets are truncated after six names as `+n more`). An `influences` edge with a missing endpoint is `DANGLING_EDGE` and is not reported again here. `influences` stays non-traversal: this check reads it and never walks it. |
 
-**One decision per code.** The Orrery's Audit tab groups and words these findings for the wheel; what is
+**One decision per code.** A page words these findings; what is
 reached, what is a terminal, what is a real choice, what is over budget and what is outside a domain come from this pass's own
 functions (`reachability.ts`, `structure.ts`, `choices.ts`, `budgets.ts`, `variables.ts`), never from a second copy.
 
@@ -436,16 +436,6 @@ independent way:
 A reader must not test reach values for truthiness: a check such as "if the value is set" or "value
 greater than zero" turns every measured zero into an unmeasured node, which is the defect this rule
 exists to prevent.
-
-**How the wheel marks a cell that is not verified.** With a reach lens on, every sector whose figure is not `verified` gets an outline in the theme's warn ink, drawn on top of its fill. The fill does not change. A **stale** cell (its run is pinned to a different `graphHash`) gets a **dashed** outline. An **unverified** cell (its run is not pinned, or the cohort has no run behind it) gets a **dotted** outline. The difference between dashed and dotted is the cue that does not depend on colour. The status is read from the same evidence the lens value comes from:
-- On a merged view, it is the `mergeEvidence` status of the displayed cell.
-- On a plain document, it is the run's `runStatus` against the graph's current hash. If no current hash is known, a pinned run is shown as unverified. It is never treated as a pass and never claimed to be stale.
-
-A container's derived figure takes the worst status of the measured descendants that fed its mean (stale, then unverified, then verified). Doubt never passes. The outline sits about 2px inside the sector edge, so a stale measured zero shows both its zero outline and the dashed marker. Sectors too small to hold their own outline share one outline per same-status run in a ring, so every drawn sector still sits inside its status outline. Endings docked at the hub get a ring around the dot. The status is also spoken in the live region and the tooltip ("reach 40% - sampled, stale"), and the Legend explains both outlines. **The wheel never marks:**
-- a verified cell;
-- an unmeasured sector, which shows the hatch only because there is no cell and so no status;
-- anything under the kind lens, which shows no figure;
-- a sector that LOD culled away.
 
 ---
 
@@ -597,7 +587,7 @@ about 25 ms, yielding to the event loop between slices (a 10,000-node story used
 walks at a time). `GET /api/story/walk/:jobId` →
 `{state: queued|running|done|failed|stopped, progress: {done, total}, report?, error?, durationMs?}`.
 One walk runs at a time and the others wait in order. `DELETE /api/story/walk/:jobId` (operator-guarded; the
-Stop button on `/story`) ends a waiting walk at once and a running one at its next slice; a stopped walk has no
+Stop button of the Story map) ends a waiting walk at once and a running one at its next slice; a stopped walk has no
 report, because a sample cut short is not the sample that was asked for.
 Jobs are in memory (the oldest finished ones evicted past 50); nothing is written to the database.
 
@@ -682,22 +672,43 @@ The nodes may link out to a game's records through `realises`.
 
 | Step | Where |
 |---|---|
-| **Import** | `POST /api/story/graphs`, for the owner or an agent (`pof_story_import`). Refused: a `variables` block that cannot be read, a declared `contentHash` that does not match, an older `revision` for its `(project, graphId)`, or a used one with other content. Unknown kinds are kept and listed in `unknownKinds`. `/story` with nothing stored takes a `.json` file, and a refusal reads as a headline and one line per place in the file (`importRefusal.ts`). |
+| **Import** | `POST /api/story/graphs`, for the owner or an agent (`pof_story_import`). Refused: a `variables` block that cannot be read, a declared `contentHash` that does not match, an older `revision` for its `(project, graphId)`, or a used one with other content. Unknown kinds are kept and listed in `unknownKinds`. The Story map takes a `.json` file too (below). |
 | **Store** | the table `story_graphs` (`src/lib/story/story-db-conn.ts`): the whole document as JSON, by `(project, graphId)`; the row id is only a handle |
 | **Read** | `GET /api/story/graphs`, and one body at `GET /api/story/graphs/<graphId>` (`pof_story_graph`) |
 | **Validate** | `GET /api/story/findings` (`pof_story_findings`): every structural code of §8, from `src/lib/story/validate.ts` |
 | **Walk** | `POST /api/story/walk`, then `GET /api/story/walk/<jobId>` (`pof_story_walk`), §9a |
-| **Draw** | `/story`, an orrery (`src/components/story/orrery/`, `src/lib/story/orrery/`) |
+| **Show** | the Story map of the Floor Plan (below) |
 
 The routes and the agent's tools cap how much they send; the format does not know about it.
 
-`/story?g=<game>` draws the campaign that Poof composes from the game's quest packages when it has them ([game-workspaces.md](game-workspaces.md),
-"Quest packages"); that one is not stored. Otherwise it draws an imported story whose `project` is the game's id, else the newest one, and another is read when it is picked. The Walk control
-merges what it sampled **under** imported evidence (`mergeEvidence`), marks stale and unverified cells, and lists the walker's findings apart, as
-leads to reproduce.
+### The Story map
 
-**On a phone** (720 px and under, the width at which the Floor Plan folds) `/story` shows one pane at a time. The map has the whole width; the
-inspector is a bar under it (Inspect, Audit, Open) and opens over the map. Close or Esc brings the map back with its zoom and place. Two fingers zoom at the
-point between them, at any width. The styles are `orrery/themes/phone.css`.
+The Story map of the Floor Plan (`at=story-map`, `GET /api/games/[gameId]/floor/story`, `src/lib/floor/read/story/`) reads a graph only for the game
+its `project` names: the game's id (or a built-in id bound to the same folder). Another game's import is never shown. The newest graph that can be read
+is used; one that can not is said on the page.
 
-**Open:** the badge on the map that says reach is unverified only checks whether runs are pinned, so it cannot say "stale" for a plain document.
+- A node belongs to a quest of the game when it, or a container around it, names that quest (`realises[].entityId`) or has its id. A `then`, `option` or
+  `gate` edge between two quests is a link between them: all `mode: "all"` edges and a single way in are needs, several ways in are alternatives.
+  A choice node or an option edge marks its quest as one where the player chooses.
+- Only when the game's records, quest files and catalog hold no quest do the graph's own containers become quests. A container whose node class says quest,
+  mission, contract, job or task is a quest; one that says act, chapter, episode or season is an act; without such a word, a container that holds
+  containers is an act and any other is a quest.
+- With quest files and no recorded acts, the main story is the campaign arc Poof composes from them. With recorded acts, a beat that arc keeps for the
+  owner still waits for the owner: marked on the recorded beat of its title, else added.
+- Errors and warnings of the structural pass are shown in plain words on the quest they are in. What can only be said in code terms, or is in no quest, is
+  counted in one note.
+- **What each choice changes** (the chosen quest's pane) and the **endings** (the pane "What needs a look") come from the graph alone
+  (`src/lib/story/consequences.ts`, said in board words by `read/story/choices.ts`): per choice what is asked, per answer its words, the first quests and
+  titled parts it leads to and the endings it opens or closes, and one verdict: it decides an ending, it changes something later (the quests that depend on
+  it), or it changes nothing later. Guards are ignored for reach, so only "can not get there" is certain; an ending's condition is evaluated only when
+  nothing but that choice writes what it reads. A value another system owns and a condition nothing can read are said as "something this page can not put
+  into words"; no variable, condition or node id is ever shown. An ending no way leads to says so in the list; the problem it may be is counted once, in
+  `problems`.
+- **Play through the story** (the pane "What needs a look", only for a game with an imported story) starts the walk of §9a, follows it, stops it, and goes on
+  when the owner leaves the map and comes back in the same browser session. `GET /api/games/[gameId]/floor/story/play/[jobId]` says the finished walk about
+  the board's quests (`read/story/leads.ts`): a quest no play reached (every measured part of it) or reached only in part, where a play got stuck, an answer
+  never offered, an ending never reached, and how many leads are about parts that are no quest. They are leads: marked on their quests, listed under their own
+  heading, never counted into `problems`. They belong to the hash that was played; after a newer file there are none.
+- **Add a story file** (the empty map, and "Sources" in the heading) sends the file unchanged to `POST /api/story/graphs` with the page's token. A file
+  whose `project` is another game is said first (`GET .../floor/story/file?project=`) and is stored only if the owner says so. A refusal reads as a headline and
+  one line per place in the file (`components/floor/story/file/importRefusal.ts`); what was stored stays.

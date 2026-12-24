@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -63,8 +63,15 @@ async function stub(reply: (seen: Seen) => { status: number; body?: unknown } | 
   };
 }
 
+const made: string[] = [];
+after(() => {
+  for (const dir of made) fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+});
+
 function tmpDir(): string {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'poof-hook-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'poof-hook-'));
+  made.push(dir);
+  return dir;
 }
 
 const ITEM = {

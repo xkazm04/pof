@@ -6,10 +6,10 @@
 import { afterAll, afterEach, expect, it, vi } from 'vitest';
 import Database from 'better-sqlite3';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
-const DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'pof-upgrade-race-'));
+const DIR = makeTempDir('pof-upgrade-race-');
 const FILE = path.join(DIR, 'pof.db');
 process.env.POF_DB_PATH = FILE;
 afterEach(() => vi.restoreAllMocks());

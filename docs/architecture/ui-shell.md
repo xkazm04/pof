@@ -1,6 +1,6 @@
 # Pages and shared UI
 
-Poof has five pages. The Floor Plan is the start page; the other four are opened from it and lead back to it. How the
+Poof has three pages. The Floor Plan is the start page; the other two are opened from it and lead back to it. How the
 Floor Plan itself works is in [floor-plan.md](floor-plan.md).
 
 | Page | What it is | Address | Code |
@@ -8,11 +8,11 @@ Floor Plan itself works is in [floor-plan.md](floor-plan.md).
 | `/` | the Floor Plan of one game | `?g=<game>&at=<place>` | `src/components/floor/` |
 | `/voice` | takes to approve, parts to cast | `?g=<game>&from=<place>[&cast=<character>]` | `src/components/voice/` |
 | `/art` | old picture rounds, to look at | `?g=<game>&from=<place>` | `src/components/art/` |
-| `/sim` | the combat lab: a game's own tables, time to kill, arena sessions | `?g=<game>&from=<place>` | `src/components/sim/` |
-| `/story` | the story map | `[?g=<game>&from=<place>]` | `src/components/story/` |
 
 There is no login, no settings page and no menu of pages. `/layout`, the Floor Plan's older address, redirects to `/` and keeps
-its query (`next.config.ts`).
+its query (`next.config.ts`). `/story`, where the story map used to be, redirects to the Floor Plan's Story map of the game in `?g=`
+(`at=story-map`), else to the plan. `/sim`, where the combat tables were, redirects to the Combat lab (`at=combat-lab`) in the
+same way.
 
 ## Which game
 
@@ -43,24 +43,13 @@ reason in words. `src/components/workroom/` holds the frame (`Workroom`) and the
 uses (`Roster`), and Voice's page token (`gate.ts`, see [runtime-patterns.md](runtime-patterns.md)) and unsent text
 (`keptText.ts`). What the rooms do is in [game-workspaces.md](game-workspaces.md).
 
-## The combat lab
-
-The server renders `/sim` with its first read in it (`serveCombatLab`); the browser reads again through
-`GET /api/games/<game>/combat-lab` every 20 seconds (`UI_TIMEOUTS.combatLabPoll`) while the page is open. It only reads.
-
-## The story map
-
-`/story` draws the campaign of a game whose quests are packages (its data id is `gtai`), else a graph imported as `pof.storygraph/1`
-([storygraph-standard.md](storygraph-standard.md)). The drawing is an orrery (`src/lib/story/orrery/`). A graph with choices can be
-walked by a story engine (`POST /api/story/walk`), and the result is drawn over the map.
-
 ## Styling
 
-- **The Floor Plan, Voice, Art and the combat lab** use the Floor Plan's tokens. `src/components/floor/tokens/tokens.ts` is the
+- **The Floor Plan, Voice and Art** use the Floor Plan's tokens. `src/components/floor/tokens/tokens.ts` is the
   source; `node scripts/floor/gen-tokens.mjs` writes `tokens.generated.css` from it (`tokens.test.ts` fails when they differ).
   A game's own look comes over them: the theme that its agent stored in the game folder, applied by `tokens/applyTheme.ts`
   and `src/lib/workroom/themeStyle.ts`. `floor/shell/paint.ts` remembers it, so the next visit paints in it at once.
-- **The app around them** (`/story`, the error and not-found pages) uses the dark tokens of `src/app/globals.css`: grounds, borders,
+- **The app around them** (the error and not-found pages) uses the dark tokens of `src/app/globals.css`: grounds, borders,
   three text tones that all pass AA, three durations and the type scale. `npm run check:tokens` keeps its status colours
   related to those of `src/lib/chart-colors.ts`.
 - **Shared parts** are in `src/components/ui/`: `Button`, `Modal`, `Tooltip`, `Noted`, `EmptyState`, `InlineErrorRetry`,

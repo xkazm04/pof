@@ -5,12 +5,12 @@
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { measureGif, peaksOf, stripRelOf, withMeasuredMedia } from '@/lib/game-status/mediaFacts';
 import { AssetMediaSchema } from '@/lib/game-status/assetMedia';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 let tmp: string;
 let root: string;
@@ -32,7 +32,7 @@ function wav(samples: number[], rate = 8000): Buffer {
 }
 
 beforeAll(async () => {
-  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'media-facts-'));
+  tmp = makeTempDir('media-facts-');
   root = path.join(tmp, 'game');
   pofDir = path.join(tmp, 'pof', 'games', 'g');
   fs.mkdirSync(path.join(root, 'clips'), { recursive: true });

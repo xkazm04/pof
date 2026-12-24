@@ -54,7 +54,7 @@ const UNMEASURED_NOTE =
 const PROJECT_PARAM = {
   type: 'string',
   description:
-    'Story project slug the graph belongs to (e.g. "pof", "mage-arena") — the `project` field of the storygraph document, NOT a UE project path. Exact match. Omit to search every project; a graphId held by several projects is then a 409 that names them.',
+    'Story project slug the graph belongs to (e.g. "pof", "mage-arena") — the `project` field of the storygraph document, NOT a UE project path. Exact match. Omit to search every project; a graphId held by several projects is then a 409 that names them. For the story of a game in Poof, `project` is the game\'s id.',
 } as const;
 
 function clampInt(v: number | undefined, dflt: number, min: number, max: number): number {
@@ -158,7 +158,8 @@ export function projectStoryGraph(
 
 // ── pof_story_walk ───────────────────────────────────────────────────────────
 
-const WALK_TERMINAL = new Set(['done', 'failed']);
+/** Mirrors the ending states of `WalkJobState` (`src/lib/story/walk-jobs.ts`): a stopped walk never moves again. */
+const WALK_TERMINAL = new Set(['done', 'failed', 'stopped']);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function stateOf(job: unknown): string | null {
@@ -251,7 +252,7 @@ export function shapeWalkJob(job: unknown, opts: { findingsLimit?: number; reach
 }
 
 /**
- * Poll `read` until the walk settles (done/failed) or the budget runs out. Same honesty rules as
+ * Poll `read` until the walk settles (done/failed/stopped) or the budget runs out. Same honesty rules as
  * the build wait (ue.ts → waitForBuild): a wait that runs out returns the LAST REAL state and
  * `settled: false`, never a verdict; a failed read is surfaced at once, not slept on.
  */
@@ -462,7 +463,7 @@ export const STORY_TOOLS: ToolDef[] = [
     // higher revision, so it is destructive; re-importing the same document answers `unchanged`.
     annotations: writes('Import a story graph', { destructive: true, idempotent: true }),
     description:
-      'Import one pof.storygraph/1 document into the story store (POST /api/story/graphs). `document` is the document object or its JSON string; its own `project` and `graphId` say where it lands. Returns `status` (created / replaced / unchanged), the stored summary and `unknownKinds` (node/edge kinds outside the standard, stored as written). Refusals come back verbatim: 400 for a document the schema rejects or a contentHash that does not match, 409 for an older revision or a re-used revision number with different content. Operator-guarded on the backend.',
+      'Import one pof.storygraph/1 document into the story store (POST /api/story/graphs). `document` is the document object or its JSON string; its own `project` and `graphId` say where it lands. For a game in Poof, `project` must be the game\'s id, else the game\'s Story map does not show it. Returns `status` (created / replaced / unchanged), the stored summary and `unknownKinds` (node/edge kinds outside the standard, stored as written). Refusals come back verbatim: 400 for a document the schema rejects or a contentHash that does not match, 409 for an older revision or a re-used revision number with different content. Operator-guarded on the backend.',
     inputSchema: obj({
       document: {
         anyOf: [{ type: 'object' }, { type: 'string' }],

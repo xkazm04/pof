@@ -22,6 +22,8 @@ import type { ApiResponse } from '@/types/api';
 import { floorRoutes, type MediaSize } from '@/lib/floor/routes';
 import type { FloorHall, FloorL0, FloorL1, FloorL2, FloorL2Index, FloorLore } from '@/lib/floor/types';
 import type { FloorDirectory } from '@/lib/floor/model/directory';
+import type { FloorStory } from '@/lib/floor/model/story';
+import type { FloorCombat } from '@/lib/floor/model/combat';
 import type { PofTheme } from '@pof-std/contracts';
 import { createFloorCache, type Fetched, type ReadOpts } from './floorCache';
 import { revisionOf } from './mediaWatch';
@@ -34,6 +36,8 @@ export interface FloorPeek {
   l2Index(gameId: string): FloorL2Index | undefined;
   l2(gameId: string, kind: string, key: string): FloorL2 | null | undefined;
   lore(gameId: string): FloorLore | null | undefined;
+  story(gameId: string): FloorStory | null | undefined;
+  combat(gameId: string): FloorCombat | null | undefined;
   hall(gameId: string): FloorHall | undefined;
   theme(gameId: string): PofTheme | null | undefined;
   directory(gameId: string): FloorDirectory | undefined;
@@ -45,6 +49,10 @@ export interface FloorSource {
   l2Index(gameId: string): Promise<Result<FloorL2Index, string>>;
   l2(gameId: string, kind: string, key: string): Promise<Result<FloorL2 | null, string>>;
   lore(gameId: string): Promise<Result<FloorLore | null, string>>;
+  /** The Story map; `null` when nobody has recorded a quest. */
+  story(gameId: string): Promise<Result<FloorStory | null, string>>;
+  /** The Combat lab; `null` when the game has no test run and no test arena. */
+  combat(gameId: string): Promise<Result<FloorCombat | null, string>>;
   hall(gameId: string): Promise<Result<FloorHall, string>>;
   theme(gameId: string): Promise<Result<PofTheme | null, string>>;
   /** URL of a media file the page can put in `src` (fixtures resolve to the prototype's staged copies). */
@@ -123,6 +131,8 @@ const models = (opts?: ReadOpts) => ({
   l2Index: async (g: string): Promise<Result<FloorL2Index, string>> => { const d = await directoryOf(g, opts); return d.ok ? { ok: true, data: d.data.index } : d; },
   l2: (g: string, kind: string, key: string) => read<FloorL2 | null>(g, floorRoutes.l2(g, kind, key), opts),
   lore: (g: string) => read<FloorLore | null>(g, floorRoutes.lore(g), opts),
+  story: (g: string) => read<FloorStory | null>(g, floorRoutes.story(g), opts),
+  combat: (g: string) => read<FloorCombat | null>(g, floorRoutes.combat(g), opts),
   hall: (g: string) => read<FloorHall>(g, floorRoutes.hall(g), { verify: true, ...opts }),
   theme: (g: string) => read<PofTheme | null>(g, floorRoutes.theme(g), opts),
   directory: (g: string) => directoryOf(g, opts),
@@ -145,6 +155,8 @@ export const apiSource: FloorSource = {
     l2Index: (g) => held<FloorDirectory>(floorRoutes.directory(g))?.index,
     l2: (g, kind, key) => held(floorRoutes.l2(g, kind, key)),
     lore: (g) => held(floorRoutes.lore(g)),
+    story: (g) => held(floorRoutes.story(g)),
+    combat: (g) => held(floorRoutes.combat(g)),
     hall: (g) => held(floorRoutes.hall(g)),
     theme: (g) => held(floorRoutes.theme(g)),
     directory: (g) => held(floorRoutes.directory(g)),
@@ -169,6 +181,8 @@ export const fixtureSource: FloorSource = {
   l2Index: (g) => fromFixture(g, (f) => f.l2.index),
   l2: (g, kind, key) => fromFixture(g, (f) => f.l2.pages.find((p) => p.item.kind === kind && p.key === key) ?? null),
   lore: (g) => fromFixture(g, (f) => f.lore ?? null),
+  story: (g) => fromFixture(g, () => null),
+  combat: (g) => fromFixture(g, () => null),
   hall: (g) => fromFixture(g, (f) => f.hall),
   theme: async (g) => { const fx = await loadFixtures(); return { ok: true, data: fx.isFixtureGameId(g) ? fx.fixtureTheme(g) : null }; },
   mediaUrl: (g, path) => floorRoutes.media(g, path),

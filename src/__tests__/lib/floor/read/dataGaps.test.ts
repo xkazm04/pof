@@ -10,7 +10,6 @@
  *  - the RTAI seed's new payloads parse against their contracts.
  */
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -24,8 +23,10 @@ import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { setProduction } from '@/lib/game-status/productionWrites';
 import { setMeta, writeDecision } from '@/lib/game-status/writes';
 import { setLore } from '@/lib/game-status/floorWrites';
+import { wholeLore } from '@/__tests__/helpers/wholeLore';
 import { floorFixture } from '@/lib/floor/fixtures';
 import { achievementsPayload, buildSeed, economyPayload, structurePayload, DEFAULT_PROTO } from '../../../../../scripts/floor/seed-rtai.mjs';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 const G = 'lanternfall';
 const T0 = new Date('2026-12-21T10:00:00.000Z');
@@ -145,15 +146,15 @@ describe('dialogue, codex and missing rooms', () => {
     if (!fx) throw new Error('the rtai fixture carries lore');
     const lore = { ...fx };
     delete lore.game;
-    must(setLore(G, lore, o()));
+    must(setLore(G, wholeLore(lore), o()));
     const codex = FloorL0Schema.parse(buildL0(game())).areas.find((a) => a.id === 'codex');
     expect(codex?.state).toBe('measured');
-    expect(codex?.note).toMatch(/^\d+% of facets written \(\d+ of \d+/);
+    expect(codex?.note).toMatch(/^\d+% of details written \(\d+ of \d+/);
     expect(codex?.metrics[0].breakdown).toHaveProperty('characters');
   });
 
   it('leaves out a picture the game folder no longer holds and counts it in the note (never a 404)', () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pof-test-gaps-'));
+    const root = makeTempDir('pof-test-gaps-');
     try {
       fs.mkdirSync(path.join(root, 'art'));
       fs.writeFileSync(path.join(root, 'art', 'cellar.webp'), 'x');
@@ -181,7 +182,7 @@ describe('the RTAI seed payloads', () => {
     // The prototype folder is not in the repository, so the tracked fixture made from it stands in for its economy.
     const rows = floorFixture('rtai').l1.find((x) => x.node === 'economy')?.rows ?? [];
     expect(rows.length).toBeGreaterThan(0);
-    const proto = fs.mkdtempSync(path.join(os.tmpdir(), 'floor-proto-'));
+    const proto = makeTempDir('floor-proto-');
     let body: Record<string, unknown>;
     try {
       fs.mkdirSync(path.join(proto, 'data'));

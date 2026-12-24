@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TOOLS } from './tools/index.js';
 import { EXAMPLE_SKIP } from './coverage.js';
-import { connectMcp } from './harness.js';
+import { connectMcp, NO_POOF } from './harness.js';
 
 test('every tool: unique pof_- (or, for the Poof-branded status family, poof_-) prefixed name, real description, valid object schema', () => {
   const seen = new Set<string>();
@@ -34,7 +34,7 @@ test('example-coverage guard: every tool has a static example or a documented EX
 });
 
 test('tools/list over stdio exactly matches the registry (names + schemas advertised)', async () => {
-  const mcp = await connectMcp();
+  const mcp = await connectMcp({ POF_APP_ORIGIN: NO_POOF });
   try {
     const listed = await mcp.listTools();
     assert.deepEqual(

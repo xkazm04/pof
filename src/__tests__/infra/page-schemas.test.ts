@@ -52,7 +52,7 @@ describe('a page component', () => {
   });
 
   it('starts `/` with the plan alone: the other layers load apart (`shell/layers.tsx`), so take what you need from a file of its own', () => {
-    const layers = ['rooms/RoomPage.tsx', 'lore/LoreBoard.tsx', 'l2/L2Page.tsx', 'hall/HallApp.tsx', 'find/FindDialog.tsx'].map((f) => `src/components/floor/${f}`);
+    const layers = ['rooms/RoomPage.tsx', 'lore/LoreBoard.tsx', 'l2/L2Page.tsx', 'hall/HallApp.tsx', 'story/StoryRoom.tsx', 'combat/CombatRoom.tsx', 'find/FindDialog.tsx'].map((f) => `src/components/floor/${f}`);
     expect(layers.filter((f) => !isFile(f))).toEqual([]);
     expect(chain('src/components/floor/home/FloorHome.tsx', layers)?.join(' > ')).toBeUndefined();
     expect(chain('src/components/floor/home/FloorHome.tsx', ['src/components/floor/plan/PlanView.tsx'])).toBeDefined();

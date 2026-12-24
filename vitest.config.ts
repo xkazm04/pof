@@ -2,7 +2,7 @@ import { defineConfig } from 'vitest/config';
 import fs from 'fs';
 import path from 'path';
 import { mainCheckout } from './scripts/tool-path.mjs';
-import { tempEnv, testDbPath } from './vitest.global-setup';
+import { testDbPath } from './vitest.global-setup';
 
 /** Tests read the game beside the checkout (`../gtai`, `../rtai`). A worktree has nothing beside it, so there they get the game beside the main one. */
 const main = mainCheckout(__dirname);
@@ -51,7 +51,6 @@ export default defineConfig({
     // `setupFiles` entry, which runs before the test file's imports.)
     // A file with its own `vi.hoisted` override still wins; this is the floor, not a ceiling.
     // `src/__tests__/lib/db-containment.test.ts` proves it holds.
-    // `tempEnv`: whatever a test makes in the temp folder goes when the run ends.
-    env: { ...tempEnv(), POF_DB_PATH: testDbPath(), ...gameEnv },
+    env: { POF_DB_PATH: testDbPath(), ...gameEnv },
   },
 });

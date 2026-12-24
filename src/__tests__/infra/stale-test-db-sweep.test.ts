@@ -1,8 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { selectStaleRuns, selectStaleTestDbs, STALE_RUN_MIN_AGE_MS, STALE_TEST_DB_MIN_AGE_MS } from '../../../vitest.global-setup';
+import { selectStaleTestDbs, STALE_TEST_DB_MIN_AGE_MS } from '../../../vitest.global-setup';
 
 const NOW = Date.UTC(2026, 9, 6, 12, 0, 0);
 const OLD = NOW - STALE_TEST_DB_MIN_AGE_MS - 60_000;
@@ -48,20 +45,5 @@ describe('selectStaleTestDbs', () => {
         { name: 'pof.db', mtimeMs: OLD },
       ]),
     ).toEqual(['pof-test-a-1.db']);
-  });
-});
-
-describe('the temp folder of a run', () => {
-  it('is what a test and a program it starts get as the temp folder', () => {
-    expect(path.basename(os.tmpdir())).toMatch(/^run-\d+$/);
-    expect(path.basename(path.dirname(os.tmpdir()))).toBe('pof-vitest');
-    expect(process.env.TEMP).toBe(os.tmpdir());
-    expect(fs.existsSync(path.join(os.tmpdir(), '.poof-scratch.json'))).toBe(true);
-  });
-
-  it('goes after a day when its run was killed, and never while it is this run or a younger one', () => {
-    const old = NOW - STALE_RUN_MIN_AGE_MS - 1000;
-    const entries = [{ name: 'run-1', mtimeMs: old }, { name: `run-${OWN_PID}`, mtimeMs: old }, { name: 'run-2', mtimeMs: NOW - 1000 }, { name: 'run-x', mtimeMs: old }, { name: 'notes', mtimeMs: old }];
-    expect(selectStaleRuns(entries, NOW, OWN_PID)).toEqual(['run-1']);
   });
 });

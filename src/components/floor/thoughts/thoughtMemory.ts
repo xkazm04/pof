@@ -24,6 +24,8 @@ export interface Handed {
   step?: { slug: string; name: string };
   /** The one part of the record the owner chose; they can take it off. */
   part?: Pick<PagePart, 'type' | 'id' | 'name'>;
+  /** An entry of the lore, not a record of a room; `ownerDecides` for a hole only the owner can close. */
+  lore?: { ownerDecides: boolean };
 }
 
 /** The record whose page is open, as that page knows it. */
@@ -33,11 +35,13 @@ export interface RecordTarget {
   id: string;
   name: string;
   open: string[];
-  page: { kind: string; key: string };
+  /** The page it opens at; a record handed from the Story map may have none. */
+  page?: { kind: string; key: string };
   /** The names of the page's steps: the address says which one is shown. */
   steps: string[];
   /** What can be pointed at on the page: the address says which one is chosen. */
   parts?: PagePart[];
+  lore?: Handed['lore'];
 }
 
 export const chosenOf = (h: Handed) => h.items.filter((i) => !h.out.has(i.id));
@@ -101,6 +105,10 @@ export const thoughtMemory = {
   look(gameId: string, target: RecordTarget | null): void {
     if (target) looking.set(gameId, target); else looking.delete(gameId);
   },
+  /** `target` left the screen; another that has taken its place stays. */
+  unlook(gameId: string, target: RecordTarget): void {
+    if (looking.get(gameId) === target) looking.delete(gameId);
+  },
   /**
    * The composer is about to open over a record: the thought is about that record. A list the owner took and has not
    * sent is kept beside it as the other choice, never dropped. The words stay.
@@ -113,7 +121,7 @@ export const thoughtMemory = {
     const part = partShown(t.parts ?? []);
     const records: Handed = {
       room: t.room, roomName: t.roomName, items: [{ id: t.id, name: t.name, open: t.open }], out: new Set(),
-      from: 'page', page: t.page, ...(step ? { step } : {}), ...(part ? { part } : {}),
+      from: 'page', ...(t.page ? { page: t.page } : {}), ...(step ? { step } : {}), ...(part ? { part } : {}), ...(t.lore ? { lore: t.lore } : {}),
     };
     const same = k.records?.room === t.room && k.records.items.length === 1 && k.records.items[0].id === t.id;
     const list = [k.records, k.other].find((h) => h && h.from !== 'page' && !(h.items.length === 1 && h.items[0].id === t.id)) ?? null;

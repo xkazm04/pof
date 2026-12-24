@@ -62,3 +62,11 @@
 
 @media (max-width: 1100px) { .empty { grid-template-columns: minmax(0, 1fr); } .ghost { display: none; } }
 @media (prefers-reduced-motion: reduce) { .board ol, .reader { animation: none; } }
+@media (max-width: 720px) {
+  .mast { grid-template-columns: 62px minmax(0, 1fr); gap: 12px; }
+  .mast > b { display: none; }
+  .split { grid-template-columns: minmax(0, 1fr); }
+  .split > .reader { display: none; }
+  .tools { flex-wrap: wrap; overflow: hidden; }
+  .say .primary, .how button[data-copy] { min-height: 44px; }
+}

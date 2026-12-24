@@ -1,9 +1,9 @@
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { readLanesBoardLive } from '@/lib/games/runners/liveBoard';
 import { readLanesBoard } from '@/lib/games/runners/readRunners';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 const NOW = new Date('2026-11-03T12:00:00');
 const LANES = ['a', 'b', 'c', 'd', 'e', 'f'];
@@ -11,7 +11,7 @@ let tmp = '';
 
 /** One runner root with six lanes, each with a worktree and one session log. */
 beforeEach(() => {
-  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pof-live-board-'));
+  tmp = makeTempDir('pof-live-board-');
   fs.writeFileSync(path.join(tmp, 'night.json'), JSON.stringify({ common: 'c.md', lanes: LANES.map((id) => ({ id, cwd: path.join(tmp, `wt-${id}`), brief: 'b.md' })) }));
   for (const id of LANES) {
     fs.mkdirSync(path.join(tmp, `wt-${id}`));

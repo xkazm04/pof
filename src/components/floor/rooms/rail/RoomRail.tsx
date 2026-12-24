@@ -11,6 +11,8 @@ import { variantFor } from '../../plan/symbols';
 import { ArtImg } from '../parts/ArtImg';
 import { Chevron } from '../parts/Icon';
 import type { RoomDoor } from '../model/doors';
+import type { IntentProps } from '../../data/prefetch';
+import { navigate } from '../../shell/route';
 import { railFigure } from '../model/rail';
 import { PlanLocator } from './PlanLocator';
 import s from './rail.module.css';
@@ -28,11 +30,13 @@ export interface RoomRailProps {
   onRoom?: (id: string) => void;
   onHall?: () => void;
   onGraphics?: () => void;
-  /** The game's pages beside the Floor Plan that this room opens (`/sim`, `/story`, `/voice`, `/art`). */
+  /** The game's pages beside the Floor Plan that this room opens (Combat lab, Story map, `/voice`, `/art`). */
   doors?: readonly RoomDoor[];
+  /** What hovering a door to a place of the Floor Plan starts reading. */
+  doorIntent?: (at: NonNullable<RoomDoor['at']>) => IntentProps;
 }
 
-export function RoomRail({ current, group, wing, rooms, plan, art, graphics, onBack, onRoom, onHall, onGraphics, doors = [] }: RoomRailProps) {
+export function RoomRail({ current, group, wing, rooms, plan, art, graphics, onBack, onRoom, onHall, onGraphics, doors = [], doorIntent }: RoomRailProps) {
   const door = art('graphics');
   /** The wing's rooms are one tab stop, on the open room; the arrows move among them. */
   const onRail = rooms.some((r) => r.id === current);
@@ -90,7 +94,8 @@ export function RoomRail({ current, group, wing, rooms, plan, art, graphics, onB
         </button>
       )}
       {doors.map((d) => (
-        <a key={d.id} className={s.door} href={d.href} data-testid={`room-${d.id}`} data-hint={d.hint}>
+        <a key={d.id} className={s.door} href={d.href} data-testid={`room-${d.id}`} data-hint={d.hint} {...(d.at && doorIntent ? doorIntent(d.at) : {})}
+          onClick={(e) => { if (!d.at || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); navigate(d.at); }}>
           <span>{d.label}</span>
           <Chevron dir="right" size={14} />
         </a>

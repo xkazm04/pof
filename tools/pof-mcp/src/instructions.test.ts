@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { connectMcp } from './harness.js';
+import { connectMcp, NO_POOF } from './harness.js';
 import { TOOLS } from './tools/index.js';
 import { groupOf, GROUPS_ENV } from './tools/groups.js';
 
 /** What a session is told when it connects, before it has read one tool description. */
 
 async function told(groups: string | undefined) {
-  const mcp = await connectMcp({ [GROUPS_ENV]: groups ?? '' });
+  const mcp = await connectMcp({ POF_APP_ORIGIN: NO_POOF, [GROUPS_ENV]: groups ?? '' });
   try {
     return { text: mcp.instructions() ?? '', advertised: (await mcp.listTools()).map((t) => t.name) };
   } finally {

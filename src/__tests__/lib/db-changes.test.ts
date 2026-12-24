@@ -1,11 +1,12 @@
 // @vitest-environment node
 /** A kept answer is voided by a write to what it read, and by nothing else it can be sure of. */
 import Database from 'better-sqlite3';
-import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+import fs from 'node:fs'; import path from 'node:path';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { changesOf, onRead, shapeOf, watchReads } from '@/lib/db-changes';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'db-changes-'));
+const dir = makeTempDir('db-changes-');
 const open: Database.Database[] = [];
 afterAll(() => { for (const d of open) d.close(); fs.rmSync(dir, { recursive: true, force: true }); });
 

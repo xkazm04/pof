@@ -22,6 +22,8 @@ import { stepWhy, stepsStatus } from '../recordStatus';
 import { Blocks } from './Blocks';
 import { useStep } from './useStep';
 import s from './pipeline.module.css';
+import { OnCombatLab } from '../../combat/OnCombatLab';
+import d from '../L2Page.module.css';
 
 function StepRail({ steps, at, onPick }: { steps: readonly PipelineStep[]; at: number; onPick: (i: number) => void }) {
   return (
@@ -113,6 +115,7 @@ function Record({ ctx, item }: { ctx: DeskContext; item: PipelineItem }) {
     <Page dataRole="l2-pipeline">
       <RecordHead stamp={item.shelf} meta={item.tags} title={item.title} intro={item.subtitle} figures={item.figures} status={item.stands ? stated : !reported ? stepsStatus(steps) : steps.length ? stepsStatus(steps, item.state) : stated}>
         {item.written ? <p className={s.written}>{item.written}</p> : null}
+        <OnCombatLab source={ctx.source} gameId={ctx.gameId} page={{ kind: 'pipeline', key: ctx.page.key }} className={d.textBtn} />
       </RecordHead>
       <div ref={body} className={s.body}>
         {steps.length ? <StepRail steps={steps} at={at} onPick={pick} /> : null}

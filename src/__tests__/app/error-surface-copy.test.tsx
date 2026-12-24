@@ -29,22 +29,6 @@ const SENT = 'you had already sent are saved';
 describe('app/error.tsx names the page it is on', () => {
   afterEach(() => { cleanup(); pathname.current = '/'; vi.restoreAllMocks(); });
 
-  it('names the story map on /story and below it, and claims only what is true there', () => {
-    for (const path of ['/story', '/story/act-1']) {
-      const { text, container } = renderAt(path);
-      expect(container.querySelector('h1')?.textContent).toBe('The story map crashed');
-      expect(text).toContain('only reads graphs already imported');
-      expect(text).not.toContain(SENT);
-      cleanup();
-    }
-  });
-
-  it('names the combat lab on /sim', () => {
-    const { text, container } = renderAt('/sim');
-    expect(container.querySelector('h1')?.textContent).toBe('The combat lab crashed');
-    expect(text).not.toContain(SENT);
-  });
-
   it('names the Floor Plan on /, and promises only what was sent', () => {
     const { text, container } = renderAt('/');
     expect(container.querySelector('h1')?.textContent).toBe('The Floor Plan crashed');
@@ -59,7 +43,7 @@ describe('app/error.tsx names the page it is on', () => {
   });
 
   it('offers the way back from every other page, and never points the start page at itself', () => {
-    const off = renderAt('/story');
+    const off = renderAt('/voice');
     const home = off.container.querySelector(`a[aria-label="${HOME_RETURN.ariaLabel}"]`);
     expect(home?.getAttribute('href')).toBe(HOME_RETURN.href);
     cleanup();
@@ -80,7 +64,7 @@ describe('app/error.tsx never auto-retries', () => {
   afterEach(() => { vi.runOnlyPendingTimers(); vi.useRealTimers(); cleanup(); pathname.current = '/'; });
 
   it('does not call reset on mount, on re-render, or on any timer', () => {
-    pathname.current = '/story';
+    pathname.current = '/voice';
     const reset = vi.fn();
     const reload = vi.fn();
     Object.defineProperty(window, 'location', { value: { ...window.location, reload }, writable: true });
@@ -109,13 +93,14 @@ describe('app/not-found.tsx gives a mistyped URL a route home', () => {
     const { container } = render(<NotFound />);
     const hrefs = Array.from(container.querySelectorAll('li a')).map((a) => a.getAttribute('href'));
     expect(hrefs).toEqual(NAVIGABLE_SURFACES.map((s) => s.route));
-    expect(hrefs.length).toBeGreaterThan(0);
+    // Every page needs a game today: no list is shown rather than an empty one.
+    expect(container.textContent?.includes('Pages you can open')).toBe(hrefs.length > 0);
   });
 });
 
 describe('the surface map itself', () => {
   it('resolves the longest matching page, and an unknown path to the one that guesses nothing', () => {
-    expect(resolveSurface('/story/act-1').route).toBe('/story');
+    expect(resolveSurface('/art/round-1').route).toBe('/art');
     expect(resolveSurface('/voice/').route).toBe('/voice');
     expect(resolveSurface('/nope')).toBe(UNKNOWN_SURFACE);
     expect(resolveSurface(null)).toBe(UNKNOWN_SURFACE);

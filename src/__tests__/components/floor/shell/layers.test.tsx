@@ -14,7 +14,7 @@ vi.mock('@/components/floor/hall/HallApp', () => ({
 /** The layer without what the shell gives it: only its loading is looked at. */
 const layers = async () => {
   const m = await import('@/components/floor/shell/layers');
-  return { ...m, Hall: m.HallSurface as ComponentType };
+  return { ...m, Hall: m.HallSurface as unknown as ComponentType };
 };
 
 describe('a layer that loads apart', () => {

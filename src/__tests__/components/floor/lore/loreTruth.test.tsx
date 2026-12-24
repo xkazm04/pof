@@ -2,9 +2,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import LoreBoard from '@/components/floor/lore/LoreBoard';
-import { buildBoard, docMark } from '@/components/floor/lore/model';
-import { FAMILY_NAME, familyOfKind, nextCell, placeFamily } from '@/components/floor/lore/words';
-import { holeTitle } from '@/components/floor/lore/holes';
+import { buildBoard, docMark } from '@/lib/floor/lore/model';
+import { FAMILY_NAME, familyOfKind, nextCell, placeFamily } from '@/lib/floor/lore/words';
+import { holeTitle } from '@/lib/floor/lore/holes';
 import { fixtureSource, type FloorSource } from '@/components/floor/data/floorSource';
 import { forgetViews } from '@/components/floor/lore/session';
 import { floorFixture } from '@/lib/floor/fixtures';
@@ -108,7 +108,7 @@ describe('figures and presses', () => {
   it('the board says when the story was read', async () => {
     const { container } = await mount();
     expect(container.querySelector('header button[class]')).not.toBeNull();
-    expect(container.textContent).toMatch(/Read from \d+ documents? on .*2026/);
+    expect(container.textContent).toMatch(/Read from \d+ documents?, last on .*2026/);
   });
   it('pressing a gauge\u2019s missing while that filter is on does not turn it off', async () => {
     const { container } = await mount();

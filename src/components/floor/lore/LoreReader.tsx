@@ -4,16 +4,17 @@
  * record, only its rows on the board, or a request to hand to an agent.
  */
 import type { ReactNode, Ref } from 'react';
-import type { Row } from './model';
+import type { Row } from '@/lib/floor/lore/model';
 import { KIND_LABEL } from '../l2/labels';
-import { SECS } from './model';
-import { ORDER_BASIS, actLabel, holeAsk, holeGlyph, holeWord, plural, sentence } from './words';
+import { SECS } from '@/lib/floor/lore/model';
+import { ORDER_BASIS, actLabel, holeAsk, holeGlyph, holeWord, plural, sentence } from '@/lib/floor/lore/words';
 import { cx, l2ForAct, l2ForEvent, l2ForRow, type L2Target, type Sel } from './select';
 import { askForHole, askForRow, askable } from './ask';
-import { noteWords } from './cite';
-import { holeTitle } from './holes';
-import { AlsoQuotes, CopyAsk, EventChips, Face, Facets, HolesAbout, NoPages, Quote, Quotes, RowChips, TlWord, type Proof } from './proof';
-import { plainNote } from './plain';
+import { noteWords } from '@/lib/floor/lore/cite';
+import { holeTitle } from '@/lib/floor/lore/holes';
+import { AlsoQuotes, CopyAsk, EventChips, Face, Facets, HolesAbout, NoPages, Quote, Quotes, RowChips, Speak, TlWord, type Proof } from './proof';
+import { OWNER_HOLES } from '@/lib/floor/loreEntry';
+import { plainNote } from '@/lib/floor/lore/plain';
 import { HoleList } from './HoleList';
 import { Icon } from './Icon';
 import g from './LoreBoard.module.css';
@@ -71,12 +72,13 @@ function ProofRow({ p, r, focusKey }: { p: Proof; r: Row; focusKey?: string }) {
           <button type="button" className={s[l2 ? 'lx-act2' : 'lx-l2']} data-record="" onClick={() => p.a.record(r.n)}><Icon name="record" size={15} />Full record {!l2 && <kbd>O</kbd>}</button>
         </div>
         {'l1' in r.raw && r.raw.l1 && <NoPages p={p} />}
+        <Speak p={p} k={r.key} name={r.name} />
       </div>
       <div className={s['lx-rscroll']} data-reader-scroll="">
         <Facets p={p} r={r} focus={focusKey} />
         <RowLinks p={p} r={r} />
         <HolesAbout p={p} test={(rows) => rows.includes(r.n)} />
-        {askable(p.b, r) && <div className={s['lx-foot']}><CopyAsk text={askForRow(p.b, r, p.gameId)} /></div>}
+        {p.hand === 'copy' && askable(p.b, r) && <div className={s['lx-foot']}><CopyAsk text={askForRow(p.b, r, p.gameId)} /></div>}
       </div>
     </>
   );
@@ -97,6 +99,7 @@ function ProofEvent({ p, i, only }: { p: Proof; i: number; only: OnlyToggle }) {
         </div>
         <div className={s['lx-acts']}><L2Button t={l2ForEvent(p.ix, t)} p={p} /><Only only={only} /></div>
         <NoPages p={p} />
+        <Speak p={p} k={`event:${t.id}`} name={t.label} />
       </div>
       <div className={s['lx-rscroll']} data-reader-scroll="">
         <section className={s['lx-fx']}>
@@ -129,7 +132,8 @@ function ProofHole({ p, id, only }: { p: Proof; id: string; only: OnlyToggle }) 
         <div className={s['lx-pk']}><span className={cx(s, 'lx-hg', `hk-${x.kind}`)} aria-hidden="true">{holeGlyph(x.kind)}</span>{holeWord(x.kind)}</div>
         <h2 className={cx(s, 'lx-pt', 'long')} tabIndex={-1}>{say}</h2>
         <p>{sentence(holeAsk(x.kind))}. {touches ? `Lit on the board: ${touches}. ${gone}` : gone || 'It is about the game as a whole, not one row.'}</p>
-        <div className={s['lx-acts']}><CopyAsk text={askForHole(b, id, p.gameId)} /><Only only={only} /></div>
+        <div className={s['lx-acts']}>{p.hand === 'copy' && <CopyAsk text={askForHole(b, id, p.gameId)} />}<Only only={only} /></div>
+        <Speak p={p} k={`hole:${x.id}`} name={say} label={OWNER_HOLES.has(x.kind) ? 'Answer this' : undefined} />
       </div>
       <div className={s['lx-rscroll']} data-reader-scroll="">
         <section className={s['lx-fx']}>

@@ -1,8 +1,7 @@
 /**
  * The section-12 walker amendments (wave 4): `mode: 'all'` parallel threads, ending floors in both
  * forms, and LIVELOCK_LEAD — each with a positive and a negative case, each lead replayed. The
- * measured-zero rule is in `walker.test.ts`; the staged graphs (mage-arena's three-thread START,
- * synthetic-scale's DEAD loops, the identity pins) in `walker-staged.test.ts`.
+ * measured-zero rule is in `walker.test.ts`; the identity pins on committed graphs in `walker-committed.test.ts`.
  */
 import { describe, it, expect } from 'vitest';
 import { canonicalize } from '@/lib/story/canonical';

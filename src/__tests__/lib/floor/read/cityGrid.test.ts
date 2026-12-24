@@ -5,10 +5,10 @@
  * names the zone map, nothing for any other row, and the zone measures as the zone row writes them.
  */
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { constantIn, paintGrid, readCity, zoneStats, zonesOfRow } from '@/lib/floor/read/l2/cityGrid';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 let root: string;
 const tables = () => path.join(root, 'project', 'data', 'tables');
@@ -20,7 +20,7 @@ function write(rel: string, body: unknown): void {
 }
 
 beforeEach(() => {
-  root = fs.mkdtempSync(path.join(os.tmpdir(), 'pof-citygrid-'));
+  root = makeTempDir('pof-citygrid-');
   write('project/data/tables/city_district.json', {
     id: 'district_01', chunks: 4,
     zone_map: { default: 'mixed', rects: [{ chunks: [2, 0, 2, 4], zone: 'docks' }, { chunks: [3, 3, 5, 5], zone: 'turf_a' }] },

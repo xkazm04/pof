@@ -18,6 +18,8 @@ export * from './model/l0';
 export * from './model/l1';
 export * from './model/l2';
 export * from './model/hall';
+export * from './model/story';
+export * from './model/combat';
 
 export const FloorLoreSchema = LoreSchema;
 export type FloorLore = Lore;

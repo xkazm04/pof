@@ -34,6 +34,7 @@
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .lx-under { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.lx-panes { display: none; }
 
 /* ------------------------------------------------------------------ mast */
 .lx-mast { flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: clamp(14px, 2vw, 34px); align-items: center; padding: 8px 18px 9px 12px;
@@ -336,4 +337,64 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .lx-row, .lx button { transition: none; }
+}
+/* One pane (a phone, onePane.ts): the holes, the board or the chosen entry, each at the full width. The board scrolls
+   both ways inside its own box and its names stay put; everything pressed is at least 44px. Last in the file: it wins
+   over the narrower-window rules above. */
+@media (max-width: 720px) {
+  .lx { --lx-nw: 132px; --lx-cw: 44px; --lx-rh: 45px; --lx-shh: 46px; }
+  .lx-panes { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; border-bottom: var(--edge); background: var(--ground); }
+  .lx .lx-panes button { min-height: 44px; text-align: center; font: 700 13px/1 var(--font-label); color: var(--ink-2); }
+  .lx-panes button + button { border-left: 1px solid var(--line); }
+  .lx .lx-panes button[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
+  .lx .lx-panes button:disabled { color: var(--ink-3); opacity: .55; cursor: default; }
+  .lx-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .lx-wrap { border-right: 0; }
+  .lx[data-pane='holes'] .lx-main > .lx-wrap, .lx[data-pane='board'] .lx-main > :not(.lx-wrap), .lx[data-pane='entry'] .lx-main > .lx-wrap,
+  .lx[data-pane='board'] .lx-mast, .lx[data-pane='entry'] .lx-mast { display: none; }
+
+  .lx-mast { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 4px 12px 8px; }
+  .lx-hero, .lx-eye { display: none; }
+  .lx-idt { grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; }
+  .lx-mast h1 { font-size: 24px; }
+  .lx .lx-src { min-height: 44px; margin: 0; justify-self: end; text-align: right; }
+  .lx-gauges { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  /* one gauge: its name (the press) beside its bar and figures, which wrap */
+  .lx-g { grid-template-columns: 96px minmax(0, 1fr); grid-template-areas: 't b' 't n'; column-gap: 10px; align-content: center; min-height: 44px; }
+  .lx .lx-gt { grid-area: t; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-height: 44px; margin: 0; }
+  .lx-gt b { font-size: 16px; }
+  .lx-gt span { display: block; max-width: 100%; white-space: normal; text-align: left; line-height: 1.2; }
+  .lx-gb { grid-area: b; align-self: end; }
+  .lx-gn { grid-area: n; align-items: center; gap: 2px 8px; }
+  .lx-gn .unit { display: none; }
+  .lx .lx-gn button { min-height: 44px; min-width: 44px; margin: -14px 0; }
+
+  .lx-tools { flex-wrap: wrap; }
+  .lx-search { flex: 1 0 100%; max-width: none; height: 46px; }
+  .lx-search input { height: 44px; font-size: 16px; }
+  .lx-seg { max-width: 100%; overflow-x: auto; }
+  .lx .lx-seg button { height: 44px; min-width: 44px; }
+  .lx-seg button b { display: inline; }
+  .lx .lx-next { height: 44px; margin-left: 0; }
+  .lx .lx-search kbd, .lx .lx-next kbd { display: none; }
+
+  .lx-board { overscroll-behavior: contain; }
+  .lx-inner { min-width: max(100%, calc(var(--lx-left) + var(--lx-events, 8) * 44px)); }
+  /* the names stay while the cells and the story line go by */
+  .lx-name, .lx-sname { position: sticky; left: 0; z-index: 4; background: var(--lx-rowbg, var(--paper)); border-right: 1px solid var(--lx-rule); }
+  .lx-sname { background: var(--ground); }
+  .lx-head { z-index: 6; } .lx-shead { z-index: 5; } /* over the names that go under them */
+  .lx-fam { position: sticky; left: 0; width: 100vw; overflow: hidden; white-space: nowrap; }
+  .lx-hl { position: sticky; left: 0; z-index: 4; justify-self: start; width: var(--lx-nw); background: var(--paper); }
+  .lx-hacts { height: 44px; }
+  .lx-hacts .lx-hl { background: var(--ink); }
+  .lx-jump button { display: none; }
+  .lx-hkey { display: grid; white-space: normal; }
+  .lx-hkey span { display: none; }
+  .lx-hstrips { height: 48px; }
+  .lx-cap { position: sticky; left: 0; width: 100vw; white-space: normal; height: auto; min-height: 25px; max-height: 44px; }
+  .lx .lx-fh { line-height: 44px; }
+  .lx-tip { display: none; }
+  .lx .lx-nomatch button { height: 44px; }
+  .lx-legend { flex-wrap: nowrap; overflow-x: auto; flex: none; }
 }

@@ -1,7 +1,7 @@
 /* The Hall's main surface (prototype hall.css 110-126, 151-159, 173-177, 401-408, 440, 502-515): meta bar, question,
    the fixed reply bar, the empty state. */
 .work {
-  grid-column: 2; grid-row: 2; min-height: 0; min-width: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; position: relative;
+  grid-column: 2; grid-row: body; min-height: 0; min-width: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; position: relative;
   background-color: var(--ground);
   background-image: var(--grain), linear-gradient(180deg, var(--wash), color-mix(in srgb, var(--ground) 72%, var(--paper)));
 }

@@ -12,6 +12,7 @@ import type { FloorL1 } from '@/lib/floor/types';
 import { reportedCount } from '@/lib/floor/states';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { guestOf } from '../rooms/model/story';
+import { OnStoryMap } from '../story/OnStoryMap';
 import { count } from '../hall/format';
 import { Icon } from '../media/Icon';
 import type { DeskContext } from './L2Page';
@@ -128,6 +129,7 @@ export default function QuestMap({ ctx, item }: { ctx: DeskContext; item: QuestM
         <div className={s.tools}>
           <button type="button" className={d.action} onClick={() => briefDialog(ctx, item)}>{`About this ${noun}`}</button>
           <button type="button" className={d.action} onClick={() => seekDialog(ctx, feed, (mk, id) => { if (mk === key) setChosen(id); else { pendingNode.set(mk, id); ctx.open('questmap', mk); } })}><Icon name="search" /> Find a beat</button>
+          <OnStoryMap source={ctx.source} gameId={ctx.gameId} pages={[{ kind: 'questmap', key }]} orMap className={d.action} />
           {board ? null : (
             <>
               <button type="button" className={d.action} aria-pressed={trace} onClick={() => setTrace((x) => !x)}>Trace path</button>

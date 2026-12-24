@@ -4,13 +4,13 @@
  * key under the board says what every mark means.
  */
 import { memo, useState } from 'react';
-import type { Board, Tally } from './model';
+import type { Board, Tally } from '@/lib/floor/lore/model';
 import { Icon } from './Icon';
-import { plural } from './words';
+import { plural } from '@/lib/floor/lore/words';
 import { cx } from './select';
 import s from './LoreBoard.module.css';
 
-/** The day the story was read: what the documents said then, not now. */
+/** The day documents were last read for this lore: `changeLore` moves it for the entries it sends, so it is never the day all of them were read. */
 const readOn = (asOf: string): string => new Date(asOf).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
 interface GaugeProps { label: string; sub: string; t: Tally; jump: string; onJump: (sec: string) => void; onMissing: (sec: string) => void }
@@ -83,7 +83,7 @@ export const LoreMast = memo(function LoreMast({ b, heroSrc, onJump, onMissing, 
         <div className={s['lx-idt']}>
           <div className={s['lx-eye']}><i />How much of the story is written</div>
           <h1 tabIndex={-1}>Lore</h1>
-          <button type="button" className={s['lx-src']} onClick={onSources}><Icon name="info" size={14} />Read from {plural(b.lore.sources.length, 'document')} on {readOn(b.lore.asOf)}</button>
+          <button type="button" className={s['lx-src']} onClick={onSources}><Icon name="info" size={14} />Read from {plural(b.lore.sources.length, 'document')}, last on {readOn(b.lore.asOf)}</button>
         </div>
       </div>
       <div className={s['lx-gauges']} data-role="lore-gauges">

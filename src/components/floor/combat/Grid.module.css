@@ -1,0 +1,25 @@
+/* The Combat lab's grid. Tokens only. The page never scrolls sideways; this box does. */
+.board { flex: 1; min-height: 0; min-width: 0; overflow: auto; position: relative; background: var(--surface); border: var(--edge); border-radius: var(--radius-l); box-shadow: var(--shadow-1); --names: 148px; --cell: 46px; }
+.row { display: grid; grid-template-columns: var(--names) repeat(var(--n), minmax(var(--cell), 1fr)); min-width: calc(var(--names) + var(--n) * var(--cell)); content-visibility: auto; contain-intrinsic-block-size: auto 30px; }
+.heads { position: sticky; top: 0; z-index: 3; background: var(--surface); content-visibility: visible; }
+.corner, .name { position: sticky; left: 0; z-index: 2; background: var(--surface); border-right: 1px solid var(--line-2); }
+.corner { display: flex; flex-direction: column; justify-content: end; padding: 5px 8px; border-bottom: 1px solid var(--line-2); font: 600 12px/1.3 var(--font-label); color: var(--ink-3); }
+.corner small { font-size: 12px; font-weight: 500; }
+.head { display: flex; align-items: end; justify-content: center; min-height: 46px; padding: 4px 3px; border: 0; border-bottom: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font: 600 12px/1.2 var(--font-label); text-align: center; overflow-wrap: anywhere; cursor: pointer; scroll-margin: 0 8px 0 var(--names); }
+.name { display: flex; align-items: center; min-height: 30px; padding: 2px 8px; border-top: 0; border-left: 0; border-bottom: 1px solid var(--line); color: var(--ink); font: 650 13px/1.2 var(--font-ui); text-align: left; overflow-wrap: anywhere; cursor: pointer; scroll-margin-top: 56px; }
+.cell { min-height: 30px; padding: 0 2px; border: 0; border-bottom: 1px solid var(--line); border-left: 1px solid var(--hairline); background: var(--paper); color: var(--ink); font: 600 13px/1 var(--font-ui); font-variant-numeric: tabular-nums; cursor: pointer; scroll-margin: 56px 8px 8px var(--names); }
+/* The longer it takes, the darker: the number is always there, so the shade is never the only sign. */
+.cell[data-look='1'] { background: color-mix(in srgb, var(--accent) 4%, var(--paper)); }
+.cell[data-look='2'] { background: color-mix(in srgb, var(--accent) 11%, var(--paper)); }
+.cell[data-look='3'] { background: color-mix(in srgb, var(--accent) 18%, var(--paper)); }
+.cell[data-look='4'] { background: color-mix(in srgb, var(--accent) 26%, var(--paper)); }
+.cell[data-look='5'] { background: color-mix(in srgb, var(--accent) 34%, var(--paper)); }
+/* Still alive: a word, slanted, on a hatch with a solid frame. */
+.cell[data-look='alive'] { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--signal-partial) 34%, var(--paper)) 0 3px, var(--paper) 3px 7px); box-shadow: inset 0 0 0 2px var(--signal-partial); font-style: italic; font-weight: 800; font-size: 12px; }
+/* Nobody measured it: a dash in a dashed frame. */
+.cell[data-look='none'] { background: var(--ground-2); outline: 1.5px dashed var(--ink-3); outline-offset: -5px; color: var(--ink-3); }
+.cell:hover, .head:hover, .name:hover { text-decoration: underline; }
+.head[data-mark], .name[data-mark] { background: var(--sky); }
+.cell[data-mark='line'] { box-shadow: inset 0 2px 0 var(--ink-2), inset 0 -2px 0 var(--ink-2); }
+.cell[data-mark='me'] { box-shadow: inset 0 0 0 3px var(--ink); position: relative; }
+.board [data-r]:focus-visible { outline: 3px solid var(--highlight); outline-offset: -3px; }

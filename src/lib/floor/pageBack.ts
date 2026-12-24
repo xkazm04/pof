@@ -1,5 +1,5 @@
 /**
- * The way back from a page that a room of the Floor Plan opened (`/voice`, `/art`, `/sim`, `/story`). Such a page is
+ * The way back from a page that a room of the Floor Plan opened (`/voice`, `/art`). Such a page is
  * addressed `?g=<game>&from=<place>`, where `from` is a place as the Floor Plan's own address spells it.
  */
 import { FLOOR_PATH, decodeAt, floorHref, type FloorAt } from './url';

@@ -40,6 +40,11 @@
 .notice p { margin: 0; flex: 0 1 auto; overflow-wrap: anywhere; }
 .notice a { display: inline-flex; align-items: center; min-height: 36px; color: var(--accent-2); font-weight: 700; }
 
+.tellLore { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; }
+.tellLore button { display: inline-flex; align-items: center; gap: 6px; }
+.tellLore p { margin: 0; font: 500 13px/1.4 var(--font-ui); color: var(--ink-2); }
+.tellLore a { display: inline-flex; align-items: center; min-height: 36px; color: var(--accent-2); font-weight: 700; }
+
 @media (max-width: 720px) {
-  .chip span, .quiet, .solid, .notice a { min-height: 44px; }
+  .chip span, .quiet, .solid, .notice a, .tellLore a { min-height: 44px; }
 }

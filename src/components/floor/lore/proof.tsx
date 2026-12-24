@@ -6,13 +6,15 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { LoreEvidence } from '@pof-std/contracts';
 import type { FloorL2Index } from '@/lib/floor/types';
+import type { FloorSource } from '../data/floorSource';
+import { TellLore } from '../thoughts/TellLore';
 import { MarkdownInline } from '@/components/floor/md/Markdown';
 import { UI_TIMEOUTS } from '@/lib/constants';
-import type { Board, Cell, Row } from './model';
-import { THREAD_FLAG_WORD, facetLong, facetWord, holeGlyph, sentence, timelineWord } from './words';
-import { citeOf, excerptWords, noteWords, quoteWords, type CiteIndex } from './cite';
-import { plainQuote } from './plain';
-import { holeTitle } from './holes';
+import type { Board, Cell, Row } from '@/lib/floor/lore/model';
+import { THREAD_FLAG_WORD, facetLong, facetWord, holeGlyph, sentence, timelineWord } from '@/lib/floor/lore/words';
+import { citeOf, excerptWords, noteWords, quoteWords, type CiteIndex } from '@/lib/floor/lore/cite';
+import { plainQuote } from '@/lib/floor/lore/plain';
+import { holeTitle } from '@/lib/floor/lore/holes';
 import { shortName } from './LoreRow';
 import { cx, type L2Target } from './select';
 import type { Faces } from './load';
@@ -41,7 +43,14 @@ export interface Proof {
   faces: Faces;
   /** The index of the game's pages could not be read: no button to a page can be drawn. */
   noPages: boolean;
+  source: FloorSource;
+  /** How an entry is spoken about here: with a thought (`tell`), a request to copy (`copy`: staged data, no composer), or not at all. */
+  hand: 'tell' | 'copy' | 'none';
   a: ReaderActions;
+}
+/** The entry's own way to an agent, where the page can send a thought. */
+export function Speak({ p, k, name, label }: { p: Proof; k: string; name: string; label?: string }) {
+  return p.hand === 'tell' ? <TellLore key={k} gameId={p.gameId} source={p.source} entry={{ key: k, name }} label={label} /> : null;
 }
 /** Why the button to a page of its own is not there. */
 export function NoPages({ p }: { p: Proof }) {

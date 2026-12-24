@@ -1,15 +1,15 @@
 /** The stamps behind a page's look for replaced files: the same guards as the media route, nothing read. */
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { NextRequest } from 'next/server';
 import { mediaStamps } from '@/lib/floor/read/media';
 import { POST } from '@/app/api/games/[gameId]/files/stamps/route';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 let tmp: string;
 beforeAll(() => {
-  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'floor-stamps-'));
+  tmp = makeTempDir('floor-stamps-');
   fs.mkdirSync(path.join(tmp, 'game'));
   fs.writeFileSync(path.join(tmp, 'game', 'a.png'), 'one');
   fs.writeFileSync(path.join(tmp, 'game', 'notes.txt'), 'x');

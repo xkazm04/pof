@@ -24,6 +24,7 @@ import { contractsLedger } from '@/lib/games/quests/questLedger';
 import { getSpendDashboard } from '@/lib/cli-spend-db';
 import { spendShare } from '@/lib/claude-terminal/spendShare';
 import { floorDocRow, type FloorDoc } from '@/lib/game-status/floorWrites';
+import { countLore } from '@/lib/game-status/loreCounts';
 import { parseJsonWith } from '@/lib/floor/door';
 import fs from 'node:fs';
 import { QUESTS_REL } from '@/lib/games/quests/questSnapshot';
@@ -76,17 +77,20 @@ export function dependOnGameFiles(game: FloorGame): void {
   if (game.dataIds.some((d) => QUEST_LEDGER_IDS.includes(d))) dependOnFile(path.join(resolveGamesRoot(), QUESTS_REL));
 }
 
-/** The combat lab's tables for the game, keyed by table, or undefined when no data id declares a combat lab. */
-export function combatTables(game: FloorGame): { gameId: string; tables: Partial<Record<CombatTableKey, CombatRows>> } | undefined {
+/**
+ * The combat lab's tables for the game, keyed by table, or undefined when no data id declares a combat lab. `unread` names
+ * the tables that are there and can not be read: their rooms stay and say so, they do not read as empty or absent.
+ */
+export function combatTables(game: FloorGame): { gameId: string; tables: Partial<Record<CombatTableKey, CombatRows>>; unread: ReadonlySet<CombatTableKey> } | undefined {
   dependOnCombatLab(game);
   return perRead(game, 'combat-lab', () => {
     for (const id of game.dataIds) {
       const lab = labSources(id);
       if (!lab) continue;
-      const read = readCombatLab(id, { ...lab.cfg, telemetryDirs: [] }, lab.set.selected.filter((d) => !d.telemetryDirs), lab.set.pickable, 'auto', game.now);
+      const read = readCombatLab(lab.cfg, lab.set.selected);
       const tables: Partial<Record<CombatTableKey, CombatRows>> = {};
-      for (const t of read.tables) if (t.state === 'ok') tables[t.key] = t.rows;
-      return { gameId: id, tables };
+      for (const t of read) if (t.state === 'ok') tables[t.key] = t.rows;
+      return { gameId: id, tables, unread: new Set(read.filter((t) => t.state === 'invalid').map((t) => t.key)) };
     }
     return undefined;
   });
@@ -176,7 +180,11 @@ export function floorDoc<T>(game: FloorGame, doc: FloorDoc, what: string, schema
   });
 }
 
-const loreDoc = (game: FloorGame) => floorDoc(game, 'lore', 'the lore', LoreSchema);
+/** The stored lore, with its figures worked out from its rows (`loreCounts`), whatever was stored beside them. */
+const loreDoc = (game: FloorGame) => perRead(game, 'lore-counted', () => {
+  const d = floorDoc(game, 'lore', 'the lore', LoreSchema);
+  return d && d !== 'broken' ? { ...d, data: countLore(d.data) } : d;
+});
 
 /** The agent-written lore of the game (`setLore`), or undefined when none can be read (`loreBroken` tells the two apart). */
 export function storedLore(game: FloorGame): { lore: Lore; by: string; at: string } | undefined {

@@ -8,6 +8,7 @@ import { parseQuestPlaces, placeFindings } from '@/lib/games/gtai-quest/questPla
 import { assessVocabulary } from '@/lib/games/gtai-quest/vocabGuard';
 import { CLEAN, RULES, RULES_RAW, ctx, mutate } from '@/__tests__/games/gtai-quest/fixtures';
 import type { QuestDesign, QuestPlaces } from '@/lib/games/gtai-quest/types';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 const PLACES: QuestPlaces = { markers: ['fax-office', 'dock'], vehicles: ['van'], actors: ['mertz'], encounters: ['dock'] };
 const RAW = { schema: 'gtai.questMarkers/1', markers: { 'fax-office': {}, dock: {} }, vehicles: { van: {} }, actors: { mertz: {} }, encounters: { dock: {} } };
@@ -78,7 +79,7 @@ describe('place check inside the vocabulary guard', () => {
 describe('loadQuestPlaces', () => {
   const dirs: string[] = [];
   const root = (files: Record<string, string>): string => {
-    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'pof-places-'));
+    const d = makeTempDir('pof-places-');
     dirs.push(d);
     fs.mkdirSync(path.join(d, 'project', 'data', 'tables'), { recursive: true });
     for (const [n, body] of Object.entries(files)) fs.writeFileSync(path.join(d, 'project', 'data', 'tables', n), body);

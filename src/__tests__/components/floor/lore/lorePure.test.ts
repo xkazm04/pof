@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { buildBoard } from '@/components/floor/lore/model';
+import { buildBoard } from '@/lib/floor/lore/model';
 import { rankHoles } from '@/components/floor/lore/rank';
-import { citeIndex, citeOf, noteWords, quoteWords } from '@/components/floor/lore/cite';
+import { citeIndex, citeOf, noteWords, quoteWords } from '@/lib/floor/lore/cite';
 import { fromAddress, toAddress } from '@/components/floor/lore/select';
 import { askForHole, askForRow } from '@/components/floor/lore/ask';
 import { floorFixture } from '@/lib/floor/fixtures';

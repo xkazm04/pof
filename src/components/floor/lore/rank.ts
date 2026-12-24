@@ -4,7 +4,7 @@
  * them sits in; then holes tied to nothing on the board, which touch no row. No weight is invented.
  */
 import type { LoreGap } from '@pof-std/contracts';
-import type { Board } from './model';
+import type { Board } from '@/lib/floor/lore/model';
 
 export type HoleGroup = 'story' | 'world' | 'records';
 export interface RankedHole {

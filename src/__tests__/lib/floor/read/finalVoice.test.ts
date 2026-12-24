@@ -1,6 +1,5 @@
 /** "Final voice" is said only of an approved take that still counts (the Voice page's rule) and that the game's record names. */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,6 +13,7 @@ import { castVoice, createVoiceDb, insertTake, insertVoice, setTakeProfile, setV
 import type { TakeRow, VoiceRow } from '@/lib/voice/types';
 import { setProduction } from '@/lib/game-status/productionWrites';
 import { setMeta } from '@/lib/game-status/writes';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 const G = 'gtai';
 const Q = 'dock-run';
@@ -52,7 +52,7 @@ function approve(id: string, lineId: string, voiceId = 'v1') {
 }
 
 beforeEach(() => {
-  base = mkdtempSync(path.join(tmpdir(), 'floor-final-'));
+  base = makeTempDir('floor-final-');
   vi.stubEnv('POF_GAMES_ROOT', base);
   vi.stubEnv('POF_GAME_ROOT_GTAI', path.join(base, 'game'));
   db = new Database(':memory:');

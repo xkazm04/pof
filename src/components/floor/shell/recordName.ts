@@ -6,7 +6,7 @@ import type { FloorLore } from '@/lib/floor/types';
 import type { FloorSource } from '../data/floorSource';
 import type { FloorAt } from '@/lib/floor/url';
 import { recordTitle } from '../l2/recordTitle';
-import { plainName } from '../lore/plain';
+import { plainName } from '@/lib/floor/lore/plain';
 import { recordSteps, type RecordSteps } from '../lore/steps';
 
 const LORE_RECORD = '/record';

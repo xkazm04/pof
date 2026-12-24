@@ -286,7 +286,7 @@ export function sourceWords(raw: string | undefined): string | undefined {
   const parts: string[] = [];
   if (/^seed\b/.test(raw)) parts.push('Starting values from the design catalog, not measured in the running game.');
   if (/pipeline_artifacts/.test(raw)) parts.push(step ? `Values written by the \u201C${step}\u201D production step.` : 'Values written by a production step.');
-  if (/combat-lab/.test(raw)) parts.push('Read from the game\u2019s own combat tables.');
+  if (/combat[- ]lab/.test(raw)) parts.push('Read from the game\u2019s own combat tables.');
   if (/0-100/.test(raw)) parts.push('Shown on a 0\u2013100 display scale.');
   if (parts.length) return parts.join(' ');
   return /[\\/_]|\.\w{2,4}\b/.test(raw) ? undefined : raw;

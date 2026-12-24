@@ -4,7 +4,6 @@
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -15,12 +14,13 @@ import type { FloorGame } from '@/lib/floor/read/game';
 import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { setProduction } from '@/lib/game-status/productionWrites';
 import { importAssets } from '@/lib/game-status/writes';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 const G = 'lanternfall-who';
 const T0 = new Date('2026-12-21T10:00:00.000Z');
 let db: Database.Database;
 let root: string;
-beforeEach(() => { db = new Database(':memory:'); root = fs.mkdtempSync(path.join(os.tmpdir(), 'pof-who-')); execFileSync('git', ['-C', root, 'init', '-q'], { stdio: 'ignore' }); });
+beforeEach(() => { db = new Database(':memory:'); root = makeTempDir('pof-who-'); execFileSync('git', ['-C', root, 'init', '-q'], { stdio: 'ignore' }); });
 afterEach(() => { db.close(); fs.rmSync(root, { recursive: true, force: true }); });
 const game = (): FloorGame => ({ id: G, def: { id: G, title: 'Lanternfall', engine: { kind: 'web', root } }, root, snapshot: buildSnapshot(G, T0, { db }), db, now: T0, dataIds: [G] });
 

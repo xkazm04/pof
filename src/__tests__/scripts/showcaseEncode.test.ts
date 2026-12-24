@@ -1,15 +1,15 @@
 // @vitest-environment node
 /** scripts/showcase-build/film/encode-capture.cjs: raw frames may go only once the film they were for exists. */
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { encodeCapture } from '../../../scripts/showcase-build/film/encode-capture.cjs';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 const dirs: string[] = [];
 afterEach(() => { for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }); });
 function capture(): { raw: string; film: string } {
-  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'poof-encode-'));
+  const d = makeTempDir('poof-encode-');
   dirs.push(d);
   fs.mkdirSync(path.join(d, '_g'));
   fs.writeFileSync(path.join(d, '_g', '00001.jpg'), 'jpg');

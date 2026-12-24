@@ -44,7 +44,7 @@ describe('the footer on a full lore record', () => {
     window.history.replaceState(null, '', '/layout?v=cockpit&g=rtai&sample=1&at=codex/cast:rivet/record');
     const { container: c } = render(<FloorApp gameId="rtai" title="RTAI" />);
     await waitFor(() => expect(foot(c)?.textContent).toMatch(/Characters\d+ of \d+/));
-    expect(foot(c)?.textContent).toContain('Stripboard');
+    expect(foot(c)?.textContent).toContain('Lore');
     expect(foot(c)?.textContent).not.toContain('Partial'); // the board has its own key, in its own words
     expect(foot(c)?.textContent).not.toContain('wing');
     const step = side(c, 'Next') ?? side(c, 'Previous');
@@ -62,5 +62,25 @@ describe('the footer on a full lore record', () => {
     const { container: c } = render(<FloorApp gameId="rtai" title="RTAI" />);
     await waitFor(() => expect(foot(c)?.textContent).toContain('wing'));
     expect(foot(c)?.textContent).toContain('Clear selection');
+  });
+
+  it('on a phone it steps out of a pane, as the room\u2019s own Esc does', async () => {
+    const real = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ matches: q.includes('720px'), addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia;
+    try {
+      window.history.replaceState(null, '', '/layout?v=cockpit&g=rtai&sample=1&at=codex/cast:rivet');
+      const { container: c } = render(<FloorApp gameId="rtai" title="RTAI" />);
+      const pane = () => c.querySelector('[data-testid="floor-lore"]')?.getAttribute('data-pane');
+      const out = () => [...(foot(c)?.querySelectorAll('button') ?? [])].find((b) => b.textContent?.startsWith('Esc'));
+      await waitFor(() => expect(pane()).toBe('entry'));
+      expect(out()?.textContent).toBe('EscBack');
+      act(() => out()?.click());
+      expect(pane()).toBe('board');
+      expect(out()?.textContent).toBe('EscBack');
+      act(() => out()?.click());
+      expect(pane()).toBe('holes');
+      expect(key()).toBe('codex');
+      expect(out()?.textContent).toBe('EscFloor Plan');
+    } finally { window.matchMedia = real; }
   });
 });

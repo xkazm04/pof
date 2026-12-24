@@ -24,6 +24,7 @@ import type { FloorGame } from '../game';
 import { reviewedChecks } from '../gates';
 import { checkKey } from '@/lib/game-status/proof';
 import { combatTables, LORE_BROKEN, loreBroken, questLedger, questLedgerId, storedLore, voiceLines } from '../sources';
+import { catalogsOf } from '../l2/catalog';
 import { resolveOnce } from '../once';
 import { achievementsArea } from './productionAreas';
 import { claimState, proofReader } from '../claims';
@@ -178,20 +179,21 @@ export function snapshotAreas(game: FloorGame): Area[] {
     const entries = c.characters.total + c.places.total + c.factions.total + c.threads.total;
     const pct = cells ? Math.round((100 * done) / cells) : 0;
     out.push({
-      id: 'codex', group: 'story', label: 'Codex / lore', state: 'measured',
+      id: 'codex', group: 'story', label: 'Lore', state: 'measured',
       // The prototype's lore-l0: measured from the lore document (what it says, not what is built); the written share
       // is written facets over all facet cells. Not written = the document says it is absent; a facet nobody has read
       // for is not known, and never counts as absent.
-      note: `${pct}% of facets written (${done} of ${cells}, ${started} started); ${c.gaps.total} named holes. Measured from the lore document: what it says, not what is built`,
+      note: `${pct}% of details written (${done} of ${cells}, ${started} started); ${c.gaps.total} holes. Measured from the lore document: what it says, not what is built`,
       metrics: [
         { label: 'lore entries', value: entries, breakdown: { characters: c.characters.total, places: c.places.total, factions: c.factions.total, threads: c.threads.total } },
-        { label: 'facets written', value: cells ? Math.round((100 * done) / cells) : 0, unit: '%', of: cells, breakdown: { written: done, started, 'not written': missing, 'not known': Math.max(0, cells - done - started - missing) } },
+        { label: 'details written', value: cells ? Math.round((100 * done) / cells) : 0, unit: '%', of: cells, breakdown: { written: done, started, 'not written': missing, 'not known': Math.max(0, cells - done - started - missing) } },
         { label: 'holes', value: c.gaps.total },
       ],
-      source: `lore written by ${lore.by} (setLore, ${lore.at}): ${c.characters.total} characters, ${c.places.total} places, ${c.threads.total} threads, ${c.factions.total} factions; ${c.gaps.total} named holes`,
+      source: `lore written by ${lore.by} (setLore, ${lore.at}): ${c.characters.total} characters, ${c.places.total} places, ${c.threads.total} threads, ${c.factions.total} factions; ${c.gaps.total} holes`,
     });
-  } else if (snap || out.length || loreBroken(game)) {
-    out.push({ id: 'codex', group: 'story', label: 'Codex / lore', state: 'no-source', metrics: [], ...(loreBroken(game) ? lost(LORE_BROKEN) : { note: 'No agent has read this game\u2019s story documents yet' }) });
+  } else if (loreBroken(game) || ((snap || out.length) && !catalogsOf(game).some((c) => c.catalogId === 'codex' && c.entityCount !== 0))) {
+    // Records in a `codex` catalog keep that room: an empty lore room would only take its place.
+    out.push({ id: 'codex', group: 'story', label: 'Lore', state: 'no-source', metrics: [], ...(loreBroken(game) ? lost(LORE_BROKEN) : { note: 'No agent has read this game\u2019s story documents yet' }) });
   }
   const achievements = achievementsArea(prod?.achievements, proofReader(game));
   if (achievements) out.push(achievements);
@@ -217,11 +219,18 @@ export function snapshotAreas(game: FloorGame): Area[] {
     // Graded by the register's checks, as the room's rows and the enemy's page are; an enemy it does not list is unknown.
     const reg = enemyTables(game)?.sibling('enemy_register');
     const far = tally(enemies, (e) => { const st = enemyCoverage(reg, String(e.values.id ?? ''))?.state ?? 'unknown'; return st === 'missing' ? 'todo' : st; });
-    if (enemies.length) out.push({ id: 'enemies', group: 'assets', label: 'Enemies', state: 'measured', metrics: [{ label: 'combat-lab enemies', unit: 'enemies', value: enemies.length, ...(far.unknown === enemies.length ? {} : { breakdown: far }) }], note: far.unknown === enemies.length ? 'Nothing checks how far each enemy is yet' : 'Each enemy goes through the same list of checks', source: `combat lab (GET /api/games/${combat.gameId}/combat-lab) tables.enemies` });
+    if (enemies.length) out.push({ id: 'enemies', group: 'assets', label: 'Enemies', state: 'measured', metrics: [{ label: 'combat-lab enemies', unit: 'enemies', value: enemies.length, ...(far.unknown === enemies.length ? {} : { breakdown: far }) }], note: far.unknown === enemies.length ? 'Nothing checks how far each enemy is yet' : 'Each enemy goes through the same list of checks', source: `combat lab (the game tables of ${combat.gameId}) tables.enemies` });
+    else if (combat.unread.has('enemies')) out.push({ id: 'enemies', group: 'assets', label: 'Enemies', state: 'no-source', metrics: [], ...lost('The game\u2019s enemy table could not be read, so nobody can say how many enemies there are'), source: `combat lab (the game tables of ${combat.gameId}) tables.enemies` });
     const powers = combat.tables.powers ?? [];
     const melee = combat.tables.melee ?? [];
     if (powers.length + melee.length) {
-      out.push({ id: 'abilities', group: 'gameplay', label: 'Abilities', state: 'measured', metrics: [{ label: 'powers', value: powers.length, counts: 'moves' }, { label: 'melee moves', value: melee.length, counts: 'moves' }], source: `combat lab (GET /api/games/${combat.gameId}/combat-lab) tables.powers + tables.melee` });
+      // A table that can not be read has no count: never zero.
+      const metrics = [['powers', 'powers', powers] as const, ['melee', 'melee moves', melee] as const]
+        .filter(([key]) => !combat.unread.has(key)).map(([, label, rows]) => ({ label, value: rows.length, counts: 'moves' }));
+      const short = combat.unread.has('powers') ? 'powers' : combat.unread.has('melee') ? 'close-combat' : undefined;
+      out.push({ id: 'abilities', group: 'gameplay', label: 'Abilities', state: 'measured', metrics, ...(short ? lost(`The game\u2019s ${short} table could not be read, so its moves are not counted`) : {}), source: `combat lab (the game tables of ${combat.gameId}) tables.powers + tables.melee` });
+    } else if (combat.unread.has('powers') || combat.unread.has('melee')) {
+      out.push({ id: 'abilities', group: 'gameplay', label: 'Abilities', state: 'no-source', metrics: [], ...lost('The game\u2019s powers or close-combat table could not be read, so nobody can say how many moves there are'), source: `combat lab (the game tables of ${combat.gameId}) tables.powers + tables.melee` });
     }
   }
 

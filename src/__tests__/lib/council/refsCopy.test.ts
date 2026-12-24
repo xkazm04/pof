@@ -1,13 +1,13 @@
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { copyRefsInto } from '@/lib/council/seats/claude';
 import { REFS_DIR, listOutputFiles } from '@/lib/council/seats/common';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 const made: string[] = [];
 afterEach(() => { for (const d of made.splice(0)) fs.rmSync(d, { recursive: true, force: true }); });
-const tmp = (): string => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'refs-')); made.push(d); return d; };
+const tmp = (): string => { const d = makeTempDir('refs-'); made.push(d); return d; };
 
 describe('claude spike seat reference copies', () => {
   it('copies refs into _refs/, names them in the prompt note, and never lists them as outputs', () => {

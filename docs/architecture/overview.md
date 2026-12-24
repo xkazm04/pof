@@ -19,7 +19,7 @@ game ([project-status.md](project-status.md), "Two homes for files"). Why the ap
 
 ```
   owner (browser)                        owner's agent (Claude Code session)
-     |  /  /voice  /art  /story  /sim       |  pof-mcp tools, the Poof plugin
+     |  /  /voice  /art                    |  pof-mcp tools, the Poof plugin
      v                                      v
   +---------------- Next.js app: pages and /api routes ----------------+
   |  Floor Plan reads   status writes   Studio and council   thoughts  |
@@ -48,7 +48,7 @@ game ([project-status.md](project-status.md), "Two homes for files"). Why the ap
 | Claude runs, prompts and models | [prompts-and-cli.md](prompts-and-cli.md) | `src/lib/claude-terminal` |
 | Database, media and browser storage | [state-and-persistence.md](state-and-persistence.md) | `src/lib/db.ts`, `src/stores` |
 | API envelope, who may write, coding rules | [runtime-patterns.md](runtime-patterns.md) | `src/lib/api-utils.ts`, `src/lib/api-auth.ts` |
-| The story map | [storygraph-standard.md](storygraph-standard.md) | `src/lib/story`, `src/components/story` |
+| The story map | [storygraph-standard.md](storygraph-standard.md) | `src/lib/story`, `src/lib/floor/read/story`, `src/components/floor/story` |
 | Tests | [test-infrastructure.md](test-infrastructure.md) | `src/__tests__`, `vitest.config.ts` |
 
 ## Beside the app

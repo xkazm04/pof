@@ -2,8 +2,8 @@
 
 /**
  * The Floor Plan v2 root (port WP-U1): header, the layer the address names, footer. Routing reads `g` and `at`
- * through `@/lib/floor/url` (one history model, `shell/route.ts`): the plan, a room (`RoomPage`, or `LoreBoard` for
- * the lore room), a record (`L2Page`) or the Hall (`HallApp`). Data comes through one `FloorSource` per game
+ * through `@/lib/floor/url` (one history model, `shell/route.ts`): the plan, a room (`RoomPage`, `LoreBoard` for the
+ * lore, `OwnPlaceLayer` for the Story map and the Combat lab), a record (`L2Page`) or the Hall (`HallApp`). Data comes through one `FloorSource` per game
  * (`shell/sources.ts`); the game's own theme applies through `applyTheme` (Studio dark never applies, decision 4), and
  * until it arrives the page wears the look this game had last time (`shell/paint.ts`).
  *
@@ -50,8 +50,11 @@ import type { Lens } from './plan/types';
 import type { FindHandle } from './find/FindDialog';
 import type { FindDoc } from './find/findIndex';
 import type { LoreSelection } from './lore/LoreBoard';
-import { FindDialog, HallSurface, loadLayer, loadPlace, loadRest, LoreSurface, RecordSurface, RoomSurface } from './shell/layers';
+import { stepOut, useLorePane } from './lore/onePane';
+import { FindDialog, HallSurface, loadLayer, LoreSurface, RecordSurface, RoomSurface, useLayerCode } from './shell/layers';
 import { isMatter, onePaneNow } from './hall/onePane';
+import { OwnPlaceLayer } from './shell/OwnPlaceLayer';
+import { useOwnPlace } from './shell/useOwnPlace';
 import type { FloorAt, HallKind } from '@/lib/floor/url';
 import { wholeShared } from '@/lib/floor/sharedNote';
 import { LORE_ROOM, useLoreRoom } from './shell/useLoreRoom';
@@ -63,11 +66,6 @@ export interface FloorAppProps {
 }
 
 const PlanView = memo(PlanSurface);
-const RoomPage = memo(RoomSurface);
-const LoreBoard = memo(LoreSurface);
-const L2Page = memo(RecordSurface);
-const HallApp = memo(HallSurface);
-
 
 export default function FloorApp({ gameId, title }: FloorAppProps) {
   const [attempt, setAttempt] = useState(0);
@@ -103,9 +101,7 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
   const themeProblem = trouble.theme ?? ok?.themeError ?? null;
   const theme = themeProblem ? null : ok?.theme ?? null;
   const loaded = !!ok;
-  // The code of the place comes beside its data, the other layers' once this one stands.
-  useEffect(() => loadPlace(at), [at]);
-  useEffect(() => (loaded ? loadRest() : undefined), [loaded]);
+  useLayerCode(at, loaded);
   useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
@@ -119,7 +115,8 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
   const img = useCallback((p: string, w: number) => (ok ? ok.source.mediaUrl(gameId, p, { w }) : p), [ok, gameId]);
 
   const inLore = useLoreRoom(ok?.source ?? null, l0, gameId, at);
-  const roomShown = at.layer === 'room' || inLore;
+  const place = useOwnPlace(at, gameId), { own } = place;
+  const roomShown = at.layer === 'room' || inLore || !!own;
   const loreRecord = inLore && isLoreRecord(at);
 
   const say = useCallback((text: string) => toast.current?.say(text), []);
@@ -128,7 +125,7 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
   const [planSeen, setPlanSeen] = useState(at.layer === 'plan');
   if (at.layer === 'plan' && !planSeen) setPlanSeen(true);
   const [kept, setKept] = useState<string | null>(null);
-  const roomId = at.layer === 'room' && !inLore ? at.room : null;
+  const roomId = at.layer === 'room' && !inLore && !own ? at.room : null;
   if (roomId && kept !== roomId) setKept(roomId);
   // Another game, however it was reached (the switcher, Find, Back): nothing chosen in the last one carries over.
   const [shownGame, setShownGame] = useState(gameId);
@@ -266,7 +263,7 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
     findClose: () => setFindOpen(false),
     findMove: (d) => find.current?.move(d),
     findGo: () => find.current?.go(),
-  });
+  }, own?.surface);
 
   const sums = model?.sums;
   // A room shown inside another (the dialogue lines in Quests) carries the name its page and the side list carry.
@@ -282,13 +279,16 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
 
   // Esc walks one step back; a button that names the room goes to that room.
   const recordNav = useMemo(() => ({ onBack: back, onRoom: () => { if (at.layer === 'item') upToRoom(at.room); } }), [back, upToRoom, at]);
-  const { name: itemName, steps } = useOpenRecord(ok?.source ?? null, gameId, at, inLore);
+  const { name: itemName, steps } = useOpenRecord(ok?.source ?? null, gameId, place.recordAt, inLore);
   // A lore row that is only selected is a state of the board: the place is still the room, and Esc clears the selection.
   const loreSelected = inLore && at.layer === 'item' && !isLoreRecord(at);
   // A lore record opened from elsewhere goes back there, so the key does not promise the board.
-  const esc = loreSelected ? 'Clear selection' : inLore && at.layer === 'item' ? (backsOntoRoom(LORE_ROOM) ? 'Stripboard' : 'Back') : 'Floor Plan';
-  const onEsc = useStable(() => { if (loreSelected) onLoreSelect(null); else back(); });
-  usePageTitle(placeTitle(loreSelected ? { layer: 'room', room: LORE_ROOM } : at, ok?.l0.meta.title ?? title, crumbRoom?.label, itemName));
+  // On a phone the lore board and a chosen entry are panes: the key steps out of them as the room's own Esc does.
+  const lorePane = useLorePane(loreSelected);
+  const lorePanes = inLore && !loreRecord && lorePane.one && lorePane.pane !== 'holes';
+  const esc = own ? own.esc : lorePanes ? 'Back' : loreSelected ? 'Clear selection' : inLore && at.layer === 'item' ? (backsOntoRoom(LORE_ROOM) ? 'Lore' : 'Back') : 'Floor Plan';
+  const onEsc = useStable(() => { if (own) own.stepBack(back); else if (lorePanes) stepOut(loreSelected, at, () => onLoreSelect(null)); else if (loreSelected) onLoreSelect(null); else back(); });
+  usePageTitle(placeTitle(loreSelected ? { layer: 'room', room: LORE_ROOM } : at, ok?.l0.meta.title ?? title, own?.title ?? crumbRoom?.label, own ? undefined : itemName));
   const selection = useMemo(() => (at.layer === 'item' ? { kind: at.kind as LoreSelection['kind'], key: at.key } : null), [at]);
   const onLoreStep = useStable((key: string) => { if (at.layer === 'item') onLoreSelect({ kind: at.kind as LoreSelection['kind'], key }); });
   // On a full lore record `[ ]` step through the records of its kind, so the footer names those and no rooms.
@@ -324,7 +324,7 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
   return (
     <div ref={root} data-floor-theme="universal" data-testid="floor-app" data-layer={at.layer} data-first={at === firstAt || undefined} data-foot={at.layer === 'plan' || roomShown || undefined} className={styles.root}>
       <Header at={at} gameId={gameId} games={games} addOpen={!!adding || !!propose}
-        crumb={{ ...(wingInfo ? { wing: { id: wingInfo.id, label: wingInfo.label } } : {}), ...(crumbRoom ? { room: { id: crumbRoom.id, label: crumbRoom.label } } : {}), ...(loreSelected ? { selection: true } : itemName ? { item: itemName } : {}) }}
+        crumb={{ ...(wingInfo ? { wing: { id: wingInfo.id, label: wingInfo.label } } : {}), ...(crumbRoom ? { room: { id: crumbRoom.id, label: crumbRoom.label } } : {}), ...(own ? { room: { id: own.id, label: own.title }, selection: true } : loreSelected ? { selection: true } : itemName ? { item: itemName } : {}) }}
         theme={{ available: !!theme, on: themeOn, hidden: loaded && !theme, label: theme?.label ?? '', reason: !theme ? 'Reading the game\u2026' : themeOn ? `Showing the game\u2019s own look${theme.label ? ` (${theme.label})` : ''}. Switch off to compare with Poof\u2019s.` : 'Showing Poof\u2019s own look. Switch on for the game\u2019s.' }}
         onPlan={toPlan} onRoom={upToRoom} onGame={switchGame} onFind={openFind} onTheme={toggleTheme} onAdd={onAdd} onThisPoof={openThisPoof} />
       <div className={styles.body}>
@@ -346,25 +346,26 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
           {/* one stable parent for the board and its selections: a selection never remounts it (scroll and filters stay) */}
           {surfaceProps && inLore && (
             <div key={`${gameId}:${LORE_ROOM}`} className={styles.layer} tabIndex={-1} data-current-layer data-reveal={reveal?.room === LORE_ROOM || undefined} style={reveal?.room === LORE_ROOM ? reveal.style : undefined}>
-              <LoreBoard {...surfaceProps} room={LORE_ROOM} onOpen={onOpen} onBack={back} onSelect={onLoreSelect} artUrl={artUrl} selection={selection} />
+              <LoreSurface {...surfaceProps} room={LORE_ROOM} onOpen={onOpen} onBack={back} onSelect={onLoreSelect} artUrl={artUrl} selection={selection} />
             </div>
           )}
+          {surfaceProps && own && <OwnPlaceLayer {...surfaceProps} place={place} className={styles.layer} onBack={back} />}
           {surfaceProps && kept && (
             <Activity key={`${gameId}:${kept}`} mode={roomId === kept ? 'visible' : 'hidden'}>
               <div className={styles.layer} tabIndex={-1} data-current-layer={roomId === kept || undefined} data-reveal={reveal?.room === kept || undefined} style={reveal?.room === kept ? reveal.style : undefined}>
-                <RoomPage {...surfaceProps} room={kept} onOpen={onOpen} onBack={back} onRoom={onRoom} onHall={toDecisions} onFind={openFind}
+                <RoomSurface {...surfaceProps} room={kept} onOpen={onOpen} onBack={back} onRoom={onRoom} onHall={toDecisions} onFind={openFind}
                   theme={themeOn ? theme : null} gameTitle={ok?.l0.meta.title ?? title} />
               </div>
             </Activity>
           )}
-          {surfaceProps && at.layer === 'item' && !inLore && (
+          {surfaceProps && at.layer === 'item' && !inLore && !own && (
             <div className={styles.layer} tabIndex={-1} data-current-layer>
-              <L2Page {...surfaceProps} room={at.room} kind={at.kind} itemKey={at.key} {...recordNav} onOpen={onOpen} />
+              <RecordSurface {...surfaceProps} room={at.room} kind={at.kind} itemKey={at.key} {...recordNav} onOpen={onOpen} />
             </div>
           )}
           {surfaceProps && at.layer === 'hall' && (
             <div className={styles.layer} tabIndex={-1} data-current-layer>
-              <HallApp {...surfaceProps} item={hallItem} artUrl={artUrl} onSelect={onHallItem} onExit={back} onOpen={onOpen} />
+              <HallSurface {...surfaceProps} item={hallItem} artUrl={artUrl} onSelect={onHallItem} onExit={back} onOpen={onOpen} />
             </div>
           )}
         </div>
@@ -375,7 +376,7 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
           onLens={onLens} onWing={toWing} onDemo={toggleDemo} onLevel={goLevel} onZoom={zoomBy} />
       )}
       {roomShown && model && (
-        <Footer mode="room" keysOpen={keysOpen} onKeys={toggleKeys} art={art} esc={esc} onBack={onEsc} ownKey={inLore} {...foot} />
+        <Footer mode="room" keysOpen={keysOpen} onKeys={toggleKeys} art={art} esc={esc} onBack={onEsc} ownKey={inLore || !!own} {...foot} {...place.foot} />
       )}
       {!model && (at.layer === 'plan' || roomShown) && <div className={styles.footless} />}
       <Toast handle={toast} />

@@ -9,14 +9,15 @@
  *  - a lore facet nobody has read for is not known, never "not written".
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { placeBlockers } from '@/components/floor/plan/blockers';
 import { startedWords, summarize, type RoomSummary } from '@/components/floor/plan/summary';
 import { decisionsOf } from '@/components/floor/rooms/report/decisionModel';
+import { countLore } from '@/lib/game-status/loreCounts';
+import { wholeLore } from '@/__tests__/helpers/wholeLore';
 import { FIXTURE_GAME_IDS, floorFixture } from '@/lib/floor/fixtures';
 import { floorGame, type FloorGame } from '@/lib/floor/read/game';
 import { buildL0 } from '@/lib/floor/read/l0';
@@ -30,6 +31,7 @@ import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { openProblem, setMeta, writeDecision } from '@/lib/game-status/writes';
 import { stepLabels } from '@/lib/records/vocabulary';
 import { putReview, putStep, RECORDS, storeRecords } from './recordRows';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 storeRecords();
 const G = 'lanternfall';
@@ -173,7 +175,7 @@ describe('the voices of a quest', () => {
 
   /** The repository's own quest, with one line's sound file that the game's record calls temporary, or an approved take. */
   const quests = (take?: string) => {
-    root = mkdtempSync(path.join(tmpdir(), 'floor-l0-voice-'));
+    root = makeTempDir('floor-l0-voice-');
     mkdirSync(path.join(root, 'voice'));
     writeFileSync(path.join(root, 'voice/rivet-my-hands.ogg'), 'x');
     execFileSync('git', ['-C', root, 'init', '-q']);
@@ -201,8 +203,8 @@ it('a lore facet nobody has read for is not known, never not written', () => {
   if (!fx) throw new Error('the rtai fixture carries lore');
   const lore = { ...fx };
   delete lore.game;
-  must(setLore(G, lore, o()));
-  const s = sumsOf(buildL0(g)).find((x) => x.id === 'codex'), k = fx.counts;
+  must(setLore(G, wholeLore(lore), o()));
+  const s = sumsOf(buildL0(g)).find((x) => x.id === 'codex'), k = countLore(fx).counts;
   const all = (f: 'missing' | 'unknown') => k.characters.facets.all[f] + k.places.facets.all[f] + k.factions.facets.all[f];
   expect(s?.progress?.todo).toBe(all('missing'));
   expect(s?.progress?.unknown).toBe(all('unknown'));

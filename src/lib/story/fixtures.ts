@@ -1,6 +1,5 @@
 /**
- * Storygraph fixtures: a deterministic generator for any size, and the names of the staged
- * documents.
+ * Storygraph fixtures: a deterministic generator for any size.
  *
  * `generateStoryGraph({ nodes: N })` emits a `pof.storygraph/1` graph of EXACTLY N nodes, seeded
  * (mulberry32), so the same `(nodes, seed)` yields byte-identical output. It is built to be
@@ -8,32 +7,12 @@
  * every choice a real choice (distinct writes per option), every gate guarded, every write by a
  * declared writer and inside its domain, every text inside its class budget, containment declared
  * both ways (`parent` + a `contains` edge). That makes it the no-false-positive baseline at any
- * scale; the seeded-defect case is the staged `synthetic-scale` document, not this.
+ * scale; planted defects are `defect-fixtures.ts`.
  *
  * Its prose is filler and is not writing.
- *
- * The three STAGED documents are not duplicated here: they are real contest data (one is 8 MB),
- * read from disk by the tests (`STAGED_STORY_FIXTURES` names them and pins their measured size).
  */
 
 import type { StoryEdge, StoryGraph, StoryNode, StoryVariable } from '@/lib/story/types';
-
-/* ------------------------------------------------------------ staged documents */
-
-export interface StagedStoryFixture {
-  name: 'synthetic-scale' | 'mage-arena-season' | 'pof-exemplars';
-  nodes: number;
-  edges: number;
-  /** `pof-exemplars` declares no `profile.axis`; ordering there is topological. */
-  hasAxis: boolean;
-  what: string;
-}
-
-export const STAGED_STORY_FIXTURES: readonly StagedStoryFixture[] = [
-  { name: 'synthetic-scale', nodes: 10739, edges: 24202, hasAxis: true, what: 'generated scale case with 27 seeded defects' },
-  { name: 'mage-arena-season', nodes: 36, edges: 70, hasAxis: true, what: 'a 42-day season, transcribed (reach provisional)' },
-  { name: 'pof-exemplars', nodes: 20, edges: 37, hasAxis: false, what: 'a quest and a conversation; no axis' },
-];
 
 /* -------------------------------------------------------------------- generator */
 

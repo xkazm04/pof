@@ -1,14 +1,14 @@
 /** `npm run try` and `npm run look`: what they refuse before a server or a browser starts, and whose process they may end. */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { OWNER_PORT, freePort, madeUpGame, tries } from '../../../scripts/try.mjs';
 import { placeUrl } from '../../../scripts/floor/pageFaults.mjs';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 // Its own temp folder holds no throwaway Poof, so nothing here can find or end one that somebody uses.
-const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'try-test-'));
+const temp = makeTempDir('try-test-');
 const run = (script: string, ...args: string[]) => {
   const r = spawnSync(process.execPath, [`scripts/${script}.mjs`, ...args], { encoding: 'utf8', env: { ...process.env, TEMP: temp, TMP: temp, TMPDIR: temp } });
   return { code: r.status, said: `${r.stdout}${r.stderr}` };

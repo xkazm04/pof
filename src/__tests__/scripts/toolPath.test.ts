@@ -2,12 +2,12 @@
 /** scripts/tool-path.mjs: a checkout without `node_modules` still finds its tools, and says what to do when it cannot. */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { mainCheckout, toolPath } from '../../../scripts/tool-path.mjs';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pof-tool-path-'));
+const dir = makeTempDir('pof-tool-path-');
 afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
 const put = (rel: string, text: string) => { const f = path.join(dir, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); return f; };
 

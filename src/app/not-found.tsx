@@ -23,7 +23,7 @@ export default function NotFound() {
           </p>
         </div>
 
-        <div className="rounded-lg border border-border bg-surface/50 p-3 mb-4">
+        {NAVIGABLE_SURFACES.length > 0 && <div className="rounded-lg border border-border bg-surface/50 p-3 mb-4">
           <p className="text-xs text-text-muted mb-2">Pages you can open:</p>
           <ul className="space-y-1">
             {NAVIGABLE_SURFACES.map((s) => (
@@ -35,7 +35,7 @@ export default function NotFound() {
               </li>
             ))}
           </ul>
-        </div>
+        </div>}
 
         <div className="flex items-center justify-center">
           <a

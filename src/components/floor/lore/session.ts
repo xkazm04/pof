@@ -2,7 +2,7 @@
  * How the reader left the board (search, filters, order, scroll), kept per game for this browser session: opening a
  * record and coming back lands where the reading stopped. Never stored; the address carries only the selection.
  */
-import type { Sec, Show } from './model';
+import type { Sec, Show } from '@/lib/floor/lore/model';
 
 export interface BoardView {
   q: string;

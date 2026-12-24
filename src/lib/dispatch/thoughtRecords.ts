@@ -6,18 +6,20 @@
  * write reports on these records, so the worker is never sent to one that would replace more than it was given.
  */
 import type { ThoughtRecords, ThoughtRecordsAsk, ThoughtReportWay } from '@pof-std/contracts';
+import { notThereNow } from '@/lib/dispatch/handOverWords';
+import { readLoreHandOver } from '@/lib/dispatch/loreHandOver';
 import { openOn } from '@/lib/dispatch/recordOpen';
+import { LORE_ROOM } from '@/lib/floor/loreEntry';
 import { ASSET_ROOM } from '@/lib/floor/read/assetFiles';
 import { partIn, partsOfPage, partValue } from '@/lib/floor/parts';
 import { floorGame, type FloorGame } from '@/lib/floor/read/game';
 import { buildL1 } from '@/lib/floor/read/l1';
 import { buildL2Index, buildL2Page } from '@/lib/floor/read/l2';
 import { ownRoom } from '@/lib/floor/read/ownRecords';
+import { LORE_BROKEN, loreBroken, storedLore } from '@/lib/floor/read/sources';
 import type { FloorL1 } from '@/lib/floor/types';
 import { stepSlug } from '@/lib/floor/url';
 import { err, ok, type Result } from '@/types/result';
-
-const NAMED_MAX = 5;
 
 type Way = { report: ThoughtReportWay; collection?: string; steps?: Record<string, string> };
 
@@ -78,18 +80,20 @@ function onPage(game: FloorGame, ask: ThoughtRecordsAsk, id: string, name: strin
 export function readHandOver(gameId: string, ask: ThoughtRecordsAsk): Result<ThoughtRecords, string> {
   const game = floorGame(gameId);
   if (!game.ok) return err(game.error.error);
-  const shown = buildL1(game.data, ask.room);
-  if (!shown?.rows.length) return err(`there is no room "${ask.room}" with records in this game now; nothing was sent`);
-  const rows = new Map(shown.rows.map((r) => [r.id, r]));
   const ids = ask.items.map((i) => i.id);
   const twice = ids.find((id, n) => ids.indexOf(id) !== n);
   if (twice !== undefined) return err(`the record ${JSON.stringify(twice)} is in the list twice; nothing was sent`);
-  const gone = ask.items.filter((i) => !rows.has(i.id));
-  if (gone.length) {
-    const named = gone.slice(0, NAMED_MAX).map((i) => (i.name && i.name !== i.id ? `"${i.name}" (${i.id})` : `"${i.id}"`)).join(', ');
-    const more = gone.length > NAMED_MAX ? ` and ${gone.length - NAMED_MAX} more` : '';
-    return err(`not in ${shown.title} now: ${named}${more}. Take ${gone.length === 1 ? 'it' : 'them'} out of the list and send again; nothing was sent`);
+  // The lore room holds entries of the lore, not rows. Without lore, a game's stored catalog of that name is read as any room.
+  const stored = ask.room === LORE_ROOM ? storedLore(game.data) : undefined;
+  if (stored) return readLoreHandOver(stored.lore, ask);
+  const shown = buildL1(game.data, ask.room);
+  if (!shown?.rows.length) {
+    if (ask.room === LORE_ROOM && loreBroken(game.data)) return err(`${LORE_BROKEN} Nothing was sent`);
+    return err(`there is no room "${ask.room}" with records in this game now; nothing was sent`);
   }
+  const rows = new Map(shown.rows.map((r) => [r.id, r]));
+  const gone = ask.items.filter((i) => !rows.has(i.id));
+  if (gone.length) return err(notThereNow(shown.title, gone));
   if (ask.step && ids.length !== 1) return err('a step belongs to one record, and more than one is in the list; nothing was sent');
   if (ask.part && ids.length !== 1) return err('a part belongs to one record, and more than one is in the list; nothing was sent');
   const where = ids.length === 1 ? onPage(game.data, ask, ids[0], rows.get(ids[0])!.name || ids[0]) : ok<OnPage>({});

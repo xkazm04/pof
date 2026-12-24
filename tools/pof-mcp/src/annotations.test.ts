@@ -4,7 +4,7 @@ import { TOOLS } from './tools/index.js';
 import type { ToolDef } from './tools/shared.js';
 import type { PofClient } from './pofClient.js';
 import { LOCAL_ONLY } from './coverage.js';
-import { connectMcp } from './harness.js';
+import { connectMcp, NO_POOF } from './harness.js';
 
 /**
  * ── Tool annotations are claims; this guard pins them to behaviour ──
@@ -95,7 +95,7 @@ test('a read-only tool never POSTs', async () => {
 });
 
 test('tools/list over stdio advertises the same annotations the registry declares', async () => {
-  const mcp = await connectMcp();
+  const mcp = await connectMcp({ POF_APP_ORIGIN: NO_POOF });
   try {
     const listed = await mcp.listTools();
     const byName = new Map(TOOLS.map((t) => [t.name, t.annotations]));

@@ -2,16 +2,16 @@
 /** scripts/runs/game-runs.mjs close, run as the CLI over a throwaway home folder. Nothing here reads the real ~/.pof. */
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 const SCRIPT = path.resolve('scripts/runs/game-runs.mjs');
 const homes: string[] = [];
 afterEach(() => { for (const h of homes.splice(0)) fs.rmSync(h, { recursive: true, force: true }); });
 
 function home(): { home: string; area: string; run: string } {
-  const h = fs.mkdtempSync(path.join(os.tmpdir(), 'poof-runs-'));
+  const h = makeTempDir('poof-runs-');
   homes.push(h);
   const area = path.join(h, '.pof', 'games', 'demo');
   const run = path.join(area, 'runs', 'n1');

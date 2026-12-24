@@ -1,16 +1,16 @@
 // @vitest-environment node
 /** The FK round-trip is the gate that refuses a scrambled BVH: NaN must not clear it. */
-import { existsSync, mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { pythonAvailable, scriptPath } from '@/__tests__/scripts/visualGenPyHarness';
 import { drive, numpyAvailable, pyStr } from '@/__tests__/scripts/visualGenQualityDriver';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 const SCRIPT = scriptPath('ardy/pof_npz_to_bvh.py');
 
 function convert(posed: string) {
-  const dir = mkdtempSync(join(tmpdir(), 'pof-bvh-'));
+  const dir = makeTempDir('pof-bvh-');
   const out = join(dir, 'o.bvh');
   const npz = join(dir, 'c.npz');
   const r = drive([

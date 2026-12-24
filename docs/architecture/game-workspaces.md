@@ -18,7 +18,7 @@ The facts an agent reports about a game are another matter: [project-status.md](
 | `engine` | `ue5`, `unity`, `godot` (with a version), `web`, `story`, `other` (with the engine's `name`) or `undecided`, and `root`, its folder. Poof manages every one alike; no page or write depends on the engine. `root: null` is a claim: no project bound. |
 | `records`, `canonProfiles` | which of the older stored catalogs are a built-in game's ([floor-plan.md](floor-plan.md), "Records are stored data"). A registered game has none: it keeps its own records ([project-status.md](project-status.md)). |
 | `runners`, `nights`, `decisions`, `studio` | where the game's own tools leave lanes, night pages and questions |
-| `combatLab`, `art`, `voice` | the settings of `/sim`, `/art` and `/voice` |
+| `combatLab`, `art`, `voice` | the settings of the Combat lab's files, `/art` and `/voice` |
 
 `resolveGame(id)` (server, `src/lib/games/registered/registeredGames.ts`) finds any game. `builtInGame(id)` (`registry.ts`) answers for the two built in and
 runs in the browser too. `GET /api/games` lists each real game once: `gtai` only when its folder is on this computer and no
@@ -211,10 +211,9 @@ under `orphans`, never deleted, and nothing is written under `games/`.
   other quest. `loadQuestContext` adds the economy table (`null` when missing), the voice bibles (basenames of
   `voices/*.md`) and the cast (`GTAI_CAST` plus every ledger package's characters). `loadProposals(runDir)`
   reads `proposals.{claude,grok}.json`; a missing file means that seat produced nothing.
-- **Story map.** `GET /api/games/<id>/story` composes the campaign from the packages on every read (`campaignMapOf`,
-  `src/lib/games/story/campaignMap.ts`): the graph, the acts with their beats (`open`, `locked` or `claimed` by a quest) and quests, the folders that
-  did not load (`notLoaded`) and the findings. Only the game these packages belong to has one, under either of its ids; any other is a 404.
-  `/story?g=<game>` draws it (`components/story/GtaiCampaignMap.tsx`). It is not imported into `story_graphs`, so it cannot be walked there.
+- **Story map.** The Floor Plan's Story map (`at=story-map`, `src/lib/floor/read/story/`) reads the packages on every read: each quest with its act,
+  giver, beats and what it waits for. Without recorded acts the main story is the composed arc (`campaignMapOf`, `src/lib/games/story/campaignMap.ts`); the
+  beats it keeps for the owner wait for the owner either way. A quest folder that does not load is named.
 - **Tests:** `src/__tests__/games/gtai-quest/` (one clean fixture, one mutation per code).
 
 ## Voice (`/voice`)
@@ -392,48 +391,36 @@ for an answer or writes one; the page says so and links to that Hall. It works f
   its picture as "Not sent" text, and goes only when dismissed.
 - Code: `src/lib/games/art/`, `src/components/art/`. Tests: `src/__tests__/games/art/`, `src/__tests__/components/art/`.
 
-## The combat lab (`/sim`)
+## The combat lab's files
 
-Where the owner judges combat design: the weapon, enemy and power tables the game holds, the time to kill that the arena measured and the one the
-weapons table implies, and the newest arena sessions. It only reads. Code: `src/lib/games/combatLab/` (`combatTypes.ts` is the wire shape;
-`combatLabGame.ts` finds the settings for a registered game in the same folder), `GET /api/games/<id>/combat-lab`, `src/components/sim/`. Tests:
-`src/__tests__/games/combatLab/`, `src/__tests__/api/combat-lab-route.test.ts`.
+The Combat lab is a place of the Floor Plan ([floor-plan.md](floor-plan.md)); it has no page of its own. For a game whose files Poof
+knows, it reads the combat tables and the arena's test runs from the game folder and its lanes. It only reads. Code:
+`src/lib/games/combatLab/` (`combatTypes.ts` is the table's shape), `src/lib/floor/read/combat/`. Tests: `src/__tests__/games/combatLab/`,
+`src/__tests__/lib/floor/combat/`.
 
 - **Config, not constants.** `GameDef.combatLab = { tables: { weapons, enemies, powers }, telemetryDirs, laneRoots }`
   (paths relative to a game root or a lane worktree; `laneRoots` are runner-root folder names).
   `tables.melee` is optional (GTAI: `rivet_melee.json`, rivet-motion's timing data, schema `gtai.rivet-melee/1`: groups
   `claw.hits[]` + `shock`, 60 Hz ticks; `meleeRecords.ts` flattens it to one row per hit and derives `windup_s` / `cycle_s`);
   a configured melee table that is absent reads "not written yet" like the others, an unconfigured one is not listed.
-- **Sources** (`resolveSources`). `main` = `gameRootFor`; every lane worktree that exists in a `laneRoots` root. `?source=`
-  is `auto` (default: the game root first, then each lane), `main`, or a lane id; anything else, including a path, is a 404.
-  Per table the first source that has it wins and the response names it (`from`); telemetry is every source's sessions,
-  newest first (8).
+- **Sources** (`resolveSources`). `main` = `gameRootFor`; every lane worktree that exists in a `laneRoots` root. Per table the
+  first source that has it wins (the game root first, then each lane); test runs are every source's, newest first, and a copy
+  carried by several lanes shows once.
 - **Engine `user://` folder** (`GameCombatLab.userData`, GTAI: `%APPDATA%/RTAI Uprising`, from the project's
   `custom_user_dir_name`). A run that logs to `user://` lands there whatever worktree it ran in, so it is one more source
   (`userdata`): telemetry only (its own `telemetryDirs`), never tables. Included only when the folder exists.
 - **Schema-tolerant, because the lanes own the schemas.** A table is an array of records, a map of id to record, or an
   object holding one under a key (preferring the table's own name); nested records flatten one level; at most 14 columns
-  and 200 rows, the rest counted, not hidden silently. A telemetry file is read by key name at any depth: `hit_rate`,
-  `damage_taken`, `latency`, `dodge`, `knockdown`, `turn_rate`, and time to kill as `{ weapon: { range: s } }`,
+  and 200 rows, the rest counted, not hidden silently. A test run is read by key name (`read/combat/words.ts`): hit rate, shots,
+  damage taken, knockdowns, turn rate, top speed, and time to kill as `{ weapon: { range: s } }`,
   `{ weapon: { range: { mean } } }`, a record list, or the arena lane's own `gtai.arena-telemetry/1` `ttk_s`
-  (`{ "static_05m": [seconds, ...] }`: the spawn id carries motion + range; seconds are averaged per spawn, labelled
-  with the session's `weapon` when it names one). The arena writes `-1` for a latency it never measured and `0` for the
-  hit rate of a no-shot session; both read "not recorded". `telemetryDirs` lists every plausible folder, because the arena's brief names none.
-- **Session columns.** Hit rate, damage taken, latency, dodges, knockdowns, turn rate (deg/s) and top speed (m/s) are always
-  columns; `course_time_s`, the pit's `pit_done_s` / `pit_kills` / `pit_waves_cleared` and `shots_stopped_by_cover` are
-  columns only once some session records them (pit kills / waves count only when `pit_waves` is above 0). Values round to two
-  decimals; the arena logs raw floats.
-- **Design-side TTK** (`predictTtk.ts`): beside the measured chart, the weapons table's own
-  arithmetic for a chosen target (the table's `targets`, `{ id, hp }`) and range: shots = ceil(hp / (damage x pellets)),
-  time = gaps at `rof_hz` + a reload per emptied `magazine` + `range / speed_mps`. A perfect shooter (no spread, splash or
-  damage-over-time), labelled as such; disabled / out-of-range / unmodelled weapons are listed, not drawn. Table columns lead
-  with the ones a designer reads first (`LEAD` in `parseTable.ts`) and put `doc` prose last.
-- **Absent is never zero.** A table that is not there is `missing` with the paths looked in; one that cannot be read is
-  `invalid` with the parse reason; a metric a session did not record reads "not recorded"; no session says where the file
-  is expected, and no chart is drawn from the table or a guess.
+  (`{ "static_05m": [seconds, ...] }`: the spawn id carries motion + range; seconds are averaged per spawn, with the
+  session's `weapon` when it names one). The arena writes `-1` for a latency it never measured and `0` for the
+  hit rate of a no-shot session; both are left out. `telemetryDirs` lists every plausible folder, because the arena's brief names none.
+- **Absent is never zero.** A table that is not there is `missing`; one that cannot be read is `invalid`, and its room says so.
 - **Arena stations** (`GameCombatLab.stationsDir`, GTAI `project/data/tables/arena_stations`; `readStations.ts`). The arena
   lane's brief makes every lane plug in through one `arena_stations/<lane>.json`. The real files hold a `stations` array
   (`{ lane, schema, stations: [{ id, name, area|kind, spawns[], props[], tuning[], measures[] }] }`, several stations per
-  file; a bare station object also reads). The room lists one row per station across the sources, counting by key name
+  file; a bare station object also reads). The Combat lab lists one row per station across the sources, counting by key name
   (`spawn*`, `prop*`, `tun*`/`expose*`, `measure*`/`report*`; `kind` stands in for a missing `area`); a count the entry lacks
   reads "not in file", an unparseable file is flagged, and no files says where they are expected. A lane file carried by several worktrees (the arena worktree holds a copy of `ghost-powers.json`) lists once per `(file, station id)`: the copy from the lane whose id equals the file name wins, else the first source read.

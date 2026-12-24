@@ -21,8 +21,10 @@ function isTaken(game: FloorGame, id: string): boolean {
   if (game.snapshot?.production?.inventory.some((g) => g.id === id) || gameCatalogs(game).has(id)) return true;
   if (id === 'quests') return questLedgerId(game) !== undefined;
   if (id !== 'enemies' && id !== 'abilities') return false;
-  const t = combatTables(game)?.tables;
-  return id === 'enemies' ? !!t?.enemies?.length : !!t?.powers?.length || !!t?.melee?.length;
+  const lab = combatTables(game), t = lab?.tables;
+  // A table that can not be read keeps its room, which says so.
+  return id === 'enemies' ? !!t?.enemies?.length || !!lab?.unread.has('enemies')
+    : !!t?.powers?.length || !!t?.melee?.length || !!lab?.unread.has('powers') || !!lab?.unread.has('melee');
 }
 
 /** The rooms this game's own collections make, in the order they were first written. */

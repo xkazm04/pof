@@ -9,6 +9,7 @@ import { count } from '../../hall/format';
 import type { DeskContext } from '../L2Page';
 import { Fold, RecordHead, ScrollBox, Section, StateFlag, human } from '../parts';
 import Production from '../Production';
+import { OnStoryMap } from '../../story/OnStoryMap';
 import { stepsStatus, type ProductionStep } from '../recordStatus';
 import { CastList, SceneBody, StoryRail } from './story';
 import { followScroll, scrollWithin } from './scrollWithin';
@@ -73,6 +74,7 @@ export default function QuestPage({ ctx, item }: { ctx: DeskContext; item: Quest
             <div>
               {item.goal || item.why ? <Fold title="Why this quest exists">{item.goal ? <p>{item.goal}</p> : null}{item.goal && item.why ? <br /> : null}{item.why ? <p>{item.why}</p> : null}</Fold> : null}
               {item.approval ? <Fold title="Owner's notes"><p>{item.approval}</p></Fold> : null}
+              <OnStoryMap source={ctx.source} gameId={ctx.gameId} pages={[{ kind: 'quest', key: ctx.page.key }]} className={d.textBtn} />
               {act?.key ? <button type="button" className={d.textBtn} onClick={() => act.key && ctx.open('questmap', act.key)}>{`See ${act.title}`}</button> : null}
             </div>
           </div>

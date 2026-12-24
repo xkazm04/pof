@@ -35,6 +35,29 @@ but unusable (the ignore list is in it). All marked
 folders (keepers included: an art lab that only grows is what the budget is for) plus unclaimed above `budgetGb` (`scripts/storage/config.json`, 50 GB) prints `WARN OVER BUDGET`; `--strict` exits 1.
 A full pass over the workspace takes about 4 minutes.
 
+## Test runs and the OS temp dir
+
+A test run has one folder of its own, `%TEMP%/pof-run-<pid>`, marked `.poof-scratch.json`, and moves `TEMP`, `TMP`
+and `TMPDIR` into it (`vitest.global-setup.ts`, `src/__tests__/helpers/run-folder.ts`). Its databases and everything its
+tests and their child processes write there go when the run ends. A test makes a folder with `makeTempDir` from
+`src/__tests__/helpers/temp-dirs.ts`, removed when its file finishes; a guard test refuses `mkdtemp` in the temp dir by
+hand. `KEEP_TMP=1` keeps both.
+
+A killed run leaves its folder. A later run removes it when it is a day old and no process has its pid; a folder
+without the marker, a link and anything else in the temp dir are never touched, and two runs at once never meet.
+`standard/` and the marketplace have their own vitest configs and get a run folder only where the config names
+`setupRunFolder` as `globalSetup`.
+
+What runs left loose before this is cleared once, by hand:
+
+```
+node scripts/storage/sweep.mjs --temp-leftovers [--apply] [--older-than-hours N]
+```
+
+It lists by name pattern (count, size, newest date) and removes only with `--apply`: names this repository's tests
+give, now or in its history (`scripts/storage/leftovers.mjs`), not a link, without a `.keep`, and untouched for 24
+hours, so a running session keeps its files.
+
 ## Producer caps
 
 Capture tools keep a ring buffer instead of growing forever: `capRuns()` keeps the newest N run folders under a
@@ -51,6 +74,7 @@ not a whole number of at least 1; a cited file that exists and cannot be read ke
 | `scripts/showcase-build/run.mjs` | `poof-showcase/run[/<tag>]` | 14 d |
 | `scripts/showcase-build/starters.mjs` | starter lane root | 14 d |
 | `scripts/genre-intel/clone.mjs` | `--dest` (clones of public repos) | 7 d |
+| a test run (`run-folder.ts`) | `%TEMP%/pof-run-<pid>` | 1 d, removed by the run |
 | `src/lib/copies` | `<db dir>/copies/` (safe copies of `pof.db`; it prunes them itself) | keeper |
 
 A new script that creates a folder outside a repo adds itself to this table.

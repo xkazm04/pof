@@ -90,6 +90,8 @@ does, and the features to build.
 - Accepts **outcome-value work** (features / optimizations with a visible payoff); rejects **cosmetic
   churn**. Pre-filter the slate and say so.
 - The Floor Plan is the product: a direction ends in something the owner sees or decides there, or in a fact that becomes true or proven.
+- **Design for the real size**: a game has realistically 200 and more quests (owner, 2026-12-24, rejecting three Story map prototypes shown with 13 scenes). Show and test a story, quest or record design with at
+  least 240 entries, and well above; orientation at that size is judged first.
 
 ## Skill improvement log
 - (migrate the existing entries from `$VAULT/Perfect/config.md` on the first 2.3 run, then append here)

@@ -7,7 +7,6 @@
  */
 import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest';
 import fs from 'fs';
-import os from 'os';
 import path from 'path';
 
 vi.mock('@/lib/games/gtai-quest/assess', () => ({
@@ -22,8 +21,9 @@ vi.mock('@/lib/games/gtai-quest/loadContext', () => ({
 import { readQuestSnapshot } from '@/lib/games/quests/questRead';
 import { ledgerRow } from '@/lib/games/quests/questLedger';
 import { questPackage, writeQuest } from './questFixture';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
-const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'pof-contracts-hard-'));
+const ROOT = makeTempDir('pof-contracts-hard-');
 afterAll(() => fs.rmSync(ROOT, { recursive: true, force: true }));
 beforeEach(() => fs.rmSync(path.join(ROOT, 'games'), { recursive: true, force: true }));
 

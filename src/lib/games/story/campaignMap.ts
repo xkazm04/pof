@@ -1,8 +1,8 @@
 /**
  * The GTAI story map (ticket F-11): the campaign graph `buildCampaignGraph` emits (`pof.storygraph/1`,
- * project `gtai`, graph `gtai-campaign`) plus a per-act reading of it for the /story page: every arc
+ * project `gtai`, graph `gtai-campaign`) plus a per-act reading of it for the Floor Plan's Story map: every arc
  * beat with its state (open, locked open canon, or realised by a quest), and every quest package
- * placed on the beat it realises or, when it realises none, in its act. Pure: the route supplies the
+ * placed on the beat it realises or, when it realises none, in its act. Pure: the caller supplies the
  * ledger (`loadLedger`). The guard logic is only imported, never changed here.
  *
  * "Claimed" is read back from the GRAPH, not re-derived: a claimed beat leaves the node chain and its

@@ -1,95 +1,149 @@
-// The gate of one change: typecheck the whole project (fast, isolates contract breaks), lint the files changed vs HEAD (new files
-// included), and run the tests that change can break: every test that imports a changed file, however far away, names one, or
-// lists the source tree itself, since no import leads to those. Prints failures and totals only.
+// The quick check of one piece of work on a tree others are changing too:
+//   npm run check:scoped -- <file> <file> ...     judges these files
+//   npm run check:scoped                          judges every uncommitted file, and says which
+// It runs the whole type check (an error in a file that is not yours does not fail it, unless your files cause it),
+// lint of the files, the tests that use them, and ALWAYS the guards that read the code (guard-tests.mjs).
 // Every tool's own exit code counts: a tool that crashed or never started is a red, not an empty result.
-//   npm run check:scoped
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { existsSync, statSync } from 'node:fs';
+import { resolve, relative, sep } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { guardTests, testsNaming } from './guard-tests.mjs';
 import { toolPath } from './tool-path.mjs';
+import { typeBaseline } from './type-baseline.mjs';
 
+const ROOT = fileURLToPath(new URL('..', import.meta.url)).replace(/[\\/]$/, '');
 const LINTABLE = /\.(tsx?|mjs|cjs|jsx?)$/;
-/** The files vitest.config.ts collects. */
-const TEST = /^src\/.*\.test\.tsx?$/;
-/** A test with one of these lists files by itself: a change can break it without any import between the two. */
-const READS_TREE = /\b(readdirSync|globSync|ls-files)\b/;
-/** Names too common to say which file a test means. */
-const COMMON_NAME = /^(index|route|page|layout|types)\.\w+$/;
-/** From this share of the suite on, all of it is run: it costs little more, and nothing is left out. */
-const ALL_FROM = 1 / 3;
+/** Packages of their own: the root lint, type check and test run do not cover them. */
+const OWN_CHECK = [
+  [/^standard\//, 'npm run check:standard'],
+  [/^apps\/marketplace\//, 'npm run check:marketplace'],
+  [/^(tools\/pof-mcp|plugins\/poof)\//, 'npm run check:agents'],
+];
 
 /** name -> [program, fixed arguments, print as it runs]. Paths, not npx: no shell, so a space in a file name is safe. `node` = one of `tool-path.mjs`. */
 const TOOLS = {
-  tsc: ['node', ['tsc', '--noEmit'], false],
-  diff: ['git', ['diff', '--name-only', '--diff-filter=d', '-z', 'HEAD'], false],
+  tsc: ['node', ['tsc', '--noEmit', '--pretty', 'false'], false],
+  diff: ['git', ['diff', '--name-only', '-z', 'HEAD'], false],
   untracked: ['git', ['ls-files', '--others', '--exclude-standard', '-z'], false],
   eslint: ['node', ['eslint', '--no-warn-ignored', '--max-warnings', '0'], true],
-  // Only names files, in about 4 s: vitest follows the imports of every test.
-  related: ['node', ['vitest', 'list', '--filesOnly', '--changed', 'HEAD'], false],
-  suite: ['git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', 'src'], false],
-  vitest: ['node', ['vitest', 'run', '--reporter=agent'], true],
+  vitest: ['node', ['vitest', 'related', '--run', '--passWithNoTests', '--maxWorkers=4'], true],
   memory: [process.execPath, ['scripts/fleet-memory-cap.mjs'], true],
 };
 
 /** @param {string} name @param {string[]} args */
 function runTool(name, args) {
-  const [program, fixed, show] = TOOLS[name];
-  let exe = program, first = fixed;
-  try { if (program === 'node') [exe, first] = [process.execPath, [toolPath(fixed[0]), ...fixed.slice(1)]]; }
+  let [exe, fixed, show] = TOOLS[name];
+  try { if (exe === 'node') [exe, fixed] = [process.execPath, [toolPath(fixed[0]), ...fixed.slice(1)]]; }
   catch (e) { return { status: null, stdout: '', stderr: e instanceof Error ? e.message : String(e) }; }
-  const r = spawnSync(exe, [...first, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, windowsHide: true, stdio: show ? 'inherit' : 'pipe' });
+  const r = spawnSync(exe, [...fixed, ...args], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, windowsHide: true, stdio: show ? 'inherit' : 'pipe' });
   return { status: r.status, stdout: r.stdout ?? '', stderr: r.stderr || r.error?.message || '' };
 }
 
-/** Does this test list files, or name a changed one? A deleted test that is not committed yet is still listed: nothing to run. */
-function readsFiles(/** @type {string} */ file, /** @type {string[]} */ names, /** @type {(file: string) => string} */ read) {
-  let text;
-  try { text = read(file); } catch { return false; }
-  return READS_TREE.test(text) || names.some((n) => text.includes(n));
+/** TypeScript's plain output as one entry per error: `{ file, key, text }`. `file` is '' for an error of no file. */
+export function typeErrors(output, root = ROOT) {
+  const roots = [root, root.split(sep).join('/')];
+  const errors = [];
+  for (const line of output.split(/\r?\n/)) {
+    const head = /^(?:(.+?)\(\d+,\d+\): )?error (TS\d+): (.*)$/.exec(line);
+    if (head) errors.push({ file: (head[1] ?? '').replace(/\\/g, '/'), message: [head[2], head[3]], text: line });
+    else if (/^\s+\S/.test(line) && errors.length) { const last = errors.at(-1); last.message.push(line.trim()); last.text += `\n${line}`; }
+  }
+  return errors.map((e) => ({ file: e.file, text: e.text, key: roots.reduce((s, r) => s.split(r).join(''), [e.file, ...e.message].join('\n')) }));
+}
+
+/** 0 when no type error is the caller's; says whose each one is. */
+function judgeTypes(files, tsc, { run, log, baseline }) {
+  const errors = typeErrors(`${tsc.stdout}\n${tsc.stderr ?? ''}`);
+  if (tsc.status !== 0 && !errors.length) {
+    log(`scoped-check: TypeScript did not pass\n${`${tsc.stdout}\n${tsc.stderr ?? ''}`.trim() || `(no output, exit ${tsc.status})`}`);
+    return 1;
+  }
+  const mine = new Set(files);
+  const inMine = errors.filter((e) => !e.file || mine.has(e.file));
+  let caused = [];
+  const elsewhere = errors.filter((e) => e.file && !mine.has(e.file));
+  let theirs = [];
+  if (elsewhere.length) {
+    log('scoped-check: type errors outside your files. Checking the tree without your change...');
+    const base = baseline(files);
+    if (!base.ok) {
+      log(`scoped-check: CAN NOT TELL whether these are yours (${base.reason}), so it fails:\n${elsewhere.map((e) => e.text).join('\n')}`);
+      return 1;
+    }
+    const before = new Set(typeErrors(base.output, base.root).map((e) => e.key));
+    theirs = elsewhere.filter((e) => before.has(e.key));
+    caused = elsewhere.filter((e) => !before.has(e.key));
+    if (caused.length) {
+      // A neighbour may have saved between the two runs: an error that is gone by now is nobody's.
+      const now = new Set(typeErrors(run('tsc', []).stdout).map((e) => e.key));
+      caused = caused.filter((e) => now.has(e.key));
+    }
+  }
+  if (theirs.length) log(`scoped-check: in a file that is not yours (there without your change too, does not fail):\n${theirs.map((e) => e.text).join('\n')}`);
+  if (inMine.length) log(`scoped-check: type errors in your files:\n${inMine.map((e) => e.text).join('\n')}`);
+  if (caused.length) log(`scoped-check: type errors your files cause elsewhere (not there without them):\n${caused.map((e) => e.text).join('\n')}`);
+  return inMine.length || caused.length ? 1 : 0;
+}
+
+const onDisk = (f) => existsSync(resolve(ROOT, f)) && statSync(resolve(ROOT, f)).isFile();
+
+/** The files to judge: the ones named, or all uncommitted ones. */
+function chosenFiles(named, { run, log, exists }) {
+  const changed = [];
+  for (const name of ['diff', 'untracked']) {
+    const r = run(name, []);
+    if (r.status !== 0) { log(`scoped-check: git could not list the changed files\n${r.stderr ?? ''}`.trim()); return null; }
+    changed.push(...r.stdout.split(/[\0\n]/).filter(Boolean));
+  }
+  if (!named.length) {
+    log(`scoped-check: no files named, so all ${changed.length} uncommitted file(s):\n${changed.map((f) => `  ${f}`).join('\n')}`);
+    return changed;
+  }
+  const files = named.map((f) => relative(ROOT, resolve(ROOT, f)).split(sep).join('/'));
+  const unknown = files.filter((f) => !exists(f) && !changed.includes(f));
+  if (unknown.length) { log(`scoped-check: no such file: ${unknown.join(', ')}`); return null; }
+  return files;
 }
 
 /**
  * The gate. Returns the exit code.
- * @param {{ run?: (name: string, args: string[]) => { status: number | null, stdout: string, stderr?: string }, log?: (line: string) => void, read?: (file: string) => string }} [io]
+ * @param {{
+ *   files?: string[], run?: (name: string, args: string[]) => { status: number | null, stdout: string, stderr?: string },
+ *   log?: (line: string) => void, exists?: (file: string) => boolean,
+ *   baseline?: (files: string[]) => { ok: boolean, output?: string, root?: string, reason?: string },
+ *   guards?: () => string[], naming?: (files: string[]) => string[],
+ * }} [io]
  */
-export function scopedCheck({ run = runTool, log = console.error, read = (f) => readFileSync(f, 'utf8') } = {}) {
-  const red = (what, r) => { log(`scoped-check: ${what}\n${`${r.stdout}\n${r.stderr ?? ''}`.trim() || `(no output, exit ${r.status})`}`); return 1; };
+export function scopedCheck({ files: named = [], run = runTool, log = console.error, exists = onDisk,
+  baseline = (files) => typeBaseline(ROOT, files), guards = () => guardTests(ROOT), naming = (files) => testsNaming(ROOT, files) } = {}) {
+  const files = chosenFiles(named, { run, log, exists });
+  if (!files) return 1;
 
-  const tsc = run('tsc', []);
-  if (tsc.status !== 0) return red('TypeScript did not pass', tsc);
+  // Every part runs, also after a red one: one run says everything that is wrong.
+  const red = [];
+  if (judgeTypes(files, run('tsc', []), { run, log, baseline })) red.push('types');
 
-  const changed = [];
-  for (const name of ['diff', 'untracked']) {
-    const r = run(name, []);
-    if (r.status !== 0) return red('git could not list the changed files', r);
-    changed.push(...r.stdout.split(/[\0\n]/).filter(Boolean));
-  }
-  const lint = changed.filter((f) => LINTABLE.test(f));
-  if (lint.length && run('eslint', lint).status !== 0) { log('scoped-check: lint failed'); return 1; }
+  const lint = files.filter((f) => LINTABLE.test(f) && exists(f));
+  if (lint.length && run('eslint', lint).status !== 0) red.push('lint');
 
-  let tested = 'no test: nothing a test can reach was changed';
-  if (changed.some((f) => !/\.md$/.test(f))) {
-    const related = run('related', []);
-    if (related.status !== 0) return red('vitest could not list the tests of this change', related);
-    const suite = run('suite', []);
-    if (suite.status !== 0) return red('git could not list the tests', suite);
-    const all = suite.stdout.split('\0').filter((f) => TEST.test(f));
-    const pick = new Set(related.stdout.split(/\r?\n/).map((l) => l.replace(/^\[[^\]]*\]\s*/, '').trim()).filter((f) => TEST.test(f)));
-    const near = pick.size;
-    const names = changed.map((f) => f.split('/').slice(-1)[0]).filter((n) => !COMMON_NAME.test(n));
-    for (const f of all) if (!pick.has(f) && readsFiles(f, names, read)) pick.add(f);
-    const whole = pick.size >= all.length * ALL_FROM;
-    tested = whole ? `the whole suite: ${near} of ${all.length} test files are related` : `${pick.size} test files: ${near} related, ${pick.size - near} that read files`;
-    if (run('vitest', whole ? [] : [...pick]).status !== 0) { log(`scoped-check: a test failed (${tested})`); return 1; }
-  }
+  const own = OWN_CHECK.filter(([match]) => files.some((f) => match.test(f))).map(([, command]) => command);
+  const here = files.filter((f) => !OWN_CHECK.some(([match]) => match.test(f)) && exists(f));
+  const always = guards();
+  const tests = [...new Set([...here, ...naming(files), ...always])];
+  log(`scoped-check: tests that use the files, and ${always.length} guard(s) that read the code`);
+  if (run('vitest', tests).status !== 0) red.push('tests');
 
-  // Artifact-level cap on the shared fleet memory: CLAUDE.md caps each session's append AND the file, and only the first
-  // is visible per commit. The check reads the file, not the edit; a red here names the one-command remedy.
-  if (run('memory', []).status !== 0) return 1;
-  log(`scoped-check: OK (${lint.length} file(s) linted; ${tested})`);
+  // Artifact-level cap on the shared fleet memory: CLAUDE.md caps each session's append AND the file, and only the
+  // first is visible per commit.
+  if (run('memory', []).status !== 0) red.push('fleet memory');
+
+  for (const command of own) log(`scoped-check: NOT CHECKED HERE, run it yourself: ${command}`);
+  if (red.length) { log(`scoped-check: FAILED (${red.join(', ')})`); return 1; }
+  log(`scoped-check: OK (${files.length} file(s), ${lint.length} linted)${own.length ? '; see NOT CHECKED HERE above' : ''}`);
   return 0;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exit(scopedCheck({ log: console.log }));
+  process.exit(scopedCheck({ files: process.argv.slice(2), log: console.log }));
 }

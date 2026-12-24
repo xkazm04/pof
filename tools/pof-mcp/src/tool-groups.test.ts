@@ -11,7 +11,7 @@ import {
   groupReport,
   groupOf,
 } from './tools/index.js';
-import { connectMcp } from './harness.js';
+import { connectMcp, NO_POOF } from './harness.js';
 
 const names = (ts: { name: string }[]) => ts.map((t) => t.name).sort();
 
@@ -87,7 +87,7 @@ test('every group carries a description an agent can route on', () => {
 });
 
 test('tools/list over stdio honours POF_MCP_TOOL_GROUPS', async () => {
-  const mcp = await connectMcp({ [GROUPS_ENV]: 'status' });
+  const mcp = await connectMcp({ POF_APP_ORIGIN: NO_POOF, [GROUPS_ENV]: 'status' });
   try {
     const listed = await mcp.listTools();
     assert.deepEqual(listed.map((t) => t.name).sort(), names(advertisedTools('status')));
@@ -99,7 +99,7 @@ test('tools/list over stdio honours POF_MCP_TOOL_GROUPS', async () => {
 
 test('calling a gated-out tool over stdio errors and names its group', async () => {
   const hidden = TOOL_GROUPS.find((g) => g.name === 'council')!.tools[0].name;
-  const mcp = await connectMcp({ [GROUPS_ENV]: 'status' });
+  const mcp = await connectMcp({ POF_APP_ORIGIN: NO_POOF, [GROUPS_ENV]: 'status' });
   try {
     const res = await mcp.call(hidden, {});
     assert.equal(res.isError, true, 'a hidden tool must not execute');
@@ -111,7 +111,7 @@ test('calling a gated-out tool over stdio errors and names its group', async () 
 });
 
 test('pof_tool_groups is reachable in a trimmed session and reports the truth', async () => {
-  const mcp = await connectMcp({ [GROUPS_ENV]: 'status' });
+  const mcp = await connectMcp({ POF_APP_ORIGIN: NO_POOF, [GROUPS_ENV]: 'status' });
   try {
     const res = await mcp.call('pof_tool_groups', {});
     assert.equal(res.isError, false);

@@ -1,12 +1,12 @@
 // @vitest-environment node
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { assessQuest } from '@/lib/games/gtai-quest/assess';
 import { loadLedger, loadProposals, loadQuestContext } from '@/lib/games/gtai-quest/loadContext';
 import { logger } from '@/lib/logger';
 import { CLEAN, ECONOMY, LEDGER_QUEST, ctx, mutate } from '@/__tests__/games/gtai-quest/fixtures';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 describe('assessQuest', () => {
   it('passes the clean fixture through every guard', () => {
@@ -48,7 +48,7 @@ describe('loaders (temp dir)', () => {
   let run: string;
   beforeAll(() => {
     vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'gtai-quest-'));
+    root = makeTempDir('gtai-quest-');
     const g = (...p: string[]) => path.join(root, 'games', 'gtai', ...p);
     const write = (file: string, body: string) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, body); };
     write(g('quests', LEDGER_QUEST.id, 'quest.json'), JSON.stringify(LEDGER_QUEST));
@@ -95,7 +95,7 @@ describe('loaders (temp dir)', () => {
   });
 
   it('a missing economy table yields null (unmeasured), and a missing root yields an empty context', () => {
-    const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'gtai-quest-empty-'));
+    const empty = makeTempDir('gtai-quest-empty-');
     try {
       const c = loadQuestContext(empty, null, null);
       expect(c.economy).toBeNull();

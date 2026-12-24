@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Workspace storage sweep: where the disk goes across the folder that holds pof (C:/Users/kazda/kiro by default).
 //   node scripts/storage/sweep.mjs [--root <dir>] [--apply] [--strict] [--json] [--budget-gb N]
+//   node scripts/storage/sweep.mjs --temp-leftovers [--apply] [--older-than-hours N]   (leftovers.mjs: the OS temp dir)
 // Every top-level entry is one of:
 //   scratch    holds .poof-scratch.json; 'stale' once its newest file is older than ttlDays (scratch.mjs verdictFor)
 //   repo       holds .git; measured whole, and marked scratch folders inside it (<= 4 levels) are judged like scratch
@@ -14,10 +15,11 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, lstatSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { runLeftovers } from './leftovers.mjs';
 import { DAY, findMarkersBelow, measure, readMarker, safeToRemove, verdictFor } from './scratch.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const USAGE = 'usage: node scripts/storage/sweep.mjs [--root <dir>] [--apply] [--strict] [--json] [--budget-gb N]';
+const USAGE = 'usage: node scripts/storage/sweep.mjs [--root <dir>] [--apply] [--strict] [--json] [--budget-gb N]\n       node scripts/storage/sweep.mjs --temp-leftovers [--apply] [--older-than-hours N]';
 const gb = (b) => (b / 2 ** 30).toFixed(1);
 const age = (ms) => (ms ? `${(ms / DAY).toFixed(1)} d` : 'n/a');
 
@@ -109,6 +111,12 @@ export function survey(root, { now = Date.now(), ignore = [] } = {}) {
 }
 
 export function main(argv, { out = console.log, err = console.error, now = Date.now(), configFile = join(HERE, 'config.json') } = {}) {
+  if (argv[0] === '--temp-leftovers') {
+    const rest = argv.slice(1).join(' ');
+    const asked = /^(--apply)?\s*(?:--older-than-hours ([1-9]\d*))?$/.exec(rest);
+    if (!asked) { err(`sweep: bad argument ${rest}\n${USAGE}`); return 2; }
+    return runLeftovers({ apply: Boolean(asked[1]), olderThanHours: Number(asked[2] ?? 24), out, now });
+  }
   const o = parseArgs(argv);
   if (o.error) { err(`${o.error}\n${USAGE}`); return 2; }
   if (!existsSync(o.root)) { err(`sweep: no such root ${o.root}`); return 2; }

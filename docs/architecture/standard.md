@@ -750,7 +750,9 @@ a free-string grade in this version, and how far it was verified).
 
 The Standard has no lint gate yet: `eslint.config.mjs` ignores `standard/**`. The root
 `npm run typecheck` excludes `standard/`, and the root vitest run does not include its tests; it
-is gated by `check:standard`, which `npm run validate` runs last.
+is gated by `check:standard`. `npm run validate` runs its two halves as the parts `standard types` and `standard tests`.
+A hook there has 60 s, a test 20 s (`standard/vitest.config.ts`): closing a headless browser on a busy machine takes longer
+than vitest's 10 s default.
 
 One suite is not ported: the player's save-store tests need the `fake-indexeddb` dev dependency,
 which this repo does not install (`standard/PROVENANCE.md` lists it).

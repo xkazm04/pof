@@ -121,6 +121,7 @@ drawn on staged data or in a room with no records.
 | `assets` | Asset files | `importAssets`, which rewrites each sent asset whole: give every field |
 | `inventory`, `characters`, `acts`, `achievements`, `economy` | a part of the production record | `setProduction` replaces that part whole: read it first, change only these, send all of it with `basedOn` |
 | `none` | read from the game's files or Poof's stores (quests, dialogue, combat, catalogs) | no status write; name the ids in the thought's items |
+| `lore` | Lore, entries and holes | `changeLore` with only these ("An entry of the lore") |
 
   The inbox item of a session thought carries the same data (`records`), also on every later item, and `poof_inbox`
   passes it on. With a `brief`, `GET .../thoughts/[id]` leaves `records` out of `thought`: the brief has them.
@@ -147,6 +148,29 @@ Hall) or on a page no row opens (the game's graphics page).
 - **The page says when a thought about it is open**, with a link to the Hall, only from the Hall the session already
   holds (`source.peek.hall`): no read of its own, so on a page opened straight from a link the line may be absent.
 - On a decision page, a problem that needs the owner links to its own entry in the Hall ("Answer in the Hall").
+
+### An entry of the lore
+
+A hole, a character, a place, a faction, a thread or an event of the lore is handed over with the same ask:
+`records: { room: "codex", items: [{ id: "<type>:<id>", name? }] }`, type one of `cast`, `place`, `faction`,
+`thread`, `event`, `hole` (ids are unique only within a type). When the game has readable lore the server reads the
+entry from the stored document (`loreEntries.ts`, `loreHandOver.ts`), never from the page; an entry that is gone refuses
+the thought. Without lore, a built-in game's stored `codex` catalog is read as any room.
+
+- **Stored**: the name, what is open on it (missing or started parts in words; for a hole its kind in words),
+  `report: "lore"`, and for one entry a `page` `{ kind: type, key: id }`, so the Hall's link is `at=codex/<type>:<id>`.
+- **The brief** (`loreBrief.ts`) reads the lore again: the entry, up to four places of the documents, the holes about
+  it, the rule for each kind of hole (`lib/floor/loreEntry.ts`, the same rules the Lore room's copied request says) and
+  the report: read with `poof_status_get { part: "lore", section, id }`, write `changeLore` with only these entries; a
+  settled hole is removed by id. For `open-decision` and `unapproved` holes: write exactly what the owner's words
+  settle; otherwise lay out the options and ask. Nothing is marked decided by sending.
+- **The Hall** names each entry with what was open when sent and links to it. A hole that is gone reads as closed.
+- **The Hall's line about holes** (`read/hall/holes.ts`, `floor/hall/HoleLine.tsx`): open `open-decision` and
+  `unapproved` holes, "3 story holes need you", with a link to the Lore room. A hole a live thought is about is said
+  apart ("1 more is with your agent"). It is a line, not a Hall item; no holes or no readable lore, no line.
+- **`TellLore`** (`floor/thoughts/TellLore.tsx`), mounted by the Lore room: the button, the `t` shortcut and the "+"
+  menu for the entry on screen, and a line when a thought about it is open. The composer shows "Hole: <title>" with
+  "Remove", and for a hole that needs the owner says that the answer goes to the agent.
 
 ### One part of a record
 

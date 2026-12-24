@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { buildBoard } from '@/components/floor/lore/model';
-import { holeTitle, isInsider } from '@/components/floor/lore/holes';
-import { plainName, plainNote, plainQuote } from '@/components/floor/lore/plain';
+import { buildBoard } from '@/lib/floor/lore/model';
+import { holeTitle, isInsider } from '@/lib/floor/lore/holes';
+import { plainName, plainNote, plainQuote } from '@/lib/floor/lore/plain';
 import { recordSteps } from '@/components/floor/lore/steps';
-import { noteWords, quoteWords } from '@/components/floor/lore/cite';
-import { nextCell } from '@/components/floor/lore/words';
+import { noteWords, quoteWords } from '@/lib/floor/lore/cite';
+import { nextCell } from '@/lib/floor/lore/words';
 import { askable } from '@/components/floor/lore/ask';
 import { rowsInView } from '@/components/floor/lore/LoreGrid';
 import { internalWords } from '@/lib/floor/read/internalWords';

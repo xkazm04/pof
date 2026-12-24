@@ -4,7 +4,6 @@
  * Every test runs over its own temp folders.
  */
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { NextRequest } from 'next/server';
@@ -13,6 +12,7 @@ import { MEDIA_LIMIT } from '@/lib/floor/mediaKind';
 import { parseRange, serveMedia } from '@/lib/floor/read/media';
 import { videoStill } from '@/lib/floor/read/videoStill';
 import { GET as mediaGET } from '@/app/api/games/[gameId]/files/media/route';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 let tmp: string;
 let root: string;
@@ -20,7 +20,7 @@ let pofDir: string;
 const BYTES = Buffer.from(Array.from({ length: 100 }, (_, i) => i));
 
 beforeAll(() => {
-  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'floor-media-'));
+  tmp = makeTempDir('floor-media-');
   root = path.join(tmp, 'game');
   pofDir = path.join(tmp, 'pof', 'games', 'g');
   fs.mkdirSync(path.join(root, 'art'), { recursive: true });

@@ -7,8 +7,8 @@ import { coverageOf } from '@/components/floor/find/docs';
 import { distance, norm } from '@/components/floor/find/text';
 import { parseQuery } from '@/components/floor/find/query';
 import { buildDocket } from '@/components/floor/hall/docket';
-import { buildBoard } from '@/components/floor/lore/model';
-import { holeTitle } from '@/components/floor/lore/holes';
+import { buildBoard } from '@/lib/floor/lore/model';
+import { holeTitle } from '@/lib/floor/lore/holes';
 
 const game = (id: 'rtai' | 'pof') => { const x = floorFixture(id); return indexGame({ gameId: id, l0: x.l0, l1: x.l1, l2Index: x.l2.index, lore: x.lore ?? null, hall: x.hall }); };
 const rtai = game('rtai'), pof = game('pof');

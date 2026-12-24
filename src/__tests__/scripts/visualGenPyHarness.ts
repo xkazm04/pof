@@ -3,9 +3,10 @@
  * loads a model, touches a GPU or needs Blender. Not a test file.
  */
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 export const PYTHON = process.env.POF_TEST_PYTHON ?? 'python';
 export const pythonAvailable = spawnSync(PYTHON, ['-I', '-c', 'pass']).status === 0;
@@ -22,7 +23,7 @@ export const numpySite: string | null = pythonAvailable
 export const scriptPath = (name: string) => join(process.cwd(), 'scripts', 'visual-gen', name);
 
 export function tempTree(files: Record<string, string>): string {
-  const dir = mkdtempSync(join(tmpdir(), 'pof-py-'));
+  const dir = makeTempDir('pof-py-');
   for (const [rel, body] of Object.entries(files)) {
     const p = join(dir, rel);
     mkdirSync(dirname(p), { recursive: true });

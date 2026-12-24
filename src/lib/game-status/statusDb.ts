@@ -10,6 +10,7 @@
  *
  * Floor Plan v2 (2026-12-21): `gs_floor_structure`, `gs_lore` and `gs_survey` hold one agent-written document per
  * game (`floorWrites.ts`: `setStructure`, `setLore`, `setSurvey`); `gs_assets.media_json` holds a media file's facts.
+ * `gs_combat` points at the result files of a game's combat tests (`combat.ts`).
  *
  * Upgrades run here, idempotently, on every fresh handle (each is a no-op once applied):
  *  - `gs_assets.media_json` is added when missing (a media file's facts, registered through `importAssets`);
@@ -216,6 +217,19 @@ export function ensureStatusTables(db: Database.Database): void {
       by TEXT NOT NULL,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
+      PRIMARY KEY (game_id, id)
+    );
+    CREATE TABLE IF NOT EXISTS gs_combat (
+      game_id TEXT NOT NULL,
+      id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      file TEXT NOT NULL,
+      note TEXT,
+      by TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      removed_at TEXT,
+      removed_why TEXT,
       PRIMARY KEY (game_id, id)
     );
     CREATE TABLE IF NOT EXISTS gs_records (

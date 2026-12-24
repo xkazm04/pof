@@ -42,8 +42,8 @@ vitest writes snapshots with LF and rewrites a `.snap` that has other line ends,
 
 ## 4. What a test leaves in the temp folder
 
-Every run has a temp folder of its own, `pof-vitest/run-<pid>/`. A test gets it from `os.tmpdir()`, and so does every program it starts. The
-run deletes it at its end, so a test may make folders there and leave them. The folder of a killed run goes a day later. Always ask
+Every run has a temp folder of its own, `pof-run-<pid>/`, and deletes it at its end ([storage-retention.md](storage-retention.md)). A test
+gets it from `os.tmpdir()`, and so does every program it starts, so a test may make folders there and leave them. Always ask
 `os.tmpdir()`; a path written out by hand stays behind.
 
 A database a test names itself has the process id **and** the start time in its name (`${process.pid}-${started}`, with
@@ -53,10 +53,8 @@ first one's rows. `src/__tests__/infra/throwaway-db-names.test.ts` fails on a ne
 
 ## 5. The tests of one change
 
-`npm run check:scoped` checks what is not committed yet: types of the whole project, lint of the changed files, every test that imports a
-changed file however far away, and every test that names a changed file or lists source files by itself (`readdirSync`, `globSync`,
-`git ls-files`), since no import leads to those. From a third of the suite on it runs all of it. It prints failures and totals only. Run it before a commit; it
-sees nothing after one.
+`npm run check:scoped -- <files>`: what it runs and how it tells your errors from a neighbour's is in
+[runtime-patterns.md](runtime-patterns.md). It works in a worktree too.
 
 ## 6. Measuring how fast it is
 

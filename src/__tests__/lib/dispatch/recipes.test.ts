@@ -1,11 +1,11 @@
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { RecipeSchema, type Recipe, type ThoughtKind } from '@pof-std/contracts';
 import {
   defaultRecipe, defaultRecipePath, gameRecipe, gameRecipePath, recipeFor, saveGameRecipe, validateRecipe,
 } from '@/lib/dispatch/recipes';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 const KINDS: ThoughtKind[] = ['character', 'quest', 'gameplay', 'device'];
 const temps: string[] = [];
@@ -13,7 +13,7 @@ afterEach(() => {
   while (temps.length > 0) fs.rmSync(temps.pop()!, { recursive: true, force: true });
 });
 function tempGame(): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pof-recipes-'));
+  const dir = makeTempDir('pof-recipes-');
   temps.push(dir);
   return dir;
 }

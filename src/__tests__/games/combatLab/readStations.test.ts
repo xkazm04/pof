@@ -4,11 +4,12 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { readStations, stationOf } from '@/lib/games/combatLab/readStations';
 import type { SourceDir } from '@/lib/games/combatLab/readCombatLab';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 const dirs: string[] = [];
 afterEach(() => { for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }); });
 function root(files: Record<string, unknown | string>): SourceDir {
-  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'pof-stations-'));
+  const d = makeTempDir('pof-stations-');
   dirs.push(d);
   const dir = path.join(d, 'tables', 'arena_stations');
   fs.mkdirSync(dir, { recursive: true });

@@ -3,8 +3,7 @@
  * sent is checked against the route's schema and, where the store can, applied to the same database.
  */
 import Database from 'better-sqlite3';
-import { mkdtempSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
@@ -23,6 +22,7 @@ import { resumeSessionThought, reviewThought } from '@/lib/dispatch/thoughtStore
 import { APPLY_FAILED_MARK } from '@/lib/dispatch/apply';
 import { commandsMark } from '@/lib/dispatch/gateCommands';
 import { UI_TIMEOUTS } from '@/lib/constants';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 const NOW = new Date('2026-12-21T12:00:00.000Z');
 const AT = NOW.toISOString();
@@ -284,7 +284,7 @@ it('a picture named by asset is drawn from the game, and one Poof does not hold 
     { id: 'art', label: 'Art concept', type: 'image', image: { asset: 'gone' } },
     { id: 'alt', label: 'Variants', type: 'image', variants: [{ id: 'a', label: 'Tabard', image: { asset: 'sheet' } }, { id: 'b', label: 'Hood' }] },
   ] }]);
-  const root = mkdtempSync(join(tmpdir(), 'pof-test-hall-asset-'));
+  const root = makeTempDir('pof-test-hall-asset-');
   writeFileSync(join(root, 'sheet.png'), 'png');
   db.prepare("INSERT INTO gs_assets (game_id, id, name, path) VALUES (?, 'sheet', 'Sheet', 'sheet.png')").run(G);
   const g = floorGame(G, { db, now: NOW, root, snapshot: buildSnapshot(G, NOW, { db }) });

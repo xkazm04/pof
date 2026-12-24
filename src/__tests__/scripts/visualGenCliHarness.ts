@@ -4,10 +4,10 @@
  * Not a test file: the suites beside it import it.
  */
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 export interface StubResponse {
   status?: number;
@@ -43,7 +43,7 @@ export interface CliRun { stdout: string; calls: string[]; status: number | null
 
 /** `script` is relative to scripts/visual-gen. `{dir}` in an arg expands to a fresh temp dir. */
 export function runVisualGenCli(script: string, args: string[], rules: StubRule[], env: Record<string, string>): CliRun {
-  const dir = mkdtempSync(join(tmpdir(), 'pof-cli-'));
+  const dir = makeTempDir('pof-cli-');
   const preload = join(dir, 'preload.mjs');
   writeFileSync(preload, PRELOAD);
   const res = spawnSync(

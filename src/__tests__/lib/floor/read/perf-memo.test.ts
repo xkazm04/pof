@@ -1,13 +1,14 @@
 // @vitest-environment node
-import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+import fs from 'node:fs'; import path from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { getStatusDb } from '@/lib/game-status/statusDb';
 import { readJsonFile } from '@/lib/floor/door';
 import { createFloorMemo } from '@/lib/floor/read/memo';
 import { found, serveFloor } from '@/lib/floor/read/serve';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'floor-memo-'));
+const dir = makeTempDir('floor-memo-');
 afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
 const Model = z.object({ asOf: z.string(), doc: z.unknown() });
 

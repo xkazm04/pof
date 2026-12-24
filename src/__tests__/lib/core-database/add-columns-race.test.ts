@@ -5,10 +5,10 @@
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import Database from 'better-sqlite3';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
-const DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'pof-add-columns-'));
+const DIR = makeTempDir('pof-add-columns-');
 let n = 0;
 afterEach(() => vi.restoreAllMocks());
 afterAll(() => fs.rmSync(DIR, { recursive: true, force: true }));

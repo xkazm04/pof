@@ -1,15 +1,13 @@
 // @vitest-environment node
 /** The strip IS what the motion critic judges: a real clip only, endpoints kept. */
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { BLENDER_FAKES, pythonAvailable, runPy, scriptPath } from '@/__tests__/scripts/visualGenPyHarness';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 const SCRIPT = scriptPath('pof_anim_filmstrip.py');
 
 function strip(opts: { meshes?: number; range?: [number, number] | null; n?: number }) {
-  const dir = mkdtempSync(join(tmpdir(), 'pof-strip-'));
+  const dir = makeTempDir('pof-strip-');
   const { meshes = 1, range = [0, 10], n = 3 } = opts;
   const body = [
     'class V:',

@@ -2,10 +2,10 @@
  * What lights on the board for a selection (pure; port of `lore.js` `marks`/`preview`): the selected row, the rows
  * and strips it relates to, the column of a selected event or stretch, and the lens of a named hole.
  */
-import type { Board, Row } from './model';
+import type { Board, Row } from '@/lib/floor/lore/model';
 import type { RowMark } from './LoreRow';
 import type { Sel } from './select';
-import { norm } from './words';
+import { norm } from '@/lib/floor/lore/words';
 
 export interface BoardMarks {
   rows: Map<number, RowMark>;
