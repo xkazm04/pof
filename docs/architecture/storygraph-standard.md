@@ -701,3 +701,18 @@ inspector is a bar under it (Inspect, Audit, Open) and opens over the map. Close
 point between them, at any width. The styles are `orrery/themes/phone.css`.
 
 **Open:** the badge on the map that says reach is unverified only checks whether runs are pinned, so it cannot say "stale" for a plain document.
+
+### The Story map
+
+The Story map of the Floor Plan (`at=story-map`, `GET /api/games/[gameId]/floor/story`, `src/lib/floor/read/story/`) reads a graph only for the game
+its `project` names: the game's id (or a built-in id bound to the same folder). Another game's import is never shown. The newest graph that can be read
+is used; one that can not is said on the page.
+
+- A node belongs to a quest of the game when it, or a container around it, names that quest (`realises[].entityId`) or has its id. A `then`, `option` or
+  `gate` edge between two quests is a link between them: all `mode: "all"` edges and a single way in are needs, several ways in are alternatives.
+  A choice node or an option edge marks its quest as one where the player chooses.
+- Only when the game's records, quest files and catalog hold no quest do the graph's own containers become quests. A container whose node class says quest,
+  mission, contract, job or task is a quest; one that says act, chapter, episode or season is an act; without such a word, a container that holds
+  containers is an act and any other is a quest.
+- Errors and warnings of the structural pass are shown in plain words on the quest they are in. What can only be said in code terms, or is in no quest, is
+  counted in one note.
