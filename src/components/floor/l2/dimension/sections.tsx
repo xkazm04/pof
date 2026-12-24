@@ -1,18 +1,28 @@
 /** The decision page's lists: problems and checks, the Studio rounds it was picked from, and its history. */
-import { useState, type ReactNode } from 'react';
+import { useState, type MouseEvent, type ReactNode } from 'react';
 import type { DimensionItem } from '@/lib/floor/model/l2/dimension';
 import { sizedPicture } from '@/lib/floor/routes';
 import { Icon } from '../../media/Icon';
+import { hrefWithAt, navigate } from '../../shell/route';
 import { GamePicture } from '../GamePicture';
 import type { DeskContext } from '../L2Page';
+import { ProofButton } from '../proof/ProofButton';
 import { hasCode } from '@/lib/floor/model/l2/codeText';
 import { Section, plain } from '../parts';
 import { historyLines, longDate, person } from './words';
 import { Worded } from './Worded';
 import { StaleChip } from '@/components/floor/provenance/PickStamp';
 import s from './dimension.module.css';
+import d from '../L2Page.module.css';
 
-export function ProblemList({ item }: { item: DimensionItem }) {
+export function ProblemList({ item, ctx }: { item: DimensionItem; ctx: DeskContext }) {
+  // The Hall names a problem `<game>:problem:<id>`; the decision's own Hall id starts with the game.
+  const inHall = (id: string) => ({ layer: 'hall', item: { kind: 'operation', id: `${item.hallId.split(':')[0]}:problem:${id}` } }) as const;
+  const answer = (id: string) => (e: MouseEvent) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return; // a new tab is the browser's
+    e.preventDefault();
+    navigate(inHall(id));
+  };
   const open = item.problems.filter((p) => p.open);
   const fixed = item.problems.filter((p) => !p.open);
   if (!item.problems.length && !item.checks.length) {
@@ -28,6 +38,7 @@ export function ProblemList({ item }: { item: DimensionItem }) {
               {p.detail && !hasCode(p.detail) && <p>{plain(p.detail)}</p>}
               {p.next && <p><b>Next: </b><Worded>{p.next}</Worded></p>}
               {p.choices.length > 0 && <ul>{p.choices.map((c) => <li key={c.label}><b>{c.label}</b>{c.then ? <span>{plain(c.then)}</span> : null}</li>)}</ul>}
+              {p.needsYou && <p><a className={`${d.textBtn} ${d.tell}`} href={hrefWithAt(inHall(p.id))} onClick={answer(p.id)}>Answer in the Hall</a></p>}
               {p.detail && hasCode(p.detail) && <details><summary>What the agent found, with file names</summary><p><Worded>{p.detail}</Worded></p></details>}
               <small>{p.needsYou ? 'Needs you' : 'The agent can fix it'}{`, open since ${longDate(p.openedAt)}`}</small>
             </article>
@@ -36,7 +47,7 @@ export function ProblemList({ item }: { item: DimensionItem }) {
       )}
       {item.checks.length > 0 && (
         <Section title="Checks" count={item.checks.length}>
-          <ul className={s.checks}>{item.checks.map((c, i) => <li key={`${c.at}${i}`} data-failed={!c.passed || undefined} data-stale={c.stale || undefined}><b>{c.passed ? 'Passed' : 'Failed'}<small>{longDate(c.at)}</small>{c.stale ? <StaleChip /> : null}</b><Worded>{c.name}</Worded>{c.content && c.content.state !== 'unchanged' ? <small data-content={c.content.state}><Worded>{c.content.words}</Worded></small> : null}</li>)}</ul>
+          <ul className={s.checks}>{item.checks.map((c, i) => <li key={`${c.at}${i}`} data-failed={!c.passed || undefined} data-stale={c.stale || undefined}><b>{c.passed ? 'Passed' : 'Failed'}<small>{longDate(c.at)}</small>{c.stale ? <StaleChip /> : null}</b><Worded>{c.name}</Worded>{c.content && c.content.state !== 'unchanged' ? <small data-content={c.content.state}><Worded>{c.content.words}</Worded></small> : null}<ProofButton ctx={ctx} open={c.open} label="Open the report" /></li>)}</ul>
         </Section>
       )}
       {fixed.length > 0 && (

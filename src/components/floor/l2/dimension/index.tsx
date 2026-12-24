@@ -46,7 +46,7 @@ export default function DimensionPage({ ctx, item }: { ctx: DeskContext; item: D
         <div className={s.side}>
           <ScrollBox name="Problems and reach">
             <PickedPicture item={item} ctx={ctx} />
-            <ProblemList item={item} />
+            <ProblemList ctx={ctx} item={item} />
             <DecisionLegend current={item.state} />
             <Reach item={item} ctx={ctx} go={go} />
             {brief && <HistoryList item={item} />}

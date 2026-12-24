@@ -6,12 +6,15 @@ import { CreateThoughtBodySchema } from '@pof-std/contracts';
 import L2Page from '@/components/floor/l2/L2Page';
 import { openThoughtsAbout } from '@/components/floor/l2/TellAbout';
 import { recordTarget } from '@/components/floor/l2/recordTarget';
+import type { DeskContext } from '@/components/floor/l2/L2Page';
 import type { Directory, DirEntry } from '@/components/floor/l2/directory';
+import { ProblemList } from '@/components/floor/l2/dimension/sections';
 import { fixtureSource, type FloorSource } from '@/components/floor/data/floorSource';
 import { HandedList } from '@/components/floor/thoughts/HandedList';
 import { Thoughts, type ThoughtsHandle } from '@/components/floor/thoughts/Thoughts';
 import { thoughtMemory } from '@/components/floor/thoughts/thoughtMemory';
 import { FIXTURE_GAME_IDS, floorFixture } from '@/lib/floor/fixtures';
+import type { DimensionItem } from '@/lib/floor/model/l2/dimension';
 import type { FloorHall, FloorL2 } from '@/lib/floor/types';
 
 let posts: Record<string, unknown>[] = [];
@@ -216,5 +219,15 @@ describe('the record page and the Hall', () => {
     expect(window.location.search).toContain('step=model');
   });
 
+  it('links a problem that needs the owner to its own entry in the Hall', () => {
+    const p = { title: 'T', severity: 'high', open: true, openedAt: '2026-01-01', choices: [{ label: 'Keep it' }] };
+    const item = { hallId: 'rtai:look.palette', checks: [], problems: [{ ...p, id: 'p-ask', needsYou: true }, { ...p, id: 'p-agent', needsYou: false }] } as unknown as DimensionItem;
+    const { container: c } = render(<ProblemList item={item} ctx={{} as DeskContext} />);
+    const links = c.querySelectorAll('a');
+    expect(links).toHaveLength(1);
+    expect(c.textContent).toContain('Keep it');
+    fireEvent.click(links[0]);
+    expect(window.location.search).toContain('at=hall/operation:rtai:problem:p-ask');
+  });
 });
 
