@@ -12,6 +12,7 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
 import { tryApiFetch } from '@/lib/api-utils';
+import { UI_TIMEOUTS } from '@/lib/constants';
 import { STATUS_GATE_HEADER } from '@/lib/game-status/gateHeader';
 import {
   isGameSummary, isGamesList, type GameSummary, type MoveGameOutcome, type MoveGameRequest, type RegisterGameRequest,
@@ -29,7 +30,8 @@ export interface GamesListState {
   /** Those that are not built in, in registration order. */
   registered: GameSummary[];
   error: string | null;
-  load: (opts?: { force?: boolean }) => Promise<void>;
+  /** `quiet`: a background read. One that fails keeps a list that was read as it is. */
+  load: (opts?: { force?: boolean; quiet?: boolean }) => Promise<void>;
   register: (root: string) => Promise<Result<GameSummary, string>>;
   /** The owner's click only: asks what reading a game from another folder would do, or (`confirm`) does it. */
   move: (body: MoveGameRequest) => Promise<Result<MoveGameOutcome, string>>;
@@ -55,8 +57,11 @@ export const useGamesListStore = create<GamesListState>()((set, get) => ({
     if (get().status !== 'ok') set({ status: 'loading' });
     inFlight = tryApiFetch<unknown>(GAMES_URL).then((r) => {
       if (r.ok && isGamesList(r.data)) {
-        set({ status: 'ok', games: r.data.games, registered: r.data.games.filter((g) => !g.builtIn), error: null });
-      } else {
+        // The same list read again keeps its identity, so the page does not draw again for nothing.
+        const { games } = r.data;
+        const same = JSON.stringify(games) === JSON.stringify(get().games);
+        set({ status: 'ok', ...(same ? {} : { games, registered: games.filter((g) => !g.builtIn) }), error: null });
+      } else if (!opts?.quiet || get().status !== 'ok') {
         set({ status: 'error', error: r.ok ? 'unexpected response shape from /api/games' : r.error });
       }
     }).finally(() => { inFlight = null; });
@@ -86,6 +91,27 @@ export const useGamesListStore = create<GamesListState>()((set, get) => ({
   },
 }));
 
+/**
+ * A game an agent registers, or a drive that is plugged in again, shows on an open page without a reload: the list is
+ * read again when the window comes back and every `floorOtherGameCount` (30 s) while it is visible. One watcher for
+ * however many parts of the page read the list.
+ */
+let watchers = 0;
+let unwatch: (() => void) | null = null;
+function watchList(): () => void {
+  if (++watchers === 1) {
+    const again = () => {
+      const { status, load } = useGamesListStore.getState();
+      if (document.visibilityState !== 'hidden' && status === 'ok') void load({ force: true, quiet: true });
+    };
+    const tick = setInterval(again, UI_TIMEOUTS.floorOtherGameCount);
+    window.addEventListener('focus', again);
+    document.addEventListener('visibilitychange', again);
+    unwatch = () => { clearInterval(tick); window.removeEventListener('focus', again); document.removeEventListener('visibilitychange', again); };
+  }
+  return () => { if (--watchers === 0) { unwatch?.(); unwatch = null; } };
+}
+
 /** Read the registered-games list, loading it once per session on first use. */
 export function useGamesList(): Pick<GamesListState, 'status' | 'games' | 'registered' | 'error' | 'load'> {
   const status = useGamesListStore((s) => s.status);
@@ -93,6 +119,6 @@ export function useGamesList(): Pick<GamesListState, 'status' | 'games' | 'regis
   const registered = useGamesListStore((s) => s.registered);
   const error = useGamesListStore((s) => s.error);
   const load = useGamesListStore((s) => s.load);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void load(); return watchList(); }, [load]);
   return { status, games, registered, error, load };
 }

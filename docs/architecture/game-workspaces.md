@@ -59,6 +59,9 @@ token, so an agent gets 403. The folder must pass the same rules and name the sa
 says what would (two copies, or an old folder that does not answer). Nothing is copied or deleted. Every kept read is keyed by the folder
 or by a file's full path, so nothing of the old folder is served afterwards.
 
+"Add a game" is in the game switcher of every Floor Plan page. An open page reads the list again when its window comes back and every
+30 seconds while visible, so a game an agent registers shows without a reload.
+
 ## The game's folder
 
 `gameRootFor(id)` (`src/lib/games/gameRoot.ts`): `POF_GAME_ROOT_<ID>` when it is set (id in capitals, `-` becomes `_`), else the registered folder, else a built-in's

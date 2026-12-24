@@ -7,10 +7,12 @@
  * hands over that request; a folder that already holds a `pof.game.json` can be added here, and a game whose folder
  * moved can be pointed at its new place.
  */
+import { useState } from 'react';
 import '../tokens/tokens.generated.css';
 import { chooseGame } from '../shell/currentGame';
 import { usePageTitle, poofTitle } from '../shell/pageTitle';
 import type { GameSummary } from '@/lib/games/gameSummary';
+import { AddGameDialog } from './AddGameDialog';
 import { CopyRequest } from './CopyRequest';
 import { FolderForm } from './FolderForm';
 import s from './HomeNotice.module.css';
@@ -32,6 +34,7 @@ export function HomeNotice({ asked, game, games, unread, onRetry }: HomeNoticePr
   const others = games.filter((g) => g.id !== asked && !g.problem);
   const title = unread ? 'Poof did not answer' : game ? `${game.title} cannot be read` : asked && games.length ? `There is no game "${asked}" here` : 'Add your first game';
   usePageTitle(poofTitle(title));
+  const [adding, setAdding] = useState(false);
   return (
     <main className={s.root} data-floor-theme="universal" data-testid="home-notice">
       <div className={s.page}>
@@ -56,6 +59,8 @@ export function HomeNotice({ asked, game, games, unread, onRetry }: HomeNoticePr
           </nav>
         )}
         {!unread && !game && <><CopyRequest /><FolderForm onDone={chooseGame} /></>}
+        {!unread && game && <div className={s.row}><button type="button" className={s.quiet} aria-haspopup="dialog" onClick={(e) => { e.currentTarget.focus(); setAdding(true); }}>Add a game</button></div>}
+        {adding && <AddGameDialog onClose={() => setAdding(false)} onAdded={(id) => { setAdding(false); chooseGame(id); }} />}
       </div>
     </main>
   );

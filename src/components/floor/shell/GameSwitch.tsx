@@ -5,7 +5,9 @@
  * only), and one button with a list when they do not, so any number of games works at any width. Which of the four
  * shows is measured by the header (`useHeaderFit`), never guessed from the screen width.
  */
+import { useState, type MouseEvent } from 'react';
 import g from './GameSwitch.module.css';
+import { AddGameDialog } from '../home/AddGameDialog';
 import { FLOOR_BINDINGS } from '../keys';
 import { useMenuPopover } from '@/components/ui/useMenuPopover';
 import { Tooltip } from '@/components/ui/Tooltip';
@@ -26,6 +28,9 @@ const Needs = ({ n }: { n?: number }) => (n ? (
 export function GameSwitch({ games, gameId, onGame }: { games: readonly GameTab[]; gameId: string; onGame: (id: string) => void }) {
   const { open, close, toggle, panelRef, wrapperProps } = useMenuPopover();
   const cur = games.find((x) => x.id === gameId);
+  const [adding, setAdding] = useState(false);
+  // The control that opened the dialog gets the focus back; the menu closes first and hands it to its button.
+  const add = (e: MouseEvent<HTMLButtonElement>) => { if (open) close(); else e.currentTarget.focus(); setAdding(true); };
   return (
     <>
       <nav className={g.games} aria-label="Choose a game">
@@ -42,6 +47,9 @@ export function GameSwitch({ games, gameId, onGame }: { games: readonly GameTab[
             </Tooltip>
           );
         })}
+        <Tooltip content="Add a game">
+          <button type="button" className={g.add} data-role="app-game-add" aria-label="Add a game" aria-haspopup="dialog" onClick={add}><span aria-hidden="true">+ Game</span></button>
+        </Tooltip>
       </nav>
       <span className={g.menu} {...wrapperProps}>
         <button type="button" className={g.open} aria-haspopup="dialog" aria-expanded={open} aria-label={`Game: ${cur?.title ?? gameId}${cur?.waiting?.count ? `, ${cur.waiting.count} ${cur.waiting.count === 1 ? 'thing needs' : 'things need'} you` : ''}. Choose another`} data-role="app-game-menu" onClick={toggle}>
@@ -57,9 +65,11 @@ export function GameSwitch({ games, gameId, onGame }: { games: readonly GameTab[
                 {keyOf(i) && <kbd className={g.kbd}>{keyOf(i)}</kbd>}
               </button>
             ))}
+            <button type="button" className={`${g.item} ${g.addItem}`} data-role="app-game-add" aria-haspopup="dialog" onClick={add}>Add a game</button>
           </div>
         )}
       </span>
+      {adding && <AddGameDialog onClose={() => setAdding(false)} onAdded={(id) => { setAdding(false); onGame(id); }} />}
     </>
   );
 }
