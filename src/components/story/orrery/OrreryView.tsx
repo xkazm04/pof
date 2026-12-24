@@ -12,10 +12,8 @@
  * chosen by the owner for its compactness and the smoothness of its navigation.
  *
  * **`blueprint` is the product theme.** The owner reviewed both against the real fixtures and kept
- * the house surface. The `orrery` palette is retained only as the REGRESSION REFERENCE the style
- * contract measures against (`scripts/orrery-contract.mjs`): it is the one rendering whose computed
- * styles can still be compared to the contest winner's, which is how we know a later edit has not
- * quietly undone the design. It is not offered as a product choice.
+ * the house surface. The `orrery` palette is the base `blueprint` lies over; it is not offered as a
+ * product choice.
  */
 
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
