@@ -51,6 +51,7 @@ import { FindDialog, type FindHandle } from './find/FindDialog';
 import type { FindDoc } from './find/findIndex';
 import RoomSurface from './rooms/RoomPage';
 import LoreSurface, { type LoreSelection } from './lore/LoreBoard';
+import { stepOut, useLorePane } from './lore/onePane';
 import RecordSurface from './l2/L2Page';
 import HallSurface from './hall/HallApp';
 import { isMatter, onePaneNow } from './hall/onePane';
@@ -282,8 +283,11 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
   // A lore row that is only selected is a state of the board: the place is still the room, and Esc clears the selection.
   const loreSelected = inLore && at.layer === 'item' && !isLoreRecord(at);
   // A lore record opened from elsewhere goes back there, so the key does not promise the board.
-  const esc = loreSelected ? 'Clear selection' : inLore && at.layer === 'item' ? (backsOntoRoom(LORE_ROOM) ? 'Lore' : 'Back') : 'Floor Plan';
-  const onEsc = useStable(() => { if (loreSelected) onLoreSelect(null); else back(); });
+  // On a phone the lore board and a chosen entry are panes: the key steps out of them as the room's own Esc does.
+  const lorePane = useLorePane(loreSelected);
+  const lorePanes = inLore && !loreRecord && lorePane.one && lorePane.pane !== 'holes';
+  const esc = lorePanes ? 'Back' : loreSelected ? 'Clear selection' : inLore && at.layer === 'item' ? (backsOntoRoom(LORE_ROOM) ? 'Lore' : 'Back') : 'Floor Plan';
+  const onEsc = useStable(() => { if (lorePanes) stepOut(loreSelected, at, () => onLoreSelect(null)); else if (loreSelected) onLoreSelect(null); else back(); });
   usePageTitle(placeTitle(loreSelected ? { layer: 'room', room: LORE_ROOM } : at, ok?.l0.meta.title ?? title, crumbRoom?.label, itemName));
   const selection = useMemo(() => (at.layer === 'item' ? { kind: at.kind as LoreSelection['kind'], key: at.key } : null), [at]);
   const onLoreStep = useStable((key: string) => { if (at.layer === 'item') onLoreSelect({ kind: at.kind as LoreSelection['kind'], key }); });

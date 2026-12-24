@@ -1,5 +1,5 @@
 /* The Hall's queue rail (prototype hall.css 75-109, 442-445, 452-461, 502-526, 549-558). */
-.rail { display: flex; flex-direction: column; border-right: var(--edge); background-image: var(--grain); min-height: 0; grid-column: 1; grid-row: 2; }
+.rail { display: flex; flex-direction: column; border-right: var(--edge); background-image: var(--grain); min-height: 0; grid-column: 1; grid-row: body; }
 .searchbar { margin: 18px 16px 6px; display: flex; gap: 6px; align-items: center; flex: none; }
 .searchbar label {
   display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1; color: var(--muted); padding: 0 10px; background: var(--soft);

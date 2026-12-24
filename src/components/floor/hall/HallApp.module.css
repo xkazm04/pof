@@ -12,7 +12,8 @@
   --rail: clamp(280px, 21.8vw, 370px); --pad: clamp(20px, 2.4vw, 48px);
   position: relative; height: 100%; min-height: 0; display: grid; isolation: isolate;
   grid-template-columns: var(--rail) minmax(0, 1fr);
-  grid-template-rows: clamp(72px, 9vh, 94px) minmax(0, 1fr) 40px;
+  /* Four named rows, the line of story holes among them (no height without one): every part names its row. */
+  grid-template-rows: [head] clamp(72px, 9vh, 94px) [line] auto [body] minmax(0, 1fr) [foot] 40px;
   background: var(--base); color: var(--t);
   font: 400 15px/1.45 var(--font-ui); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; letter-spacing: normal;
 }
@@ -33,7 +34,7 @@
   :is(h1, h2).title { font-family: var(--font-display); font-weight: 400; letter-spacing: .01em; text-transform: uppercase; line-height: 1.14; }
 }
 
-.head { grid-column: 1 / -1; display: flex; align-items: center; min-width: 0; border-bottom: var(--edge); background-image: var(--grain); z-index: 2; }
+.head { grid-column: 1 / -1; grid-row: head; display: flex; align-items: center; min-width: 0; border-bottom: var(--edge); background-image: var(--grain); z-index: 2; }
 .brand { width: var(--rail); height: 100%; display: flex; align-items: center; gap: 14px; padding: 4px 14px 4px 20px; flex: none; }
 .brand img { height: 88%; max-width: 31%; object-fit: contain; mix-blend-mode: var(--art-blend); filter: var(--art-shadow); transition: transform .28s var(--ease); }
 .brand:hover img { transform: translateY(-2px); }
@@ -56,7 +57,7 @@
 .teamBtn { gap: 7px; font-size: 14px; padding-right: 6px; white-space: nowrap; }
 .teamBtn img { width: 39px; height: 39px; object-fit: contain; mix-blend-mode: var(--art-blend); }
 
-.foot { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; padding: 0 18px; font-size: 13px; color: var(--muted); border-top: var(--edge); background: var(--base); min-width: 0; }
+.foot { grid-column: 1 / -1; grid-row: foot; display: flex; align-items: center; gap: 16px; padding: 0 18px; font-size: 13px; color: var(--muted); border-top: var(--edge); background: var(--base); min-width: 0; }
 .foot button { font-size: 13px; }
 .foot button:hover { color: var(--deep); }
 .return { color: var(--t); min-width: calc(var(--rail) - 19px); justify-content: flex-start; }
@@ -69,15 +70,13 @@
 .status { display: grid; place-items: center; place-content: center; gap: 12px; grid-column: 1 / -1; grid-row: 1 / -1; color: var(--muted); font: 600 15px var(--lab); }
 
 /* The line about story holes: a row of its own under the head, so it covers nothing. */
-.holes { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 14px; min-width: 0;
+.holes { grid-column: 1 / -1; grid-row: line; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 14px; min-width: 0;
   padding: 0 var(--pad); border-bottom: var(--edge); background: var(--soft); font: 600 14px/1.4 var(--lab); }
 .holes a { display: inline-flex; align-items: center; min-height: 36px; color: var(--deep); text-decoration: underline; }
 .holes a:focus-visible { outline: 3px solid var(--a); outline-offset: -3px; }
-.root:has(> .holes) { grid-template-rows: clamp(72px, 9vh, 94px) auto minmax(0, 1fr) 40px; }
 
 @media (max-height: 840px) {
-  .root { grid-template-rows: 65px minmax(0, 1fr) 34px; }
-  .root:has(> .holes) { grid-template-rows: 65px auto minmax(0, 1fr) 34px; }
+  .root { grid-template-rows: [head] 65px [line] auto [body] minmax(0, 1fr) [foot] 34px; }
 }
 @media (max-width: 1300px) {
   .root { --pad: 21px; --rail: 264px; }
@@ -93,15 +92,12 @@
 }
 /* One pane (a phone, onePane.ts): the list or the matter, each with the whole width. The matter has its own way back, so
    the head stays with the list; the sections scroll sideways when they do not fit; key hints need a keyboard. */
-.root[data-pane] { --pad: 14px; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) 44px; }
+.root[data-pane] { --pad: 14px; grid-template-columns: minmax(0, 1fr); grid-template-rows: [head] auto [line] auto [body] minmax(0, 1fr) [foot] 44px; }
 .root[data-pane='matter'] > .head, .root[data-pane='matter'] > aside, .root[data-pane='empty'] > aside, .root[data-pane='list'] > main { display: none; }
-.root[data-pane] > .head { grid-row: 1; flex-wrap: wrap; }
-.root[data-pane] > .foot { grid-row: 3; padding: 0 12px; }
+.root[data-pane] > .head { flex-wrap: wrap; }
+.root[data-pane] > .foot { padding: 0 12px; }
 /* The matter alone has no line: it is read with the list and on an empty queue. */
 .root[data-pane='matter'] > .holes { display: none; }
-.root[data-pane]:not([data-pane='matter']):has(> .holes) { grid-template-rows: auto auto minmax(0, 1fr) 44px; }
-.root[data-pane]:not([data-pane='matter']):has(> .holes) > .holes { grid-row: 2; }
-.root[data-pane]:not([data-pane='matter']):has(> .holes) > .foot { grid-row: 4; }
 .root[data-pane] .holes a { min-height: 44px; }
 .root[data-pane] .brand { flex: 1 1 0; width: auto; min-width: 0; height: 58px; padding: 4px 8px 4px 14px; }
 .root[data-pane] .brandSub { margin-top: 3px; }

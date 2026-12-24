@@ -363,7 +363,7 @@
   .lx-g { grid-template-columns: 96px minmax(0, 1fr); grid-template-areas: 't b' 't n'; column-gap: 10px; align-content: center; min-height: 44px; }
   .lx .lx-gt { grid-area: t; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-height: 44px; margin: 0; }
   .lx-gt b { font-size: 16px; }
-  .lx-gt span { display: block; max-width: 100%; }
+  .lx-gt span { display: block; max-width: 100%; white-space: normal; text-align: left; line-height: 1.2; }
   .lx-gb { grid-area: b; align-self: end; }
   .lx-gn { grid-area: n; align-items: center; gap: 2px 8px; }
   .lx-gn .unit { display: none; }
