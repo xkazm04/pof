@@ -5,6 +5,7 @@
 import type { Ref } from 'react';
 import p from './Plan.module.css';
 import type { Attention } from './attention';
+import { Tooltip } from '@/components/ui/Tooltip';
 
 export interface PlanPlateProps {
   ref: Ref<HTMLDivElement>;
@@ -22,11 +23,13 @@ export function PlanPlate({ ref, gameId, title, first, fixture, away, onPoint, o
     <div ref={ref} className={p.plate} data-plate data-plate-ui data-away={away || undefined}>
       <h1 key={gameId}>{title}</h1>
       {first && (
+        <Tooltip content={[first.label, first.why].filter(Boolean).join(' \u00B7 ')} multiline placement="bottom">
         <button type="button" className={p.first} data-kind={first.kind} aria-label={first.problem ? `Waits for you: ${first.label}${first.why ? `, ${first.why}` : ''}. Opens it in the hall.` : `Look here first: ${first.label}, ${first.why}. Opens the room.`}
           onPointerEnter={() => onPoint(first)} onPointerLeave={() => onPoint(null)} onFocus={() => onPoint(first)} onBlur={() => onPoint(null)} onClick={() => onGo(first)}>
-          <i aria-hidden="true">{first.kind === 'needs' ? '!' : '\u00D7'}</i>
-          {!first.problem && <span>Look first</span>}<b>{first.label}</b>{first.why && <span>{first.why}</span>}
+          <i aria-hidden="true">{first.kind === 'needs' ? '!' : first.kind === 'damaged' ? '\u25B3' : '\u00D7'}</i>
+          {!first.problem && <span>Look first</span>}<b>{first.label}</b>{first.why && <span className={p.why}>{first.why}</span>}
         </button>
+        </Tooltip>
       )}
       {fixture && <div className={p.fixture}>Fixture data, not live</div>}
     </div>

@@ -328,6 +328,11 @@ rest. A phone cannot read the whole building, so it rests on the Hall with rooms
 stop, on the room last visited, or on the Hall when that room is gone. A live refresh keeps a zoom the owner chose.
 `plan/seen.ts` marks what changed in a room since it was last opened, by whatever way.
 
+What is broken is said by name (`plan/broken.ts`). An area's `damage` stands on its tile before the symbol, and in its
+tooltip and spoken label; a failing check or damage that no line could hold is a corner mark. The tooltip names a room's
+first two problems, how long they are open and who acts. The pill's "Look first" (`plan/attention.ts`) is, in order: a
+problem only the owner can move, a failing check (metric verdicts), damaged data, a missed target.
+
 ## Keys and Find
 
 - Keys are declared in `floor/keys/bindings.ts` and resolved in one place (`useFloorKeys`). A surface registers handlers,

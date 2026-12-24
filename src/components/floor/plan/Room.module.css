@@ -133,6 +133,12 @@
 .room[data-ping] .card::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 4px var(--accent-2); opacity: 0; animation: ping 1.1s var(--ease) 2; }
 @keyframes ping { 0% { opacity: 1; } 100% { opacity: 0; } }
 
+/* lost data said on the tile (the first line of its kind), and the corner marks for what no line could say */
+.room[data-damaged] .sub:not(.sub ~ .sub) { color: var(--signal-bad-ink); font-weight: 600; }
+.broken { position: absolute; z-index: 3; left: -5px; bottom: -5px; display: flex; gap: 2px; pointer-events: none; }
+.broken i { width: 16px; height: 16px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font: 800 12px/1 var(--font-ui); font-style: normal; color: var(--signal-bad-ink); background: color-mix(in srgb, var(--signal-bad) 14%, var(--paper)); box-shadow: 0 0 0 1.5px var(--signal-bad-ink); }
+[data-level="overview"] .broken { display: none; }
+
 /* lens: show one state; wing focus */
 [data-lensing] .room:not([data-lens-on]) .card { opacity: .22; }
 [data-winging] .room:not([data-wing-on]) .card { opacity: .38; }

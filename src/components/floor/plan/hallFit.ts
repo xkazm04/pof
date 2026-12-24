@@ -43,6 +43,18 @@ function checkedNote(asOf: string, checked: number | undefined): string | undefi
   return `Poof checked at ${clock(new Date(checked))} and found nothing new since ${clock(d)}`;
 }
 
+/** The first thing's name, ended early with an ellipsis rather than left out. */
+function shortened(text: string, face: Face, max: number, lines: number, m: Measure): string[] {
+  if (lines < 1 || !text) return [];
+  const words = text.split(/\s+/);
+  for (let n = Math.min(words.length, 40); n > 0; n--) {
+    const l = wrap(n < words.length ? `${words.slice(0, n).join(' ')}\u2026` : text, face, max, lines, m);
+    if (l) return l;
+  }
+  for (let n = Math.min(words[0].length - 1, 40); n > 2; n--) { const l = wrap(`${words[0].slice(0, n)}\u2026`, face, max, 1, m); if (l) return l; }
+  return [];
+}
+
 function fitTop(n: string, words: readonly string[], first: string, w: number, h: number, m: Measure): HallTop {
   const num = (px: number): Face => ({ fam: 'display', px, w: 400, ls: 0.01 });
   // The largest number that still leaves the first thing its name; a bigger number never costs a word.
@@ -58,7 +70,8 @@ function fitTop(n: string, words: readonly string[], first: string, w: number, h
         const f = first ? wrap(first, { fam: 'ui', px: firstPx, w: 400 }, max, Math.min(4, Math.floor(left / (firstPx + 4))), m) : [];
         if (f) return { num: n, numPx, label: l, px, first: f, firstPx };
       }
-      bare ??= { num: n, numPx, label: l, px, first: [], firstPx: 12 };
+      const cut = shortened(first, { fam: 'ui', px: 12, w: 400 }, max, Math.min(4, Math.floor(left / 16)), m);
+      if (!bare || cut.join('').length > bare.first.join('').length) bare = { num: n, numPx, label: l, px, first: cut, firstPx: 12 };
     }
   }
   return bare ?? { num: n, numPx: 28, label: [words[words.length - 1]], px: 12, first: [], firstPx: 12 };
@@ -67,7 +80,8 @@ function fitTop(n: string, words: readonly string[], first: string, w: number, h
 function fitTight(n: string, words: readonly string[], first: string, w: number, h: number, m: Measure): HallTop {
   const numPx = 24, inner = w - 2 * HALL.inset - 2, left = inner - (n ? m(n, { fam: 'display', px: numPx, w: 400, ls: 0.01 }) : 28) - 9, at = (x: string) => [14, 13, 12].find((px) => m(x, { fam: 'ui', px, w: 650 }) <= left - 1);
   const label = words.find((x) => at(x)) ?? words[words.length - 1];
-  return { num: n, numPx, label: [label], px: at(label) ?? 12, first: wrap(first, { fam: 'ui', px: 12, w: 400 }, inner, Math.max(0, Math.floor((h - HALL.head - 6) / 15)), m) ?? [], firstPx: 12 };
+  const face: Face = { fam: 'ui', px: 12, w: 400 }, lines = Math.max(0, Math.floor((h - HALL.head - 6) / 15));
+  return { num: n, numPx, label: [label], px: at(label) ?? 12, first: wrap(first, face, inner, lines, m) ?? shortened(first, face, inner, lines, m), firstPx: 12 };
 }
 
 export interface HallInput {

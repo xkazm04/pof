@@ -82,11 +82,13 @@
 .signs[data-level="overview"] { opacity: 0; visibility: hidden; transition: opacity .2s var(--ease), visibility 0s .2s; }
 
 /* the plate: the game's title and the room to look at first */
-.plate { position: absolute; left: 22px; top: 16px; z-index: 5; pointer-events: none; transition: opacity .25s var(--ease), visibility 0s; }
+.plate { position: absolute; left: 22px; top: 16px; max-width: calc(100% - 44px); z-index: 5; pointer-events: none; transition: opacity .25s var(--ease), visibility 0s; }
 .plate h1 { margin: 0; font: 400 30px/34px var(--font-display); letter-spacing: .015em; text-transform: uppercase; color: var(--ink); text-shadow: var(--misregister); white-space: nowrap; }
 .plate[data-away] { opacity: 0; visibility: hidden; transition: opacity .2s var(--ease), visibility 0s .2s; }
-.first { pointer-events: auto; display: flex; align-items: center; gap: 6px; height: 28px; margin-top: 6px; padding: 0 12px 0 5px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); font-size: 13px; white-space: nowrap; cursor: pointer; box-shadow: var(--shadow-1); transition: border-color .2s; }
+.first { max-width: 100%; pointer-events: auto; display: flex; align-items: center; gap: 6px; height: 28px; margin-top: 6px; padding: 0 12px 0 5px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); font-size: 13px; white-space: nowrap; cursor: pointer; box-shadow: var(--shadow-1); transition: border-color .2s; }
 .first:hover { border-color: var(--accent-2); }
+.first > * { flex: none; }
+.first b, .first .why { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .first b { font-weight: 650; color: var(--ink); }
 .first i { width: 18px; height: 18px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font: 800 12px/1 var(--font-ui); color: var(--signal-bad-ink); background: color-mix(in srgb, var(--signal-bad) 14%, var(--paper)); }
 .first[data-kind="needs"] { background: var(--signal-attn); border-color: var(--signal-attn-edge); color: var(--signal-attn-ink); }

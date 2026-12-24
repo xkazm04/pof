@@ -331,7 +331,7 @@ function Stage(props: PlanViewProps) {
           <button type="button" onClick={props.onDemoOff}>Turn off</button>
         </div>
       )}
-      {tipRoom && tip && <PlanTip s={tipRoom} groupLabel={word(tipRoom.group)} flags={flags.get(tipRoom.id)} agent={agents.get(tipRoom.id)} level={level} art={art} site={tip.site} change={changes.get(tipRoom.id)} />}
+      {tipRoom && tip && <PlanTip s={tipRoom} groupLabel={word(tipRoom.group)} flags={flags.get(tipRoom.id)} problems={model.byRoom.get(tipRoom.id)} agent={agents.get(tipRoom.id)} level={level} art={art} site={tip.site} change={changes.get(tipRoom.id)} />}
       <div className={p.toast} data-on={props.toast ? true : undefined} role="status" aria-live="polite">{props.toast?.text}</div>
       <div className={p.sr} aria-live="polite">{level === 'overview' ? `Overview: the rooms fold into their ${groups.length} groups.` : level === 'detail' ? 'Detail: rooms show their content instead of the symbol.' : 'Plan: every room with its symbol.'}</div>
     </main>

@@ -22,10 +22,10 @@ export function buildPlanModel(l0: FloorL0) {
   const sorted = [...l0.groups].sort((a, b) => a.order - b.order).map((g) => g.id);
   const order = [...GROUP_ORDER.filter((g) => sorted.includes(g) || sums.some((s) => s.group === g)), ...sorted.filter((g) => !(GROUP_ORDER as readonly string[]).includes(g))];
   const groups = groupShapes(plan, order);
-  const { flags, hall, asks } = placeBlockers(l0, sums);
+  const { flags, hall, asks, byRoom } = placeBlockers(l0, sums);
   const info = new Map<string, GroupInfo>();
   for (const g of l0.groups) info.set(g.id, { id: g.id, label: groupWord(g.label), long: g.label });
   for (const s of sums) if (!info.has(s.group)) info.set(s.group, { id: s.group, label: groupWord(s.group), long: groupWord(s.group) });
-  return { sums, plan, lots, groups, flags, hall, asks, info, order };
+  return { sums, plan, lots, groups, flags, hall, asks, byRoom, info, order };
 }
 export type PlanModel = ReturnType<typeof buildPlanModel>;

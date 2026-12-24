@@ -149,7 +149,7 @@ describe('what to look at first', () => {
   });
   it('a room that shows another game\u2019s catalog is never the one to look at', () => {
     const { sums } = buildPlanModel(floorFixture('rtai').l0), a = firstAttention(sums, []);
-    expect(a?.kind).toBe('missed');
+    expect(a?.kind).toBe('fails'); // a failing check comes before a missed target
     const lent = sums.map((s) => ({ ...s, shared: { entries: 3, of: 3, madeFor: ['Another Game'] } }));
     expect(firstAttention(lent, [])).toBeNull();
     expect(firstAttention(lent.map((s) => (s.id === a?.id ? { ...s, shared: { entries: 1, of: 3, madeFor: ['Another Game'] } } : s)), [])?.id).toBe(a?.id);
@@ -221,7 +221,7 @@ describe('what the Hall says first', () => {
   it('a queue nobody has read is not counted, never 0; the recorded problems stand in for it', () => {
     expect(waitingWords(undefined, []).n).toBeNull();
     expect(hallSpec({ ...base, W: 224, H: 180, waiting: undefined }).top.num).toBe('');
-    expect(waitingWords(undefined, [{ id: 'g:problem:a', name: 'Choose the camera', title: 't' }])).toMatchObject({ n: 1, first: 'Choose the camera', item: { kind: 'operation', id: 'g:problem:a' } });
+    expect(waitingWords(undefined, [{ id: 'g:problem:a', name: 'Choose the camera', title: 't', asks: true, who: 'You act', openedAt: '2026-12-01' }])).toMatchObject({ n: 1, first: 'Choose the camera', item: { kind: 'operation', id: 'g:problem:a' } });
     expect(waitingWords({ count: 0 }, [])).toMatchObject({ n: 0, first: 'Nothing needs you now' });
   });
 });
