@@ -197,7 +197,7 @@ describe('export', () => {
     expect(targets).toEqual([{ lufs: -20, truePeakDb: -3, source: MIX_TABLE }]);
     expect(ex.data.mastering).toEqual(targets[0]);
     expect(ex.data.written).toEqual([{ lineId: 'z1', path: 'res://assets/audio/voice/zulu/z1.ogg', takeId: r.data[0].id, lufs: -22.1, onLevel: false }]);
-    expect(ex.data.skipped).toEqual([{ lineId: 'z2', reason: 'not proven (no-takes): rivet has no cast voice: cast rivet first' }]);
+    expect(ex.data.skipped).toEqual([{ lineId: 'z2', code: 'no-approval', reason: 'not proven (no-takes): rivet has no cast voice: cast rivet first' }]);
     // Rendered once into the room's as-game cache, then COPIED into the game: what ships is what was heard.
     expect(converted).toHaveLength(1);
     expect(path.dirname(converted[0])).toBe(path.join(String(process.env.POF_VOICE_DIR), 'as-game'));
@@ -220,7 +220,7 @@ describe('export', () => {
     fs.rmdirSync(shipped);
     if (!held.ok) throw new Error(held.error);
     expect(held.data.written).toEqual([]);
-    expect(held.data.skipped[0]).toMatchObject({ lineId: 'z1', reason: expect.stringContaining('could not write assets/audio/voice/zulu/z1.ogg') });
+    expect(held.data.skipped[0]).toMatchObject({ lineId: 'z1', code: 'write-failed', reason: expect.stringContaining('could not write assets/audio/voice/zulu/z1.ogg') });
 
     // The line's text changes in the package: its exported take is no longer proven. A second export
     // writes nothing for it, leaves the game file as is, and REPORTS that the game still plays it.

@@ -15,6 +15,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import type Database from 'better-sqlite3';
 import { listLines, listTakes } from '@/lib/voice/voice-db';
 import { lineState, staleReason, voiceCtx, whyNotProven } from '@/lib/voice/lineQueue';
@@ -23,6 +24,8 @@ import { MASTER_TOLERANCE_LU, voiceMasterTarget, type VoiceMasterTarget } from '
 import { asGameFile } from '@/lib/voice/asGame';
 import type { Result } from '@/types/result';
 
+export type SkipCode = 'no-approval' | 'stale-approval' | 'write-failed' | 'convert-failed';
+
 export interface ExportReport {
   questId: string;
   /** `lufs`: the written file's measured level (null = unmeasured); `onLevel`: within MASTER_TOLERANCE_LU of the
@@ -30,7 +33,8 @@ export interface ExportReport {
   written: Array<{ lineId: string; path: string; takeId: string; lufs: number | null; onLevel: boolean | null; treatment?: string }>;
   /** The level every written file was mastered to, and where that target came from. */
   mastering: VoiceMasterTarget;
-  skipped: Array<{ lineId: string; reason: string }>;
+  /** `code`: the plain kind of `reason`, so a page can count and name the lines by it. */
+  skipped: Array<{ lineId: string; reason: string; code: SkipCode }>;
   /** Lines the game still plays from an earlier export whose take is no longer proven here (a text edit or
    *  a re-cast). Reported, never deleted: what the game plays is the owner's call. */
   stale: Array<{ lineId: string; takeId: string; reason: string }>;
@@ -44,12 +48,27 @@ export interface ExportDeps {
 
 const DEFAULT_DEPS: ExportDeps = { convert: convertToOgg, measureLufs: async (abs) => (await measureAudio(abs)).loudnessLufs };
 
+/** Quest files being exported now. One per server process, also across the dev server's module copies. */
+const running = ((globalThis as typeof globalThis & { __pofVoiceExports?: Set<string> }).__pofVoiceExports ??= new Set<string>());
+
 export async function exportQuest(
   db: Database.Database, gameId: string, questId: string, gameRoot: string, deps: ExportDeps = DEFAULT_DEPS,
 ): Promise<Result<ExportReport, string>> {
   if (!/^[a-z0-9-]+$/.test(questId)) return { ok: false, error: `bad quest id ${questId}` };
   const questFile = path.join(gameRoot, 'project', 'quests', questId, 'quest.json');
   if (!fs.existsSync(questFile)) return { ok: false, error: `the game has no ${path.relative(gameRoot, questFile)}` };
+  if (running.has(questFile)) return { ok: false, error: `An export of ${questId} is already running. Wait for it to finish, then press Export again.` };
+  running.add(questFile);
+  try {
+    return await writeQuestLines(db, gameId, questId, gameRoot, questFile, deps);
+  } finally {
+    running.delete(questFile);
+  }
+}
+
+async function writeQuestLines(
+  db: Database.Database, gameId: string, questId: string, gameRoot: string, questFile: string, deps: ExportDeps,
+): Promise<Result<ExportReport, string>> {
   const lines = listLines(db, gameId).filter((l) => l.questId === questId);
   if (lines.length === 0) return { ok: false, error: `no queue lines for quest ${questId}` };
   const takes = listTakes(db, gameId, questId);
@@ -64,7 +83,8 @@ export async function exportQuest(
     const take = st.approvedTakeId ? mine.find((t) => t.id === st.approvedTakeId) : undefined;
     if (!take) {
       const why = whyNotProven(line, mine, ctx);
-      report.skipped.push({ lineId: line.lineId, reason: `not proven (${st.state})${why ? `: ${why}` : ''}` });
+      const outOfDate = mine.some((t) => t.verdict === 'approved' && staleReason(t, line, ctx) !== null);
+      report.skipped.push({ lineId: line.lineId, code: outOfDate ? 'stale-approval' : 'no-approval', reason: `not proven (${st.state})${why ? `: ${why}` : ''}` });
       const played = inGame.get(line.lineId);
       const playedTake = played ? mine.find((t) => t.id === played) : undefined;
       const playedWhy = playedTake ? staleReason(playedTake, line, ctx) : null;
@@ -74,14 +94,15 @@ export async function exportQuest(
     const rel = `assets/audio/voice/${questId}/${line.lineId}.ogg`;
     const dst = path.join(gameRoot, 'project', ...rel.split('/'));
     // The SAME master the room played (as=game cache): the game gets byte-for-byte what the owner approved.
-    const m = await asGameFile(db, take.id, gameRoot, { convert: deps.convert });
-    if (!m.ok) { report.skipped.push({ lineId: line.lineId, reason: m.error }); continue; }
+    const m = await asGameFile(db, take.id, gameRoot, { convert: deps.convert })
+      .catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : String(e) }));
+    if (!m.ok) { report.skipped.push({ lineId: line.lineId, code: 'convert-failed', reason: m.error }); continue; }
     const treatment = m.data.treatment ?? undefined;
     try {
       fs.mkdirSync(path.dirname(dst), { recursive: true });
       fs.copyFileSync(m.data.file, dst);
     } catch (e) { // e.g. the running game holds the file: this line waits, the others and the record go on
-      report.skipped.push({ lineId: line.lineId, reason: `could not write ${rel}: ${e instanceof Error ? e.message : String(e)}` });
+      report.skipped.push({ lineId: line.lineId, code: 'write-failed', reason: `could not write ${rel}: ${e instanceof Error ? e.message : String(e)}` });
       continue;
     }
     const lufs = await deps.measureLufs(dst);
@@ -99,9 +120,14 @@ export async function exportQuest(
       l.audioTake = { takeId: a.takeId, voiceId: a.voiceId, model: a.model };
     }
     const eol = raw.includes('\r\n') ? '\r\n' : '\n';
-    const tmp = `${questFile}.${process.pid}.tmp`; // the game's own file: replaced whole, never left half-written
-    fs.writeFileSync(tmp, JSON.stringify(q, null, 2).replace(/\n/g, eol) + eol);
-    fs.renameSync(tmp, questFile);
+    const tmp = `${questFile}.${process.pid}.${randomUUID()}.tmp`; // the game's own file: replaced whole, never left half-written
+    try {
+      fs.writeFileSync(tmp, JSON.stringify(q, null, 2).replace(/\n/g, eol) + eol);
+      fs.renameSync(tmp, questFile);
+    } catch (e) {
+      fs.rmSync(tmp, { force: true });
+      return { ok: false, error: `${report.written.length} line files were written, but quest.json could not be updated (the game may hold it). Press Export again. ${e instanceof Error ? e.message : String(e)}` };
+    }
   }
   return { ok: true, data: report };
 }

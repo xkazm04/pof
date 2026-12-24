@@ -11,7 +11,8 @@ import { MicroLabel } from '@/components/ui/MicroLabel';
 import { LoadingRow } from '@/components/ui/LoadingRow';
 import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import type { QueueEntry } from '@/lib/voice/types';
-import { VoiceQueue, nextToJudge, type ExportNote } from './voiceQueue';
+import { VoiceQueue, nextToJudge } from './voiceQueue';
+import { useExport } from './exportNote';
 import { VoiceLine } from './voiceLine';
 import { VoiceCast } from './voiceCast';
 import { useGateToken } from '@/components/workroom/gate';
@@ -21,25 +22,10 @@ import { closeCasting, openCasting, useCastParam } from './voiceAddress';
 import { VoiceCasting } from './voiceCasting';
 import { useExclusivePlayback } from './voiceExclusivePlay';
 
+export { exportNoteText } from './exportNote';
+
 type Tab = 'queue' | 'cast' | 'casting';
 const TABS = [{ id: 'queue' as const, label: 'Queue' }, { id: 'cast' as const, label: 'Cast' }, { id: 'casting' as const, label: 'Casting rounds' }];
-
-interface ExportReport {
-  written: Array<{ lineId: string; onLevel: boolean | null }>; skipped: unknown[]; stale: Array<{ lineId: string }>;
-  mastering: { lufs: number; truePeakDb: number; source: string; refused?: string[] };
-}
-
-/** What the owner reads after Export: counts, the level the files were mastered to, any off-level or stale line. */
-export function exportNoteText(r: ExportReport): string {
-  const off = r.written.filter((w) => w.onLevel === false).map((w) => w.lineId);
-  return [
-    `${r.written.length} written · ${r.skipped.length} skipped (not proven)`,
-    r.written.length ? `mastered to ${r.mastering.lufs} LUFS / ${r.mastering.truePeakDb} dBTP (${r.mastering.source})` : '',
-    off.length ? `off level after mastering, listen: ${off.join(', ')}` : '',
-    r.mastering.refused?.length ? `voice treatment refused (exported untreated): ${r.mastering.refused.join('; ')}` : '',
-    r.stale.length ? `the game still plays ${r.stale.length} no longer proven: ${r.stale.map((s) => s.lineId).join(', ')}` : '',
-  ].filter(Boolean).join(' · ');
-}
 
 /** `cast`: the address's `cast=` as the server read it (null = the Casting page is not open). */
 export function VoiceRoom({ cast }: { cast: string | null }) {
@@ -57,13 +43,7 @@ export function VoiceRoom({ cast }: { cast: string | null }) {
     setLocalTab(next);
   };
   const [picked, setPicked] = useState<LineKey | null>(null);
-  const [exportNote, setExportNote] = useState<ExportNote | null>(null);
-
-  const doExport = async (questId: string) => {
-    setExportNote({ questId, text: 'Exporting…' });
-    const r = await api.post<ExportReport>('/export', { questId });
-    setExportNote({ questId, text: r.ok ? exportNoteText(r.data) : `Export refused: ${r.error}` });
-  };
+  const { notes, run } = useExport();
 
   const data = read.kind === 'ready' ? read.data : null;
   const sel = picked ?? (data?.status.next[0] ? { questId: data.status.next[0].questId, lineId: data.status.next[0].lineId } : data?.queue[0] ? { questId: data.queue[0].questId, lineId: data.queue[0].lineId } : null);
@@ -82,7 +62,7 @@ export function VoiceRoom({ cast }: { cast: string | null }) {
       {data && tab === 'queue' && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'start' }}>
           <div style={{ flex: '1 1 300px', minWidth: 0 }}>
-            <VoiceQueue queue={data.queue} quests={data.status.quests} selected={sel} onSelect={setPicked} onExport={(q) => void doExport(q)} exportNote={exportNote} />
+            <VoiceQueue queue={data.queue} quests={data.status.quests} selected={sel} onSelect={setPicked} onExport={(q) => void run(q)} exportNotes={notes} />
           </div>
           <div style={{ flex: '2 1 420px', minWidth: 0, display: 'grid', gap: 6, alignContent: 'start' }}>
             <NextToJudge queue={data.queue} sel={sel} onSelect={setPicked} />

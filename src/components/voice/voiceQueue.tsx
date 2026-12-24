@@ -11,6 +11,7 @@ import { MicroLabel } from '@/components/ui/MicroLabel';
 import type { LineState, QueueEntry, QuestProgress } from '@/lib/voice/types';
 import type { StatusLevel } from '@/lib/status-token';
 import type { LineKey } from './voiceRoomData';
+import type { ExportNote } from './exportNote';
 
 export const LINE_STATE: Record<LineState, { level: StatusLevel; word: string }> = {
   'no-takes': { level: 'warn', word: 'no takes' },
@@ -37,11 +38,9 @@ export function nextToJudge(entries: readonly QueueEntry[], sel: LineKey | null)
   return [...entries.slice(at + 1), ...entries.slice(0, at + 1)].find((e) => waiting(e) && !(sel && e.questId === sel.questId && e.lineId === sel.lineId)) ?? null;
 }
 
-export interface ExportNote { questId: string; text: string }
-
-export function VoiceQueue({ queue, quests, selected, onSelect, onExport, exportNote }: {
+export function VoiceQueue({ queue, quests, selected, onSelect, onExport, exportNotes }: {
   queue: QueueEntry[]; quests: QuestProgress[]; selected: LineKey | null;
-  onSelect: (k: LineKey) => void; onExport: (questId: string) => void; exportNote: ExportNote | null;
+  onSelect: (k: LineKey) => void; onExport: (questId: string) => void; exportNotes: Readonly<Record<string, ExportNote>>;
 }) {
   if (queue.length === 0) {
     return <p data-testid="voice-queue" style={{ color: 'var(--ink-3)' }}>No quest lines yet: no ledger quest under games/gtai/quests has lines.</p>;
@@ -53,6 +52,7 @@ export function VoiceQueue({ queue, quests, selected, onSelect, onExport, export
         const p = progress.get(g.questId);
         const proven = p?.proven ?? g.lines.filter((l) => l.state === 'proven').length;
         const total = p?.total ?? g.lines.length;
+        const note = exportNotes[g.questId];
         return (
           <section key={g.questId} data-testid="voice-quest" data-quest={g.questId} style={{ display: 'grid', gap: 6 }}>
             <header style={{ display: 'grid', gap: 4 }}>
@@ -60,14 +60,14 @@ export function VoiceQueue({ queue, quests, selected, onSelect, onExport, export
                 <strong style={{ fontFamily: 'var(--font-label)', color: 'var(--ink)' }}>{p?.title ?? g.questId}</strong>
                 <MicroLabel mono tone="muted">{g.questId} · {proven}/{total} proven</MicroLabel>
                 <Tooltip content="Writes only the proven lines into the game">
-                <button type="button" className="focus-ring" data-testid="voice-export" onClick={() => onExport(g.questId)}
-                  style={{ marginLeft: 'auto', fontSize: 14, padding: '2px 8px', border: '1px solid var(--line)', borderRadius: 4, background: 'transparent', color: 'var(--ink)', cursor: 'pointer' }}>
-                  Export proven
+                <button type="button" className="focus-ring" data-testid="voice-export" disabled={note?.busy} onClick={() => onExport(g.questId)}
+                  style={{ marginLeft: 'auto', fontSize: 14, padding: '2px 8px', border: '1px solid var(--line)', borderRadius: 4, background: 'transparent', color: note?.busy ? 'var(--ink-3)' : 'var(--ink)', cursor: note?.busy ? 'default' : 'pointer' }}>
+                  {note?.busy ? 'Exporting…' : 'Export proven'}
                 </button>
                 </Tooltip>
               </div>
               <MeterBar value={proven} max={Math.max(1, total)} color="var(--accent)" ariaLabel={`${g.questId} proven lines`} valueText={`${proven} of ${total} proven`} />
-              {exportNote?.questId === g.questId && <span data-testid="voice-export-note" style={{ fontSize: 14, color: 'var(--ink-3)' }}>{exportNote.text}</span>}
+              {note && <span role="status" data-testid="voice-export-note" style={{ fontSize: 14, color: 'var(--ink-3)' }}>{note.text}</span>}
             </header>
             <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 2 }}>
               {g.lines.map((l) => {

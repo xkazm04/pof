@@ -205,9 +205,9 @@ describe('Voice room', () => {
 describe('exportNoteText', () => {
   it('names the master level and its source, and points at an off-level line', () => {
     const text = exportNoteText({
-      written: [{ lineId: 'a1', onLevel: true }, { lineId: 'a2', onLevel: false }], skipped: [{}], stale: [],
+      written: [{ lineId: 'a1', onLevel: true }, { lineId: 'a2', onLevel: false }], skipped: [{ lineId: 'a3', code: 'no-approval' }], stale: [],
       mastering: { lufs: -18, truePeakDb: -2, source: 'project/data/tables/audio_mix.json' },
     });
-    expect(text).toBe('2 written · 1 skipped (not proven) · mastered to -18 LUFS / -2 dBTP (project/data/tables/audio_mix.json) · off level after mastering, listen: a2');
+    expect(text).toBe('2 written · 1 skipped, no approved take: a3 · mastered to -18 LUFS / -2 dBTP (project/data/tables/audio_mix.json) · off level after mastering, listen: a2');
   });
 });
