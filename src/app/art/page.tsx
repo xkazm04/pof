@@ -5,7 +5,7 @@ import { openWorkroom } from '@/lib/workroom/openWorkroom';
 
 export const metadata: Metadata = {
   title: 'Art · Poof',
-  description: 'A game\'s art rounds, waiting for keep or drop.',
+  description: 'A game\'s old picture rounds, to look at.',
 };
 
 /** /art?g=<game>&from=<floor place>. Declared in `src/lib/shell/surfaces.ts`. */

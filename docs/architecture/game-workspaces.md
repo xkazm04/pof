@@ -90,7 +90,7 @@ set the variables there:
 - **A path never comes from the request.** The route looks a name up in what the reader found, and checks the real path.
 - **Game files are read tolerant of Windows** (`src/lib/games/laneJson.ts`): a byte order mark, UTF-16, and once, unescaped backslashes in a Windows path.
   What Poof writes is plain UTF-8, to a temporary file and then renamed (`atomicJson.ts`).
-- **Poof writes into a game's files in three places only**: art verdicts, the Voice export and the casting log. Thoughts work in their own worktree
+- **Poof writes into a game's files in two places only**: the Voice export and the casting log. Thoughts work in their own worktree
   ([dispatch.md](dispatch.md)).
 
 ## Evidence a game writes
@@ -116,7 +116,7 @@ It answers for built-in games only. **No page shows either reader yet**; they ar
 ## Where a game stands, and its lanes
 
 `GET /api/games/<id>/where` (pof-mcp `pof_game_where`): the two folders a file can live in (`folders { game?, poof }`), the last commit (`main` of a built-in game, the checked-out commit of a registered one), the newest night
-with a page, the open questions and the art without a verdict. A reader that failed is named in `problems` and its figure is left out.
+with a page, and the open questions. A reader that failed is named in `problems` and its figure is left out.
 
 Unattended runs of the game (`games/gtai/night/night.mjs --root <root>`) are read by `src/lib/games/runners/`: each root's `night.json`, schedule, lane states,
 cost and last commit. The Hall shows the lanes that run now, and the combat lab looks for tables in their worktrees. Nothing is written in a runner root.
@@ -293,7 +293,7 @@ them, line by line, in play order. The page itself is described in [ui-shell.md]
   only after the take has been played through** (80 %, `voiceAudio.tsx` `HEARD_FRACTION`): a UI guard against
   approving unheard audio (registry `hitl-approval`, rubber-stamping), not part of the server gate; Reject stays open.
   Cast works the same way for a voice with a preview (a stock voice has none and is judged by its takes).
-  The page (`src/components/workroom/gate.ts`, Voice and Art) renews its token at half-life and on focus or
+  The page (`src/components/workroom/gate.ts`) renews its token at half-life and on focus or
   visibility, keeps a still-good one when a renewal fails, and sends a write once more, with a new token, only when it
   was refused for the token alone (`GATE_TOKEN_REFUSED`, `OPERATOR_TOKEN_REFUSED` in `gateHeader.ts`). Every Voice
   write carries it. Typed text is kept per field in sessionStorage until the server takes it (`workroom/keptText.ts`),
@@ -356,7 +356,7 @@ them, line by line, in play order. The page itself is described in [ui-shell.md]
   table's optional `voice_treatments: { "<speaker>": "<ffmpeg chain>" }`, applied before loudnorm; only
   tone filters (`TREATMENT_FILTERS`: highpass, lowpass, bandpass, equalizer, acompressor, volume) are
   accepted, anything else is refused, named in the report, and that voice exports untreated.
-- **UI:** `/voice?g=<game>` (`src/components/voice/`; its frame, page token and draft are shared with `/art`): Queue (grouped by quest,
+- **UI:** `/voice?g=<game>` (`src/components/voice/`; its frame is shared with `/art`): Queue (grouped by quest,
   progress per quest, Export: one run per quest, the note names each skipped line under its reason, `exportNote.ts`), Line (text, speaker, bible, takes as players, approve or reject with a note,
   generate k takes with a direction; "Next to judge" jumps to the next line whose takes wait for a verdict), Cast
   (voices with previews, cast, design from the bible). Players are native `<audio controls>` (`voiceAudio.tsx`); a
@@ -375,14 +375,22 @@ them, line by line, in play order. The page itself is described in [ui-shell.md]
 
 ## Art rounds (`/art`)
 
-A round is a folder of pictures under the game's art folder (`GameDef.art.root`; gtai: `games/gtai/art-direction`), directly or in `img/`. Its title is the
-first heading of `README.md`, else of `TARGETS.md`. Folders starting with `.` or `_` are skipped, and the round with the newest picture comes first.
+A look-only archive of the old rounds: the pictures and what the owner said then. Pictures are judged in the Hall, for every game, so nothing here asks
+for an answer or writes one; the page says so and links to that Hall. It works for a game whose definition names an art folder (`GameDef.art.root`; gtai:
+`games/gtai/art-direction`).
 
-- `GET /api/games/gtai/art` lists the rounds with their judged counts, `?round=` gives one, `art/media?round=&image=` serves a picture that the round lists.
-- `POST /api/games/gtai/art { round, verdicts: [{ id, verdict: 'keep' | 'drop', comment? }] }` needs the owner's page token. It writes the round's `verdicts.json`
-  (`src/lib/games/art/writeArtVerdicts.ts`): an entry keeps the fields it had, pictures that are not in the batch stay as they are, a replaced entry goes to
-  `verdicts.history.jsonl`, and a file that cannot be read is refused (409), never overwritten.
-- A picture is matched to its entry by `<round>__<name>`, else by the older pages' `<entry.round>_<entry.image>`, else by the file name.
+- A round is a folder of pictures under the art folder, directly or in `img/`. Its title is the first heading of `README.md`, else of `TARGETS.md`. Folders
+  starting with `.` or `_` are skipped.
+- **Order:** rounds with a date in the folder name (`YYYY-MM-DD`) come first, newest day first. The others follow by their newest picture's file time, which a
+  fresh checkout resets, so no date is shown for them.
+- `GET /api/games/gtai/art` lists the rounds with their picture counts, `?round=` gives one, `art/media?round=&image=` serves a picture that the round lists.
+  The art route has no `POST` (405).
+- A picture is matched to its entry in the round's `verdicts.json` by `<round>__<name>`, else by the older pages' `<entry.round>_<entry.image>`, else by the
+  file name. The recorded word is shown in plain English (`keep`, `drop`, the older `iterate`, any other word as written), with the comment. Entries that match
+  no picture are counted in one line. `verdicts.json` and `verdicts.history.jsonl` stay in the game folder as they are.
+- An answer typed while the page still took answers and never sent is still in that tab's `sessionStorage` (`pof:art-draft:<game>:<round>`). It is shown on
+  its picture as "Not sent" text, and goes only when dismissed.
+- Code: `src/lib/games/art/`, `src/components/art/`. Tests: `src/__tests__/games/art/`, `src/__tests__/components/art/`.
 
 ## The combat lab (`/sim`)
 

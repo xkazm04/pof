@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The human gate as a page uses it. A gated page (Voice, Art) holds a short-lived token that the server mints only for
+ * The human gate as a page uses it. A gated page (Voice, the Hall) holds a short-lived token that the server mints only for
  * a browser's own fetch; each owner verdict carries it in `x-voice-gate`. The token is renewed at half its life and when
  * the page is seen or focused again (timers sleep with the machine); a renewal that fails keeps a token that is still
  * good and asks again soon. A write refused for the token alone is sent once more with a new one. The server side is

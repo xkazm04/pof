@@ -7,7 +7,6 @@
  *  - main:          `git -C <game root> log -1 --format=%h%x09%s%x09%cI main` (execFile, no shell, 5 s ceiling).
  *  - lastNight:     the newest night with a page (`listNights`).
  *  - openDecisions: open asks on the decisions board (`readDecisionsBoard`; a folder not yet on disk is 0 open).
- *  - artUnjudged:   images without keep/drop, summed over every art round (`readArtBoard`).
  */
 import { execFile } from 'node:child_process';
 import { gameRootFor, noGameRootReason } from '@/lib/games/gameRoot';
@@ -16,7 +15,6 @@ import { decisionsRootFor } from '@/lib/games/decisions/decisionsConfig';
 import { readDecisionsBoard } from '@/lib/games/decisions/readDecisions';
 import { listNights } from '@/lib/games/nights/readNights';
 import { STUDIO_NIGHT_ID } from '@/lib/games/nights/nightTypes';
-import { readArtBoard } from '@/lib/games/art/readArtRounds';
 import { isBuiltInGameId } from '@/lib/games/registry';
 import type { GameDef } from '@/lib/games/types';
 import type { WhereItStands } from '@/lib/games/whereTypes';
@@ -98,13 +96,5 @@ export async function readWhereItStands(game: GameDef, deps: WhereDeps = {}): Pr
     }
   }
 
-  if (game.art) {
-    const board = readArtBoard(game, sub);
-    if (board.configured) {
-      const open = board.rounds.map((r) => (r.judged === undefined ? undefined : r.images - r.judged));
-      if (open.every((n) => n !== undefined)) out.artUnjudged = open.reduce((a, n) => a + n, 0);
-      problems.push(...board.problems.map((p) => `art: ${p}`));
-    } else problems.push(`art: ${board.reason ?? 'not configured'}`);
-  }
   return out;
 }

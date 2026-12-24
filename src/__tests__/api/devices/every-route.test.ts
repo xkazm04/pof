@@ -29,7 +29,6 @@ const WRITES: Record<string, 'owner' | 'operator' | 'desk' | 'question'> = {
   'POST devices/claim': 'question',
   'POST games': 'operator',
   'PATCH games': 'owner',
-  'POST games/[gameId]/art': 'operator',
   'POST games/[gameId]/files/stamps': 'question',
   'POST games/[gameId]/quests/sync': 'operator',
   'POST games/[gameId]/status/actions': 'owner',
