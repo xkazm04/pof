@@ -10,6 +10,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { resolveDbPath } from '@/lib/db';
+import { isSecretName } from '@/lib/floor/read/proof/secret';
+import { logger } from '@/lib/logger';
 import { gameRootFor } from '@/lib/games/gameRoot';
 import { isWellFormedGameId } from '@/lib/games/types';
 import type { Result } from '@/types/result';
@@ -105,16 +107,28 @@ export function copySourceRoots(gameId: string): string[] {
  * Copy each absolute `sources` entry (a file, or a folder whose CONTENTS are copied) into `destDir`, regular files only
  * (links are skipped, `SKIP_DIRS` are not entered). Every source must resolve (real path) inside one of `allowedRoots`.
  * Answers the copied files relative to `destDir`, `index.html` first when there is one.
+ *
+ * What is copied is served to the page, so a name that usually holds secrets (`@/lib/floor/read/proof/secret`) is
+ * refused when asked for by itself, and left behind (and named in `skipped`) inside a folder.
  */
-export function copyInto(sources: readonly string[], destDir: string, allowedRoots: readonly string[]): Result<string[], string> {
+export function copyInto(sources: readonly string[], destDir: string, allowedRoots: readonly string[]): Result<string[], string> & { skipped?: string[] } {
+  const skipped: string[] = [];
   const plan: { from: string; rel: string; size: number }[] = [];
   let bytes = 0;
   for (const src of sources) {
     if (typeof src !== 'string' || !path.isAbsolute(src)) return { ok: false, error: `copyFrom entries must be absolute paths; got ${JSON.stringify(src)}` };
     let real: string;
+    // A colon after the drive names a stream of another file (`.env::$DATA`).
+    if (process.platform === 'win32' && src.slice(2).includes(':')) return { ok: false, error: `copyFrom: ${src} is not a plain file or folder name` };
     try { real = fs.realpathSync(src); } catch { return { ok: false, error: `copyFrom: ${src} does not exist` }; }
     if (!allowedRoots.some((r) => real === r || isInside(r, real))) {
       return { ok: false, error: `copyFrom: ${src} is outside the game folder and the Studio file area` };
+    }
+    const root = allowedRoots.find((r) => real === r || isInside(r, real))!;
+    // The long name too: Windows answers to a short one (`SECRET~1.JSO`) that the rule does not know.
+    const long = fs.realpathSync.native(real);
+    if (isSecretName(path.relative(root, real)) || isSecretName(path.basename(long))) {
+      return { ok: false, error: `copyFrom: ${src} is not copied: its name says it holds secrets, and what is copied here is shown on a page` };
     }
     const st = fs.statSync(real);
     if (st.isFile()) {
@@ -127,9 +141,11 @@ export function copyInto(sources: readonly string[], destDir: string, allowedRoo
           const rel = prefix ? `${prefix}/${ent.name}` : ent.name;
           if (ent.isDirectory()) {
             if (SKIP_DIRS.has(ent.name)) continue;
+            if (isSecretName(path.relative(root, from))) { skipped.push(`${rel}/`); continue; }
             const err = walk(from, rel);
             if (err) return err;
           } else if (ent.isFile()) {
+            if (isSecretName(path.relative(root, from))) { skipped.push(rel); continue; }
             const size = fs.statSync(from).size;
             plan.push({ from, rel, size });
             bytes += size;
@@ -160,5 +176,8 @@ export function copyInto(sources: readonly string[], destDir: string, allowedRoo
   const rels = plan.map((p) => p.rel).sort((a, b) => a.localeCompare(b));
   const entry = rels.indexOf('index.html');
   if (entry > 0) rels.unshift(...rels.splice(entry, 1));
-  return { ok: true, data: rels };
+  if (skipped.length === 0) return { ok: true, data: rels };
+  logger.warn(`[studio] copyFrom left out ${skipped.length} name(s) that usually hold secrets: ${skipped.join(', ')}`);
+  if (rels.length === 0) return { ok: false, error: `copyFrom: nothing to copy; left out as secrets: ${skipped.join(', ')}` };
+  return { ok: true, data: rels, skipped };
 }

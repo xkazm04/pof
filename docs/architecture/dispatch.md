@@ -274,6 +274,10 @@ For `poof` thoughts only. `src/lib/dispatch/runner.ts` runs them; `thoughtWorktr
   merged); once the merge has begun it is refused, so merged work is never called cancelled.
 - **Restart.** `instrumentation.ts` calls `markInterruptedThoughts()` once per process: every `running`/`applying`
   `poof` thought with no live run (all games, built-in + registered) -> `interrupted` "Poof restarted while this thought ran".
+  A second Poof on the same database leaves a live one alone: a run writes its process on the thought
+  (`gs_thoughts.owner`, `thoughtDbOwner.ts`) and renews it every minute. While that process is alive and has renewed
+  within 5 minutes, the second Poof does not mark the thought, looks again later, and refuses to start, resume or stop
+  it, naming the holder. A dead owner, or a silent one whose process id was given out again, does not count.
   An agent session can outlive Poof, so its process id and start time are stored while it runs (`gs_thoughts.pid`,
   `pid_started_at`). Before a turn, an apply or a cancel, `stopLeftoverProcess` (`leftover.ts`) stops that session,
   also when only the wrapper is gone and the session under it still runs (Windows).

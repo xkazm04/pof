@@ -53,6 +53,11 @@ Poof stores only the id, the folder, the date and the last title it read (`regis
 the game's repo stays the truth. A game whose folder is gone or whose manifest broke stays in the list, under that title, with its
 `problem`. `GET .../where` and `.../records` answer 409 for it and 404 for an id Poof does not know; the other routes answer 404 with the reason.
 
+**A network path** (`\\server\share`, `//server/share`, `\\?\UNC\...`) is refused when a folder is registered or moved to,
+from the text alone and before any file call, because Windows signs in to the server when such a path is only looked at. A
+mapped drive letter is fine. A game registered by a network path before this stays listed and readable as it was;
+registering that path again is refused, and the owner can move it to a drive letter.
+
 **A moved game** keeps its id, its date and everything Poof holds under the id. Only the owner points Poof at the new folder, from the
 game's "cannot be read" page or from "Add a game": `PATCH /api/games { root, id?, confirm? }` (`registered/moveGame.ts`) takes the page's
 token, so an agent gets 403. The folder must pass the same rules and name the same id. Without `confirm` nothing changes and the answer

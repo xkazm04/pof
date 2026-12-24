@@ -88,4 +88,8 @@ export const UI_TIMEOUTS = {
   copyCheckInterval: 60 * 60 * 1000,
   /** The age of the newest safe copy at which a running Poof makes another. */
   copyMaxAge: 24 * 60 * 60 * 1000,
+  /** How often a running thought's Poof writes that it still runs it. */
+  thoughtOwnerBeat: 60_000,
+  /** After this long without that, another Poof takes the thought for dead even if the process id looks alive. */
+  thoughtOwnerStale: 5 * 60_000,
 } as const;

@@ -11,7 +11,8 @@
  * A `session` thought (the owner's own session) never comes here: the door refuses it and the restart scan skips it.
  *
  * The lock: a run (a chain of turns, or the apply) is registered SYNCHRONOUSLY in the door, before any await, so a
- * second door call for the same thought refuses. Every collaborator sits in `RunnerDeps`, so tests inject a fake
+ * second door call for the same thought refuses. The run is also written on the thought (`thoughtDbOwner.ts`), so a
+ * second Poof on the same database refuses it too and leaves it alone at its start. Every collaborator sits in `RunnerDeps`, so tests inject a fake
  * executor and an in-memory store (`setRunnerDeps`).
  */
 import type { Recipe, Thought, ThoughtKind } from '@pof-std/contracts';
@@ -22,6 +23,8 @@ import {
 } from '@/lib/claude-terminal/cli-service';
 import { stopLeftoverProcess, type RunProcess } from '@/lib/dispatch/leftover';
 import { getRunState, getThought, listLiveThoughts, patchThought, problemStatus, type ThoughtPatch, type ThoughtRunState } from '@/lib/dispatch/thoughtStore';
+import { beatThought, claimThought, heldElsewhere, heldWords, releaseThought, type Holder } from '@/lib/dispatch/thoughtDbOwner';
+import { UI_TIMEOUTS } from '@/lib/constants';
 import { defaultRecipe as recipeDefault } from '@/lib/dispatch/recipes';
 import { applyThought, boundedReason, runGateCommand, type GateRun } from '@/lib/dispatch/apply';
 import {
@@ -56,6 +59,11 @@ export interface RunnerDeps {
   getRunState: (gameId: string, id: string) => ThoughtRunState | undefined;
   patchThought: (gameId: string, id: string, patch: ThoughtPatch) => WriteResult<{ thought: Thought }>;
   listLiveThoughts: (gameId: string) => Thought[];
+  /** Which other live Poof runs the thought; `claim` takes it for this one when none does. */
+  heldElsewhere: (gameId: string, id: string) => Holder | null;
+  claim: (gameId: string, id: string) => Holder | null;
+  beat: (gameId: string, id: string) => void;
+  unclaim: (gameId: string, id: string) => void;
   openProblem: (gameId: string, input: ProblemInput, opts?: WriteOpts) => WriteResult<{ id: string; historyId: number }>;
   startExecution: (cwd: string, prompt: string, resumeSessionId: string | undefined, onEvent: (e: CLIExecutionEvent) => void, opts: StartExecutionOptions) => string;
   problemStatus: (gameId: string, problemId: string) => 'open' | 'fixed' | undefined;
@@ -85,6 +93,10 @@ function defaultDeps(): RunnerDeps {
     getRunState: (g, id) => getRunState(g, id),
     patchThought: (g, id, p) => patchThought(g, id, p),
     listLiveThoughts: (g) => listLiveThoughts(g),
+    heldElsewhere: (g, id) => heldElsewhere(g, id),
+    claim: (g, id) => claimThought(g, id),
+    beat: beatThought,
+    unclaim: releaseThought,
     openProblem,
     problemStatus: (g, id) => problemStatus(g, id),
     fixProblem,
@@ -133,6 +145,8 @@ interface RunCtx {
   /** An apply: `stop` ends its running check; once `merging`, it can no longer be stopped. */
   stop: AbortController;
   merging?: boolean;
+  /** Keeps this process's claim on the thought fresh while the run lives. */
+  beating?: ReturnType<typeof setInterval>;
   done: Promise<void>;
   resolveDone: () => void;
 }
@@ -164,6 +178,8 @@ function lock(gameId: string, thoughtId: string, job: RunCtx['job']): RunCtx {
 }
 
 function release(ctx: RunCtx): void {
+  clearInterval(ctx.beating);
+  try { deps.unclaim(ctx.gameId, ctx.thoughtId); } catch (e) { logger.warn('[dispatch] could not give the thought up', e); }
   if (runs.get(keyOf(ctx.gameId, ctx.thoughtId)) === ctx) runs.delete(keyOf(ctx.gameId, ctx.thoughtId));
   if (ctx.next && !ctx.stopping) {
     const c = continueThought(ctx.gameId, ctx.thoughtId, ctx.next);
@@ -175,6 +191,12 @@ function release(ctx: RunCtx): void {
 /** Take the lock, apply the opening patch (if any), run `job` in the background. */
 function admit(t: Thought, gameId: string, job: RunCtx['job'], open: ThoughtPatch | null, why: LaterTurn): Result<{ started: true }, string> {
   const ctx = lock(gameId, t.id, job);
+  const holder = deps.claim(gameId, t.id);
+  if (holder) { release(ctx); return err(heldWords(holder)); }
+  ctx.beating = setInterval(() => {
+    try { deps.beat(gameId, t.id); } catch (e) { logger.warn('[dispatch] could not renew the claim on the thought', e); }
+  }, UI_TIMEOUTS.thoughtOwnerBeat);
+  ctx.beating.unref?.();
   if (open) {
     const p = deps.patchThought(gameId, t.id, open);
     if (!p.ok) { release(ctx); return err(`could not start the thought: ${p.error}`); }
@@ -191,6 +213,8 @@ function admit(t: Thought, gameId: string, job: RunCtx['job'], open: ThoughtPatc
 
 function doorThought(gameId: string, thoughtId: string): Result<Thought, string> {
   if (runs.has(keyOf(gameId, thoughtId))) return err('a turn is already running for this thought');
+  const holder = deps.heldElsewhere(gameId, thoughtId);
+  if (holder) return err(heldWords(holder));
   const t = deps.getThought(gameId, thoughtId);
   if (t?.worker === 'session') return err('your own session works this thought; Poof does not run it');
   return t ? ok(t) : err(`no thought ${thoughtId} for ${gameId}`);
@@ -245,6 +269,9 @@ export function continueThought(gameId: string, thoughtId: string, why: OwnerAns
 export async function stopThought(gameId: string, thoughtId: string): Promise<Result<{ stopped: boolean }, string>> {
   const ctx = runs.get(keyOf(gameId, thoughtId));
   if (!ctx) {
+    // Its session is another Poof's live one, not a leftover: it is not stopped from here.
+    const holder = deps.heldElsewhere(gameId, thoughtId);
+    if (holder) return err(heldWords(holder));
     const left = deps.getRunState(gameId, thoughtId)?.process;
     if (!left) return ok({ stopped: false });
     const why = await clearLeftover(gameId, thoughtId);
@@ -274,7 +301,15 @@ async function clearLeftover(gameId: string, thoughtId: string): Promise<string 
   return null;
 }
 
-/** On server start: every thought left `running` or `applying` without a live turn becomes `interrupted`. Returns how many. */
+/** Look again after a claim could have gone stale: that Poof may have stopped, or its process id been reused. */
+function scanAgain(): void {
+  const s = globalThis as typeof globalThis & { __pofThoughtRescan?: ReturnType<typeof setTimeout> };
+  if (s.__pofThoughtRescan) return;
+  s.__pofThoughtRescan = setTimeout(() => { s.__pofThoughtRescan = undefined; markInterruptedThoughts(); }, UI_TIMEOUTS.thoughtOwnerStale);
+  s.__pofThoughtRescan.unref?.();
+}
+
+/** On server start: every thought left `running` or `applying` without a live turn, here or in another Poof, becomes `interrupted`. Returns how many. */
 export function markInterruptedThoughts(): number {
   let n = 0;
   let games: string[];
@@ -291,6 +326,7 @@ export function markInterruptedThoughts(): number {
     for (const t of live) {
       // A session thought has no process of Poof's to lose: a restart changes nothing for it.
       if (t.worker === 'session' || (t.state !== 'running' && t.state !== 'applying') || runs.has(keyOf(gameId, t.id))) continue;
+      if (deps.heldElsewhere(gameId, t.id)) { scanAgain(); continue; }
       const p = deps.patchThought(gameId, t.id, { state: 'interrupted', reason: INTERRUPTED_REASON });
       if (p.ok) n++;
       else logger.warn(`[dispatch] could not mark ${gameId}/${t.id} interrupted: ${p.error}`);

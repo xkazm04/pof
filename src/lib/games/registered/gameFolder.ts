@@ -53,6 +53,16 @@ export function typedFolder(raw: string): string {
   return path.basename(t).toLowerCase() === GAME_MANIFEST_FILE ? path.dirname(t) : t;
 }
 
+/**
+ * A path that names another computer (`\\\\server\\share`, `//server/share`, `\\\\?\\UNC\\...`). Windows signs in to that
+ * server when such a path is only looked at, so this is asked of the text, before any file call. `\\\\?\\C:\\...` is this
+ * computer's own drive, and a mapped drive letter is a letter.
+ */
+export function isNetworkPath(p: string): boolean {
+  if (/^[\\/]\?\?[\\/]/.test(p)) return true;
+  return /^[\\/]{2}/.test(p) && !/^[\\/]{2}[?][\\/][a-z]:([\\/]|$)/i.test(p);
+}
+
 /** Why `root` is not a folder that can be opened. */
 function noFolder(root: string): string {
   try {
@@ -94,6 +104,9 @@ export function readGameManifestAt(root: string, deps: FolderDeps = {}): Result<
 export function checkGameFolder(root: unknown, deps: FolderDeps = {}): Result<{ abs: string; manifest: GameManifest }, string> {
   if (typeof root !== 'string' || typedFolder(root) === '') return { ok: false, error: 'root must be a non-empty string: the absolute path of the game folder' };
   const typed = typedFolder(root);
+  if (isNetworkPath(typed)) {
+    return { ok: false, error: `${typed} is a network path, which Poof does not open. Connect that share as a drive letter (in Explorer: "Map network drive") or copy the game to this computer, then give that folder` };
+  }
   if (!path.isAbsolute(typed)) return { ok: false, error: `root ${typed} is not an absolute path: give the whole path, from the drive or from /` };
   const abs = path.resolve(typed);
   const repoRoot = deps.repoRoot ?? resolveGamesRoot(deps.env ?? process.env);
