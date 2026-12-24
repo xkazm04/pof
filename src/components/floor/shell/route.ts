@@ -136,6 +136,13 @@ export function backTarget(): string | null {
   return typeof from === 'string' ? from : '';
 }
 
+/** Whether one step back from a full record leads to its room (or a selection there), not to another record or place. */
+export function backsOntoRoom(room: string): boolean {
+  const target = backTarget(), from = target === null ? null : decodeAt(target);
+  if (!from) return true;
+  return from.ok && roomOf(from.data) === room && !(from.data.layer === 'item' && from.data.key.endsWith('/record'));
+}
+
 /** One step back: pop our own entry, or (a deep-link arrival, another game below) replace it with the parent layer. */
 export function navigateBack(parent: FloorAt): void {
   if (backTarget() !== null) window.history.back();

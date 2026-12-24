@@ -11,7 +11,7 @@ import hall from './HallApp.module.css';
 import w from './Work.module.css';
 import ui from './ui.module.css';
 
-const NAMES: Record<HallKind, string> = { decision: 'decision', exploration: 'exploration', voice: 'voice casting', operation: 'piece of work', section: 'section' };
+const NAMES: Record<HallKind, string> = { decision: 'decision', exploration: 'art round', voice: 'casting', operation: 'operation', section: 'section' };
 
 export interface GoneMatterProps {
   kind: HallKind;

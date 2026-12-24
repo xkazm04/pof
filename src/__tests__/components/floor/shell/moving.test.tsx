@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { chooseGame, openIn, useCurrentGame } from '@/components/floor/shell/currentGame';
-import { backTarget, navigate, navigateBack, navigateUp, parentOf } from '@/components/floor/shell/route';
+import { backTarget, backsOntoRoom, navigate, navigateBack, navigateUp, parentOf } from '@/components/floor/shell/route';
 import { rememberGame } from '@/components/floor/shell/paint';
 import { decodeAt, type FloorAt } from '@/lib/floor/url';
 import type { FindDoc } from '@/components/floor/find/findIndex';
@@ -70,6 +70,20 @@ describe('a way back never changes the game', () => {
     openIn('blank-run', item('characters', 'b'));
     navigateBack(parentOf(item('characters', 'b')));
     expect(place()).toEqual(['blank-run', 'characters']);
+  });
+
+  it('a lore record knows whether one step back leads to its board', () => {
+    const cast = (key: string): FloorAt => ({ layer: 'item', room: 'codex', kind: 'cast', key });
+    navigate(cast('rivet/record'), 'replace');
+    expect(backsOntoRoom('codex')).toBe(true); // nothing of ours below: Esc makes this entry the board
+    navigate(cast('rivet'), 'replace');
+    navigate(cast('rivet/record'));
+    expect(backsOntoRoom('codex')).toBe(true);
+    navigate(cast('sable/record'));
+    expect(backsOntoRoom('codex')).toBe(false);
+    navigate(room('props'));
+    navigate(cast('rivet/record'));
+    expect(backsOntoRoom('codex')).toBe(false);
   });
 });
 

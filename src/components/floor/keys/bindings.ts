@@ -93,7 +93,7 @@ export const FLOOR_BINDINGS: readonly KeyBinding[] = [
   { scope: 'room', surface: 'lorerecord', keys: ['Enter'], action: 'lore.activate', label: 'Select what is focused', source: 'v2: LoreRecord' },
 
   /* item: the L2 Desk */
-  { scope: 'item', keys: ['Escape'], action: 'item.back', label: 'Back to the room', source: 'detail.js:439-442' },
+  { scope: 'item', keys: ['Escape'], action: 'item.back', label: 'One step back', source: 'detail.js:439-442' },
   { scope: 'item', keys: ['f'], action: 'item.browse', label: 'Browse every record of the game', source: 'detail.js:443' },
   // Brackets only: plain arrows on the Desk belong to its sliders, clips, tabs, maps and graphs.
   { scope: 'item', keys: ['['], action: 'item.prev', label: 'Previous record', line: 'Previous or next record', source: 'v2: L2Page pager' },

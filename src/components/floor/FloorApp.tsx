@@ -34,7 +34,7 @@ import { useStable } from './shell/useStable';
 import { hostRoom } from './rooms/model/story';
 import { chooseGame, openIn } from './shell/currentGame';
 import { useGameTabs } from './shell/games';
-import { backTarget, navigate, navigateBack, navigateUp, parentOf, useFloorAt, useUnreadPlace } from './shell/route';
+import { backsOntoRoom, navigate, navigateBack, navigateUp, parentOf, useFloorAt, useUnreadPlace } from './shell/route';
 import { useFloorData } from './shell/sources';
 import { useTrouble } from './shell/useTrouble';
 import { prefetchRoom } from './data/prefetch';
@@ -56,7 +56,6 @@ import HallSurface from './hall/HallApp';
 import { isMatter, onePaneNow } from './hall/onePane';
 import type { FloorAt, HallKind } from '@/lib/floor/url';
 import { wholeShared } from '@/lib/floor/sharedNote';
-import { decodeAt } from '@/lib/floor/url';
 import { LORE_ROOM, useLoreRoom } from './shell/useLoreRoom';
 
 export interface FloorAppProps {
@@ -283,9 +282,7 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
   // A lore row that is only selected is a state of the board: the place is still the room, and Esc clears the selection.
   const loreSelected = inLore && at.layer === 'item' && !isLoreRecord(at);
   // A lore record opened from elsewhere goes back there, so the key does not promise the board.
-  const target = loreRecord ? backTarget() : null, from = target === null ? null : decodeAt(target);
-  const toBoard = !from || (from.ok && (from.data.layer === 'room' || from.data.layer === 'item') && from.data.room === LORE_ROOM && !isLoreRecord(from.data));
-  const esc = loreSelected ? 'Clear selection' : inLore && at.layer === 'item' ? (toBoard ? 'Stripboard' : 'Back') : 'Floor Plan';
+  const esc = loreSelected ? 'Clear selection' : inLore && at.layer === 'item' ? (backsOntoRoom(LORE_ROOM) ? 'Stripboard' : 'Back') : 'Floor Plan';
   const onEsc = useStable(() => { if (loreSelected) onLoreSelect(null); else back(); });
   usePageTitle(placeTitle(loreSelected ? { layer: 'room', room: LORE_ROOM } : at, ok?.l0.meta.title ?? title, crumbRoom?.label, itemName));
   const selection = useMemo(() => (at.layer === 'item' ? { kind: at.kind as LoreSelection['kind'], key: at.key } : null), [at]);
