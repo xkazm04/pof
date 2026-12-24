@@ -7,7 +7,7 @@
 import { useEffect, useId, useRef } from 'react';
 import { THOUGHT_KINDS, THOUGHT_KIND_LABEL, THOUGHT_WORKERS, type ThoughtWorker } from '@pof-std/contracts';
 import s from './Thoughts.module.css';
-import { HandedRecords, handedProblem } from './HandedRecords';
+import { HandedRecords, handedProblem, OtherChoice } from './HandedRecords';
 import { kindOfRoom, thoughtMemory, useThoughtMemory } from './thoughtMemory';
 import { useFloorKeys } from '../keys';
 import { useFocusBack } from '../shell/focusBack';
@@ -56,8 +56,9 @@ export function ThoughtComposer({ gameId, title, room, demo, onClose }: { gameId
           placeholder="A knight who changes sides in act 2, with a sword and a voice of their own"
           onChange={(e) => thoughtMemory.change(gameId, { text: e.target.value, error: null })} />
         {k.text.length >= NEAR && <p className={s.count} role="status">{k.text.length} of {THOUGHT_LIMIT} characters</p>}
-        {k.records && !k.text.trim() && <p className={s.says}>Write what should be done with these records, then Send.</p>}
+        {k.records && !k.text.trim() && <p className={s.says}>{`Write what should be done with ${k.records.items.length === 1 ? 'this record' : 'these records'}, then Send.`}</p>}
         {k.records && !demo && <HandedRecords gameId={gameId} handed={k.records} locked={k.sending} />}
+        {k.other && !demo && <OtherChoice gameId={gameId} records={k.records} other={k.other} locked={k.sending} />}
         <fieldset className={s.set}>
           <legend className={s.label}>Kind</legend>
           <div className={s.chips}>

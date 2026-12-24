@@ -9,7 +9,11 @@ import { perRead, type FloorGame } from '@/lib/floor/read/game';
 import { buildL1 } from '@/lib/floor/read/l1';
 import { buildL2Index } from '@/lib/floor/read/l2';
 
-export interface HandedItem { id: string; name: string; open: string[]; gone?: true; at?: { room: string; kind: string; key: string } }
+export interface HandedItem {
+  id: string; name: string; open: string[]; gone?: true; at?: { room: string; kind: string; key: string };
+  /** A thought about one step of the record: its name, and how the address spells it. */
+  step?: { slug: string; name: string };
+}
 export interface HandedView { roomName: string; filter?: string; items: HandedItem[] }
 
 export function handedView(game: FloorGame, recordsJson: string | null | undefined): HandedView | undefined {
@@ -23,8 +27,10 @@ export function handedView(game: FloorGame, recordsJson: string | null | undefin
     roomName, ...(filter ? { filter } : {}),
     items: records.items.map(({ id, name, open }): HandedItem => {
       if (!now.has(id)) return { id, name, open, gone: true };
-      const page = pages[id]?.[0];
-      return { id, name, open, ...(page ? { at: { room: host, kind: page.kind, key: page.key } } : {}) };
+      // The page the owner was on when the thought was about one record; else the record's first.
+      const seen = records.page;
+      const page = pages[id]?.find((p) => p.kind === seen?.kind && p.key === seen.key) ?? pages[id]?.[0];
+      return { id, name, open, ...(records.step ? { step: records.step } : {}), ...(page ? { at: { room: host, kind: page.kind, key: page.key } } : {}) };
     }),
   };
 }

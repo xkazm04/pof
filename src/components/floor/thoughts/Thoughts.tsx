@@ -56,7 +56,7 @@ export function Thoughts({ handle, gameId, title, room, demo }: ThoughtsProps) {
     thoughtMemory.change(gameId, { canHand: !demo });
     return () => thoughtMemory.change(gameId, { canHand: false, asked: false });
   }, [gameId, demo]);
-  useImperativeHandle(handle, () => ({ open: () => setOpen(true) }), []);
+  useImperativeHandle(handle, () => ({ open: () => { thoughtMemory.attachOpen(gameId); setOpen(true); } }), [gameId]);
   return (
     <>
       <Notice gameId={gameId} />

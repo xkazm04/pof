@@ -125,7 +125,28 @@ drawn on staged data or in a room with no records.
   The inbox item of a session thought carries the same data (`records`), also on every later item, and `poof_inbox`
   passes it on. With a `brief`, `GET .../thoughts/[id]` leaves `records` out of `thought`: the brief has them.
 - **The Hall** shows "40 records from Props" and the list with a link to each record's page; one no longer in the
-  room is named and not linked (`handedView.ts`, drawn by `floor/thoughts/HandedList.tsx`).
+  room is named and not linked (`handedView.ts`, drawn by `floor/thoughts/HandedList.tsx`). One record is one line.
+
+### One record, from its own page
+
+A record page has **Tell an agent about this** in its top line (`floor/l2/TellAbout.tsx`); the `t` shortcut and the
+"+" menu used on that page do the same. It opens the composer with that one record, and one press removes it. It is
+not drawn on staged data, on a missing record, without a composer on the page, on a design decision (spoken to in the
+Hall) or on a page no row opens (the game's graphics page).
+
+- **Which record** (`floor/l2/recordTarget.ts`): a page's `kind:key` is not always its row id (a quest page, an act's
+  quest map), so the directory gives the room and row id, and the server reads them as above.
+- **Page and step.** For one record the ask may carry `page` and `step` (the `step=` of the address; only pipeline
+  pages have one). Both are checked against the record; one it does not have refuses the thought. Without `page`
+  (a list of one) the record's first page is stored. `records.page` and `records.step { slug, name }` are the data;
+  the brief says the thought is about this record and step and gives the page's address, the inbox item carries the
+  same, and the Hall's link leads to the step.
+- **A list not yet sent is never replaced silently.** The record page's choice takes its place in the composer, and
+  the list stays beside it, named, with one press to make the thought about it instead. Sending the record leaves the
+  list waiting.
+- **The page says when a thought about it is open**, with a link to the Hall, only from the Hall the session already
+  holds (`source.peek.hall`): no read of its own, so on a page opened straight from a link the line may be absent.
+- On a decision page, a problem that needs the owner links to its own entry in the Hall ("Answer in the Hall").
 
 ## A session thought
 

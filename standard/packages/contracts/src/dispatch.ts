@@ -99,12 +99,19 @@ export type Recipe = z.infer<typeof RecipeSchema>;
 export const THOUGHT_RECORDS_MAX = 200;
 const TOO_MANY = `one thought takes at most ${THOUGHT_RECORDS_MAX} records`;
 
+/** A record's page on the Floor Plan (the `kind:key` of its address). */
+const RecordPageSchema = z.strictObject({ kind: Short(40), key: Short(256) });
+
 /** What the owner sends: a room, the records by id (`name` only words a refusal) and the list's filter in words. */
 export const ThoughtRecordsAskSchema = z.strictObject({
   room: Short(64),
   filter: Short(300).optional(),
   items: z.array(z.strictObject({ id: Short(256), name: Short(200).optional() }))
     .min(1, 'choose at least one record').max(THOUGHT_RECORDS_MAX, TOO_MANY),
+  /** One record only: the page the owner is looking at. */
+  page: RecordPageSchema.optional(),
+  /** One record only: the step of that page in its address (`step=`). */
+  step: Short(200).optional(),
 });
 export type ThoughtRecordsAsk = z.infer<typeof ThoughtRecordsAskSchema>;
 
@@ -122,6 +129,9 @@ export const ThoughtRecordsSchema = z.strictObject({
   collection: Short(64).optional(),
   steps: z.record(z.string(), Short(120)).optional(),
   items: z.array(z.strictObject({ id: Short(256), name: Short(200), open: z.array(Short(160)).max(24) })).min(1).max(THOUGHT_RECORDS_MAX),
+  /** A thought about one record: its page, and the one step of it the owner was looking at. */
+  page: RecordPageSchema.optional(),
+  step: z.strictObject({ slug: Short(200), name: Short(200) }).optional(),
 });
 export type ThoughtRecords = z.infer<typeof ThoughtRecordsSchema>;
 

@@ -6,8 +6,9 @@ import { useSyncExternalStore } from 'react';
 import { THOUGHT_KINDS, THOUGHT_KIND_ROOM, THOUGHT_RECORDS_MAX, type ThoughtKind, type ThoughtWorker } from '@pof-std/contracts';
 import { sendNewThought, THOUGHT_UNANSWERED, type ThoughtSent } from '@/lib/floor/hallWrites';
 import { invalidateFloor } from '../data/floorSource';
+import { stepSlug, STEP_PARAM } from '@/lib/floor/url';
 
-/** Records taken from a room's list, and the ones the owner has unticked. */
+/** Records taken from a room's list (or the one record of the open page), and the ones the owner has unticked. */
 export interface Handed {
   room: string;
   roomName: string;
@@ -15,6 +16,22 @@ export interface Handed {
   filter?: string;
   items: { id: string; name: string; open: string[] }[];
   out: ReadonlySet<string>;
+  /** `page` = attached from a record's own page (it can be had again there); else a list the owner took. */
+  from?: 'page';
+  page?: { kind: string; key: string };
+  step?: { slug: string; name: string };
+}
+
+/** The record whose page is open, as that page knows it. */
+export interface RecordTarget {
+  room: string;
+  roomName: string;
+  id: string;
+  name: string;
+  open: string[];
+  page: { kind: string; key: string };
+  /** The names of the page's steps: the address says which one is shown. */
+  steps: string[];
 }
 
 export const chosenOf = (h: Handed) => h.items.filter((i) => !h.out.has(i.id));
@@ -27,6 +44,8 @@ export interface ThoughtKept {
   sending: boolean;
   /** The records the thought is about; `null` = about none. */
   records: Handed | null;
+  /** The other choice: what `records` was before a record's page took its place. Never sent; one press brings it back. */
+  other: Handed | null;
   /** A room asked for the composer. */
   asked: boolean;
   /** A composer is on the page and can write to this game (never on staged data). */
@@ -37,9 +56,18 @@ export interface ThoughtKept {
   sent: (ThoughtSent & { worker: ThoughtWorker }) | null;
 }
 
-const EMPTY: ThoughtKept = { text: '', kind: null, worker: 'session', sending: false, records: null, asked: false, canHand: false, error: null, sent: null };
+const EMPTY: ThoughtKept = { text: '', kind: null, worker: 'session', sending: false, records: null, other: null, asked: false, canHand: false, error: null, sent: null };
 const kept = new Map<string, ThoughtKept>();
 const listeners = new Set<() => void>();
+/** The record on screen, per game. Outside the kept state: opening a page draws nothing new. */
+const looking = new Map<string, RecordTarget>();
+
+/** The step the address names, when the record has it. */
+function stepShown(steps: readonly string[]): { slug: string; name: string } | undefined {
+  const slug = new URLSearchParams(window.location.search).get(STEP_PARAM);
+  const name = slug ? steps.find((n) => stepSlug(n) === slug) : undefined;
+  return name && slug ? { slug, name } : undefined;
+}
 const subscribe = (cb: () => void) => { listeners.add(cb); return () => { listeners.delete(cb); }; };
 
 /** The kind whose room this is, when the contract's mapping names exactly one. */
@@ -56,7 +84,33 @@ export const thoughtMemory = {
   },
   /** A room hands its listed records over: they replace any kept ones, the words stay, and the composer opens. */
   handOver(gameId: string, handed: Omit<Handed, 'out'>): void {
-    thoughtMemory.change(gameId, { records: { ...handed, out: new Set() }, kind: null, asked: true, error: null });
+    thoughtMemory.change(gameId, { records: { ...handed, out: new Set() }, other: null, kind: null, asked: true, error: null });
+  },
+  /** The record page on screen says which record it is; `null` when it is left. */
+  look(gameId: string, target: RecordTarget | null): void {
+    if (target) looking.set(gameId, target); else looking.delete(gameId);
+  },
+  /**
+   * The composer is about to open over a record: the thought is about that record. A list the owner took and has not
+   * sent is kept beside it as the other choice, never dropped. The words stay.
+   */
+  attachOpen(gameId: string): void {
+    const t = looking.get(gameId);
+    const k = thoughtMemory.of(gameId);
+    if (!t || !k.canHand || k.sending) return;
+    const step = stepShown(t.steps);
+    const records: Handed = {
+      room: t.room, roomName: t.roomName, items: [{ id: t.id, name: t.name, open: t.open }], out: new Set(),
+      from: 'page', page: t.page, ...(step ? { step } : {}),
+    };
+    const same = k.records?.room === t.room && k.records.items.length === 1 && k.records.items[0].id === t.id;
+    const list = [k.records, k.other].find((h) => h && h.from !== 'page' && !(h.items.length === 1 && h.items[0].id === t.id)) ?? null;
+    thoughtMemory.change(gameId, { records, other: list, error: null, ...(same ? {} : { kind: null }) });
+  },
+  /** The button on a record's page: attach the record and open the composer. */
+  tell(gameId: string): void {
+    thoughtMemory.attachOpen(gameId);
+    thoughtMemory.change(gameId, { asked: true });
   },
   /** `true` = recorded. A second press while one is on its way sends nothing. */
   async send(gameId: string, kind: ThoughtKind): Promise<boolean> {
@@ -67,16 +121,26 @@ export const thoughtMemory = {
     const handed = records && {
       room: records.room, ...(records.filter ? { filter: records.filter } : {}),
       items: chosen.map((i) => ({ id: i.id, ...(i.name ? { name: i.name.slice(0, 200) } : {}) })),
+      ...(records.page && chosen.length === 1 ? { page: records.page } : {}),
+      ...(records.step && chosen.length === 1 ? { step: records.step.slug } : {}),
     };
     const r = await sendNewThought(gameId, { kind, text: text.trim(), worker, ...(handed ? { records: handed } : {}) });
     // The door changed the game, or may have when its reply was lost: what the page holds of it is read again.
     if (r.ok || r.error === THOUGHT_UNANSWERED) invalidateFloor(gameId);
-    thoughtMemory.change(gameId, r.ok ? { sending: false, text: '', kind: null, records: null, sent: { ...r.data, worker } } : { sending: false, error: r.error });
+    // A list that waited beside the sent record is still unsent: it is the choice again.
+    const waiting = thoughtMemory.of(gameId).other;
+    const left = waiting && waiting.from !== 'page' ? waiting : null;
+    thoughtMemory.change(gameId, r.ok ? { sending: false, text: '', kind: null, records: left, other: null, sent: { ...r.data, worker } } : { sending: false, error: r.error });
     return r.ok;
   },
   /** Everything, for every game (tests: one visit per test). */
-  forget(): void { kept.clear(); for (const cb of listeners) cb(); },
+  forget(): void { kept.clear(); looking.clear(); for (const cb of listeners) cb(); },
 };
+
+/** Whether a composer is on the page and can write to this game; typing in it re-renders nobody who only asks this. */
+export function useCanHand(gameId: string): boolean {
+  return useSyncExternalStore(subscribe, () => thoughtMemory.of(gameId).canHand, () => false);
+}
 
 export function useThoughtMemory(gameId: string): ThoughtKept {
   return useSyncExternalStore(subscribe, () => thoughtMemory.of(gameId), () => EMPTY);

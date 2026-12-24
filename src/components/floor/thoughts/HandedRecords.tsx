@@ -3,6 +3,7 @@
 /**
  * The composer's records: how many, from which room, the list they were taken from in words, and each record with a
  * tick the owner can take out and put back. "All" and "None" let them pick a few; "Remove" sends a thought about none.
+ * One record reads as one line, with its step. Whatever was chosen before stays visible as the other choice.
  */
 import { THOUGHT_RECORDS_MAX } from '@pof-std/contracts';
 import { recordCount } from '@/lib/dispatch/recordOpen';
@@ -18,6 +19,22 @@ export function handedProblem(h: Handed): string | null {
   return `One thought takes at most ${THOUGHT_RECORDS_MAX} records and ${n} are chosen. Take ${n - THOUGHT_RECORDS_MAX} out, or close this and narrow the room with its search or filters.`;
 }
 
+const remove = (gameId: string) => thoughtMemory.change(gameId, { records: null, error: null });
+
+const named = (h: Handed) => (h.items.length === 1 ? h.items[0].name : `the ${recordCount(h.items.length)} from ${h.roomName}`);
+
+/** What is kept beside the chosen records (or after they were removed), and the one press that swaps them. */
+export function OtherChoice({ gameId, records, other, locked }: { gameId: string; records: Handed | null; other: Handed; locked: boolean }) {
+  return (
+    <div className={s.other} data-role="thought-other">
+      <p>{`${other.items.length === 1 ? named(other) : `Your list of ${recordCount(other.items.length)} from ${other.roomName}`} is kept, and is not part of this thought.`}</p>
+      <button type="button" className={t.quiet} disabled={locked} onClick={() => thoughtMemory.change(gameId, { records: other, other: records, kind: null, error: null })}>
+        {`Make it about ${named(other)} instead`}
+      </button>
+    </div>
+  );
+}
+
 export function HandedRecords({ gameId, handed, locked }: { gameId: string; handed: Handed; locked: boolean }) {
   const chosen = chosenOf(handed).length;
   const set = (out: ReadonlySet<string>) => thoughtMemory.change(gameId, { records: { ...handed, out }, error: null });
@@ -27,6 +44,22 @@ export function HandedRecords({ gameId, handed, locked }: { gameId: string; hand
     set(out);
   };
   const problem = handedProblem(handed);
+  const [only] = handed.items;
+  if (handed.items.length === 1) {
+    return (
+      <fieldset className={t.set} disabled={locked} data-role="thought-records">
+        <legend className={t.label}>The record it is about</legend>
+        <p className={s.head}>
+          <b role="status">{`${recordCount(1)} from ${handed.roomName}: ${only.name}`}</b>
+          {handed.step ? <span>Step: {handed.step.name}</span> : null}
+          {only.open.length ? <span>{only.open.join(' \u00B7 ')}</span> : null}
+        </p>
+        <div className={s.tools}>
+          <button type="button" className={t.quiet} onClick={() => remove(gameId)}>Remove the record</button>
+        </div>
+      </fieldset>
+    );
+  }
   return (
     <fieldset className={t.set} disabled={locked} data-role="thought-records">
       <legend className={t.label}>Records to hand over</legend>
@@ -37,7 +70,7 @@ export function HandedRecords({ gameId, handed, locked }: { gameId: string; hand
       <div className={s.tools}>
         <button type="button" className={t.quiet} disabled={handed.out.size === 0} onClick={() => set(new Set())}>All</button>
         <button type="button" className={t.quiet} disabled={chosen === 0} onClick={() => set(new Set(handed.items.map((i) => i.id)))}>None</button>
-        <button type="button" className={t.quiet} onClick={() => thoughtMemory.change(gameId, { records: null, error: null })}>Remove the records</button>
+        <button type="button" className={t.quiet} onClick={() => remove(gameId)}>Remove the records</button>
       </div>
       <ul className={s.pick}>
         {handed.items.map((i) => (

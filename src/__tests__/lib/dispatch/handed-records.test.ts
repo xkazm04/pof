@@ -24,6 +24,8 @@ import { buildThoughtFirstPrompt } from '@/lib/dispatch/thoughtBrief';
 import { createThought, getThought, listLiveThoughts } from '@/lib/dispatch/thoughtStore';
 import { floorGame } from '@/lib/floor/read/game';
 import { buildHall } from '@/lib/floor/read/hall';
+import { buildL2Page } from '@/lib/floor/read/l2';
+import { stepSlug } from '@/lib/floor/url';
 import { removeRecords, setRecords } from '@/lib/game-status/records';
 import { STATUS_GATE_HEADER } from '@/lib/game-status/gate';
 import { ensureStatusTables } from '@/lib/game-status/statusDb';
@@ -165,5 +167,39 @@ describe('records handed to a thought', () => {
     ensureStatusTables(db);
     expect((db.prepare('PRAGMA table_info(gs_thoughts)').all() as { name: string }[]).map((c) => c.name)).toContain('records_json');
     db.close();
+  });
+});
+
+describe('a thought about one record', () => {
+  it('stores its page, and the brief says it is about this record, where it is and what is open on it', async () => {
+    const r = await send({ kind: 'other', text: 'Make it darker', records: ask(['lamp']) });
+    expect(r.status).toBe(200);
+    const id = (r.data!.thought as Thought).id;
+    const records = getThought(GAME, id)!.records!;
+    expect(records.page).toBeDefined();
+    const brief = recordsSection(records, GAME).join('\n');
+    expect(brief).toContain('1 record from the room "Props"');
+    expect(brief).toContain('The thought is about this record');
+    expect(brief).toContain(`at=kerbside/${records.page!.kind}:${records.page!.key}`);
+    expect(brief).toContain('with only the id above');
+    expect(brief).toContain('"open":["Model: reported done, not proven","Prefab: not reported"]');
+  });
+
+  it('takes the step of the page, checked against the record, and refuses one it does not have', async () => {
+    const first = getThought(GAME, ((await send({ kind: 'other', text: 'x', records: ask(['bench']) })).data!.thought as Thought).id)!.records!;
+    const game = floorGame(GAME);
+    if (!game.ok) throw new Error(game.error.error);
+    const step = (buildL2Page(game.data, first.page!.kind, first.page!.key)!.item as { steps: { name: string }[] }).steps[1].name;
+    const r = await send({ kind: 'other', text: 'Again', records: ask(['bench'], { page: first.page, step: stepSlug(step) }) });
+    expect(r.status).toBe(200);
+    const records = getThought(GAME, (r.data!.thought as Thought).id)!.records!;
+    expect(records.step).toEqual({ slug: stepSlug(step), name: step });
+    expect(recordsSection(records, GAME).join('\n')).toContain(`one step of it, ${JSON.stringify(step)}`);
+    expect(recordsSection(records, GAME).join('\n')).toContain(`&step=${stepSlug(step)}`);
+    expect(handedView(game.data, JSON.stringify(records))!.items[0]).toMatchObject({ step: { slug: stepSlug(step) }, at: { room: 'kerbside', ...records.page } });
+    expect((await send({ kind: 'other', text: 'x', records: ask(['bench'], { step: 'no-such-step' }) })).error).toContain('no step "no-such-step"');
+    expect((await send({ kind: 'other', text: 'x', records: ask(['bench'], { page: { kind: 'zone', key: 'elsewhere' } }) })).error).toContain('not a page of "Bench" now');
+    expect((await send({ kind: 'other', text: 'x', records: ask(['bench', 'lamp'], { step: 'model' }) })).error).toContain('a step belongs to one record');
+    expect(runner.calls).toBe(0);
   });
 });

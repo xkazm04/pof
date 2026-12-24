@@ -55,6 +55,8 @@
 .pager button { grid-auto-flow: column; gap: 5px; }
 .pager kbd { font: 650 12px/1 var(--font-label); color: var(--ink-3); padding: 2px 4px; border: 1px solid var(--line); border-radius: calc(var(--radius-s) / 2); }
 .desk .pager button:hover { background: var(--tint); color: var(--ink); }
+.thoughtLine { flex: none; padding: 4px var(--pad); font-size: 13px; color: var(--ink-2); border-bottom: var(--rim); background: var(--surface-raised); }
+.thoughtLine a { display: inline-block; color: var(--sign); font-weight: 650; }
 .warning { background: var(--warm); color: var(--signal-bad-ink); padding: 4px 8px; font-size: 13px; border-left: 3px solid var(--signal-bad); }
 
 /* state flag: glyph + word */
@@ -109,9 +111,10 @@
 .face { width: 34px; height: 36px; border-radius: var(--radius-s); object-fit: contain; display: grid; place-items: center; flex: none; }
 
 @container desk (max-width: 750px) {
-  .crumbline { gap: 5px; }
+  .crumbline { gap: 5px; flex-wrap: wrap; }
   .crumbline .plain span { max-width: 115px; }
 }
+@media (max-width: 720px) { .desk .tell, .thoughtLine a { min-height: 44px; } .thoughtLine a { line-height: 44px; } }
 @media (max-width: 720px) { .props > div { display: block; } .props dt { font-weight: 700; } }
 @media (prefers-reduced-motion: reduce) { .desk * { scroll-behavior: auto; transition: none; animation: none; } }
 .srOnly { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }

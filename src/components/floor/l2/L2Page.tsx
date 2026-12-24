@@ -39,6 +39,8 @@ import QuestMap from './QuestMap';
 import MapPage from './MapPage';
 import { AchievementPage, EconomyPage } from './StoryPages';
 import GraphicsWall from './GraphicsWall';
+import { OpenThoughtLine, TellButton } from './TellAbout';
+import { recordTarget } from './recordTarget';
 import { surfaceOf } from './surfaces';
 import s from './L2Page.module.css';
 
@@ -167,6 +169,8 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
     if (!ready) return;
     for (const p of [after, before]) if (p) prefetchRecord(source, gameId, p.room, p.kind, p.key);
   }, [ready, source, gameId, before, after]);
+  // The record as a thought would name it; none on a missing record.
+  const target = useMemo(() => (page ? recordTarget(dir, rows, page, room, kind, itemKey) : null), [page, dir, rows, room, kind, itemKey]);
   const toRoom = onRoom ?? onBack;
   const retry = () => { setLoaded(null); setAttempt((n) => n + 1); };
   const step = (d: number) => {
@@ -212,6 +216,7 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
         <button type="button" className={s.plain} onClick={() => setDialog({ browse: true })}><Icon name="grid" size={15} /> Browse <Icon name="more" size={14} /></button>
         {page && isReference(page) ? <strong className={s.warning}>Diablo I reference · Do not ship</strong> : null}
         <div className={s.spacer} />
+        <TellButton gameId={gameId} target={target} />
         {peers.length > 1 ? (
           <div className={s.pager}>
             <Tooltip content={before ? `Previous: ${before.name}` : undefined}><button type="button" onClick={() => step(-1)} aria-label="Previous record" aria-keyshortcuts="["><kbd>[</kbd><Icon name="left" /></button></Tooltip>
@@ -225,6 +230,7 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
         </button>
         </Tooltip>
       </nav>
+      <OpenThoughtLine source={source} gameId={gameId} target={target} />
       {body}
       {dialog && 'browse' in dialog
         ? <BrowseDialog dir={dir} kind={kind} current={itemKey} onClose={close} onPick={(e) => { close(); onOpen(e.room, e.kind, e.key); }} onRetry={() => setListAttempt((n) => n + 1)} />

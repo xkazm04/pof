@@ -2,6 +2,8 @@
  * What is open on a record, in words, and how a hand-over is named. Client-safe: the composer and the store say it the
  * same way (`docs/architecture/dispatch.md`, "Records handed over").
  */
+import { drawnIn } from '@/lib/floor/mergedRooms';
+import { floorHref, STEP_PARAM } from '@/lib/floor/url';
 import type { Facet, Row } from '@/lib/floor/types';
 
 const OPEN_WORD: Readonly<Record<string, string>> = {
@@ -21,6 +23,12 @@ export function openOn(row: Pick<Row, 'coverage'> & { unreadable?: unknown }, fa
 }
 
 export const recordCount = (n: number): string => `${n} ${n === 1 ? 'record' : 'records'}`;
+
+/** The address of a record's page on the Floor Plan, at its step when one is named. Relative to Poof. */
+export function recordPageHref(gameId: string, room: string, page: { kind: string; key: string }, step?: { slug: string }): string {
+  const href = floorHref({ gameId, at: { layer: 'item', room: drawnIn(room), kind: page.kind, key: page.key } });
+  return step ? `${href}&${STEP_PARAM}=${step.slug}` : href;
+}
 
 /** "40 records from Props". */
 export const aboutRecords = (n: number, roomName: string): string => `${recordCount(n)} from ${roomName}`;
