@@ -37,17 +37,19 @@ export function damageOf(game: FloorGame, room: string): string | undefined {
   return words.length ? [...new Set(words)].join(' ').slice(0, 4000) : undefined;
 }
 
-/** A tile says it in its note; a lost part with no tile of its own gets one, so it is not taken for never written. */
+const both = (first: string, rest: string | undefined) => [first, rest].filter(Boolean).join(' ').slice(0, 4000);
+
+/** A tile says it in its note and its `damage`; a lost part with no tile of its own gets one, so it is not taken for never written. */
 export function withDamage(game: FloorGame, areas: readonly FloorL0Area[]): FloorL0Area[] {
   if (!all(game).length) return [...areas];
   const out = areas.map((a) => {
     const lost = damageOf(game, a.id);
-    return lost ? { ...a, note: [lost, a.note].filter(Boolean).join(' ').slice(0, 4000) } : a;
+    return lost ? { ...a, note: both(lost, a.note), damage: both(lost, a.damage) } : a;
   });
   const have = new Set(out.map((a) => a.id));
   for (const room of Object.values(PART_ROOM)) {
     const note = have.has(room.id) || room.id === 'economy' ? undefined : damageOf(game, room.id);
-    if (note) out.push({ ...room, state: 'partial', metrics: [], note, source: 'the stored production, which can not be read' });
+    if (note) out.push({ ...room, state: 'partial', metrics: [], note, damage: note, source: 'the stored production, which can not be read' });
   }
   return out;
 }

@@ -21,7 +21,7 @@ function collectionArea(game: FloorGame, { room, label, group, collection, count
   return {
     id: room, group, label, state: 'measured',
     metrics: [{ label, value: count, ...(said ? { breakdown: states } : {}) }],
-    ...(damaged ? { note: damaged.slice(0, 4000) } : said ? {} : { note: 'Nobody has said how far each of them is yet' }),
+    ...(damaged ? { note: damaged.slice(0, 4000), damage: damaged.slice(0, 4000) } : said ? {} : { note: 'Nobody has said how far each of them is yet' }),
     source: `the collection "${collection.id}", written by ${collection.by}`,
   };
 }

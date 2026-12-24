@@ -85,6 +85,9 @@ export function goneCount(game: FloorGame, images: readonly unknown[]): string |
 const metricValue = (v: unknown): number | string | undefined =>
   typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' && v.trim() ? v.trim().slice(0, 80) : undefined;
 
+/** A note that tells of loss is the area's `damage` as well: the same sentence, never a second wording. */
+const lost = (words: string | undefined): { note?: string; damage?: string } => (words ? { note: words, damage: words } : {});
+
 function inventoryArea(game: FloorGame, inv: Inventory): Area {
   return {
     id: inv.id, group: KIND_GROUP[inv.kind ?? ''] ?? 'assets', label: inv.label, state: 'measured',
@@ -92,7 +95,7 @@ function inventoryArea(game: FloorGame, inv: Inventory): Area {
     // `na` items count in the breakdown but are not listed as work (the plan's items are done / partial / todo).
     items: inv.items.flatMap((x) => (x.state === 'na' ? [] : [compact({ name: x.name, state: itemState(game, x) as Exclude<ReturnType<typeof itemState>, 'na'>, act: x.act, note: trunc(x.note, 4000), image: imagePath(game, x.image) })])),
     source: `status snapshot production.inventory[${inv.id}]`,
-    ...compact({ note: goneCount(game, inv.items.map((x) => x.image)) }),
+    ...lost(goneCount(game, inv.items.map((x) => x.image))),
   };
 }
 
@@ -168,7 +171,7 @@ export function snapshotAreas(game: FloorGame): Area[] {
       source: `quest ledger (GET /api/games/${ledger.gameId}/quests) + the voices of its lines (read/l2/questVoice)`,
     });
   } else if (questLedgerId(game)) {
-    out.push({ id: 'quests', group: 'story', label: 'Quests', state: 'no-source', metrics: [], note: 'The game\u2019s quest files could not be read, so nobody can say how many quests there are' });
+    out.push({ id: 'quests', group: 'story', label: 'Quests', state: 'no-source', metrics: [], ...lost('The game\u2019s quest files could not be read, so nobody can say how many quests there are') });
   }
 
   const lore = storedLore(game);
@@ -194,7 +197,7 @@ export function snapshotAreas(game: FloorGame): Area[] {
       source: `lore written by ${lore.by} (setLore, ${lore.at}): ${c.characters.total} characters, ${c.places.total} places, ${c.threads.total} threads, ${c.factions.total} factions; ${c.gaps.total} named holes`,
     });
   } else if (snap || out.length || loreBroken(game)) {
-    out.push({ id: 'codex', group: 'story', label: 'Codex / lore', state: 'no-source', metrics: [], note: loreBroken(game) ? LORE_BROKEN : 'No agent has read this game\u2019s story documents yet' });
+    out.push({ id: 'codex', group: 'story', label: 'Codex / lore', state: 'no-source', metrics: [], ...(loreBroken(game) ? lost(LORE_BROKEN) : { note: 'No agent has read this game\u2019s story documents yet' }) });
   }
   const achievements = achievementsArea(prod?.achievements, proofReader(game));
   if (achievements) out.push(achievements);
@@ -209,7 +212,7 @@ export function snapshotAreas(game: FloorGame): Area[] {
       id: 'characters', group: 'assets', label: 'Characters', state: 'measured',
       metrics: [{ label: 'characters', value: cs.length }, ...facet('visual'), ...facet('animation'), ...facet('sound')],
       roster: cs.map((c) => ({ ...compact({ id: c.id, name: c.name, role: c.role, image: imagePath(game, c.image) }), acts: c.acts ?? [] })),
-      ...compact({ note: goneCount(game, cs.map((c) => c.image)) }),
+      ...lost(goneCount(game, cs.map((c) => c.image))),
       source: 'status snapshot production.characters',
     });
   }

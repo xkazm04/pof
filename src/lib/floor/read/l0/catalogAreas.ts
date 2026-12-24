@@ -40,13 +40,14 @@ function startedEntries(catalogId: string): { started: number; 'not started': nu
 
 function catalogArea(game: FloorGame, c: GameCatalog): Area {
   const id = c.catalogId, base = { id, ...roomOfCatalog(id) };
-  if (c.entityCount === undefined) return { ...base, state: 'no-source', metrics: [], note: RECORDS_UNREAD };
+  if (c.entityCount === undefined) return { ...base, state: 'no-source', metrics: [], note: RECORDS_UNREAD, damage: RECORDS_UNREAD };
   const counted = c.entityCount > 0 && c.steps.length > 0, breakdown = counted ? startedEntries(id) : undefined;
   const shared = sharedRows(game, id);
   const note = !c.entityCount ? NOT_WRITTEN : counted && !breakdown ? STEPS_UNREAD : catalogDecl(id)?.area?.note;
   return {
     ...base, state: 'measured', metrics: [{ label: 'entities', value: c.entityCount, ...(breakdown ? { breakdown } : {}) }],
     ...(shared ? { shared } : {}), source: `the records of the catalog "${id}" and the results of their production steps`, ...(note ? { note } : {}),
+    ...(note === STEPS_UNREAD ? { damage: note } : {}),
   };
 }
 
@@ -59,6 +60,7 @@ function economyArea(game: FloorGame, curves: GameCatalog | undefined): Area {
   return {
     id: 'economy', group: 'story', label: 'Economy / progression', state: metrics.length ? 'partial' : 'no-source', metrics, ...(shared ? { shared } : {}),
     note: unread ?? (flows ? 'What the design states, not measured in play' : NO_MONEY),
+    ...(unread ? { damage: unread } : {}),
     ...(metrics.length ? { source: `the design of each currency, and the records of the catalog "${CURVES}"` } : {}),
   };
 }

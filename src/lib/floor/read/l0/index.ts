@@ -29,7 +29,8 @@ import { applyStructure, storedStructure } from './structure';
 /** Studio-wide CLI spend: real, but not this game's cost (partial says what it is not). */
 export function llmCostArea(): FloorL0Area {
   const s = modelSpend();
-  if (!s) return { id: 'llm-cost', group: 'gameplay', label: 'LLM involvement', state: 'no-source', metrics: [], note: 'What the studio spent on models could not be read' };
+  const unread = 'What the studio spent on models could not be read';
+  if (!s) return { id: 'llm-cost', group: 'gameplay', label: 'LLM involvement', state: 'no-source', metrics: [], note: unread, damage: unread };
   return {
     id: 'llm-cost', group: 'gameplay', label: 'LLM involvement', state: 'partial',
     metrics: [{ label: 'AI spend to date, all games', value: Math.round(s.totalCostUsd * 100) / 100, unit: 'USD' }],
@@ -62,7 +63,8 @@ export function foldMergedAreas(areas: FloorL0Area[]): FloorL0Area[] {
     const labels = new Set(a.metrics.map((m) => m.label));
     const extra = guests.flatMap((g) => g.metrics.filter((m) => !labels.has(m.label)));
     const note = [a.note, ...guests.map((g) => `${g.label} is shown inside ${a.label}`)].filter(Boolean).join('; ');
-    return [{ ...a, metrics: [...a.metrics, ...extra], ...(note ? { note: note.slice(0, 4000) } : {}) }];
+    const damage = [a.damage, ...guests.map((g) => g.damage)].filter(Boolean).join(' ');
+    return [{ ...a, metrics: [...a.metrics, ...extra], ...(note ? { note: note.slice(0, 4000) } : {}), ...(damage ? { damage: damage.slice(0, 4000) } : {}) }];
   });
 }
 
