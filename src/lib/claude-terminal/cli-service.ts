@@ -469,7 +469,7 @@ export function startExecution(
       if (!childProcess.killed) {
         // shell:true on win32 means childProcess is the cmd.exe wrapper —
         // kill the tree or claude's node.exe keeps running past the timeout.
-        killProcessTree(childProcess);
+        killProcessTree(childProcess, execution.startTime);
         execution.status = 'error';
         const timeoutMinutes = UI_TIMEOUTS.cliExecutionTimeout / 60000;
         emitEvent({ type: 'error', data: { message: `Execution timed out after ${timeoutMinutes} minutes`, timedOut: true }, timestamp: Date.now() });
@@ -500,7 +500,7 @@ export function abortExecution(executionId: string): boolean {
   if (!execution || !execution.process || execution.status !== 'running') return false;
   // shell:true on win32 means execution.process is the cmd.exe wrapper; a
   // plain kill() leaves claude's node.exe editing files and billing tokens.
-  killProcessTree(execution.process);
+  killProcessTree(execution.process, execution.startTime);
   // The 'close' handler that fires from the kill reads this flag: the run stays 'aborted'
   // and its spend row is stamped 'aborted'.
   execution.aborted = true;

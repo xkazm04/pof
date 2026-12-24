@@ -6,8 +6,12 @@
  * Systems reuse process ids, so an id alone proves nothing: the process is only stopped when the system says it
  * started when ours did. An id that now belongs to another program is left alone. When the start time can not be read
  * the answer is an error, never a guess.
+ *
+ * On Windows the stored id is the `cmd.exe` wrapper, and the session under it can live on without it. Its children are
+ * looked for by parent id, and only one born in the first seconds of our session counts as ours.
  */
 import { execFile } from 'node:child_process';
+import { killTree } from '@pof-std/bridge';
 import { ok, err, type Result } from '@/types/result';
 
 export interface RunProcess {
@@ -53,20 +57,41 @@ async function exited(pid: number): Promise<boolean> {
   return !alive(pid);
 }
 
-/** Stop the session's whole process tree if it still runs. `gone` = nothing of ours was running. */
-export async function stopLeftoverProcess(p: RunProcess): Promise<Result<'gone' | 'stopped', string>> {
-  if (!Number.isInteger(p.pid) || p.pid <= 0 || !alive(p.pid)) return ok('gone');
+/** The processes the wrapper `pid` started while our session was starting, ended or not the wrapper. */
+async function childrenOf(p: RunProcess): Promise<Result<{ pid: number; born: number }[], string>> {
+  const out = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+    `Get-CimInstance Win32_Process -Filter "ParentProcessId=${p.pid}" -ErrorAction Stop | ForEach-Object { "$($_.ProcessId) $(([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds())" }`]);
+  if (!out.ok) return out;
+  return ok(out.data.split(/\r?\n/).map((l) => l.trim().split(' ').map(Number))
+    .filter(([pid, born]) => pid && pid !== process.pid && born >= p.startedAt - EARLIER_MS && born <= p.startedAt + LATER_MS)
+    .map(([pid, born]) => ({ pid, born })));
+}
+
+/** The process with the stored id, when that id is still ours. */
+async function stopOwn(p: RunProcess): Promise<Result<'gone' | 'stopped', string>> {
+  if (!alive(p.pid)) return ok('gone');
   const started = await startTimeOf(p.pid);
   if (!started.ok) return alive(p.pid) ? err(`its start time could not be read (${started.error})`) : ok('gone');
   if (started.data < p.startedAt - EARLIER_MS || started.data > p.startedAt + LATER_MS) return ok('gone');
   if (process.platform === 'win32') {
-    // The stored id is the cmd.exe wrapper: /T ends the session under it.
-    const killed = await run('taskkill', ['/PID', String(p.pid), '/T', '/F']);
-    if (await exited(p.pid)) return ok('stopped');
-    return err(killed.ok ? 'it did not exit' : killed.error);
+    await killTree(p.pid, p.startedAt);
+    return await exited(p.pid) ? ok('stopped') : err('it did not exit');
   }
   try { process.kill(p.pid, 'SIGTERM'); } catch { /* it exited in between */ }
   if (await exited(p.pid)) return ok('stopped');
   try { process.kill(p.pid, 'SIGKILL'); } catch { /* it exited in between */ }
   return await exited(p.pid) ? ok('stopped') : err('it did not exit');
+}
+
+/** Stop the session's whole process tree if it still runs. `gone` = nothing of ours was running. */
+export async function stopLeftoverProcess(p: RunProcess): Promise<Result<'gone' | 'stopped', string>> {
+  if (!Number.isInteger(p.pid) || p.pid <= 0) return ok('gone');
+  const own = await stopOwn(p);
+  if (!own.ok || process.platform !== 'win32') return own;
+  const left = await childrenOf(p);
+  if (!left.ok) return err(`whether the session under it still runs could not be checked (${left.error})`);
+  if (left.data.length === 0) return own;
+  for (const child of left.data) await killTree(child.pid, child.born);
+  for (const child of left.data) if (!(await exited(child.pid))) return err(`process ${child.pid} under it did not exit`);
+  return ok('stopped');
 }

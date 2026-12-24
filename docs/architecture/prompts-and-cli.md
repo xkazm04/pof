@@ -26,7 +26,8 @@ stream-json output. The thought runner is its one caller.
   a character cmd.exe would act on.
 - **Events**: `init`, `text`, `tool_use`, `tool_result`, `result`, `error`. An exit with code 0 and no result is an error.
 - **It ends** after 100 minutes at the latest (`UI_TIMEOUTS.cliExecutionTimeout`), or with `abortExecution`; both stop the whole
-  process tree (`src/lib/process-tree-kill.ts`).
+  process tree (`src/lib/process-tree-kill.ts`, on Windows `killTree` of `@pof-std/bridge` with the run's start time, so a
+  process that was just starting is ended too).
 - **It costs one row** in `cli_spend`, whatever the end was ([state-and-persistence.md](state-and-persistence.md)).
 
 The model and effort come from `thoughtModel()` (`src/lib/model-policy.ts`): Opus at medium effort, unless the table `model_policy`

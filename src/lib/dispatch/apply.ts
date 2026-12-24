@@ -32,6 +32,7 @@ export type GateRun = (command: string, cwd: string, timeoutMs: number, signal?:
  */
 export const runGateCommand: GateRun = (command, cwd, timeoutMs, signal) => new Promise((resolve) => {
   let timedOut = false;
+  const since = Date.now();
   const child = exec(command, { cwd, windowsHide: true, maxBuffer: 32 * 1024 * 1024, env: { ...process.env, CI: '1' } }, (e, stdout, stderr) => {
     clearTimeout(timer);
     signal?.removeEventListener('abort', stop);
@@ -40,7 +41,7 @@ export const runGateCommand: GateRun = (command, cwd, timeoutMs, signal) => new 
     const code = typeof e?.code === 'number' ? e.code : 1;
     resolve({ code: code === 0 ? 1 : code, output: output || (e?.message ?? ''), timedOut });
   });
-  const stop = () => { killProcessTree(child); };
+  const stop = () => { killProcessTree(child, since); };
   const timer = setTimeout(() => { timedOut = true; stop(); }, timeoutMs);
   if (signal?.aborted) stop(); else signal?.addEventListener('abort', stop, { once: true });
 });
