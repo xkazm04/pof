@@ -56,6 +56,10 @@ unwritten (the story needs it and no one wrote it), unmeasured (nothing covers i
 ## Document statuses (\`characters[].docs[].status\`)
 \`owner-approved\`, \`design\`, \`game data\`, \`draft\`, \`proposal\`. Anything else is shown in its own words and claims nothing. Say \`owner-approved\` only for what the owner approved; you never approve your own draft.
 
+## Changing it
+Once lore is stored, do not send it all again. \`{ op: "changeLore", lore: { asOf, characters?, places?, timeline?, factions?, threads?, gaps?, sources?, remove?: { <section>: [ids] } } }\`: an entry you send replaces the stored one with the same id whole, a new id is added, everything you do not name stays. A hole that is filled: remove it, and send the entries that now have the text. The same checks run on the result. \`setLore\` is for the first write, a full re-read, or a stored document that can not be read.
+Read back with \`poof_status_get { gameId, part: "lore" }\` (ids and open holes), then \`section\` (entries), then \`section\` and \`id\`: one entry ready to edit and send.
+
 ## A small correct document
 \`poof_status_write { gameId, op: "setLore", lore: <this> }\`
 \`\`\`json

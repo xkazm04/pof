@@ -29,6 +29,8 @@ work with your own tools and report it as facts. Arguments and example answers: 
   change it, write it back with `basedOn: { <part>: mark }`, because `setProduction` replaces the part. `pof_game_where {game}` counts where the game stands; a figure it omits is unknown, not 0.
 - `poof_status_write {gameId, op, ...}` is the one write door. **Every fact names its `source`**: the file, the run or
   the owner's words. Propose decisions, never confirm them for the owner.
+- The story world: `poof_status_guide {topic: "lore"}` says the format. `setLore` writes it whole the first time,
+  `changeLore` changes single entries, `poof_status_get {part: "lore"}` reads it back (`section`, `id`). Send no counts.
 - What the game is made of goes into collections you name in the game's own words: `setRecords`, after `poof_records_get`. **An
   asset the game uses is a file in the game's own folder; what only helps to make it goes to `~/.pof/games/<gameId>/`.** The
   folder decides which of the two a file is.

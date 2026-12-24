@@ -40,7 +40,7 @@ export function withoutFigures(body: Body): { rows: Body; sent: { counts?: unkno
   return { rows, sent };
 }
 
-function figuresNote(lore: Lore, sent: ReturnType<typeof withoutFigures>['sent']): string | undefined {
+export function figuresNote(lore: Lore, sent: ReturnType<typeof withoutFigures>['sent']): string | undefined {
   const off: string[] = [];
   if (sent.counts !== undefined && !isDeepStrictEqual(sent.counts, lore.counts)) off.push('counts');
   const wrong = sent.scores.filter(([section, id, score]) => {

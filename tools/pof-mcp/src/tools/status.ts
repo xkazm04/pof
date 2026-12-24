@@ -1,6 +1,7 @@
 import { type ToolDef, reqStr, optStr, gameIdArg, EXAMPLE_GAME, obj, STR, BOOL, readOnly, writes, qs } from './shared.js';
 import { emptyNote, ownerInbox, phrasePick, phraseStudioItem } from './waiting.js';
 import { LORE_GUIDE } from './loreGuide.js';
+import { LORE_SECTIONS, loreRead } from './loreRead.js';
 import { PRODUCTION_PARTS, productionPart, type ProductionPart } from './productionParts.js';
 import { DECISION_STATES, STATUS_PARTS, decisionRows, statusPart, turnRead, type OwnerRead } from './turn.js';
 
@@ -29,7 +30,7 @@ import { DECISION_STATES, STATUS_PARTS, decisionRows, statusPart, turnRead, type
 /** Mirrors `STATUS_WRITE_OPS` in the write route. */
 const isProductionPart = (part: string): part is ProductionPart => (PRODUCTION_PARTS as readonly string[]).includes(part);
 
-export const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView', 'setProduction', 'logWork', 'recordMetric', 'submitPart', 'thoughtProgress', 'setRecipe', 'finishThought', 'setStructure', 'setLore', 'setSurvey', 'setRecords', 'removeRecords'] as const;
+export const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView', 'setProduction', 'logWork', 'recordMetric', 'submitPart', 'thoughtProgress', 'setRecipe', 'finishThought', 'setStructure', 'setLore', 'changeLore', 'setSurvey', 'setRecords', 'removeRecords'] as const;
 /** The Floor Plan v2 document ops whose payload rides in one object field (`lore`, `survey`), spread into the body. */
 export const FLOOR_DOC_FIELDS = { setLore: 'lore', setSurvey: 'survey' } as const;
 /** Mirrors `AREA_STATES` in `@pof-std/contracts` `floor.ts` (an area's honesty on the Floor Plan). */
@@ -68,6 +69,7 @@ export const statusPaths = {
   ack: (g: string) => `/api/games/${g}/status/inbox/ack`,
   register: () => '/api/games',
   where: (g: string) => `/api/games/${g}/where`,
+  lore: (g: string) => `/api/games/${g}/floor/lore?written=1`,
   records: (g: string, q: Record<string, string | undefined>) => `/api/games/${g}/records${qs(q)}`,
 } as const;
 
@@ -396,7 +398,7 @@ Work the owner asks for, in recipe parts, done by YOU in the game's folder; it a
 
 ## Floor Plan structure, lore and maps
 Poof derives each game's areas (rooms) from its data. Override them with \`{ op: "setStructure", groups: [{ id, label, order }], areas: [{ id, group, label, state, symbol?, lot?, size?, source?, note? }], reason }\` after onboarding, or when the game gains or drops an area: one write carries the whole structure. \`state\` is the area's honesty: ${FLOOR_AREA_STATES.join(', ')}; an unmeasured area gets no number. Leave \`lot\` out and a new area takes the nearest free lot; nothing else moves unless you move it. \`reason\` says why, in a sentence. \`{ op: "setStructure", clear: true, reason }\` returns to the derived default.
-For the story read \`poof_status_guide { topic: "lore" }\` (states, sources, example), then write it whole: \`{ op: "setLore", lore: <pof.lore/1 document> }\`. \`unknown\` is never \`missing\`.
+For the story read \`poof_status_guide { topic: "lore" }\` (states, sources, example), then write it whole: \`{ op: "setLore", lore: <pof.lore/1 document> }\`, later \`changeLore\`. \`unknown\` is never \`missing\`.
 After capturing top-down maps of zones and arenas, copy the images into the game folder or \`~/.pof/games/<gameId>/\`, then \`{ op: "setSurvey", survey: { items: [{ l1, file, widthM, heightM, pxPerM, boundsM, scene, capturedAt, commit?, name?, note? }] } }\`; each write replaces the list.
 
 ## Rules
@@ -477,7 +479,7 @@ const WRITE_FIELDS: Record<string, unknown> = {
       lot: obj({ x: { type: 'integer' }, y: { type: 'integer' } }, ['x', 'y']), size: { type: 'string', enum: [...FLOOR_AREA_SIZES] }, source: STR, note: STR,
     }, ['id', 'group', 'label', 'state']),
   },
-  lore: { type: 'object', description: 'setLore: the whole pof.lore/1 document (asOf, characters, places, timeline, factions, threads, gaps, sources; poof_status_guide { topic: "lore" } says how); sent as the body.' },
+  lore: { type: 'object', description: 'setLore: the whole pof.lore/1 document (asOf, characters, places, timeline, factions, threads, gaps, sources), sent as the body. changeLore: { asOf, characters?, places?, timeline?, factions?, threads?, gaps?, sources?, remove?: { <section>: ids } }. poof_status_guide { topic: "lore" } says how.' },
   survey: { type: 'object', description: 'setSurvey: the whole pof.survey/1 document, { items: [{ l1, file, widthM, heightM, pxPerM, boundsM: [x0, y0, x1, y1], scene, capturedAt, commit?, name?, note? }] }; sent as the body.' },
   pitch: STR,
   genre: STR,
@@ -591,14 +593,15 @@ export const STATUS_TOOLS: ToolDef[] = [
       'Call it at the start of every turn. With only gameId it answers where the game stands: `next` (what to do, in order, who must act and with which call), what the owner did (`owner`, in full with poof_inbox), '
       + 'every decision by id with its state and a short answer, the claims that do not stand (`unproven`), running and planned work, live thoughts and anything unreadable. '
       + 'Pass `dimension` for one decision in full (answer, proposal, reason, provenance, problems, history); `state` and/or `area` for those decisions with their questions and answers; '
-      + '`part` for every open problem, every work run, or what the rooms draw (meta, areas, assets, production counts), or one part of the stored production in full (acts, characters, inventory, metrics, economy, achievements) in the shape setProduction takes, with its `mark`; `thought` for one thought: the owner\'s words, its parts and the brief to work it by.',
+      + '`part` for every open problem, every work run, or what the rooms draw (meta, areas, assets, production counts), or one part of the stored production in full (acts, characters, inventory, metrics, economy, achievements) in the shape setProduction takes, with its `mark`; `part: "lore"` for the stored story world (ids and open holes; with `section` its entries; with `id` one, in changeLore\'s shape); `thought` for one thought: the owner\'s words, its parts and the brief to work it by.',
     inputSchema: obj({
       gameId: GAME_ID, dimension: DIMENSION, thought: { type: 'string', description: 'A thought id (t-<8 hex>).' },
       state: { type: 'string', enum: [...DECISION_STATES], description: 'Only decisions in this state.' },
       area: { type: 'string', enum: [...AREA_IDS], description: 'Only decisions of this area.' },
-      part: { type: 'string', enum: [...STATUS_PARTS, ...PRODUCTION_PARTS] },
-      id: { type: 'string', description: 'With a production part: only the entry with this id.' },
-      from: { type: 'integer', minimum: 0, description: 'With a production part: where the page starts (the answer\'s `next`).' },
+      part: { type: 'string', enum: [...STATUS_PARTS, ...PRODUCTION_PARTS, 'lore'] },
+      section: { type: 'string', enum: [...LORE_SECTIONS], description: 'With part lore: that section\'s entries.' },
+      id: { type: 'string', description: 'With a production part or a lore section: only the entry with this id.' },
+      from: { type: 'integer', minimum: 0, description: 'With a production part or a lore section: where the page starts (the answer\'s `next`).' },
     }, ['gameId']),
     handler: async (args, pof) => {
       const gameId = gameIdArg(args);
@@ -611,7 +614,11 @@ export const STATUS_TOOLS: ToolDef[] = [
       if (dimension !== undefined && !DIMENSION_ID.test(dimension)) throw new Error(`"dimension" must be a decision id like "vision.pitch"; got "${dimension}"`);
       const state = optStr(args, 'state');
       const area = optStr(args, 'area');
-      const part = args.part === undefined ? undefined : oneOf(args, 'part', [...STATUS_PARTS, ...PRODUCTION_PARTS] as const);
+      const part = args.part === undefined ? undefined : oneOf(args, 'part', [...STATUS_PARTS, ...PRODUCTION_PARTS, 'lore'] as const);
+      if (part === 'lore') {
+        const section = args.section === undefined ? undefined : oneOf(args, 'section', LORE_SECTIONS);
+        return loreRead(await pof.get(statusPaths.lore(gameId)), gameId, { section, id: optStr(args, 'id'), ...(typeof args.from === 'number' ? { from: args.from } : {}) });
+      }
       const snap = await pof.get(statusPaths.snapshot(gameId));
       if (dimension) return decisionDetail(snap, dimension);
       if (part && isProductionPart(part)) {
@@ -648,7 +655,7 @@ export const STATUS_TOOLS: ToolDef[] = [
       + 'setProduction { acts?, characters?, inventory?, metrics?, economy?, achievements?, basedOn? } (each part replaces that part: read it first with poof_status_get { part }); logWork { id?, title?, state, room?, note? } (no id plans or starts a run and returns its id); '
       + 'recordMetric { id, label?, kind?, value, unit?, target?, better?, device?, note?, at? } (one tech indicator as measured); '
       + 'for a thought: submitPart { thoughtId, partIndex, items, title? }, thoughtProgress { thoughtId, note } (a heartbeat), setRecipe { thoughtId, recipe } (part 0 of a fit), finishThought { thoughtId, commit?, checks? } (its end, after the last approval); '
-      + 'the Floor Plan: setStructure { groups, areas, reason } or { clear: true, reason } (the area structure), setLore { lore } (the pof.lore/1 document), setSurvey { survey } (the pof.survey/1 map captures); '
+      + 'the Floor Plan: setStructure { groups, areas, reason } or { clear: true, reason } (the area structure), setLore { lore } (the pof.lore/1 document), changeLore { lore: { asOf, the entries that change, remove? } } (some entries of the stored lore), setSurvey { survey } (the pof.survey/1 map captures); '
       + 'the game\'s own records: setRecords { collection, label?, one?, group?, about?, parts?, records? }, removeRecords { collection, ids | all, reason }. '
       + 'A refusal comes back as an error with the app\'s message word for word: fix the call, do not retry it unchanged. Read poof_status_guide first.',
     inputSchema: obj({ gameId: GAME_ID, op: { type: 'string', enum: [...STATUS_WRITE_OPS], description: 'Which write.' }, ...WRITE_FIELDS }, ['gameId', 'op']),
