@@ -9,7 +9,7 @@ import { GitBranch, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
-import { NOT_JSON, readRefusal, type ImportRefusal } from '@/components/story/importRefusal';
+import { NOT_JSON, readRefusal, type ImportRefusal } from '@/components/floor/story/file/importRefusal';
 import { tryApiFetch } from '@/lib/api-utils';
 import { OPACITY_8, OPACITY_15, STATUS_ERROR } from '@/lib/chart-colors';
 

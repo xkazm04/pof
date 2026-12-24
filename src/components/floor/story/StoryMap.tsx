@@ -14,6 +14,7 @@ import { Wires } from './Wires';
 import { Tip } from './Tip';
 import { Head } from './Head';
 import { Look } from './Look';
+import type { StoryLeadItem } from '@/lib/floor/model/storyPlay';
 import { QuestPane } from './QuestPane';
 import { Legend } from './Legend';
 import { changeView, useMapView, viewOf } from './session';
@@ -33,9 +34,14 @@ export interface StoryMapProps {
   /** What can be done with the chosen quest. */
   actions?: (q: StoryQuest) => React.ReactNode;
   problemActions?: (p: StoryProblem, first: StoryQuest | undefined) => React.ReactNode;
+  /** The leads of the last play-through, by quest: marked on the board, never counted as problems. */
+  leads?: ReadonlyMap<string, readonly StoryLeadItem[]>;
+  playPane?: (onPick: (id: string) => void) => React.ReactNode;
+  addFile?: React.ReactNode;
 }
+const NO_LEADS: ReadonlyMap<string, readonly StoryLeadItem[]> = new Map();
 
-export function StoryMap({ story, chosen, onBack, actions, problemActions }: StoryMapProps) {
+export function StoryMap({ story, chosen, onBack, actions, problemActions, leads = NO_LEADS, playPane, addFile }: StoryMapProps) {
   const gameId = story.gameId;
   const view = useMapView(gameId);
   const phone = usePhone();
@@ -45,7 +51,7 @@ export function StoryMap({ story, chosen, onBack, actions, problemActions }: Sto
   const board = useMemo(() => buildBoard(story), [story]);
   const links = useMemo(() => storyLinks(story.quests), [story]);
   const names = useMemo(() => namesOf(story), [story]);
-  const labels = useMemo(() => new Map(story.quests.map((q) => [q.id, saysOf(q, names)])), [story, names]);
+  const labels = useMemo(() => new Map(story.quests.map((q) => [q.id, `${saysOf(q, names)}${leads.has(q.id) ? ', a play-through left a lead' : ''}`])), [story, names, leads]);
   const found = useMemo(() => findQuests(story, names, text), [story, names, text]);
   const me = chosen ? links.by.get(chosen) ?? null : null;
   const rels = useMemo(() => {
@@ -102,7 +108,7 @@ export function StoryMap({ story, chosen, onBack, actions, problemActions }: Sto
   return (
     <section ref={roomRef} className={s.room} data-testid="floor-story" data-pane={phone ? pane : undefined} aria-label="Story map"
       onScroll={(e) => { if (phone && pane === 'board' && e.target === e.currentTarget) changeView(gameId, { top: e.currentTarget.scrollTop, left: 0 }, true); }}>
-      <Head story={story} filter={view.filter} onFilter={(filter) => changeView(gameId, { filter })} text={text} onText={setText} found={found} names={names} onPick={pick} inputRef={inputRef} />
+      <Head story={story} filter={view.filter} onFilter={(filter) => changeView(gameId, { filter })} text={text} onText={setText} found={found} names={names} onPick={pick} inputRef={inputRef} addFile={addFile} />
       {phone && (
         <nav className={s.strip} aria-label="Acts">
           {board.columns.map((c, i) => (
@@ -114,17 +120,17 @@ export function StoryMap({ story, chosen, onBack, actions, problemActions }: Sto
       )}
       <div className={s.body}>
         <div className={s.boardWrap}>
-          <Board board={board} cols={cols} open={view.open} rels={rels} filter={view.filter} labels={labels} small={story.quests.length > SMALL_ABOVE}
+          <Board board={board} cols={cols} open={view.open} rels={rels} filter={view.filter} labels={labels} leads={leads} small={story.quests.length > SMALL_ABOVE}
             boardRef={boardRef} onPick={press} onToggle={toggle} onScroll={scrolled}>
             {!phone && me ? <Wires what={`${me.id}|${[...view.open].join()}|${cols.length}`} /> : null}
           </Board>
-          <Legend quests={story.quests} />
+          <Legend quests={story.quests} led={leads.size > 0} />
         </div>
         <aside className={s.side} aria-label={me ? 'The chosen quest' : 'What needs a look'}>
           {chosen && !me && <p className={s.note} role="status" data-role="story-gone">That quest is not on the map any more.</p>}
           {me
-            ? <QuestPane q={me} names={names} links={links} onPick={pick} onClose={() => chooseQuest(null)} actions={actions?.(me)} />
-            : <Look story={story} names={names} onPick={pick} problemActions={problemActions} />}
+            ? <QuestPane q={me} names={names} links={links} onPick={pick} onClose={() => chooseQuest(null)} actions={actions?.(me)} leads={leads.get(me.id)} />
+            : <Look story={story} names={names} onPick={pick} problemActions={problemActions} play={playPane?.(pick)} />}
         </aside>
       </div>
       <Tip boardRef={boardRef} />

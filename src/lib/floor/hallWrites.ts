@@ -134,6 +134,16 @@ async function gateToken(url: string, kept = 'your answer is still here'): Promi
   return err(`${r.ok ? 'Poof gave this page no permission to answer' : r.error.replace(/[.\s]+$/, '')}. Nothing was sent; ${kept}.`);
 }
 
+/**
+ * One write of a floor button to a route the Hall does not own, with a page token minted for this press. `body` is sent
+ * as it is, so a file the owner picked arrives unchanged.
+ */
+export async function pageWrite<T>(gameId: string, url: string, method: 'POST' | 'DELETE', body?: string): Promise<Result<T, string>> {
+  const t = await gateToken(hallDoors.gate(gameId), 'nothing was changed');
+  if (!t.ok) return t;
+  return call<T>(url, { method, headers: { 'Content-Type': 'application/json', [STATUS_GATE_HEADER]: t.data }, ...(body === undefined ? {} : { body }) });
+}
+
 const post = (body: unknown, token: string, header: string = STATUS_GATE_HEADER): RequestInit => ({
   method: 'POST',
   headers: { 'Content-Type': 'application/json', [header]: token },

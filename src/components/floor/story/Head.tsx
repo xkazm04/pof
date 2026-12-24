@@ -1,16 +1,17 @@
 'use client';
 
 /** The map's heading: how much there is, the chips that count and filter, the search, and where it was read. */
-import { useId, useMemo, type RefObject } from 'react';
+import { useId, useMemo, type ReactNode, type RefObject } from 'react';
 import type { FloorStory, StoryQuest } from '@/lib/floor/model/story';
 import { chipsOf, count, FOUND_MAX, type Filter, type Names } from './model';
 import { QuestRow } from './QuestList';
 import s from './Story.module.css';
 
-export function Head({ story, filter, onFilter, text, onText, found, names, onPick, inputRef }: {
+export function Head({ story, filter, onFilter, text, onText, found, names, onPick, inputRef, addFile }: {
   story: FloorStory; filter: Filter | null; onFilter: (f: Filter | null) => void;
   text: string; onText: (t: string) => void; found: readonly StoryQuest[]; names: Names; onPick: (id: string) => void;
   inputRef: RefObject<HTMLInputElement | null>;
+  addFile?: ReactNode;
 }) {
   const id = useId();
   const chips = useMemo(() => chipsOf(story.quests), [story]);
@@ -26,6 +27,7 @@ export function Head({ story, filter, onFilter, text, onText, found, names, onPi
             {story.notes.map((n) => <p key={n} data-role="story-note">{n}</p>)}
             <p>Read from:</p>
             <ul>{story.sources.map((x) => <li key={x}>{x}</li>)}</ul>
+            {addFile}
           </div>
         </details>
       </div>

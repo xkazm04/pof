@@ -8,7 +8,7 @@ import { markLook, type MarkLook } from './markLook';
 import s from './Story.module.css';
 import b from './Board.module.css';
 
-export const Legend = memo(function Legend({ quests }: { quests: readonly StoryQuest[] }) {
+export const Legend = memo(function Legend({ quests, led }: { quests: readonly StoryQuest[]; led?: boolean }) {
   const there = new Set<MarkLook>(quests.map((q) => markLook(q).look));
   const entries: { look: MarkLook; sign: string; word: string }[] = [
     ...COVERAGE_STATES.map((k) => ({ look: k as MarkLook, sign: COVERAGE_STATE[k].glyph, word: COVERAGE_STATE[k].word })),
@@ -21,6 +21,7 @@ export const Legend = memo(function Legend({ quests }: { quests: readonly StoryQ
       {entries.filter((e) => there.has(e.look)).map((e) => (
         <li key={e.look}><span className={`${b.mark} ${b.small}`} data-look={e.look} aria-hidden="true">{e.sign}</span>{e.word}</li>
       ))}
+      {led && <li><span className={`${b.mark} ${b.small}`} data-look="n/a" data-lead="" aria-hidden="true" />A lead from playing it through</li>}
     </ul>
   );
 });

@@ -4,7 +4,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { readRefusal } from '@/components/story/importRefusal';
+import { readRefusal } from '@/components/floor/story/file/importRefusal';
 import { importStoryGraph } from '@/lib/story/importer';
 import { generateStoryGraph } from '@/lib/story/fixtures';
 import { chooseGame } from '@/components/floor/shell/currentGame';

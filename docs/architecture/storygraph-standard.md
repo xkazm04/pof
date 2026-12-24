@@ -716,3 +716,11 @@ is used; one that can not is said on the page.
   containers is an act and any other is a quest.
 - Errors and warnings of the structural pass are shown in plain words on the quest they are in. What can only be said in code terms, or is in no quest, is
   counted in one note.
+- **Play through the story** (the pane "What needs a look", only for a game with an imported story) starts the walk of §9a, follows it, stops it, and goes on
+  when the owner leaves the map and comes back in the same browser session. `GET /api/games/[gameId]/floor/story/play/[jobId]` says the finished walk about
+  the board's quests (`read/story/leads.ts`): a quest no play reached (every measured part of it) or reached only in part, where a play got stuck, an answer
+  never offered, an ending never reached, and how many leads are about parts that are no quest. They are leads: marked on their quests, listed under their own
+  heading, never counted into `problems`. They belong to the hash that was played; after a newer file there are none.
+- **Add a story file** (the empty map, and "Sources" in the heading) sends the file unchanged to `POST /api/story/graphs` with the page's token. A file
+  whose `project` is another game is said first (`GET .../floor/story/file?project=`) and is stored only if the owner says so. A refusal reads as a headline and
+  one line per place in the file (`components/floor/story/file/importRefusal.ts`); what was stored stays.

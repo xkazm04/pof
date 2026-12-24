@@ -7,7 +7,7 @@ import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { OrreryView, type OrreryDataset, type OrreryExtraContext } from '@/components/story/orrery/OrreryView';
 import { StoryImport } from '@/components/story/StoryImport';
 import { WalkControl } from '@/components/story/WalkControl';
-import type { WalkResult, WalkStart } from '@/components/story/useStoryWalk';
+import type { WalkResult, WalkStart } from '@/components/floor/story/play/useStoryWalk';
 import { mergeWalkEvidence } from '@/lib/story/orrery/walk';
 import { useCurrentGame } from '@/components/floor/shell/currentGame';
 import { GtaiCampaignMap } from '@/components/story/GtaiCampaignMap';

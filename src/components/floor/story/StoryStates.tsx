@@ -5,6 +5,7 @@ import { SlowRead } from '../shell/SlowRead';
 import { thoughtMemory, useCanHand } from '../thoughts/thoughtMemory';
 import { askForQuests } from './ask';
 import { CopyButton } from './CopyButton';
+import { AddStoryFile } from './file/AddStoryFile';
 import s from './Story.module.css';
 
 export function StoryLoading({ gameId }: { gameId: string }) {
@@ -27,13 +28,14 @@ export function StoryError({ error, onRetry }: { error: string; onRetry: () => v
 }
 
 /** A source is there and gave no quest: its own words say why, so this is not "nothing recorded". */
-export function StoryNoted({ notes, onRetry }: { notes: readonly string[]; onRetry: () => void }) {
+export function StoryNoted({ gameId, notes, onRetry }: { gameId: string; notes: readonly string[]; onRetry: () => void }) {
   return (
     <div className={s.blank} data-empty="noted">
       <h1>Story map</h1>
       <p>{'No quest could be put on the map. The story\u2019s own sources say why:'}</p>
       <ul>{notes.map((n) => <li key={n} data-role="story-note">{n}</li>)}</ul>
       <button type="button" className={s.button} onClick={onRetry}>Read it again</button>
+      <AddStoryFile gameId={gameId} />
     </div>
   );
 }
@@ -47,6 +49,8 @@ export function StoryEmpty({ gameId }: { gameId: string }) {
       <p>The agent that works on the game has to write its quests and story scenes into Poof: each with its title, act, place, storyline and what comes before it.</p>
       <CopyButton label="Copy the request for your agent" text={askForQuests(gameId)} />
       {can && <button type="button" className={s.button} onClick={() => thoughtMemory.change(gameId, { asked: true })}>Send a thought about it</button>}
+      <p>Or, when the story was written in a tool that exports it, add that file.</p>
+      <AddStoryFile gameId={gameId} />
     </div>
   );
 }

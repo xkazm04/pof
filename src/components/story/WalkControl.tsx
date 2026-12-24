@@ -20,7 +20,7 @@ import { LoadingRow } from '@/components/ui/LoadingRow';
 import { MicroLabel } from '@/components/ui/MicroLabel';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
-import { useStoryWalk, type WalkResult, type WalkStart, type WalkTarget } from '@/components/story/useStoryWalk';
+import { useStoryWalk, type WalkResult, type WalkStart, type WalkTarget } from '@/components/floor/story/play/useStoryWalk';
 import { cohortStatuses, sampledLabel } from '@/lib/story/orrery/walk';
 import { logger } from '@/lib/logger';
 import type { EvidenceStatus, MergedEvidence } from '@/lib/story/evidence';

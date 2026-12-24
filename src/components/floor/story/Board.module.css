@@ -22,6 +22,9 @@ button.name:hover { background: var(--sky); }
 .mark { display: inline-grid; place-items: center; flex: none; width: var(--q); height: var(--q); padding: 0; border-radius: 28%; border: 1.5px solid var(--line-2); background: var(--paper); color: var(--ink);
   font: 700 calc(var(--q) * .62) / 1 var(--font-label); scroll-margin: 56px 12px 12px 172px; }
 button.mark { cursor: pointer; }
+/* A lead of a play-through: a corner dot, over whatever the mark already says. */
+.mark[data-lead] { position: relative; }
+.mark[data-lead]::after { content: ''; position: absolute; top: -3px; right: -3px; width: 7px; height: 7px; border-radius: 50%; background: var(--wing-story); border: 1px solid var(--paper); }
 .small { --q: 18px; }
 .mark[data-look='done'] { background: var(--signal-ok); border-color: var(--signal-ok); color: var(--on-accent); }
 .mark[data-look='reported'] { border: 3px double var(--ink-2); color: var(--ink-2); }

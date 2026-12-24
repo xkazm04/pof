@@ -18,6 +18,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch, tryApiFetch } from '@/lib/api-utils';
 import { UI_TIMEOUTS } from '@/lib/constants';
 import { logger } from '@/lib/logger';
+import type { Result } from '@/types/result';
 import type { WalkerReport } from '@/lib/story/types';
 
 export interface WalkTarget {
@@ -65,7 +66,13 @@ export interface WalkStart {
 /** Polls in a row that may fail to reach the server before the walk is given up. */
 const MAX_DROPPED_POLLS = 3;
 
+/** How a surface sends a write: the floor's own sends the page token (`pageWrite`). */
+export type WalkWriter = <T>(url: string, method: 'POST' | 'DELETE', body?: string) => Promise<Result<T, string>>;
+
+const plain: WalkWriter = (url, method, body) => tryApiFetch(url, { method, headers: { 'content-type': 'application/json' }, ...(body === undefined ? {} : { body }) });
+
 export interface UseStoryWalkOptions {
+  write?: WalkWriter;
   seed?: number;
   samples?: number;
   onDone?: (result: WalkResult) => void;
@@ -98,7 +105,7 @@ export function useStoryWalk(target: WalkTarget | null, opts: UseStoryWalkOption
     };
   }, []);
 
-  const { seed, samples } = opts;
+  const { seed, samples, write = plain } = opts;
   const start = useCallback(async () => {
     if (!target) return;
     dropped.current = 0;
@@ -107,11 +114,7 @@ export function useStoryWalk(target: WalkTarget | null, opts: UseStoryWalkOption
     const body: Record<string, unknown> = { graphId: target.graphId, project: target.project };
     if (seed !== undefined) body.seed = seed;
     if (samples !== undefined) body.samples = samples;
-    const res = await tryApiFetch<WalkStart>('/api/story/walk', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-    });
+    const res = await write<WalkStart>('/api/story/walk', 'POST', JSON.stringify(body));
     if (res.ok) onJob.current?.(res.data);
     if (!alive.current) return;
     if (!res.ok) {
@@ -120,20 +123,20 @@ export function useStoryWalk(target: WalkTarget | null, opts: UseStoryWalkOption
       return;
     }
     setPhase({ kind: 'running', jobId: res.data.jobId, state: res.data.state, progress: res.data.progress });
-  }, [target, seed, samples]);
+  }, [target, seed, samples, write]);
 
   const runningId = phase.kind === 'running' ? phase.jobId : '';
   const stop = useCallback(async () => {
     if (!runningId) return;
     setStopError('');
-    const res = await tryApiFetch<{ state: WalkJobView['state'] }>(`/api/story/walk/${encodeURIComponent(runningId)}`, { method: 'DELETE' });
+    const res = await write<{ state: WalkJobView['state'] }>(`/api/story/walk/${encodeURIComponent(runningId)}`, 'DELETE');
     // A walk that finished meanwhile is not stopped: the next poll brings its report.
     if (res.ok && res.data.state !== 'stopped') return;
     if (res.ok) onJob.current?.(null);
     if (!alive.current) return;
     if (res.ok) setPhase({ kind: 'stopped' });
     else setStopError(res.error);
-  }, [runningId]);
+  }, [runningId, write]);
 
   const reset = useCallback(() => setPhase({ kind: 'idle' }), []);
 

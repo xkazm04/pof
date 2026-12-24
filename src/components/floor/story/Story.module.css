@@ -40,6 +40,8 @@ button.say:hover { text-decoration: underline; }
 .note[data-tone='bad'] { background: color-mix(in srgb, var(--signal-bad) 10%, var(--paper)); color: var(--signal-bad-ink); }
 .note[data-tone='you'] { background: var(--signal-attn); color: var(--signal-attn-ink); }
 .note a { color: inherit; font-weight: 700; }
+.note[data-tone='lead'] { border: 1.5px dashed var(--wing-story); }
+.side progress { width: 100%; margin: 6px 0; }
 .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .button { display: inline-flex; align-items: center; min-height: 34px; padding: 0 13px; border: 1px solid var(--line-2); border-radius: var(--radius-s); background: var(--paper); color: var(--ink); font: 600 13px/1 var(--font-label); text-decoration: none; }
 .button:hover { border-color: var(--accent-2); }

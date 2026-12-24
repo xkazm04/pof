@@ -16,9 +16,11 @@ const MISSING: readonly { key: keyof FloorStory['notRecorded']; say: (n: number)
   { key: 'needs', say: (n) => `${count(n, 'quest has', 'quests have')} nothing recorded about what comes first`, what: 'what each needs first' },
 ];
 
-export function Look({ story, names, onPick, problemActions }: {
+export function Look({ story, names, onPick, problemActions, play }: {
   story: FloorStory; names: Names; onPick: (id: string) => void;
   problemActions?: (p: StoryProblem, first: StoryQuest | undefined) => ReactNode;
+  /** Playing through the imported story, with its leads: beside the problems, not one of them. */
+  play?: ReactNode;
 }) {
   const by = new Map(story.quests.map((q) => [q.id, q]));
   const you = story.quests.filter((q) => q.you);
@@ -49,6 +51,7 @@ export function Look({ story, names, onPick, problemActions }: {
           <Capped items={story.problems} cap={5} render={problem} />
         </section>
       )}
+      {play}
       {lacks.length > 0 && (
         <section className={s.sec} data-role="story-not-recorded">
           <h3>Not recorded</h3>

@@ -11,10 +11,10 @@ import s from './Board.module.css';
 
 export type Rel = 'me' | 'needs' | 'opens';
 
-export const Mark = memo(function Mark({ q, label, col, rel, dim }: { q: StoryQuest; label: string; col: number; rel?: Rel; dim: boolean }) {
+export const Mark = memo(function Mark({ q, label, col, rel, dim, led }: { q: StoryQuest; label: string; col: number; rel?: Rel; dim: boolean; led?: boolean }) {
   const { look, sign } = markLook(q);
   return (
-    <button type="button" className={s.mark} data-q={q.id} data-nav="" data-c={col} data-look={look} data-rel={rel} data-dim={dim || undefined}
+    <button type="button" className={s.mark} data-q={q.id} data-nav="" data-c={col} data-look={look} data-rel={rel} data-dim={dim || undefined} data-lead={led || undefined}
       aria-label={label} aria-current={rel === 'me' || undefined} tabIndex={-1}>{sign}</button>
   );
 });

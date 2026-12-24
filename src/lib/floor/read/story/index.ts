@@ -11,12 +11,17 @@ import { assemble } from './assemble';
 import { storyChecks } from './checks';
 import { createBoard } from './draft';
 import { addFileQuests } from './files';
-import { readImported } from './imported';
+import { readImported, type Imported } from './imported';
 import { addMainStory } from './mainStory';
 import { addRecordQuests } from './records';
 import { addWaiting } from './you';
 
 export function buildStory(game: FloorGame): FloorStory | null {
+  return readStory(game).story;
+}
+
+/** The story and the imported graph behind it: a play-through is said about the same quests the board shows. */
+export function readStory(game: FloorGame): { story: FloorStory | null; imported?: Imported } {
   const board = createBoard(), sources: string[] = [], notes: string[] = [];
   const lost = damageOf(game, 'acts');
   if (lost) notes.push(lost);
@@ -25,10 +30,11 @@ export function buildStory(game: FloorGame): FloorStory | null {
   const acts = addMainStory(game, board, sources);
   const imported = readImported(game, board, sources, notes);
   addWaiting(game, board.drafts);
-  if (!board.drafts.length && !notes.length) return null;
+  if (!board.drafts.length && !notes.length) return { story: null };
   const checked = imported ? storyChecks(imported.graph, imported.ownerOf) : { problems: [], unsaid: 0 };
   if (checked.unsaid) notes.push(`${checked.unsaid} more ${checked.unsaid === 1 ? 'finding' : 'findings'} of the story check ${checked.unsaid === 1 ? 'is' : 'are'} about no one quest or can only be read in code terms.`);
-  return { gameId: game.id, ...assemble(board, acts, checked.problems), sources, notes, ...(imported ? { imported: imported.meta } : {}) };
+  const story = { gameId: game.id, ...assemble(board, acts, checked.problems), sources, notes, ...(imported ? { imported: imported.meta } : {}) };
+  return { story, imported };
 }
 
 export const storyBuild: FloorBuild<FloorStory> = (game) => found(buildStory(game));

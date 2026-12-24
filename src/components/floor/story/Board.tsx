@@ -18,9 +18,11 @@ interface RowProps {
   rel: string;
   filter: Filter | null;
   labels: ReadonlyMap<string, string>;
+  /** The quests a play-through left a lead on. */
+  leads?: ReadonlyMap<string, unknown>;
 }
 
-const Row = memo(function Row({ row, cols, open, rel, filter, labels }: RowProps) {
+const Row = memo(function Row({ row, cols, open, rel, filter, labels, leads }: RowProps) {
   const rels = new Map(rel ? rel.split('\n').map((x) => [x.slice(x.indexOf('=') + 1), x.slice(0, x.indexOf('=')) as Rel]) : []);
   const kind = row.kind;
   const name = (
@@ -36,7 +38,7 @@ const Row = memo(function Row({ row, cols, open, rel, filter, labels }: RowProps
         : <div className={s.name} data-kind={kind}>{name}</div>}
       {cols.map((c) => (
         <div key={c} className={s.cell} data-kind={kind} data-row={row.key}>
-          {open ? null : row.cells[c].map((q) => <Mark key={q.id} q={q} col={c} label={labels.get(q.id) ?? q.title} rel={rels.get(q.id)} dim={!!filter && !passes(q, filter)} />)}
+          {open ? null : row.cells[c].map((q) => <Mark key={q.id} q={q} col={c} label={labels.get(q.id) ?? q.title} rel={rels.get(q.id)} led={leads?.has(q.id)} dim={!!filter && !passes(q, filter)} />)}
         </div>
       ))}
     </>
@@ -50,6 +52,7 @@ export interface BoardProps {
   rels: ReadonlyMap<string, Rel>;
   filter: Filter | null;
   labels: ReadonlyMap<string, string>;
+  leads?: ReadonlyMap<string, unknown>;
   small: boolean;
   boardRef: RefObject<HTMLDivElement | null>;
   onPick: (id: string) => void;
@@ -69,7 +72,7 @@ function keepTabStop(box: HTMLElement, last: { current: Element | null }): void 
   if (stop instanceof HTMLElement) stop.tabIndex = 0;
 }
 
-export function Board({ board, cols, open, rels, filter, labels, small, boardRef, onPick, onToggle, onScroll, children }: BoardProps) {
+export function Board({ board, cols, open, rels, filter, labels, leads, small, boardRef, onPick, onToggle, onScroll, children }: BoardProps) {
   const last = useRef<Element | null>(null);
   useLayoutEffect(() => { if (boardRef.current) keepTabStop(boardRef.current, last); });
   const press = (e: MouseEvent) => {
@@ -82,7 +85,7 @@ export function Board({ board, cols, open, rels, filter, labels, small, boardRef
     last.current = e.target;
     if (boardRef.current) keepTabStop(boardRef.current, last);
   };
-  const row = (r: BoardRow, isOpen: boolean) => <Row key={r.key} row={r} cols={cols} open={isOpen} rel={isOpen ? '' : relKey(r, rels)} filter={filter} labels={labels} />;
+  const row = (r: BoardRow, isOpen: boolean) => <Row key={r.key} row={r} cols={cols} open={isOpen} rel={isOpen ? '' : relKey(r, rels)} filter={filter} labels={labels} leads={leads} />;
   return (
     <div ref={boardRef} className={s.board} role="group" aria-label="The story, act by act" data-role="story-board" data-size={small ? 'small' : undefined}
       onClick={press} onFocus={focus} onScroll={(e) => onScroll(e.currentTarget.scrollTop, e.currentTarget.scrollLeft)}>

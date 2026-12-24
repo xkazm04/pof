@@ -8,6 +8,7 @@ import type { StoryQuest } from '@/lib/floor/model/story';
 import type { StoryLinks } from '@/lib/floor/story/links';
 import { hrefWithAt, navigate } from '../shell/route';
 import { count, type Names } from './model';
+import type { StoryLeadItem } from '@/lib/floor/model/storyPlay';
 import { Capped, QuestRow } from './QuestList';
 import { markLook } from './markLook';
 import s from './Story.module.css';
@@ -24,8 +25,8 @@ function HallLink({ hall }: { hall: NonNullable<NonNullable<StoryQuest['you']>['
   );
 }
 
-export function QuestPane({ q, names, links, onPick, onClose, actions }: {
-  q: StoryQuest; names: Names; links: StoryLinks; onPick: (id: string) => void; onClose: () => void; actions?: ReactNode;
+export function QuestPane({ q, names, links, onPick, onClose, actions, leads }: {
+  q: StoryQuest; names: Names; links: StoryLinks; onPick: (id: string) => void; onClose: () => void; actions?: ReactNode; leads?: readonly StoryLeadItem[];
 }) {
   const later = links.later(q.id).size;
   const { look, sign } = markLook(q);
@@ -57,6 +58,12 @@ export function QuestPane({ q, names, links, onPick, onClose, actions }: {
       {q.you && (
         <p className={s.note} data-tone="you"><b>Waits for you.</b> {q.you.say}{q.you.hall ? <> <HallLink hall={q.you.hall} /></> : null}</p>
       )}
+      {leads?.length ? (
+        <div className={s.note} data-tone="lead">
+          <b>From playing it through. A lead, not proof.</b>
+          {leads.map((x) => <p key={x.id}>{x.say}</p>)}
+        </div>
+      ) : null}
       {actions}
       <p className={s.sec}>{later ? <><b>{count(later, 'later quest')}</b> {later === 1 ? 'depends' : 'depend'} on this one, directly or further on.</> : 'No later quest depends on this one.'}</p>
       {list('It needs first', q.needs, q.after.length ? undefined : 'Nothing recorded that comes first.')}
