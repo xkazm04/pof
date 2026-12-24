@@ -100,7 +100,7 @@ export function bibleExcerpt(bible: string): string {
 
 export function castingCharacters(db: Database.Database, root: string, gameId: string): CastingCharacter[] {
   const art = readArtMap(root);
-  const cast = new Set(listVoices(db, gameId).filter((v) => v.status === 'cast').map((v) => v.characterId));
+  const cast = new Map(listVoices(db, gameId).filter((v) => v.status === 'cast').map((v) => [v.characterId, v.name]));
   let bibles: string[] = [];
   try { bibles = fs.readdirSync(path.join(root, 'games', 'gtai', 'voices')).filter((f) => f.endsWith('.md')).map((f) => f.slice(0, -3)); } catch { /* no bibles */ }
   const roles = readRoles(root);
@@ -111,7 +111,7 @@ export function castingCharacters(db: Database.Database, root: string, gameId: s
     const bible = readBible(root, id);
     const role = roles[id] ?? bibleRole(bible);
     return {
-      id, title: titleOf(bible, id), hasArt: (art[id]?.length ?? 0) > 0, cast: cast.has(id), role, group: groupOf(id, role),
+      id, title: titleOf(bible, id), hasArt: (art[id]?.length ?? 0) > 0, cast: cast.has(id), ...(cast.has(id) ? { castName: cast.get(id) } : {}), role, group: groupOf(id, role),
       rounds: byChar.get(id)?.n ?? 0, open: (byChar.get(id)?.open ?? 0) > 0,
     };
   }).sort((a, b) => CASTING_GROUPS.indexOf(a.group) - CASTING_GROUPS.indexOf(b.group) || Number(b.hasArt) - Number(a.hasArt) || a.title.localeCompare(b.title));

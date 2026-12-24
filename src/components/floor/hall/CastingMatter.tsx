@@ -88,6 +88,9 @@ export function CastingMatter(p: MatterProps) {
             <Icon name="wave" size={16} /> Hear cast · R{castRound}
           </button>
         ) : null} />
+      {cast && openRound(e)?.takes.length ? (
+        <div className={ui.remark} data-testid="hall-cast-meanwhile">Cast now: {atStr(cast, 'label') ?? 'a voice'}. Round {openRound(e)?.n} waits for your verdicts.</div>
+      ) : null}
       <div className={c.bar}>
         {e.voiceRounds.length || e.temp.length ? (
           <RoundBar rounds={chips} current={q.round} onRound={(n) => update({ round: n })}>

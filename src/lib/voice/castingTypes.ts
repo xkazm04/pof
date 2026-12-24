@@ -7,6 +7,8 @@ export const CASTING_GROUPS: readonly CastingGroup[] = ['Lead', 'Souls', 'Bosses
 
 export interface CastingCharacter {
   id: string; title: string; hasArt: boolean; cast: boolean;
+  /** The cast voice's name; absent while nobody is cast. */
+  castName?: string;
   /** One line: who they are (art.json `$roles`, else the bible's id line). */
   role: string;
   group: CastingGroup;

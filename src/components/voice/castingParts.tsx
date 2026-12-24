@@ -11,10 +11,13 @@ import { OpenRound, PastRound } from './castingRoundPanel';
 
 export const initials = (title: string) => title.replace(/\(.*\)/, '').trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('');
 
-/** The word under a character in a selector: cast, a round waiting, rounds so far, or nothing yet. */
-export function statusWord(c: Pick<CastingCharacter, 'cast' | 'open' | 'rounds'>): { word: string; tone: 'ok' | 'warn' | 'muted' } {
+/**
+ * The word under a character in a selector: a round that waits for the owner's verdicts (said first, also for a
+ * character who is already cast, with which voice), cast, rounds so far, or nothing yet.
+ */
+export function statusWord(c: Pick<CastingCharacter, 'cast' | 'castName' | 'open' | 'rounds'>): { word: string; tone: 'ok' | 'warn' | 'muted' } {
+  if (c.open) return { word: c.cast ? `your verdicts · cast: ${c.castName ?? 'a voice'}` : 'your verdicts', tone: 'warn' };
   if (c.cast) return { word: 'cast', tone: 'ok' };
-  if (c.open) return { word: 'your verdicts', tone: 'warn' };
   if (c.rounds) return { word: `${c.rounds} round${c.rounds === 1 ? '' : 's'}`, tone: 'muted' };
   return { word: 'not started', tone: 'muted' };
 }
@@ -63,6 +66,7 @@ export function CastingRounds({ v, gate, onChanged }: { v: CastingView; gate: st
     <div style={{ display: 'grid', gap: 16, alignContent: 'start', minWidth: 0 }}>
       {v.rounds.length === 0 && <p data-testid="casting-empty" style={note}>No rounds yet. Claude designs round 1 (<code>voice.mjs round --character {v.characterId}</code>); it appears here on its own.</p>}
       {!open && past.length > 0 && !v.cast && <p data-testid="casting-waiting" role="status" style={note}>Round {past[0].round.roundNo} is submitted. The next round is being designed from your verdicts and comment; it appears here on its own.</p>}
+      {open && v.cast && <p data-testid="casting-open-cast" role="status" style={note}>Round {open.round.roundNo} waits for your verdicts. {v.cast.name} stays cast until you cast another voice.</p>}
       {open && <OpenRound key={open.round.id} r={open} gate={gate} onChanged={onChanged} lineageName={lineageName} />}
       {past.map((r) => <PastRound key={r.round.id} r={r} lineageName={lineageName} />)}
     </div>

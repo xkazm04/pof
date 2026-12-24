@@ -7,6 +7,8 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import HallApp from '@/components/floor/hall/HallApp';
 import { fixtureSource } from '@/components/floor/data/floorSource';
+import { buildDocket, queueOf } from '@/components/floor/hall/docket';
+import { tabsOf } from '@/components/floor/hall/queue';
 import { hallMemory } from '@/components/floor/hall/hallMemory';
 import { floorFixture } from '@/lib/floor/fixtures';
 import { floorGame } from '@/lib/floor/read/game';
@@ -141,4 +143,18 @@ it('blind listening keeps the name out of the reply bar and its button', async (
   expect(says(c)).toContain('Enter casts "Take R1 · 2" for Kerf');
   await act(async () => { fireEvent.click([...c.querySelectorAll('button')].find((b) => b.textContent?.includes('Reveal names'))!); });
   expect(confirmBtn(c)!.textContent).toContain('Cast Kerf B');
+});
+
+it('an open round on a character who already has a voice waits for the owner, and says who is cast', async () => {
+  seed('open');
+  db.prepare("INSERT INTO voice_voices (id, gameId, characterId, name, providerVoiceId, source, designPrompt, previews, status, createdAt, updatedAt) VALUES ('old', ?, 'kerf', 'Old Kerf', NULL, 'designed', 'calm', '[]', 'cast', 0, 0)").run(G);
+  const g = floorGame(G, { db, now: NOW, root: null, snapshot: null });
+  if (!g.ok) throw new Error('no game');
+  const d = buildDocket({ ...floorFixture('rtai').hall, gameId: G, decisions: [], explorations: [], operations: [], voice: buildVoice(g.data).voice }, null);
+  const e = d.byId.get(`${G}:voice:kerf`)!;
+  expect(e).toMatchObject({ waiting: true, state: 'Your verdicts', sub: 'Cast: Old Kerf · Round 1 · 3 voices to judge' });
+  expect(queueOf(d, new Set()).map((x) => x.id)).toEqual([e.id]);
+  expect(tabsOf(d, new Set()).find((t) => t.id === 'queue')?.count).toBe(1);
+  const c = await open();
+  expect(c.querySelector('[data-testid="hall-cast-meanwhile"]')?.textContent).toBe('Cast now: Old Kerf. Round 1 waits for your verdicts.');
 });
