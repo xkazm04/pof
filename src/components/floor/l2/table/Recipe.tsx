@@ -27,7 +27,7 @@ export default function Recipe({ x, onOpen }: { x: RecipeSheet; onOpen: (kind: s
           <div className={s.stack}>
             {x.inputs.map((i) => (
               <div key={i.name} className={s.card}>
-                <h4 aria-level={3}><i>{i.qty}&times;</i>{i.name}</h4><small>{i.what}</small>
+                <h4 aria-level={3}>{i.qty !== undefined ? <i>{i.qty}&times;</i> : null}{i.name}</h4><small>{[i.what, i.qty === undefined ? 'amount not recorded' : undefined].filter(Boolean).join(' \u00b7 ')}</small>
                 {i.from ? <p>Found at: {i.from}</p> : null}
                 {i.options ? <ul>{i.options.map((o) => <li key={o.name}>{o.ref ? <button type="button" className={c.inline} onClick={() => onOpen(o.ref?.kind ?? '', o.ref?.key ?? '')}>{o.name}</button> : o.name}</li>)}</ul> : null}
               </div>
@@ -41,7 +41,7 @@ export default function Recipe({ x, onOpen }: { x: RecipeSheet; onOpen: (kind: s
           </div>
           {arrow}
           <div className={s.card} data-out="">
-            {out ? <><h4 aria-level={3}>{out.qty !== undefined && out.qty > 1 ? `${out.qty}\u00d7 ` : ''}{out.name}</h4>{out.what ? <small>{out.what}</small> : null}{out.effect ? <p>{out.effect}.</p> : null}{out.ref ? <p><button type="button" onClick={() => onOpen(out.ref?.kind ?? '', out.ref?.key ?? '')}>Open the item</button></p> : null}</> : <h4 aria-level={3}>Output not decided</h4>}
+            {out ? <><h4 aria-level={3}>{out.qty !== undefined && out.qty > 1 ? `${out.qty}\u00d7 ` : ''}{out.name}</h4>{out.what || out.qty === undefined ? <small>{[out.what, out.qty === undefined ? 'amount not recorded' : undefined].filter(Boolean).join(' \u00b7 ')}</small> : null}{out.effect ? <p>{out.effect}.</p> : null}{out.ref ? <p><button type="button" onClick={() => onOpen(out.ref?.kind ?? '', out.ref?.key ?? '')}>Open the item</button></p> : null}</> : <h4 aria-level={3}>Output not decided</h4>}
           </div>
         </div>
       </Section>

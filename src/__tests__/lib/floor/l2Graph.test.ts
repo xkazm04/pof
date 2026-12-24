@@ -85,7 +85,7 @@ describe('what the test plan covers', () => {
     const c = testedCheck({ ...cover, uncovered: [] }, edges);
     expect(c?.marks).toBeUndefined();
     expect(c?.text).toContain('does not say exactly which');
-    expect(testedCheck({ edgesTotal: 3, edgesWalked: 3 }, edges)?.tone).toBe('good');
+    expect(testedCheck({ edgesTotal: 3, edgesWalked: 3 }, edges)?.tone).toBe('note'); // a plan, not a run
     expect(testedCheck(undefined, edges)).toBeUndefined();
   });
 });

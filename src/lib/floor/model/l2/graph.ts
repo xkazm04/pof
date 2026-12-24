@@ -53,6 +53,8 @@ export const GraphDocSchema = z.strictObject({
   entry: Id.optional(),
   nodes: z.array(NodeSchema),
   edges: z.array(EdgeSchema),
+  /** Links that name a node nobody wrote. They are no way out; the checks name them and a player says so. */
+  missing: z.array(EdgeSchema).optional(),
   /** `own`: this record's graph. `shared`: a table several records use. `exemplar`: another document, shown as a stand-in. */
   relation: z.enum(['own', 'shared', 'exemplar']),
   /** Where the graph comes from, one plain sentence. */

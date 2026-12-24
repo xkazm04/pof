@@ -4,7 +4,9 @@ import s from './Rules.module.css';
 
 export interface BarRow {
   key: string; name: ReactNode; sub?: string; value: number; shown: ReactNode; note?: string;
-  on?: boolean; off?: boolean; onClick?: () => void; title?: string;
+  on?: boolean; off?: boolean; onClick?: () => void;
+  /** What the figures do not say: shown under the bar, so touch and keyboard have it too. */
+  said?: string;
 }
 
 /** `max` sets the scale (default: the largest value); `mark` draws a dashed reference at a value. */
@@ -20,9 +22,10 @@ export function Bars({ rows, max, mark, nameWidth, valueWidth, label }: { rows: 
             <span>{r.name}{r.sub ? <small>{r.sub}</small> : null}</span>
             <span className={s.track}>{r.value > 0 ? <span className={s.fill} style={{ width: w(r.value) }} /> : null}{mark !== undefined ? <i className={s.mark} style={{ left: w(mark) }} /> : null}</span>
             <span className={s.value}>{r.shown}{r.note ? <small>{r.note}</small> : null}</span>
+            {r.said ? <span className={s.said}>{r.said}</span> : null}
           </>
         );
-        const data = { 'data-on': r.on || undefined, 'data-off': r.off || undefined, title: r.title };
+        const data = { 'data-on': r.on || undefined, 'data-off': r.off || undefined };
         return <li key={r.key}>{r.onClick ? <button type="button" className={`${s.bar} ${s.barLink}`} onClick={r.onClick} {...data}>{inner}</button> : <div className={s.bar} {...data}>{inner}</div>}</li>;
       })}
     </ul>

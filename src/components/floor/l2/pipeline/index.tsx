@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import type { PipelineItem, PipelineStep } from '@/lib/floor/model/l2/pipeline';
 import type { DeskContext } from '../L2Page';
 import { connections } from '../connections';
+import { LinksUnread } from '../LinksUnread';
 import { useFloorKeys } from '../../keys';
 import { Page, Panel, Sheet } from '../encounter/Panel';
 import { ProofButton } from '../proof/ProofButton';
@@ -113,6 +114,7 @@ function Record({ ctx, item }: { ctx: DeskContext; item: PipelineItem }) {
           <Panel key={`side${at}`} title="Where it stands" more={step ? 'More on this step' : 'More steps'}>
             {step ? <StepSide ctx={ctx} steps={steps} at={at} onPick={walk} /> : <RecordSide ctx={ctx} item={item} />}
             {!step && links.length ? <Section title="Connected" count={links.length}><div className={s.links}><LinksRow links={links} onOpen={ctx.open} /></div></Section> : null}
+            {!step ? <LinksUnread dir={ctx.dir} /> : null}
           </Panel>
         </Sheet>
       </div>

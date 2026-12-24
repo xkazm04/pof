@@ -31,13 +31,31 @@ function actionNames(catalogId: string): Map<string, string> {
   return out;
 }
 
+const CODE = /^[A-Z][A-Za-z0-9]+$/;
+const keyParts = (t: string | undefined): string[] => (t ?? '').split('/').map((x) => x.trim()).filter(Boolean);
+
+/** The rows whose action has a key the page cannot read, or none at all, each as "Jump (written “spacebar ”)". */
+export function unreadKeys(step: StepData, names: ReadonlyMap<string, string>): string[] {
+  const contexts = Object.entries(obj(step('Context Stack')?.contexts) ?? {}).flatMap(([k, v]) => { const maps = obj(v)?.maps; return k !== 'gameplay' && Array.isArray(maps) ? maps : []; });
+  const rows = [...Object.values(obj(step('Action Mapping')?.mapping) ?? {}), ...contexts].map(obj);
+  return [...new Set(rows.flatMap((r) => {
+    const action = str(r?.action);
+    if (!r || !action || /Gamepad_\w+/.test(str(r.key) ?? '')) return [];
+    const written = [...keyParts(str(r.primaryBind) ?? str(r.key)), ...keyParts(str(r.altBind))];
+    const bad = written.filter((x) => !CODE.test(x));
+    if (written.length && !bad.length) return [];
+    const name = names.get(action) ?? capital(wordsOf(action));
+    return [bad.length ? `${name} (written \u201C${bad.join(', ')}\u201D)` : `${name} (no key written)`];
+  }))];
+}
+
 function binding(r: Record<string, unknown>, names: ReadonlyMap<string, string>): GraphBinding[] {
   const action = str(r.action);
   if (!action) return [];
   const base = { action, name: names.get(action) ?? capital(wordsOf(action)), ...(r.remappable === false ? { fixed: true } : {}), ...(str(r.note) ?? str(r.rationale) ? { note: capital(firstClause((str(r.note) ?? str(r.rationale)) as string)) } : {}) };
   const pad = /Gamepad_(\w+)/.exec(str(r.key) ?? '');
   if (pad) return [{ ...base, controls: [pad[1]], shown: str(r.bind) ?? /\(([^)]+)\)/.exec(str(r.key) ?? '')?.[1] ?? capital(wordsOf(pad[1])) }];
-  const codes = (t: string | undefined) => (t ?? '').split('/').map((x) => x.trim()).filter((x) => /^[A-Z][A-Za-z0-9]+$/.test(x));
+  const codes = (t: string | undefined) => keyParts(t).filter((x) => CODE.test(x));
   const main = codes(str(r.primaryBind) ?? str(r.key));
   const alt = codes(str(r.altBind));
   return [
@@ -101,8 +119,12 @@ function controlChecks(c: GraphControls): Built['checks'] {
 }
 
 export function buildControls(entity: StoredRecord, step: StepData): Built {
-  const controls = controlsOf(step, actionNames(entity.catalogId));
-  if (!controls) return { form: 'controls', checks: [{ key: 'none', tone: 'note', title: 'No buttons assigned', text: 'Nobody has written which control does what.', nodes: [] }] };
+  const names = actionNames(entity.catalogId);
+  const controls = controlsOf(step, names), unread = unreadKeys(step, names);
+  const lost: Built['checks'] = unread.length
+    ? [{ key: 'unread', tone: 'warn', title: 'Keys that can not be read', text: `${plural(unread.length, 'action is', 'actions are')} missing a key this page can read: ${listWords(unread, 12)}.`, nodes: [] }]
+    : [];
+  if (!controls) return { form: 'controls', checks: lost.length ? lost : [{ key: 'none', tone: 'note', title: 'No buttons assigned', text: 'Nobody has written which control does what.', nodes: [] }] };
   const gaps = arr(obj(obj(step('Action Mapping')?.mapping)?.realizationGaps)?.open).map(str).filter((t): t is string => !!t).map(capital);
-  return { form: 'controls', controls, checks: controlChecks(controls), ...(gaps.length ? { limits: gaps } : {}) };
+  return { form: 'controls', controls, checks: [...lost, ...controlChecks(controls)], ...(gaps.length ? { limits: gaps } : {}) };
 }

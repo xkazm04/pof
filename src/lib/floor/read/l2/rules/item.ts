@@ -166,7 +166,7 @@ export function usedIn(ctx: RecordCtx): L2Link[] {
   }
   for (const v of each('vendors')) {
     const r = mentions(list(obj(body('vendors', v.id, 'Inventory Pool')?.board)?.rows), 'base', id);
-    if (r) out.push(...linkOf(refTo(ctx, 'vendors', v.id), `Sold here for ${num(r.listGold) ?? '?'} gold`));
+    if (r) out.push(...linkOf(refTo(ctx, 'vendors', v.id), num(r.listGold) === undefined ? 'Sold here, price not recorded' : `Sold here for ${num(r.listGold)} gold`));
   }
   for (const c of each('crafting-recipes')) {
     const io = obj(body('crafting-recipes', c.id, 'Inputs & Output')?.io);

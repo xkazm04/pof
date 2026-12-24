@@ -9,9 +9,14 @@ const CLASS_WORDS: Readonly<Record<string, string>> = {
   weaponPct: 'Weapons', armourPct: 'Armour', accessoryPct: 'Accessories', currencyPct: 'Currency', gemPct: 'Gems', questPct: 'Quest items', consumablePct: 'Consumables',
 };
 const pct = (x: number): number => Math.round(x * 10000) / 100;
+/** A catalog row's drop chance as a percentage; none written is unknown, not 0. */
+const chanceOf = (v: unknown): number | undefined => { const n = num(v); return n === undefined ? undefined : pct(n); };
 
 const oddsOf = (w: unknown): { name: string; pct: number }[] => {
-  const n = arr(w).map((x) => num(x) ?? 0);
+  const read = arr(w).map(num);
+  // One weight nobody can read makes every share unknown.
+  if (read.some((x) => x === undefined)) return [];
+  const n = read as number[];
   const sum = n.reduce((a, b) => a + b, 0);
   return sum > 0 ? RARITIES.map((name, i) => ({ name, pct: pct((n[i] ?? 0) / sum) })) : [];
 };
@@ -43,18 +48,19 @@ function sources(ctx: RecordCtx): LootSheet['sources'] {
 export function dropRows(ctx: RecordCtx, body: Json | undefined): NonNullable<LootSheet['drops']> {
   const rows = list(obj(body?.basePool)?.rows).flatMap((r) => {
     const w = num(r.weightOfAllDrops);
-    if (w === undefined) return [];
     const { ref, name } = refOf(ctx, r.itemId);
     const lvl = num(r.dropLevel);
-    return [{ name: name ?? text(r.baseType) ?? 'Item', pct: w, ...(ref ? { ref } : {}), sub: [text(r.subType), lvl !== undefined ? `from level ${lvl}` : undefined].filter(Boolean).join(' \u00b7 ') || undefined }];
+    return [{ name: name ?? text(r.baseType) ?? 'Item', ...(w !== undefined ? { pct: w } : {}), ...(ref ? { ref } : {}), sub: [text(r.subType), lvl !== undefined ? `from level ${lvl}` : undefined].filter(Boolean).join(' \u00b7 ') || undefined }];
   });
   const entries = list(obj(body?.itemLinks)?.entries);
+  // A share needs every weight: with one missing, the entries are listed without shares.
+  const weighed = entries.every((e) => num(e.weight) !== undefined);
   const sum = entries.reduce((a, e) => a + (num(e.weight) ?? 0), 0);
-  const picks = sum > 0 ? entries.map((e) => {
+  const picks = !weighed || sum > 0 ? entries.map((e) => {
     const { ref, name } = refOf(ctx, e.itemId);
-    return { name: e.itemId ? name ?? 'Item' : 'Nothing', pct: pct((num(e.weight) ?? 0) / sum), ...(ref ? { ref } : {}), ...(text(e.note) ? { note: text(e.note) } : {}) };
+    return { name: e.itemId ? name ?? 'Item' : 'Nothing', ...(weighed ? { pct: pct((num(e.weight) as number) / sum) } : {}), ...(ref ? { ref } : {}), ...(text(e.note) ? { note: text(e.note) } : {}) };
   }) : [];
-  return [...rows, ...picks].sort((a, b) => b.pct - a.pct).map((r) => Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined)) as typeof r);
+  return [...rows, ...picks].sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1)).map((r) => Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined)) as typeof r);
 }
 
 function perHour(ctx: RecordCtx): LootSheet['perHour'] {
@@ -76,30 +82,31 @@ export function lootSheet(ctx: RecordCtx): { sheet: LootSheet; conflicts: string
   const enemy = enemyName(ctx.entity);
   const enemyId = enemyOfTable(ctx.entity.id);
   const enemyRef = enemyId ? refTo(ctx, 'bestiary', enemyId).ref : undefined;
-  const chance = pct(num(d.dropChance) ?? 0);
+  const chance = chanceOf(d.dropChance);
   const src = sources(ctx);
   const classesRaw = obj(obj(ctx.step('Drop Generation')?.dropGen)?.itemClassWeights);
   const classes = classesRaw ? Object.entries(CLASS_WORDS).flatMap(([k, name]) => { const v = num(classesRaw[k]); return v ? [{ name, pct: v }] : []; }) : [];
   const drops = dropRows(ctx, ctx.step('Item Base Links'));
   const money = classes.find((c) => c.name === 'Currency');
-  if (money && drops.length) { drops.push({ name: 'Gold or a crafting orb', pct: money.pct }); drops.sort((a, b) => b.pct - a.pct); }
+  if (money && drops.length) { drops.push({ name: 'Gold or a crafting orb', pct: money.pct }); drops.sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1)); }
   const pity = obj(obj(ctx.step('Magic Find & Smart Loot')?.magicFind)?.pity);
   const [threshold, ramp, cap] = [num(pity?.threshold), num(pity?.rampPerDryKill), num(pity?.cap)];
   const hour = perHour(ctx);
   const conflicts: string[] = [];
-  if (src && src[0].dropChance !== chance) conflicts.push(`The catalog row says ${chance}% of kills drop something and grades drops Common to Legendary. The worked design says ${src[0].dropChance}% for a normal enemy and grades them Normal to Unique.`);
+  if (src && chance !== undefined && src[0].dropChance !== chance) conflicts.push(`The catalog row says ${chance}% of kills drop something and grades drops Common to Legendary. The worked design says ${src[0].dropChance}% for a normal enemy and grades them Normal to Unique.`);
   const nothing = drops.find((x) => x.name === 'Nothing');
-  if (nothing && Math.round(100 - nothing.pct) !== Math.round(chance)) conflicts.push(`The catalog row says ${chance}% of kills drop something. The list of drops says ${Math.round((100 - nothing.pct) * 100) / 100}%.`);
+  if (chance !== undefined && nothing?.pct !== undefined && Math.round(100 - nothing.pct) !== Math.round(chance)) conflicts.push(`The catalog row says ${chance}% of kills drop something. The list of drops says ${Math.round((100 - nothing.pct) * 100) / 100}%.`);
   return {
     conflicts,
     sheet: {
       type: 'loot', enemy, rank: rank(ctx.entity), ...(enemyRef ? { enemyRef } : {}),
-      base: { dropChance: chance, odds: oddsOf(d.rarityWeights), ...(num(d.bonusGold) !== undefined ? { bonusGold: num(d.bonusGold) } : {}) },
+      base: { ...(chance !== undefined ? { dropChance: chance } : {}), odds: oddsOf(d.rarityWeights), ...(num(d.bonusGold) !== undefined ? { bonusGold: num(d.bonusGold) } : {}) },
       ...(src ? { sources: src } : {}), ...(drops.length ? { drops } : {}), ...(classes.length ? { classes } : {}), ...(hour ? { perHour: hour } : {}),
       ...(threshold !== undefined && ramp !== undefined && cap !== undefined ? { dryStreak: { threshold, ramp, cap } } : {}),
       tables: catalogEntities('loot-tables').map((e) => {
         const o = oddsOf(obj(e.data)?.rarityWeights);
-        return { key: e.id, name: enemyName(e), rank: rank(e), dropChance: pct(num(obj(e.data)?.dropChance) ?? 0), top: Math.round(((o[3]?.pct ?? 0) + (o[4]?.pct ?? 0)) * 100) / 100 };
+        const c = chanceOf(obj(e.data)?.dropChance);
+        return { key: e.id, name: enemyName(e), rank: rank(e), ...(c !== undefined ? { dropChance: c } : {}), ...(o.length ? { top: Math.round(((o[3]?.pct ?? 0) + (o[4]?.pct ?? 0)) * 100) / 100 } : {}) };
       }),
     },
   };

@@ -6,7 +6,7 @@
 import type { GraphCheck, GraphDoc } from '@/lib/floor/model/l2/graph';
 import { capital, listWords, plural } from './words';
 
-type Shape = Pick<GraphDoc, 'nodes' | 'edges' | 'entry' | 'words'>;
+type Shape = Pick<GraphDoc, 'nodes' | 'edges' | 'entry' | 'words' | 'missing'>;
 
 const walk = (from: readonly string[], next: ReadonlyMap<string, readonly string[]>): Set<string> => {
   const seen = new Set(from);
@@ -94,6 +94,17 @@ export function graphChecks(g: Shape, opt: CheckOptions = {}): GraphCheck[] {
     out.push(oneWay.length
       ? { key: 'back', tone: 'warn', title: 'No way back', text: `${named(oneWay)} ${oneWay.length === 1 ? 'has' : 'have'} no written path back to ${entry}.`, nodes: oneWay }
       : { key: 'back', tone: 'good', title: 'Always a way back', text: `Every ${node} the player can stand on leads back to ${entry}.`, nodes: [] });
+  }
+
+  if (g.missing?.length) {
+    const from = [...new Set(g.missing.map((e) => e.from))];
+    const known = from.filter((id) => name.has(id));
+    const n = g.missing.length;
+    out.push({
+      key: 'missing', tone: 'warn', title: `Missing ${nodes}`,
+      text: `${plural(n, `${g.words.edge} names`, `${edges} name`)} a ${node} that is not written${known.length ? `: from ${named(known)}` : ''}. ${n === 1 ? 'It is' : 'They are'} no way out.`,
+      nodes: known,
+    });
   }
 
   // A fork needs a rule on every branch; a single way on does not.

@@ -18,21 +18,38 @@ const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true 
   return e.isDirectory() ? files(path) : e.name.endsWith('.tsx') ? [path] : [];
 });
 
-/** Every `title` attribute on an HTML element; a component's own `title` prop is not one, but the lab's `Button` passes it on. */
+/** An object literal with a `title` key, written inline or held in a const of the same file. */
+function carriesTitle(e: ts.Expression, consts: ReadonlyMap<string, ts.Expression>): boolean {
+  const x = ts.isIdentifier(e) ? consts.get(e.text) : e;
+  return !!x && ts.isObjectLiteralExpression(x) && x.properties.some((p) => p.name?.getText() === 'title');
+}
+
+/**
+ * Every `title` attribute on an HTML element, written or spread onto it; a component's own `title` prop is not one, but
+ * the lab's `Button` passes it on. A spread of props that come from another file is not seen.
+ */
 function nativeTitles(path: string, text: string): string[] {
   const out: string[] = [];
+  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const consts = new Map<string, ts.Expression>();
+  const collect = (n: ts.Node): void => {
+    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer) consts.set(n.name.text, n.initializer);
+    ts.forEachChild(n, collect);
+  };
+  collect(source);
   const visit = (n: ts.Node): void => {
     if ((ts.isJsxOpeningElement(n) || ts.isJsxSelfClosingElement(n)) && /^([a-z]|Button$)/.test(n.tagName.getText())
-      && n.attributes.properties.some((p) => ts.isJsxAttribute(p) && p.name.getText() === 'title')) out.push(`${path}: ${n.tagName.getText()}`);
+      && n.attributes.properties.some((p) => (ts.isJsxAttribute(p) ? p.name.getText() === 'title' : carriesTitle(p.expression, consts)))) out.push(`${path}: ${n.tagName.getText()}`);
     ts.forEachChild(n, visit);
   };
-  visit(ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX));
+  visit(source);
   return out;
 }
 
 describe('hints on the Floor Plan, the story map, the 3D studio, Bridge Doctor the lab, /status and the shared parts', () => {
   it('tells an element from a component', () => {
     expect(nativeTitles('a.tsx', '<><button title="x" /><Section title="y" /><Button title="z" /></>')).toEqual(['a.tsx: button', 'a.tsx: Button']);
+    expect(nativeTitles('a.tsx', 'const d = { title: t }; const x = <><i {...d} /><b {...{ title: t }} /><u {...rest} /><Section {...d} /></>;')).toEqual(['a.tsx: i', 'a.tsx: b']);
   });
 
   it('uses no native title attribute', () => {

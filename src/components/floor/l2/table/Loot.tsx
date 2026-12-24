@@ -15,19 +15,20 @@ const RANKS = ['Minion', 'Standard', 'Elite', 'Boss'];
 function Odds({ x }: { x: LootSheet }) {
   const views = [
     ...(x.sources ?? []).map((v) => ({ id: v.name, name: v.name, chance: v.dropChance, perKill: v.perKill, count: v.count, odds: v.odds ?? [], by: `, by the worked design for a ${v.name.toLowerCase()}`, basis: 'From the worked design.' })),
-    { id: 'row', name: x.sources ? 'Catalog row' : 'Every kill', chance: x.base.dropChance, perKill: x.base.dropChance / 100, count: '1', odds: x.base.odds, by: x.sources || x.drops ? ', by the catalog row' : '', basis: 'From the catalog row, counting one item per drop.' },
+    { id: 'row', name: x.sources ? 'Catalog row' : 'Every kill', chance: x.base.dropChance, perKill: x.base.dropChance === undefined ? undefined : x.base.dropChance / 100, count: '1', odds: x.base.odds, by: x.sources || x.drops ? ', by the catalog row' : '', basis: 'From the catalog row, counting one item per drop.' },
   ];
   const [id, setId] = useState(views[0].id);
   const v = views.find((y) => y.id === id) ?? views[0];
   return (
     <Section title="Odds" action={views.length > 1 ? <Choices label="Kind of enemy" options={views} value={v.id} onPick={setId} /> : undefined} dataRole="odds">
       <div className={s.big}>
-        <b>{fmt(v.chance)}%</b>
-        <span>of kills drop {v.count === '1' ? 'an item' : `${v.count.replace('-', ' to ')} items`}{v.by}. That is about {some(v.perKill * 100, 'item', 1)} in 100 kills.</span>
+        {v.chance === undefined || v.perKill === undefined
+          ? <span>How often a kill drops something is not recorded{v.by}.</span>
+          : <><b>{fmt(v.chance)}%</b><span>of kills drop {v.count === '1' ? 'an item' : `${v.count.replace('-', ' to ')} items`}{v.by}. That is about {some(v.perKill * 100, 'item', 1)} in 100 kills.</span></>}
       </div>
       {v.odds.length ? (
         <Bars label="Rarity of a drop" nameWidth="6.4rem" valueWidth="9.6rem"
-          rows={v.odds.map((o) => ({ key: o.name, name: o.name, value: o.pct, on: true, shown: `${fmt(o.pct)}%`, note: `${fmt(v.perKill * o.pct)} in 100 kills` }))} />
+          rows={v.odds.map((o) => ({ key: o.name, name: o.name, value: o.pct, on: true, shown: `${fmt(o.pct)}%`, note: v.perKill === undefined ? undefined : `${fmt(v.perKill * o.pct)} in 100 kills` }))} />
       ) : <p className={c.lead}>No odds per rarity are written for this enemy.</p>}
       <p className={c.small} style={{ marginTop: 10 }}>{v.basis}{x.base.bonusGold !== undefined && v.id === 'row' ? ` Bonus gold: ${fmt(x.base.bonusGold)}.` : ''}</p>
     </Section>
@@ -45,8 +46,8 @@ function Drops({ x, onOpen }: { x: LootSheet; onOpen: (kind: string, key: string
   return (
     <Section title="What drops" count={`${count(x.drops.filter((d) => d.ref).length, 'item')}, from the ${x.sources ? 'worked design' : 'written list of drops'}`} dataRole="drops">
       <Bars label="Share of all drops" nameWidth="13rem" valueWidth="4rem"
-        rows={x.drops.map((d) => ({ key: d.name, name: d.name, sub: d.sub ?? d.note, value: d.pct, shown: `${fmt(d.pct)}%`, on: !!d.ref, off: !d.ref, onClick: d.ref ? () => onOpen(d.ref?.kind ?? '', d.ref?.key ?? '') : undefined }))} />
-      <p className={c.small} style={{ marginTop: 10 }}>Share of everything this table hands out. The catalog row names no items{x.sources ? ', so this list stays the same whichever odds are shown' : ''}. Select an item to open it.</p>
+        rows={x.drops.map((d) => ({ key: d.name, name: d.name, sub: d.sub ?? d.note, value: d.pct ?? 0, shown: d.pct === undefined ? 'not recorded' : `${fmt(d.pct)}%`, on: !!d.ref, off: !d.ref, onClick: d.ref ? () => onOpen(d.ref?.kind ?? '', d.ref?.key ?? '') : undefined }))} />
+      <p className={c.small} style={{ marginTop: 10 }}>{x.drops.some((d) => d.pct === undefined) ? 'The chart is incomplete: a share that is not recorded has no bar. ' : ''}Share of everything this table hands out. The catalog row names no items{x.sources ? ', so this list stays the same whichever odds are shown' : ''}. Select an item to open it.</p>
     </Section>
   );
 }
@@ -65,10 +66,14 @@ function Hour({ x }: { x: LootSheet }) {
 }
 
 function AllTables({ x, me, onOpen }: { x: LootSheet; me: string; onOpen: (kind: string, key: string) => void }) {
-  const groups = [...RANKS.filter((r) => x.tables.some((t) => t.rank === r)), ...new Set(x.tables.map((t) => t.rank).filter((r) => !RANKS.includes(r)))]
-    .map((r) => ({ r, rows: x.tables.filter((t) => t.rank === r).sort((a, b) => a.dropChance - b.dropChance || a.top - b.top) }));
-  const mine = x.tables.find((t) => t.key === me);
-  const rank = mine ? x.tables.filter((t) => t.rank === mine.rank) : [];
+  // A table whose chance nobody recorded has no column; how many is said below.
+  const drawn = x.tables.flatMap((t) => (t.dropChance === undefined ? [] : [{ ...t, dropChance: t.dropChance }]));
+  const missing = x.tables.length - drawn.length;
+  const groups = [...RANKS.filter((r) => drawn.some((t) => t.rank === r)), ...new Set(drawn.map((t) => t.rank).filter((r) => !RANKS.includes(r)))]
+    .map((r) => ({ r, rows: drawn.filter((t) => t.rank === r).sort((a, b) => a.dropChance - b.dropChance || (a.top ?? 0) - (b.top ?? 0)) }));
+  const mine = drawn.find((t) => t.key === me);
+  const rank = mine ? drawn.filter((t) => t.rank === mine.rank) : [];
+  const share = (top: number | undefined) => (top === undefined ? 'rarity odds not recorded' : `${fmt(top)}% epic or legendary`);
   const level = mine ? rank.filter((t) => t.dropChance === mine.dropChance).length : 0;
   const more = mine ? rank.filter((t) => t.dropChance > mine.dropChance).length : 0;
   return (
@@ -78,7 +83,7 @@ function AllTables({ x, me, onOpen }: { x: LootSheet; me: string; onOpen: (kind:
           <div key={g.r} className={s.group}>
             <div className={s.columns}>
               {g.rows.map((t) => (
-                <Tooltip key={t.key} content={`${t.name}: ${fmt(t.dropChance)}% drop chance, ${fmt(t.top)}% epic or legendary`}>
+                <Tooltip key={t.key} content={`${t.name}: ${fmt(t.dropChance)}% drop chance, ${share(t.top)}`}>
                 <button type="button" aria-current={t.key === me ? 'true' : undefined} aria-label={`${t.name}, ${fmt(t.dropChance)}% drop chance`} onClick={() => { if (t.key !== me) onOpen('table', t.key); }}>
                   <i style={{ height: `${t.dropChance}%` }} />
                 </button>
@@ -89,7 +94,8 @@ function AllTables({ x, me, onOpen }: { x: LootSheet; me: string; onOpen: (kind:
           </div>
         ))}
       </div>
-      {mine ? <p className={c.small} style={{ marginTop: 10 }}>Drop chance from the catalog rows. {mine.name} is the filled column: {rank.length > 1 && level === rank.length ? 'the same chance as every other' : more === 0 ? (level > 1 ? 'the joint highest' : 'the highest') : `${more} of ${rank.length - 1} higher`} {rank.length > 1 && level === rank.length ? '' : 'among '}{mine.rank.toLowerCase()} {rank.length > 1 && level === rank.length ? 'enemy' : 'enemies'}, with {fmt(mine.top)}% of its drops epic or legendary.</p> : null}
+      {mine ? <p className={c.small} style={{ marginTop: 10 }}>Drop chance from the catalog rows. {mine.name} is the filled column: {rank.length > 1 && level === rank.length ? 'the same chance as every other' : more === 0 ? (level > 1 ? 'the joint highest' : 'the highest') : `${more} of ${rank.length - 1} higher`} {rank.length > 1 && level === rank.length ? '' : 'among '}{mine.rank.toLowerCase()} {rank.length > 1 && level === rank.length ? 'enemy' : 'enemies'}{mine.top === undefined ? '. Its rarity odds are not recorded' : `, with ${fmt(mine.top)}% of its drops epic or legendary`}.</p> : null}
+      {missing ? <p className={c.small} style={{ marginTop: 6 }}>The chart is incomplete: {count(missing, 'table')} {missing === 1 ? 'has' : 'have'} no recorded drop chance and {missing === 1 ? 'is' : 'are'} not drawn{x.tables.some((t) => t.key === me && t.dropChance === undefined) ? ', this one among them' : ''}.</p> : null}
     </Section>
   );
 }

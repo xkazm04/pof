@@ -19,7 +19,7 @@ import { dependOnFile } from '../../deps';
 import { hasTable, type FloorGame } from '../../game';
 import { linkTo, type Built } from './built';
 import { graphChecks } from './checks';
-import { capital, plural, wordsOf } from './words';
+import { capital, listWords, plural, wordsOf } from './words';
 
 const WORDS: GraphDoc['words'] = { node: 'beat', nodes: 'beats', edge: 'link', edges: 'links' };
 
@@ -70,16 +70,22 @@ export function storyDoc(doc: StoryDoc): Pick<GraphDoc, 'nodes' | 'edges' | 'ent
   const box = (id: string) => byId.get(id)?.kind === 'container';
   const flow = doc.edges.filter((e) => e.kind !== 'contains');
   /** The beats a link into (or out of) a container really touches: the children no sibling leads to (or that lead to none). */
-  const touch = (id: string, side: 'in' | 'out'): string[] => {
+  const touch = (id: string, side: 'in' | 'out', above: ReadonlySet<string> = new Set()): string[] => {
     if (!box(id)) return [id];
+    if (above.has(id)) return []; // a group inside itself: the checks name it
     const children = kids.get(id) ?? [];
     const inside = new Set(children);
     // A container that is linked to its own child says itself where it starts.
     const named = side === 'in' ? flow.filter((e) => e.from === id && inside.has(e.to)).map((e) => e.to) : [];
     const edgeOf = named.length ? named : children.filter((c) => !flow.some((e) => (side === 'in' ? e.to === c && inside.has(e.from) : e.from === c && inside.has(e.to))));
-    return edgeOf.flatMap((c) => touch(c, side));
+    return edgeOf.flatMap((c) => touch(c, side, new Set([...above, id])));
   };
-  const top = (id: string): string | undefined => { let p = byId.get(id)?.parent; while (p && byId.get(p)?.parent) p = byId.get(p)?.parent; return p; };
+  const top = (id: string): string | undefined => {
+    const seen = new Set<string>();
+    let p = byId.get(id)?.parent;
+    while (p && byId.get(p)?.parent && !seen.has(p)) { seen.add(p); p = byId.get(p)?.parent; }
+    return p;
+  };
   const edges: GraphEdge[] = flow.flatMap((e): GraphEdge[] => {
     if (!byId.has(e.from) || !byId.has(e.to) || byId.get(e.to)?.parent === e.from) return [];
     const when = e.when ? capital(condWords(e.when)) : undefined;
@@ -105,6 +111,28 @@ export function storyDoc(doc: StoryDoc): Pick<GraphDoc, 'nodes' | 'edges' | 'ent
     };
   });
   return { entry: nodes.find((n) => n.role === 'entry')?.id ?? nodes[0]?.id, nodes, edges, words: WORDS };
+}
+
+/** Nodes written inside each other, one list for each circle. */
+export function parentCycles(doc: StoryDoc): string[][] {
+  const parentOf = new Map(doc.nodes.flatMap((n) => (n.parent ? [[n.id, n.parent] as const] : [])));
+  const done = new Set<string>(), cycles: string[][] = [];
+  for (const start of parentOf.keys()) {
+    const chain: string[] = [];
+    let at: string | undefined = start;
+    while (at !== undefined && !done.has(at) && !chain.includes(at)) { chain.push(at); at = parentOf.get(at); }
+    if (at !== undefined && chain.includes(at)) cycles.push(chain.slice(chain.indexOf(at)));
+    for (const c of chain) done.add(c);
+  }
+  return cycles;
+}
+
+function cycleChecks(doc: StoryDoc): Built['checks'] {
+  const title = new Map(doc.nodes.map((n) => [n.id, n.title ?? capital(wordsOf(n.id))]));
+  return parentCycles(doc).map((ids, i) => ({
+    key: `cycle${i}`, tone: 'warn' as const, title: 'Groups inside each other',
+    text: `${listWords(ids.map((id) => title.get(id) ?? id))} ${ids.length === 1 ? 'is written inside itself' : 'are written inside each other'}, so what belongs where is not known.`, nodes: [],
+  }));
 }
 
 function stored(game: FloorGame, entityId: string): { doc: StoryDoc; own: boolean } | undefined {
@@ -143,7 +171,7 @@ export function buildStory(game: FloorGame, entity: StoredRecord): Built {
     return {
       form: 'story',
       graph: { ...g, relation: 'exemplar', about: `This is the whole campaign of the game, with ${plural(c.quests, 'quest', 'quests')} placed in it. \u201C${entity.name}\u201D is a separate arc and has no beats of its own yet.` },
-      checks: [own, ...graphChecks(g), ...(open.length ? [{ key: 'open', tone: 'note' as const, title: 'Still proposals', text: `${plural(open.length, 'beat is', 'beats are')} proposed and not decided by the owner.`, nodes: open.map((n) => n.id) }] : [])],
+      checks: [own, ...cycleChecks(parsed.data), ...graphChecks(g), ...(open.length ? [{ key: 'open', tone: 'note' as const, title: 'Still proposals', text: `${plural(open.length, 'beat is', 'beats are')} proposed and not decided by the owner.`, nodes: open.map((n) => n.id) }] : [])],
     };
   }
   const s = stored(game, entity.id);
@@ -154,7 +182,7 @@ export function buildStory(game: FloorGame, entity: StoredRecord): Built {
   return {
     form: 'story',
     graph: { ...g, relation: s.own ? 'own' : 'exemplar', about: s.own ? 'The beats, choices and endings of this arc.' : `An example built from this game\u2019s own quest and conversation, not the arc\u2019s final document. The conversation lines in it are stand-ins.` },
-    checks: [...(s.own ? [] : [own]), ...graphChecks(g), ...(ends > 1 ? [{ key: 'ends', tone: 'good' as const, title: `${ends} endings`, text: `The player\u2019s choices lead to ${ends} different endings.`, nodes: g.nodes.filter((n) => n.role === 'end').map((n) => n.id) }] : [])],
+    checks: [...(s.own ? [] : [own]), ...cycleChecks(s.doc), ...graphChecks(g), ...(ends > 1 ? [{ key: 'ends', tone: 'good' as const, title: `${ends} endings`, text: `The player\u2019s choices lead to ${ends} different endings.`, nodes: g.nodes.filter((n) => n.role === 'end').map((n) => n.id) }] : [])],
     ...(links.length ? { links } : {}),
   };
 }

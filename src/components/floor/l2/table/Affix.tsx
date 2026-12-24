@@ -27,7 +27,9 @@ export default function Affix({ x }: { x: AffixSheet }) {
   const cap = Math.max(20, Math.ceil((lastOpen + 5) / 10) * 10);
   const [level, setLevel] = useState(Math.round(cap / 2));
   const open = x.tiers.filter((t) => t.opensAt <= level);
-  const total = open.reduce((a, t) => a + (t.weight ?? 0), 0);
+  // Odds are shares of every open tier's weight: with one missing, none can be worked out.
+  const unweighed = open.some((t) => t.weight === undefined);
+  const total = unweighed ? 0 : open.reduce((a, t) => a + (t.weight ?? 0), 0);
   const u = x.unit === '%' ? '%' : '';
   const sign = x.unit === '\u00d7' ? '\u00d7' : x.lowers ? '\u2212' : '+';
   const val = (n: number) => `${sign}${fmt(n)}${u}`;
@@ -43,6 +45,7 @@ export default function Affix({ x }: { x: AffixSheet }) {
         </label>
         <p className={c.small} style={{ margin: '10px 0 12px' }} aria-live="polite">
           {open.length ? `${open.length} of ${count(x.tiers.length, 'tier')} can roll at this level.` : `Nothing can roll yet. The first tier opens at level ${Math.min(...x.tiers.map((t) => t.opensAt))}.`}
+          {unweighed && open.some((t) => t.weight !== undefined) ? ' A weight is not recorded, so the odds can not be worked out.' : ''}
           {total > 0 && open.length > 1 ? ' The odds are among the open tiers of this affix, from their weights.' : ''}
         </p>
         <ol className={s.ladder}>
@@ -61,7 +64,7 @@ export default function Affix({ x }: { x: AffixSheet }) {
                     <span data-end={b > 62 ? '' : undefined} style={{ left: b > 62 ? `${b}%` : `${a}%` }}>{t.min === t.max ? val(t.min) : `${val(t.min)} to ${x.lowers ? val(t.max) : `${fmt(t.max)}${u}`}`}</span>
                   </span>
                 ) : <span>{x.stat}</span>}
-                <span className={s.odds}>{p !== undefined ? <><i style={{ width: `${p}%` }} /><b>{fmt(p, 1)}%</b></> : <small>{on ? 'No weight' : 'Closed'}</small>}</span>
+                <span className={s.odds}>{p !== undefined ? <><i style={{ width: `${p}%` }} /><b>{fmt(p, 1)}%</b></> : <small>{on ? (t.weight === undefined ? 'No weight' : 'Not known') : 'Closed'}</small>}</span>
               </li>
             );
           })}

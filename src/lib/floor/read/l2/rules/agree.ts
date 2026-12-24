@@ -161,8 +161,8 @@ export function standingConflicts(ctx: RecordCtx): string[] {
     const ranks = list(body('factions', f.id, 'Standing & Rep Tiers')?.tiers);
     return list(obj(mods.repMods)?.ladder).flatMap((t) => {
       const r = ranks.find((x) => x.tier === t.tier);
-      const [a, b] = [num(t.discountPct) ?? 0, num(r?.discountPct) ?? 0];
-      return !r || a === b ? [] : [`Discount at ${String(t.tier)}: ${vendor ? a : b}% here; ${vendor ? b : a}% at ${other.name}.`];
+      const [a, b] = [num(t.discountPct), num(r?.discountPct)];
+      return !r || a === undefined || b === undefined || a === b ? [] : [`Discount at ${String(t.tier)}: ${vendor ? a : b}% here; ${vendor ? b : a}% at ${other.name}.`];
     });
   });
 }

@@ -9,13 +9,17 @@ import { fmt } from './common/Bars';
 import c from './common/Rules.module.css';
 import s from './Sheets.module.css';
 
-const pts = (n: number) => fmt(n).replace('-', '\u2212');
+const pts = (n: number | undefined) => (n === undefined ? 'not recorded' : fmt(n).replace('-', '\u2212'));
+/** What a rank trades at: no discount written is not the list price. */
+const trading = (r: FactionSheet['ladder'][number]) =>
+  (r.trade === undefined ? 'Trade not recorded' : !r.trade ? 'No trade' : r.discountPct === undefined ? 'Discount not recorded' : r.discountPct ? `${r.discountPct}% off` : 'List price');
 
 export default function Faction({ x, onOpen }: { x: FactionSheet; onOpen: (kind: string, key: string) => void }) {
-  const start = Math.max(0, x.ladder.findIndex((t) => t.from <= 0 && t.to >= 0));
+  const start = Math.max(0, x.ladder.findIndex((t) => t.from !== undefined && t.to !== undefined && t.from <= 0 && t.to >= 0));
   const [at, setAt] = useState(start);
   const t = x.ladder[at];
-  const top = Math.max(...x.moves.filter((m) => !m.sets).map((m) => Math.abs(m.delta)), 1);
+  const top = Math.max(...x.moves.filter((m) => !m.sets).map((m) => Math.abs(m.delta ?? 0)), 1);
+  const unscored = x.moves.filter((m) => m.delta === undefined).length;
   return (
     <>
       <Section title="Standing ladder" count={x.ladder.length ? `${count(x.ladder.length, 'rank')}, in points` : undefined} dataRole="ladder">
@@ -24,7 +28,7 @@ export default function Faction({ x, onOpen }: { x: FactionSheet; onOpen: (kind:
             <div className={s.rungs} role="group" aria-label="Standing">
               {x.ladder.map((r, i) => (
                 <button key={r.tier} type="button" aria-pressed={i === at} onClick={() => setAt(i)}>
-                  <b>{r.tier}</b><small>{pts(r.from)}<br />to {pts(r.to)}</small><small>{r.trade ? (r.discountPct ? `${r.discountPct}% off` : 'List price') : 'No trade'}</small>
+                  <b>{r.tier}</b><small>{pts(r.from)}<br />to {pts(r.to)}</small><small>{trading(r)}</small>
                 </button>
               ))}
             </div>
@@ -34,6 +38,7 @@ export default function Faction({ x, onOpen }: { x: FactionSheet; onOpen: (kind:
                 {t.label ? <p><b>{t.label}</b></p> : null}
                 {t.reward ? <p>{t.reward}</p> : null}
                 {t.decayPerDay ? <p>Fades by {count(t.decayPerDay, 'point')} a day.</p> : null}
+                {t.decayPerDay === undefined ? <p>Whether it fades with time is not recorded.</p> : null}
               </div>
             </div>
           </>
@@ -45,12 +50,13 @@ export default function Faction({ x, onOpen }: { x: FactionSheet; onOpen: (kind:
           {x.moves.map((m) => (
             <li key={m.action}>
               <span>{m.action}<small>{[m.often, m.from ? `from ${m.from} up` : undefined].filter(Boolean).join('; ')}</small></span>
-              <span className={s.diverge} aria-hidden="true">{m.sets || m.delta === 0 ? null : <i data-up={m.delta > 0 || undefined} data-down={m.delta < 0 || undefined} style={{ width: `${(Math.abs(m.delta) / top) * 50}%` }} />}</span>
-              <b>{m.sets ? `to ${pts(m.delta)}` : m.delta === 0 ? 'no points' : `${m.delta > 0 ? '+' : ''}${pts(m.delta)}`}</b>
+              <span className={s.diverge} aria-hidden="true">{m.sets || !m.delta ? null : <i data-up={m.delta > 0 || undefined} data-down={m.delta < 0 || undefined} style={{ width: `${(Math.abs(m.delta) / top) * 50}%` }} />}</span>
+              <b>{m.delta === undefined ? 'not recorded' : m.sets ? `to ${pts(m.delta)}` : m.delta === 0 ? 'no points' : `${m.delta > 0 ? '+' : ''}${pts(m.delta)}`}</b>
             </li>
           ))}
         </ul>
         {x.moves.length ? <p className={c.small} style={{ marginTop: 10 }}>Right of the line gains standing, left loses it. {'\u201C'}To{'\u201D'} means the act sets the score, whatever it was before.</p> : null}
+        {unscored ? <p className={c.small} style={{ marginTop: 6 }}>The picture is incomplete: {count(unscored, 'act')} {unscored === 1 ? 'has' : 'have'} no recorded points.</p> : null}
       </Section>
       {x.members.length ? (
         <Section title="Who speaks for them" count={x.members.length}>

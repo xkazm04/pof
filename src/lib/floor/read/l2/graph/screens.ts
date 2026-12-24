@@ -54,13 +54,17 @@ export function navigation(step: StepData): GraphDoc | undefined {
     return [{ id, ...titleAndBody(str(n?.label) ?? id), role: n?.terminal === true ? 'end' : i === 0 ? 'entry' : 'step', ...(loops.length ? { loops } : {}), ...(facts.length ? { facts } : {}) }];
   });
   const drawn = new Set(nodes.map((n) => n.id));
+  const missing: GraphEdge[] = [];
   const edges: GraphEdge[] = raw.flatMap((e, i): GraphEdge[] => {
     const from = str(e?.from); const to = str(e?.to); const label = str(e?.label); const condition = str(e?.condition);
-    if (!from || !to || from === to || !drawn.has(from) || !drawn.has(to)) return [];
-    return [{ id: `e${i}`, from, to, ...(label ? { label: plainTrigger(label) } : {}), ...(condition ? { condition } : {}), kind: 'go' }];
+    if (!from || !to || from === to) return [];
+    const edge: GraphEdge = { id: `e${i}`, from, to, ...(label ? { label: plainTrigger(label) } : {}), ...(condition ? { condition } : {}), kind: 'go' };
+    if (drawn.has(from) && drawn.has(to)) return [edge];
+    missing.push(edge);
+    return [];
   });
   const entry = nodes[0]?.id;
-  return { entry, nodes, edges: entry ? markBack(entry, edges) : edges, relation: 'own', words: WORDS, about: 'Every screen of the game and how the player moves between them.' };
+  return { entry, nodes, edges: entry ? markBack(entry, edges) : edges, ...(missing.length ? { missing } : {}), relation: 'own', words: WORDS, about: 'Every screen of the game and how the player moves between them.' };
 }
 
 export function buildScreens(step: StepData): Built {
