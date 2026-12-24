@@ -22,7 +22,7 @@ import { getStatusDb } from '@/lib/game-status/statusDb';
 import { gameRootFor } from '@/lib/games/gameRoot';
 import { isWellFormedGameId } from '@/lib/games/types';
 import { resolveGame } from '@/lib/games/registered/registeredGames';
-import { dbVersion, tracked, type Deps } from './deps';
+import { dbBase, tracked, type Deps } from './deps';
 import { floorGame, type FloorError, type FloorGame, type FloorGameOpts } from './game';
 import { inboxDue, tagOf, type Answer, type FloorMemo } from './memo';
 
@@ -46,7 +46,7 @@ function memoKey(gameId: string, now: Date): string | undefined {
   if (!def.ok) return undefined;
   const db = getStatusDb();
   if (inboxDue(db, gameId, now)) return undefined;
-  return `${dbVersion(db)}|${gameRootFor(gameId) ?? ''}|${JSON.stringify(def.data)}`;
+  return `${dbBase(db)}|${gameRootFor(gameId) ?? ''}|${JSON.stringify(def.data)}`;
 }
 
 function answer(a: Answer, now: Date, started: number, how: string, opts: ServeOpts): Response {

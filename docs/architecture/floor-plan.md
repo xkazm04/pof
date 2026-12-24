@@ -148,9 +148,18 @@ proven says why (`unproven`: a failing check, no readable file, a changed file).
 
 ### What the server keeps
 
-A built model is reused for exactly as long as nothing it read has changed (`read/deps.ts`, `read/keep.ts`,
-`read/serve.ts`): the database version and the stamp of every file it looked at are compared on each request. There is
-no clock. **A builder must read files through `door.readJsonFile` or `places.resolveGameFile`, or call
+A built model is reused for as long as nothing it read has changed (`read/deps.ts`, `read/keep.ts`, `read/serve.ts`): the
+stamp of every file it looked at, and a counter for every table, or one game's rows of a table, that its statements read,
+are compared on each request. So a write to another game, or to a table the page does not use, voids nothing.
+
+The database side needs no line in a reader (`src/lib/db-changes.ts`). What was read is taken from the statements that ran;
+what was written is counted by temporary triggers of Poof's own connection, which are never in the file. A plain `SELECT` with
+`game_id = ?` as a condition of its `WHERE` stands on that game's rows; **a join, an `OR` outside brackets or a second `SELECT` stands
+on the whole table**, so a query on every page is worth keeping plain. What the counters cannot see voids everything: another
+process wrote, the schema changed, SQLite counted a row they did not. A kept answer also ends at the full hour, because "today" and
+"the last seven days" move on when nobody writes. `src/__tests__/api/floorFresh.test.ts` compares every kept answer with a fresh one.
+
+**A builder must read files through `door.readJsonFile` or `places.resolveGameFile`, or call
 `dependOnFile(abs)` itself**; a file read any other way can leave a stale answer. A list of files is read the same way:
 the game's own files stand on its checkout's index (`l2/projectFiles.ts`), the files Poof keeps for a game on the stamps
 of their folders (`l2/assetPictures.ts keptFiles`). The browser checks by ETag (304).

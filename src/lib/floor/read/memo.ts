@@ -1,9 +1,9 @@
 /**
  * Server-only: the read routes' memo. One store per route module (`createFloorMemo()` at module level, so editing any
  * builder drops it with the module). A built answer is kept as its serialized text and reused while the game resolves
- * to the same definition and folder, the database is unwritten, no owner click is due to expire (`buildSnapshot`
- * settles those) and every file and probe the build consulted reads the same (`./deps`). There is no time limit
- * because there is no time in the answer: the read instant is stamped afresh on every reuse.
+ * to the same definition and folder, nothing it read in the database was written, no owner click is due to expire (`buildSnapshot`
+ * settles those) and every file and probe the build consulted reads the same (`./deps`). The read instant is
+ * stamped afresh on every reuse, and what else moves with time ("today", the last seven days) ends with the hour.
  */
 import { createHash } from 'node:crypto';
 import type Database from 'better-sqlite3';

@@ -3,12 +3,11 @@
  * keeps, a catalog's records, and what one production step of a record made. A game reads only the catalogs its
  * settings name (a registered game names none yet, so it has no catalog pages). Read-only.
  */
-import { getStatusDb } from '@/lib/game-status/statusDb';
 import { getStepContent, listCatalogs, listRecords, type CatalogSummary } from '@/lib/records/store';
 import type { StepContent, StoredRecord } from '@/lib/records/types';
 import { DECLARED_CATALOGS, stepLabels } from '@/lib/records/vocabulary';
-import { dbVersion } from '../deps';
 import { perRead, type FloorGame } from '../game';
+import { createKeepNamed } from '../keep';
 import { storeRead } from '../storeRead';
 
 /** A catalog as the plan lists it; without a count its records could not be read. */
@@ -30,17 +29,11 @@ export function catalogsOf(game: FloorGame): GameCatalog[] {
 /** Their ids (empty for a game without catalogs). */
 export const gameCatalogs = (game: FloorGame): Set<string> => new Set(catalogsOf(game).map((c) => c.catalogId));
 
-/** The entities read at one state of the database: the index and a page ask for the same catalogs many times over. */
-let entities: { version: string; byCatalog: Map<string, StoredRecord[]> } = { version: '', byCatalog: new Map() };
+/** Kept while its rows are: the index and a page ask for the same catalogs many times over. */
+const keepEntities = createKeepNamed<StoredRecord[]>(DECLARED_CATALOGS.length);
 
 export function catalogEntities(catalogId: string): StoredRecord[] {
-  return storeRead(`the records of ${catalogId}`, [], () => {
-    const version = dbVersion(getStatusDb());
-    if (version !== entities.version) entities = { version, byCatalog: new Map() };
-    const hit = entities.byCatalog.get(catalogId) ?? listRecords(catalogId);
-    entities.byCatalog.set(catalogId, hit);
-    return [...hit];
-  });
+  return storeRead(`the records of ${catalogId}`, [], () => [...keepEntities(catalogId, () => listRecords(catalogId))]);
 }
 
 /** What one step of a record made, or null (the step was never made). */

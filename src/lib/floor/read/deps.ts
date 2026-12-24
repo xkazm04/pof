@@ -1,8 +1,10 @@
 /**
  * Server-only: what a read model depended on, so a built model can be reused exactly as long as nothing it read has
- * changed (`./serve`). Never a clock: every signal is read again on every request.
+ * changed (`./serve`). Every signal is read again on every request; the clock only ends a kept value at the full hour.
  *
- *  - the database: `PRAGMA data_version` (another connection committed) with `total_changes()` (this one wrote);
+ *  - the database: every statement of a build is seen as it runs, and names what it read: a table, or one game's rows
+ *    of it (`@/lib/db-changes`). What those counters cannot see (another process wrote, the schema changed) is `dbBase`,
+ *    which whoever keeps a value compares first;
  *  - the files: a reader that opens or looks for a file calls `dependOnFile(abs)` first. `door.readJsonFile` and
  *    `places.resolveGameFile` do it for everyone, so a builder that goes through them needs no extra line;
  *  - anything else (a folder of lanes, a ledger on disk): `dependOn(key, probe)` with a cheap probe answering a string.
@@ -13,6 +15,7 @@
  */
 import fs from 'node:fs';
 import type Database from 'better-sqlite3';
+import { changesOf, onRead } from '@/lib/db-changes';
 
 export interface Dep { seen: string; probe: () => string }
 export type Deps = Map<string, Dep>;
@@ -47,6 +50,8 @@ export function tracked<T>(build: () => T): { value: T; deps: Deps } {
   const deps: Deps = new Map();
   recording = deps;
   if (outer) around.push(outer);
+  // Said on every build, so a module loaded twice (dev reload) cannot leave the statements unheard.
+  onRead(heard);
   try {
     return { value: build(), deps };
   } finally {
@@ -62,16 +67,29 @@ export function unchanged(deps: Deps): boolean {
   return true;
 }
 
+/** What a build already took over whole: a source asked for a hundred times in one read is merged once. */
+const taken = new WeakMap<Deps, WeakSet<Deps>>();
+
 /** Report signals collected earlier to the current `tracked` (a reused part depends on what it was built from). */
 export function inherit(deps: Deps): void {
-  if (recording) for (const [k, d] of deps) if (!recording.has(k)) recording.set(k, d);
+  if (!recording || recording === deps) return;
+  let had = taken.get(recording);
+  if (!had) taken.set(recording, (had = new WeakSet()));
+  if (had.has(deps)) return;
+  had.add(deps);
+  for (const [k, d] of deps) if (!recording.has(k)) recording.set(k, d);
 }
 
-const ownChanges = new WeakMap<Database.Database, Database.Statement<[], { n: number }>>();
+const HOUR_MS = 3_600_000;
 
-/** Changes whenever any connection (this one included) committed a write to the database. */
-export function dbVersion(db: Database.Database): string {
-  let st = ownChanges.get(db);
-  if (!st) ownChanges.set(db, (st = db.prepare<[], { n: number }>('SELECT total_changes() AS n')));
-  return `${String(db.pragma('data_version', { simple: true }))}:${st.get()?.n ?? 0}`;
+/**
+ * What can change without a signal: part of every key a value is kept under, read before the build. That is the
+ * database where no counter sees it, and the hour: "today" and "the last seven days" move on when nobody writes.
+ */
+export const dbBase = (db: Database.Database): string => `${changesOf(db).base()}|${Math.floor(Date.now() / HOUR_MS)}`;
+
+function heard(conn: Database.Database, sql: string, params: readonly unknown[]): void {
+  if (!recording) return;
+  const seen = changesOf(conn);
+  for (const key of seen.readsOf(sql, params)) dependOn(`db:${key}`, () => String(seen.count(key)));
 }

@@ -57,9 +57,10 @@ function collectionOf(r: CollectionRow): Collection {
 
 /** The collections of a game that hold at least one record, in the order they were first written, with their counts. */
 export function listCollections(db: Database.Database, gameId: string): (Collection & { count: number })[] {
-  const rows = db.prepare(`SELECT c.*, (SELECT count(*) FROM gs_records r WHERE r.game_id = c.game_id AND r.collection = c.id AND r.removed_at IS NULL) AS n
-    FROM gs_collections c WHERE c.game_id = ? ORDER BY c.created_at, c.id`).all(gameId) as (CollectionRow & { n: number })[];
-  return rows.filter((r) => r.n > 0).map((r) => ({ ...collectionOf(r), count: r.n }));
+  // Two plain reads: a kept page then stands on this game's rows, and not on every game's (`@/lib/db-changes`).
+  const counts = new Map(db.prepare('SELECT collection, count(*) FROM gs_records WHERE game_id = ? AND removed_at IS NULL GROUP BY collection').raw().all(gameId) as [string, number][]);
+  const rows = db.prepare('SELECT * FROM gs_collections WHERE game_id = ? ORDER BY created_at, id').all(gameId) as CollectionRow[];
+  return rows.filter((r) => counts.has(r.id)).map((r) => ({ ...collectionOf(r), count: counts.get(r.id) ?? 0 }));
 }
 
 function recordOf(r: RecordRow): GameRecord {

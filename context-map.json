@@ -2296,6 +2296,7 @@
         "src/lib/copies/service.ts",
         "src/lib/copies/start.ts",
         "src/lib/copies/types.ts",
+        "src/lib/db-changes.ts",
         "src/lib/db-utils.ts",
         "src/lib/db.ts",
         "src/lib/devices/access.ts",
@@ -3986,7 +3987,7 @@
   },
   "stats": {
     "contexts": 36,
-    "files": 2854,
+    "files": 2855,
     "groups": 5,
     "use_cases": 0
   },

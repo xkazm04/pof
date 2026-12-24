@@ -3,15 +3,11 @@
  * long as the read (one `FloorGame`) and no longer, and every asker inherits what the answer depended on (`./deps`).
  */
 import type { Result } from '@/types/result';
-import { inherit, tracked } from './deps';
 import { perRead, type FloorGame } from './game';
 import { pofGameDir, resolveGameFile, type PlacesDeps, type ResolvedFile, type ResolveError } from './places';
 
-export function trackedOnce<T>(game: FloorGame, key: string, find: () => T): T {
-  const had = perRead(game, key, () => tracked(find));
-  inherit(had.deps);
-  return had.value;
-}
+/** `perRead` under the name the area and file readers know it by. */
+export const trackedOnce = perRead;
 
 /** The folders this read has looked up: every way to a file of the game shares them. */
 export const realDirsOf = (game: FloorGame) => perRead(game, 'real-dirs', () => new Map<string, string | null>());

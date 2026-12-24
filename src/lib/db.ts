@@ -4,6 +4,7 @@ import os from 'os';
 import fs from 'fs';
 import { logger } from '@/lib/logger';
 import { normalizeProjectId } from '@/lib/project-id';
+import { watchReads } from '@/lib/db-changes';
 import { applyPendingRestore } from '@/lib/copies/apply';
 import { makeCopyNow } from '@/lib/copies/make';
 
@@ -73,6 +74,7 @@ export function getDb(): Database.Database {
     throw err;
   }
 
+  watchReads(conn);
   db = conn;
   return db;
 }

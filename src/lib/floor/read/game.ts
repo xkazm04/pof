@@ -16,6 +16,7 @@ import { gameRootFor } from '@/lib/games/gameRoot';
 import { BUILT_IN_GAME_IDS, isWellFormedGameId, type GameDef } from '@/lib/games/types';
 import { resolveGame } from '@/lib/games/registered/registeredGames';
 import type { Result } from '@/types/result';
+import { inherit, tracked, type Deps } from './deps';
 
 export interface FloorGame {
   id: string;
@@ -43,7 +44,18 @@ export type FloorError = { error: string; status: 400 | 404 | 500 };
 
 const norm = (p: string) => path.resolve(p).toLowerCase();
 
+const stoodOn = new WeakMap<FloorGame, Deps>();
+
+/** What the game itself (its snapshot, its folder) was read from. */
+export const gameDeps = (game: FloorGame): Deps => stoodOn.get(game) ?? new Map();
+
 export function floorGame(gameId: string, opts: FloorGameOpts = {}): Result<FloorGame, FloorError> {
+  const { value, deps } = tracked(() => readGame(gameId, opts));
+  if (value.ok) stoodOn.set(value.data, deps);
+  return value;
+}
+
+function readGame(gameId: string, opts: FloorGameOpts): Result<FloorGame, FloorError> {
   if (!isWellFormedGameId(gameId)) return { ok: false, error: { error: 'Unknown game', status: 404 } };
   const game = resolveGame(gameId);
   if (!game.ok) return { ok: false, error: { error: game.error, status: 404 } };
@@ -62,14 +74,19 @@ export function floorGame(gameId: string, opts: FloorGameOpts = {}): Result<Floo
   return { ok: true, data: { id: gameId, def: game.data, root, snapshot, db, now, dataIds, ...(opts.db || opts.root !== undefined || opts.snapshot ? { injected: true } : {}) } };
 }
 
-const reads = new WeakMap<FloorGame, Map<string, unknown>>();
+const reads = new WeakMap<FloorGame, Map<string, { value: unknown; deps: Deps }>>();
 
-/** One value per read (`FloorGame` is one request): a source several builders ask for is read once for all of them. */
+/**
+ * One value per read (`FloorGame` is one request): a source several builders ask for is read once for all of them, and
+ * every asker inherits what it was read from.
+ */
 export function perRead<T>(game: FloorGame, key: string, read: () => T): T {
   let seen = reads.get(game);
   if (!seen) reads.set(game, (seen = new Map()));
-  if (!seen.has(key)) seen.set(key, read());
-  return seen.get(key) as T;
+  let had = seen.get(key);
+  if (!had) seen.set(key, (had = tracked(read)));
+  inherit(had.deps);
+  return had.value as T;
 }
 
 /** `?, ?, ?` for an `IN (...)` over `ids`. */

@@ -122,7 +122,9 @@ export function hasStatus(gameId: string, opts: { db?: Database.Database } = {})
 export function buildSnapshot(gameId: string, now: Date = new Date(), opts: { db?: Database.Database; places?: PlacesDeps } = {}): StatusSnapshot | null {
   const db = opts.db ?? getStatusDb();
   if (opts.db) ensureStatusTables(db);
-  const exp = expireInbox(now, { db, gameId });
+  // Handed on only when it was given: the shared connection has its tables, and a given one is checked by each.
+  const own = opts.db ? { db } : {};
+  const exp = expireInbox(now, { ...own, gameId });
   if (!exp.ok) throw new Error(exp.error);
 
   const meta = db.prepare('SELECT * FROM gs_meta WHERE game_id = ?').get(gameId) as MetaRow | undefined;
@@ -261,7 +263,7 @@ export function buildSnapshot(gameId: string, now: Date = new Date(), opts: { db
     views,
     production: production.production,
     work,
-    thoughts: readThoughts(gameId, now, { db }),
+    thoughts: readThoughts(gameId, now, own),
     unreadable: unreadableOf(db, gameId, { production, badChoices, other }),
   });
 }
