@@ -2,10 +2,11 @@
 
 /**
  * Which production step a record shows, kept in the address (`step=`, see `lib/floor/url`): a reload and a shared link
- * open the same step. Walking the rail stays one place, so it replaces the entry and Back still leaves the record.
+ * open the same step. Walking the rail stays one place, so it replaces the entry and Back still leaves the record. What
+ * was chosen on the step left behind is chosen no more.
  */
 import { useCallback, useSyncExternalStore } from 'react';
-import { STEP_PARAM, stepSlug, withStep } from '@/lib/floor/url';
+import { STEP_PARAM, stepSlug, withPart, withStep } from '@/lib/floor/url';
 import { NAV_EVENT } from '../../shell/route';
 
 function subscribe(cb: () => void): () => void {
@@ -20,7 +21,7 @@ export function useStep(names: readonly string[]): [number, (i: number) => void]
   const slug = useSyncExternalStore(subscribe, readStep, () => '');
   const at = slug ? names.findIndex((n) => stepSlug(n) === slug) : -1;
   const go = useCallback((i: number) => {
-    const next = withStep(window.location.search, names[i] ?? null);
+    const next = withPart(withStep(window.location.search, names[i] ?? null), null);
     window.history.replaceState(window.history.state, '', `${window.location.pathname}${next}${window.location.hash}`);
     window.dispatchEvent(new Event(NAV_EVENT));
   }, [names]);

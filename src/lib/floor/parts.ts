@@ -1,11 +1,17 @@
 /**
  * The parts of a record's page the owner can point an agent at (`docs/architecture/dispatch.md`, "One part of a
- * record"): a box, a rule or a failed check of a diagram, with the name the owner sees. Client-safe and pure: the page
+ * record"): a box, a rule or a failed check of a diagram, a row of a table, a block, row or card of a production
+ * sheet, with the name the owner sees. Client-safe and pure: the page
  * and the server read the same list from the same item, so a name is never taken from the page that asks.
  */
 import type { ThoughtPartType } from '@pof-std/contracts';
 import { stepSlug } from '@/lib/floor/url';
 import type { GraphCheck, GraphDoc, GraphEdge, GraphNode } from '@/lib/floor/model/l2/graph';
+import type { Block } from '@/lib/floor/model/l2/pipelineBlocks';
+import type { Sheet } from '@/lib/floor/model/l2/tableSheets';
+import { keyed } from './partKeys';
+import { blockAreas, rowsOf } from './partsBlocks';
+import { sheetRows } from './partsSheets';
 
 export interface PagePart {
   type: ThoughtPartType;
@@ -71,9 +77,43 @@ function checkParts(checks: readonly GraphCheck[], doc: GraphDoc | undefined): P
   });
 }
 
+const said = (type: 'row' | 'card' | 'block', key: string, of?: string) => cut(`${type} \u201C${key.replace(/\s+/g, ' ')}\u201D${of ? ` of ${of}` : ''}`, 200);
+/** A row's stored fields in words, for the agent that has to find it. */
+const fields = (v: unknown): string => (typeof v === 'string' ? v : Object.entries(v as Record<string, unknown>)
+  .flatMap(([k, x]) => (x === undefined || x === null || typeof x === 'object' ? [] : [`${k}: ${String(x)}`])).join('; '));
+
+function tableParts(sheet: Sheet): PagePart[] {
+  return sheetRows(sheet).flatMap(({ area, title, type, rows }) => {
+    const keys = keyed(area, rows.map((r) => r.key));
+    return rows.map((r, i): PagePart => ({ type, ...keys[i], name: said(type, r.key, title), detail: cut(`In \u201C${title}\u201D. ${fields(r.detail)}`, 600) }));
+  });
+}
+
+function sheetParts(blocks: readonly Block[], scope: string, where: string): PagePart[] {
+  const areas = blockAreas(blocks, scope);
+  return blocks.flatMap((b, at): PagePart[] => {
+    const { type, rows } = rowsOf(b);
+    const keys = keyed(areas[at].id, rows.map((r) => r.key));
+    const inside = b.title ? `, block \u201C${b.title}\u201D` : '';
+    return [
+      ...(b.title ? [{ type: 'block' as const, ...areas[at], name: said('block', b.title), detail: `${where}. It is drawn as ${b.t}.` }] : []),
+      ...rows.map((r, i): PagePart => ({ type, ...keys[i], name: said(type, r.key, b.title), detail: cut(`${where}${inside}. ${r.detail}`, 600) })),
+    ];
+  });
+}
+
+interface Item { kind?: unknown; graph?: GraphDoc; checks?: GraphCheck[]; sheet?: Sheet; overview?: Block[]; steps?: { name: string; blocks?: Block[] }[] }
+
 /** Every part of a page's item that can be pointed at; none for a kind of page that has no parts yet. */
 export function partsOfPage(item: unknown): PagePart[] {
-  const it = item as { kind?: unknown; graph?: GraphDoc; checks?: GraphCheck[] } | null | undefined;
+  const it = item as Item | null | undefined;
+  if (it?.kind === 'table') return it.sheet ? tableParts(it.sheet) : [];
+  if (it?.kind === 'pipeline') {
+    return [
+      ...sheetParts(it.overview ?? [], 'overview', 'In the record itself'),
+      ...(it.steps ?? []).flatMap((x) => sheetParts(x.blocks ?? [], stepSlug(x.name), `In the step \u201C${x.name}\u201D`)),
+    ];
+  }
   if (it?.kind !== 'graph') return [];
   return [...(it.graph ? graphParts(it.graph) : []), ...checkParts(it.checks ?? [], it.graph)];
 }

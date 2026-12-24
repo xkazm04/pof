@@ -5,7 +5,7 @@
  * a mention of an id the document does not carry is dropped, never drawn.
  */
 import type { Lore, LoreCharacter, LoreEvent, LoreEvidence, LoreFaction, LoreFacetState, LorePlace, LoreThread, LoreTimelineState } from '@pof-std/contracts';
-import { DOC_RANK, familyOfKind, norm, placeFamily } from './words';
+import { DOC_RANK, familyOfKind, norm, placeFamily, statusKey, unfinishedStatus } from './words';
 import { plainName } from './plain';
 
 /** The grid column of the first story event: the name is column 1, then room for the longest facet list. */
@@ -36,7 +36,7 @@ export interface Cell {
   quotes?: LoreEvidence[];
 }
 
-export type DocMarkClass = 'ok' | 'design' | 'draft' | 'prop' | 'none';
+export type DocMarkClass = 'ok' | 'design' | 'draft' | 'prop' | 'other' | 'none';
 export interface DocMark { g: string; cls: DocMarkClass; w: string }
 
 interface RowBase {
@@ -93,12 +93,16 @@ const fileOf = (s: string | undefined) => String(s ?? '').replace(/:[\d-]+$/, ''
 
 export function docMark(docs: readonly { status: string }[]): DocMark {
   if (!docs.length) return { g: '\u00B7', cls: 'none', w: 'no document of its own' };
-  const best = docs.reduce((m, d) => ((DOC_RANK[d.status] ?? 0) > (DOC_RANK[m.status] ?? 0) ? d : m), docs[0]);
-  const r = DOC_RANK[best.status] ?? 0;
-  if (r >= 4) return { g: '\u2713', cls: 'ok', w: best.status };
-  if (r === 3) return { g: '\u25E6', cls: 'design', w: best.status === 'design' ? 'from a design document only' : `from ${best.status} only` };
+  const rank = (d: { status: string }) => DOC_RANK[statusKey(d.status)] ?? 0;
+  const best = docs.reduce((m, d) => (rank(d) > rank(m) ? d : m), docs[0]);
+  const r = rank(best), key = statusKey(best.status);
+  // An approval is only what the document says about itself: nobody here checked it.
+  if (r === 6) return { g: '\u2713', cls: 'ok', w: 'the document says it is approved' };
+  if (r >= 4) return { g: '\u2713', cls: 'ok', w: `the document says \u201C${best.status}\u201D` };
+  if (r === 3) return { g: '\u25E6', cls: 'design', w: key === 'design' ? 'from a design document only' : `from ${key} only` };
   if (r === 2) return { g: 'D', cls: 'draft', w: 'a draft, not approved yet' };
-  return { g: 'P', cls: 'prop', w: 'a proposal, waits for your approval' };
+  if (r === 1) return { g: 'P', cls: 'prop', w: 'the document calls it a proposal' };
+  return { g: '?', cls: 'other', w: `the document calls its status \u201C${best.status}\u201D` };
 }
 const NO_MARK: DocMark = { g: '', cls: 'none', w: '' };
 const written = (s: LoreFacetState) => s === 'done' || s === 'partial';
@@ -149,8 +153,7 @@ export function buildBoard(L: Lore): Board {
     for (const k of ck) {
       const x = (c.facets as Record<string, Cell & { state: LoreFacetState }>)[k];
       if (!x) continue;
-      const st = docs.get(fileOf(x.source));
-      f[k] = { ...x, prop: written(x.state) && (st === 'proposal' || st === 'draft') ? st : '' };
+      f[k] = { ...x, prop: written(x.state) ? unfinishedStatus(docs.get(fileOf(x.source))) : '' };
     }
     add({ sec: 'cast', id: c.id, key: 'cast:' + c.id, name: plainName(c.name), raw: c, kind: c.kind, fam: familyOfKind(c.kind), ord, f, keys: ck.filter((k) => f[k]),
       evSet: evOf(c.mentions.events, (t) => t.characters.includes(c.id)), docOnly: !c.l1, dm: docMark(c.docs) });
@@ -169,7 +172,8 @@ export function buildBoard(L: Lore): Board {
     const fl = new Set<string>(t.flags);
     const pay: LoreFacetState = t.payoffState === 'written' ? 'done' : t.payoffState === 'outlined' ? 'partial' : 'missing';
     const f: Record<string, Cell> = {
-      setup: { state: t.setup.length ? 'done' : 'missing', quotes: t.setup }, payoff: { state: pay, tl: t.payoffState, quotes: t.payoff },
+      // No quoted setup is a setup nobody recorded: no document said it is missing.
+      setup: { state: t.setup.length ? 'done' : 'unknown', quotes: t.setup }, payoff: { state: pay, tl: t.payoffState, quotes: t.payoff },
       canon: { flag: fl.has('protectedCanon') }, proposal: { flag: fl.has('proposal') }, open: { flag: fl.has('open') }, conflict: { flag: fl.has('conflict') },
     };
     add({ sec: 'threads', id: t.id, key: 'thread:' + t.id, name: plainName(t.label), raw: t, kind: 'thread', fam: '', ord, f, keys: THREAD_KEYS,

@@ -60,7 +60,7 @@ shown, and it is logged once for each content it had (`src/lib/game-status/damag
 | `gs_views` | `game_id, target` | room_json, hall_json (each a `ViewBlock[]`, or null), by, updated_at. `target` is an area id or a current dimension id. |
 | `gs_production` | `game_id` | body_json (`{ acts, characters, inventory, metrics, economy?, achievements? }`, `ProductionSchema` in `@pof-std/contracts` `production.ts`), by, updated_at |
 | `gs_work` | `game_id, id` | title, by, state (`planned`/`running`/`paused`/`done`/`failed`), room, note, thought_id, started_at, updated_at, ended_at |
-| `gs_thoughts`, `gs_thought_parts` | see [dispatch.md](dispatch.md) | the owner's thoughts and their parts |
+| `gs_thoughts`, `gs_thought_parts` | see [dispatch.md](dispatch.md) | the owner's thoughts and their parts. A thought about one record may name one part of it (`records.part { type, id, name, detail? }`), read from the server's page and refused when it is gone |
 | `gs_floor_structure` | `game_id` | body_json (`pof.floor-structure/1`: the agent's override of the plan's derived areas), by, updated_at (`setStructure`) |
 | `gs_lore` | `game_id` | body_json (`pof.lore/1`: the story world's coverage, the lore recipe's output), by, updated_at (`setLore`) |
 | `gs_survey` | `game_id` | body_json (`pof.survey/1`: top-down zone and arena captures), by, updated_at (`setSurvey`) |

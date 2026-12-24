@@ -155,8 +155,15 @@ replacing the history entry (Back still leaves the record), survives a reload, a
 
 - **What can be pointed at** (`lib/floor/parts.ts` `partsOfPage`, read by the page and the server alike): on a diagram a
   box (`node`, its own id), a rule (`rule`, the two boxes it joins, `from>to`; with its words when several join the same
-  two) and a check that found a problem (`check`, its key, chosen with "Tell an agent about this check"). The contract
-  also has `row`, `block` and `card`, for tables and production sheets. A kind of page with no list has no parts.
+  two) and a check that found a problem (`check`, its key, chosen with "Tell an agent about this check"); on a table
+  sheet a row or a card (`partsSheets.ts`); on a production sheet, a game's own record included, a titled block and one
+  row or card of it (`partsBlocks.ts`), within the record itself or one step. A kind of page with no list has no parts.
+- **A row is named by what it says** (`partKeys.ts`: its label, name or text, in its list), so a reorder or a changed
+  value keeps it and a rename loses it. Two rows that say the same get their turn too, and are then checked by name.
+- **Choosing** (`floor/l2/PartArea.tsx`): a press or tap on the row, the card or the block's title; links, buttons and
+  selected text are left alone, and a row that opens something keeps its link on the name. The area is one Tab stop,
+  arrows walk it, Enter chooses, Esc clears before it leaves the step or the page. The choice is named on a line at the
+  foot, with "Tell an agent about this row". Changing the step drops it.
 - **One part, on one record.** The ask carries `part { type, id, name? }`; the server finds it on the page it builds and
   stores `records.part { type, id, name, detail? }` with its own name. A part that is gone refuses the thought. An id
   that is only a position (two rules alike) is also checked by name.

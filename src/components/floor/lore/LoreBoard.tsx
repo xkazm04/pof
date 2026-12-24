@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Codex / lore L1, the Stripboard (port of the owner-approved prototype's `app/lore.js`, contest floorplan-lore-l1
+ * The Lore room (L1), its Stripboard (port of the owner-approved prototype's `app/lore.js`, contest floorplan-lore-l1
  * B/1). A film production stripboard: every character, place, thread and faction is a row read against the story
  * events in order, so a hole is a blank in the row's header board or a lifeline that goes dashed where the writing
  * stops. Reads `source.lore()` (and `source.l2Index()` to know which rows open a page); keys only through the keymap
@@ -42,12 +42,12 @@ function BackKey({ onBack }: { onBack: () => void }) {
 export default function LoreBoard(props: LoreBoardProps) {
   const { source, gameId } = props;
   const read = useLore(source, gameId);
-  const ix = useL2Index(source, gameId);
+  const { ix, failed: noPages } = useL2Index(source, gameId);
   const heroSrc = props.artUrl?.('codex') ?? '/floor/art/codex.webp';
-  if (read.status === 'ready' && read.lore) return <Stripboard key={gameId} {...props} lore={read.lore} ix={ix} heroSrc={heroSrc} />;
+  if (read.status === 'ready' && read.lore) return <Stripboard key={gameId} {...props} lore={read.lore} ix={ix} noPages={noPages} heroSrc={heroSrc} />;
   const loading = read.status === 'loading';
   return (
-    <section data-testid="floor-lore" data-room={props.room} data-wing="story" className={s.lx} aria-label="Codex / lore" aria-busy={loading || undefined}>
+    <section data-testid="floor-lore" data-room={props.room} data-wing="story" className={s.lx} aria-label="Lore" aria-busy={loading || undefined}>
       {props.onBack && <BackKey onBack={props.onBack} />}
       {loading ? <><LoreLoading /><SlowRead what={props.gameId} /></> : read.status === 'error' ? <LoreError error={read.error ?? 'no answer'} onRetry={read.retry} /> : <LoreEmpty gameId={gameId} heroSrc={heroSrc} />}
     </section>

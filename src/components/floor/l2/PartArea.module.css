@@ -1,0 +1,14 @@
+/* What can be pointed at, and what is chosen: an outline, never colour alone, and its name on the line at the foot. */
+.area { display: contents; }
+.area :global([data-part]) { scroll-margin: 44px 0; }
+.area :global([data-part]:hover) { outline: 1px dashed var(--line-2); outline-offset: 1px; }
+.area :global([data-part]:focus-visible) { outline: 2px dashed var(--focus); outline-offset: 1px; }
+.area :global([data-part][data-chosen]) { outline: 2px solid var(--pop); outline-offset: 1px; }
+.chosen { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; padding: 7px var(--pad); background: var(--paper); border-top: 2px solid var(--pop); font: 600 13px/1.4 var(--font-label); }
+.chosen p { flex: 1 1 14ch; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.chosen button { min-height: 30px; color: var(--sign); font: 650 13px/1.4 var(--font-label); }
+.chosen button:hover { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 720px) {
+  .chosen p { flex-basis: 100%; }
+  .chosen button { min-height: 44px; }
+}

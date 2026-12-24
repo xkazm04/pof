@@ -20,6 +20,8 @@ import { recordsSection } from '@/lib/dispatch/recordsBrief';
 import { getThought, listLiveThoughts } from '@/lib/dispatch/thoughtStore';
 import { partsOfPage } from '@/lib/floor/parts';
 import { floorGame } from '@/lib/floor/read/game';
+import { buildL2Page } from '@/lib/floor/read/l2';
+import { setRecords } from '@/lib/game-status/records';
 import { STATUS_GATE_HEADER } from '@/lib/game-status/gate';
 import { mintGateToken } from '@/lib/voice/gate';
 import { emptyRecords, putRecord, putStep } from '../floor/read/recordRows';
@@ -105,5 +107,48 @@ describe('one part of a record', () => {
     expect(ThoughtRecordsSchema.safeParse(JSON.parse(JSON.stringify(old))).success).toBe(true);
     expect(recordsSection(old, GAME).join('\n')).not.toContain('part=');
     expect(handedView(game.data, JSON.stringify(old))!.items[0]).not.toHaveProperty('part');
+  });
+});
+
+describe('a row of a game\u2019s own record', () => {
+  const OWN = 'gtai';
+  const page = { kind: 'pipeline', key: 'lamps.lamp' };
+  const write = (data: Record<string, unknown>) => expect(setRecords(OWN, { collection: 'lamps', label: 'Lamps', parts: ['Model'], by: 'test', records: [
+    { id: 'lamp', name: 'Street lamp', data, parts: { Model: { state: 'partial', data: { open: ['Bevel the post'] } } } },
+  ] })).toMatchObject({ ok: true });
+  const ask = async (part: unknown) => {
+    const r = await createPOST(new NextRequest(`http://localhost/api/games/${OWN}/thoughts`, {
+      method: 'POST', body: JSON.stringify({ kind: 'other', text: 'Change this', records: { room: 'lamps', items: [{ id: 'lamp' }], page, part } }),
+      headers: { 'Content-Type': 'application/json', host: 'localhost:3007', 'sec-fetch-site': 'same-origin', 'sec-fetch-mode': 'cors', [STATUS_GATE_HEADER]: mintGateToken().token },
+    }), { params: Promise.resolve({ gameId: OWN }) } as never);
+    const body = (await r.json()) as Env;
+    return { error: body.error, records: body.success ? getThought(OWN, (body.data!.thought as Thought).id)!.records! : undefined };
+  };
+  const itemNow = () => {
+    const game = floorGame(OWN);
+    if (!game.ok) throw new Error(game.error.error);
+    return buildL2Page(game.data, page.kind, page.key)!.item;
+  };
+
+  it('is named from the stored record, in the record itself and in a step, and linked', async () => {
+    write({ height: '4 m', light: 'warm' });
+    const parts = partsOfPage(itemNow());
+    const row = parts.find((p) => p.type === 'row' && p.name.includes('Light'))!;
+    const stored = (await ask({ type: row.type, id: row.id })).records!;
+    expect(stored.part).toMatchObject({ type: 'row', id: row.id, name: row.name });
+    expect(stored.part!.detail).toContain('Light: warm');
+    expect(recordsSection(stored, OWN).join('\n')).toContain('a row of its table');
+    expect(recordsSection(stored, OWN).join('\n')).toContain('&part=row:');
+    const step = parts.find((p) => p.detail?.startsWith('In the step \u201CModel\u201D') && p.type === 'row')!;
+    expect((await ask({ type: 'row', id: step.id })).records!.part!.detail).toContain('Bevel the post');
+  });
+
+  it('is refused once the row is renamed or gone; a changed value keeps it', async () => {
+    write({ height: '4 m', light: 'warm' });
+    const row = partsOfPage(itemNow()).find((p) => p.type === 'row' && p.name.includes('Light'))!;
+    write({ height: '4 m', light: 'cold' });
+    expect((await ask({ type: 'row', id: row.id })).records!.part!.detail).toContain('Light: cold');
+    write({ height: '4 m', glow: 'cold' });
+    expect((await ask({ type: 'row', id: row.id, name: row.name })).error).toContain('now. Open the record again');
   });
 });

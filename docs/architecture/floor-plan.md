@@ -286,6 +286,19 @@ Rules for a record page:
   "x of y steps done" and "Next:", the production list, sections, value strip, and links titled "Connected".
 - The pager follows the list the room showed (its filter and order), not every record of the kind.
 - Figures come from the row and the written steps only. Where two sources disagree the page shows both and says so.
+- A number nobody recorded is absent in the sheet's model and reads *not recorded*. A total, share or chart that needs it is
+  left out or says it is incomplete. A talk without marked speakers is counted as it is drawn, never as 0 lines.
+- A link that names a line, state or screen nobody wrote is kept apart (`graph.missing`): the checks name it, it is no way
+  out, and the player says that the line is missing.
+- Whatever a block, card or line leaves out is counted where it happens, and a shortened text ends in an ellipsis. A step
+  counts what it does not draw by why: `noted` (engine words, listed under Sources), `left` (fields for the tools) and
+  `cut` (parts past the eighth block). A game's own data is told further than a step's result.
+- Under Sources an own record is read as it is stored, on demand (`GET /api/games/<g>/records?collection=&id=`): keys
+  unchanged, private `_` fields left out and counted.
+- **One part can be chosen**, and goes with a thought about the record: a box, rule or failed check of a diagram, and by
+  press, tap or keyboard a row, card or titled block of a table or production sheet (`l2/PartArea.tsx`). It is in the address
+  (`part=<type>:<id>`, replaced, not pushed), Esc takes it out, and changing the step drops it. A check with several boxes
+  steps through them one press at a time ([dispatch.md](dispatch.md), "One part of a record").
 - A value from a design is labelled as such, never presented as measured play.
 - A record of the game’s own says who reported it and when under its name. Each step says one thing on the overview and on
   its own panel: its state, and what shows it or what is missing. A lost list of steps is called that and the parts stand as

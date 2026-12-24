@@ -42,15 +42,21 @@ export function useLore(source: FloorSource, gameId: string): LoreRead & { retry
   return { ...(mine ?? (held !== undefined ? ready(held) : LOADING)), retry };
 }
 
-/** Which rows open a page of their own; null until it is read (the board does not wait for it). */
-export function useL2Index(source: FloorSource, gameId: string): FloorL2Index | null {
-  const [got, setGot] = useState<{ gameId: string; ix: FloorL2Index } | null>(null);
+/** Which rows open a page of their own (`ix` null until it is read: the board does not wait for it), and whether the read failed. */
+export function useL2Index(source: FloorSource, gameId: string): { ix: FloorL2Index | null; failed: boolean } {
+  const [got, setGot] = useState<{ gameId: string; ix: FloorL2Index | null } | null>(null);
   useEffect(() => {
     let live = true;
-    void source.l2Index(gameId).then((r) => { if (live && r.ok) setGot((was) => (was?.gameId === gameId && was.ix === r.data ? was : { gameId, ix: r.data })); });
+    void source.l2Index(gameId).then((r) => {
+      if (!live) return;
+      // A failed check never throws an index that was read away.
+      setGot((was) => (was?.gameId === gameId && (!r.ok || was.ix === r.data) ? was : { gameId, ix: r.ok ? r.data : null }));
+    });
     return () => { live = false; };
   }, [source, gameId]);
-  return got?.gameId === gameId ? got.ix : source.peek?.l2Index(gameId) ?? null;
+  const mine = got?.gameId === gameId ? got : null;
+  const ix = mine?.ix ?? source.peek?.l2Index(gameId) ?? null;
+  return { ix, failed: !!mine && !ix };
 }
 
 /** Pictures of the rows, by `<room>/<row id>`; read once something is selected, so the board itself loads none. */

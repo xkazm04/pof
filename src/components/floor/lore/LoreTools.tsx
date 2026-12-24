@@ -27,13 +27,13 @@ export interface LoreToolsProps {
 const SHOWS: readonly { k: Show; label: string; hint?: string }[] = [
   { k: 'all', label: 'All' },
   { k: 'holes', label: 'Unfinished', hint: 'Rows with something missing or only started' },
-  { k: 'missing', label: 'Missing', hint: 'Rows where a document says something is not written' },
+  { k: 'missing', label: 'Missing', hint: 'Rows with something stated as missing, or a payoff nothing outlines' },
   { k: 'unknown', label: 'Unknown', hint: 'Rows with something no document has a place for. Never counted as missing.' },
 ];
 
 export function LoreTools({ q, onQ, onSubmit, inputRef, show, counts, onShow, ord, sorted, onOrd, onNext, cells, events, at }: LoreToolsProps) {
   const total = cells + events;
-  const what = [cells ? plural(cells, 'cell') : '', events ? plural(events, 'event') : ''].filter(Boolean).join(', ');
+  const what = [cells ? plural(cells, 'detail') : '', events ? plural(events, 'event') : ''].filter(Boolean).join(', ');
   return (
     <div className={s['lx-tools']}>
       <form className={s['lx-search']} role="search" onSubmit={(e) => { e.preventDefault(); onSubmit(); }}>
@@ -53,9 +53,9 @@ export function LoreTools({ q, onQ, onSubmit, inputRef, show, counts, onShow, or
       </div>
       <div className={s['lx-seg']} role="group" aria-label="Order rows">
         <button type="button" data-ord="story" aria-pressed={ord === 'story' && !sorted} onClick={() => onOrd('story')}>Story order</button>
-        <Tooltip content="Rows with the most missing and started cells first" multiline><button type="button" data-ord="holes" aria-pressed={ord === 'holes' && !sorted} onClick={() => onOrd('holes')}>Least finished</button></Tooltip>
+        <Tooltip content="Rows with the most missing and started details first" multiline><button type="button" data-ord="holes" aria-pressed={ord === 'holes' && !sorted} onClick={() => onOrd('holes')}>Least finished</button></Tooltip>
       </div>
-      <Tooltip content="Walk the missing events and the missing cells of the rows in view (Shift goes back)" multiline>
+      <Tooltip content="Walk the missing events and the missing details of the rows in view (Shift goes back)" multiline>
       <button type="button" className={s['lx-next']} data-next="" disabled={!total} onClick={(e) => onNext(e.shiftKey ? -1 : 1)}>
         <i className={`${s.k} ${s['f-missing']}`} aria-hidden="true" />Next missing <span>{at ? `${at} of ${total}` : what || 'none'}</span><kbd>N</kbd>
       </button>

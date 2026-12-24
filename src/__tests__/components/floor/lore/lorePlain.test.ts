@@ -50,7 +50,7 @@ describe('a hole in plain words', () => {
   });
   it('with nothing to name, says so without a code word', () => {
     expect(titled('unwritten', 'The canon and entity registers are empty', {})).toBe('No story fact has been agreed as fixed yet: the list is empty');
-    expect(titled('unwritten', 'intake_rules.json holds nothing', {})).toBe('A gap in the project\u2019s own records');
+    expect(titled('unwritten', 'intake_rules.json holds nothing', {})).toContain('Something the story needs is not written yet');
   });
 });
 

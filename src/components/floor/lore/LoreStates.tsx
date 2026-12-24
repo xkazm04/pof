@@ -53,7 +53,7 @@ export function LoreEmpty({ gameId, heroSrc }: { gameId: string; heroSrc: string
       <div className={s.text}>
         <Symbol src={heroSrc} className={s.symbol} />
         <div className={g['lx-eye']}><i />Story wing · not read yet</div>
-        <h1 tabIndex={-1}>Codex / lore</h1>
+        <h1 tabIndex={-1}>Lore</h1>
         <p className={s.lead}>Lore is everything your documents say about the story: its people, its places, its threads and its events in order. This room shows how much of it is written and where the holes are.</p>
         <p>No agent has read this game’s documents yet, so nobody can say how much is written.</p>
         <div className={s.how}>

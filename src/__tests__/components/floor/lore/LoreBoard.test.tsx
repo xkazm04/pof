@@ -299,7 +299,7 @@ describe('LoreBoard (the Stripboard)', () => {
 
   it('names what each figure counts: cells, events, rows', async () => {
     const { container } = await mount(withLore(inked()));
-    expect(container.querySelector('[data-gauge="cast"]')?.textContent).toContain('Cells');
+    expect(container.querySelector('[data-gauge="cast"]')?.textContent).toContain('Details');
     expect(container.querySelector('[data-gauge="timeline"]')?.textContent).toContain('Events');
     expect(container.querySelector('[data-show="all"]')?.textContent).toMatch(/\d+ rows/);
     expect(container.querySelector('[data-next]')?.textContent).toMatch(/1 event/);

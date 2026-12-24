@@ -23,11 +23,11 @@ function Seen({ ctx, x }: { ctx: DeskContext; x: FileItem }) {
   return <button type="button" className={s.thumb} onClick={() => openShown(ctx, shownOn(ctx, [shown]), shown.path)} aria-label={label}><ShownThumb ctx={ctx} x={shown} /></button>;
 }
 
-export function Files({ ctx, items }: { ctx: DeskContext; items: readonly FileItem[] }) {
+export function Files({ ctx, items, part }: { ctx: DeskContext; items: readonly FileItem[]; part: readonly string[] }) {
   return (
     <ul className={s.files}>
-      {items.map((x) => (
-        <li key={x.path} data-lost={x.lost} data-sound={x.kind === 'sound' || undefined}>
+      {items.map((x, i) => (
+        <li key={x.path} data-part={part[i]} data-lost={x.lost} data-sound={x.kind === 'sound' || undefined}>
           {x.kind === 'sound' ? <AudioPlayer src={ctx.media(x.path)} label={x.what ?? x.name} /> : <Seen ctx={ctx} x={x} />}
           <div>
             {x.kind === 'sound' ? null : <b>{x.what ?? x.name}</b>}<code>{x.path}</code>

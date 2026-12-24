@@ -3,7 +3,9 @@
 /** A faction: the standing ladder (pick a rung to hear how they greet you and what it grants), and every act that moves it. */
 import { useState } from 'react';
 import type { FactionSheet } from '@/lib/floor/model/l2/tableSheets';
+import { marks } from '@/lib/floor/partKeys';
 import { count } from '../../hall/format';
+import { usePart } from '../usePart';
 import { Section } from '../parts';
 import { fmt } from './common/Bars';
 import c from './common/Rules.module.css';
@@ -16,7 +18,12 @@ const trading = (r: FactionSheet['ladder'][number]) =>
 
 export default function Faction({ x, onOpen }: { x: FactionSheet; onOpen: (kind: string, key: string) => void }) {
   const start = Math.max(0, x.ladder.findIndex((t) => t.from !== undefined && t.to !== undefined && t.from <= 0 && t.to >= 0));
-  const [at, setAt] = useState(start);
+  const ranks = marks('row', 'ranks', x.ladder.map((r) => r.tier));
+  // A link that names a rank opens on it.
+  const [chosen] = usePart();
+  const [at, setAt] = useState(() => (ranks.includes(chosen) ? ranks.indexOf(chosen) : start));
+  const move = marks('row', 'moves', x.moves.map((m) => m.action));
+  const member = marks('row', 'members', x.members.map((m) => m.name));
   const t = x.ladder[at];
   const top = Math.max(...x.moves.filter((m) => !m.sets).map((m) => Math.abs(m.delta ?? 0)), 1);
   const unscored = x.moves.filter((m) => m.delta === undefined).length;
@@ -32,7 +39,7 @@ export default function Faction({ x, onOpen }: { x: FactionSheet; onOpen: (kind:
                 </button>
               ))}
             </div>
-            <div className={s.rung} aria-live="polite">
+            <div className={s.rung} aria-live="polite" data-part={ranks[at]}>
               <div>{t.greeting ? <><p className={s.greet}>{'\u201C'}{t.greeting}{'\u201D'}</p><small>How they greet you{t.mood ? `, ${t.mood}` : ''}</small></> : <p>No greeting is written for this rank.</p>}</div>
               <div>
                 {t.label ? <p><b>{t.label}</b></p> : null}
@@ -47,8 +54,8 @@ export default function Faction({ x, onOpen }: { x: FactionSheet; onOpen: (kind:
       <Section title="What moves it" count={x.moves.length ? count(x.moves.length, 'act') : undefined} dataRole="moves">
         {x.moves.length ? null : <p className={c.lead}>Nothing is written that raises or lowers it.</p>}
         <ul className={s.moves} hidden={!x.moves.length}>
-          {x.moves.map((m) => (
-            <li key={m.action}>
+          {x.moves.map((m, i) => (
+            <li key={m.action} data-part={move[i]}>
               <span>{m.action}<small>{[m.often, m.from ? `from ${m.from} up` : undefined].filter(Boolean).join('; ')}</small></span>
               <span className={s.diverge} aria-hidden="true">{m.sets || !m.delta ? null : <i data-up={m.delta > 0 || undefined} data-down={m.delta < 0 || undefined} style={{ width: `${(Math.abs(m.delta) / top) * 50}%` }} />}</span>
               <b>{m.delta === undefined ? 'not recorded' : m.sets ? `to ${pts(m.delta)}` : m.delta === 0 ? 'no points' : `${m.delta > 0 ? '+' : ''}${pts(m.delta)}`}</b>
@@ -63,7 +70,7 @@ export default function Faction({ x, onOpen }: { x: FactionSheet; onOpen: (kind:
           <div className={c.scrollX}>
             <table className={c.table} aria-label="Members">
               <thead><tr><th scope="col">Name</th><th scope="col" data-left="">Role</th><th scope="col" data-left="">Where</th></tr></thead>
-              <tbody>{x.members.map((m) => <tr key={m.name}><td>{m.ref ? <button type="button" className={c.inline} onClick={() => onOpen(m.ref?.kind ?? '', m.ref?.key ?? '')}>{m.name}</button> : <b>{m.name}</b>}</td><td data-left="">{m.role}</td><td data-left="">{m.post}</td></tr>)}</tbody>
+              <tbody>{x.members.map((m, i) => <tr key={m.name} data-part={member[i]}><td>{m.ref ? <button type="button" className={c.inline} onClick={() => onOpen(m.ref?.kind ?? '', m.ref?.key ?? '')}>{m.name}</button> : <b>{m.name}</b>}</td><td data-left="">{m.role}</td><td data-left="">{m.post}</td></tr>)}</tbody>
             </table>
           </div>
         </Section>

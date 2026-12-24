@@ -1,7 +1,7 @@
 /**
  * Which hole to fix first (pure). The rule is the story's own order and nothing else: a hole about an unwritten event
  * comes first, earliest event first; then holes about people, places and threads, by the next unwritten event any of
- * them sits in; then holes about the project's own records, which touch no row. No weight is invented.
+ * them sits in; then holes tied to nothing on the board, which touch no row. No weight is invented.
  */
 import type { LoreGap } from '@pof-std/contracts';
 import type { Board } from './model';
@@ -34,5 +34,5 @@ export function rankHoles(b: Board): RankedHole[] {
 }
 
 export const HOLE_GROUP: Readonly<Record<HoleGroup, string>> = {
-  story: 'On the story line', world: 'People, places and threads', records: 'The project\u2019s own records',
+  story: 'On the story line', world: 'People, places and threads', records: 'Not tied to an entry on the board',
 };
