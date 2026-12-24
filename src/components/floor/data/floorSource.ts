@@ -25,6 +25,7 @@ import type { FloorDirectory } from '@/lib/floor/model/directory';
 import type { PofTheme } from '@pof-std/contracts';
 import { createFloorCache, type Fetched, type ReadOpts } from './floorCache';
 import { revisionOf } from './mediaWatch';
+import { UI_TIMEOUTS } from '@/lib/constants';
 
 /** What a source already holds, without waiting (`undefined` = not held). */
 export interface FloorPeek {
@@ -68,18 +69,29 @@ function noteArt(url: string, res: Response): void {
 }
 
 /** One conditional GET of a read route. With a tag the browser cache steps aside and a 304 reaches us as such. */
-async function getModel(url: string, tag: string | undefined): Promise<Fetched> {
+async function getModel(url: string, tag: string | undefined, given?: AbortSignal): Promise<Fetched> {
+  // One limit for the headers and the body: a server that accepts and never answers must not hold the page for ever.
+  const stop = new AbortController();
+  let late = false;
+  const limit = setTimeout(() => { late = true; stop.abort(); }, UI_TIMEOUTS.floorReadReply);
+  const giveUp = () => stop.abort();
+  given?.addEventListener('abort', giveUp);
+  const slow = `the Poof server did not answer within ${Math.round(UI_TIMEOUTS.floorReadReply / 1000)} seconds`;
   try {
-    const res = await fetch(url, tag ? { headers: { 'If-None-Match': tag } } : undefined);
+    const res = await fetch(url, { signal: stop.signal, ...(tag ? { headers: { 'If-None-Match': tag } } : {}) });
     noteArt(url, res);
     if (res.status === 304) return { status: 'same' };
     let body: ApiResponse<unknown> | null = null;
     try { body = (await res.json()) as ApiResponse<unknown>; } catch { /* reported with the status below */ }
+    if (late) return { status: 'error', error: slow };
     if (!body?.success) return { status: 'error', code: res.status, error: (body && 'error' in body && body.error) || `Request failed (HTTP ${res.status})` };
     const etag = res.headers?.get('etag') ?? undefined;
     return { status: 'ok', data: body.data, ...(etag ? { tag: etag } : {}) };
   } catch (e) {
-    return { status: 'error', error: e instanceof Error ? e.message : 'Network error' };
+    return { status: 'error', error: late ? slow : e instanceof Error ? e.message : 'Network error' };
+  } finally {
+    clearTimeout(limit);
+    given?.removeEventListener('abort', giveUp);
   }
 }
 
@@ -90,6 +102,8 @@ const held = <T,>(url: string) => cache.peek(url)?.data as T | undefined;
 
 /** After a write: nothing held for the game (every game when omitted) is shown as current until the server answers. */
 export const invalidateFloor = (gameId?: string): void => cache.invalidate(gameId);
+/** The owner asks again: reads still on their way are given up and sent anew. */
+export const retryReads = (): void => cache.retry();
 /** The server may have moved on: ask again for these models of the game; listeners hear about the ones that changed. */
 export const refreshFloor = (gameId: string, urls: readonly string[]): void => { for (const url of urls) void cache.read(gameId, url, { refresh: true }); };
 /** Called with the url of a model that changed on the server, or with nothing after an invalidation. */

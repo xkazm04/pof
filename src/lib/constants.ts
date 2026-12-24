@@ -94,4 +94,12 @@ export const UI_TIMEOUTS = {
   thoughtOwnerStale: 5 * 60_000,
   /** The age at which a restore's lock no longer counts, whatever program has its process id now. */
   restoreLockStale: 2 * 60_000,
+  /** Floor Plan: after this long a layer that is still being read says it is slow and offers to ask again. */
+  floorReadSlow: 8000,
+  /**
+   * The longest one Floor Plan read (headers and body) may take. Generous on purpose: `next dev` compiles a route on
+   * its first use, a large game reads slowly, and a browser queues a read behind five others. Only a read that will
+   * never answer should end here.
+   */
+  floorReadReply: 60_000,
 } as const;

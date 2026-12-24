@@ -8,9 +8,11 @@
  * script (`PAINT_SCRIPT`) sets both on this element while the HTML is still being read. It renders on the server and
  * during hydration only; React never creates it.
  */
-import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import '../tokens/tokens.generated.css';
 import b from './Boot.module.css';
+import { retryReads } from '../data/floorSource';
+import { UI_TIMEOUTS } from '@/lib/constants';
 import { useCopies } from './copies/client';
 import { DamagedNotice } from './copies/DamagedNotice';
 import { PAINT_SCRIPT, applyPaint } from './paint';
@@ -26,9 +28,24 @@ function Shape({ layer }: { layer: Layer }) {
 
 /** The shape of one layer over the page (the plan's data is still being read, or a record's). */
 export function LayerSkeleton({ layer, word }: { layer: Layer; word: string }) {
+  // Counted from the last time it was asked for: another place, or a press on Try again.
+  const [tries, setTries] = useState(0);
+  const asked = `${word}|${tries}`;
+  const [slowFor, setSlowFor] = useState('');
+  useEffect(() => {
+    const t = setTimeout(() => setSlowFor(asked), UI_TIMEOUTS.floorReadSlow);
+    return () => clearTimeout(t);
+  }, [asked]);
+  const slow = slowFor === asked;
   return (
     <div className={`${b.box} ${layer === 'plan' ? '' : b[layer]}`} role="status" aria-busy="true" data-testid="floor-loading">
-      <Shape layer={layer} /><p className={b.word}>{word}</p>
+      <Shape layer={layer} />
+      {slow ? (
+        <p className={b.word} data-slow>
+          This is taking longer than usual.
+          <button type="button" className={b.again} onClick={() => { retryReads(); setTries((n) => n + 1); }}>Try again</button>
+        </p>
+      ) : <p className={b.word}>{word}</p>}
     </div>
   );
 }
@@ -63,6 +80,7 @@ export function FloorBoot({ gameId }: { gameId?: string }) {
 /** A failure in plain words; the technical text is one press away, for the agent who fixes it. */
 export function plainReason(error: string, databaseOk = false): string {
   if (/no fixture|HTTP 404|not found|unknown game/i.test(error)) return 'Poof has no plan for this game yet. An agent working on the game writes it.';
+  if (/did not answer within/i.test(error)) return 'The Poof server took too long to answer. Check that it is running, then try again.';
   if (/failed to fetch|network|load failed|offline/i.test(error)) return 'The Poof server did not answer. Check that it is running, then try again.';
   // "Nothing is lost" is said only when the database was looked at and is whole.
   return `Poof could not read this game\u2019s plan.${databaseOk ? ' Nothing is lost: the plan is read from the game\u2019s own files.' : ''}`;
