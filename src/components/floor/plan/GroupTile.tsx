@@ -26,13 +26,16 @@ export interface GroupTileProps {
   measure: Measure;
   art: ArtResolver;
   flags: ReadonlyMap<string, RoomFlags>;
+  /** Rooms of this group that changed since the owner last looked. */
+  news?: number;
   tabbable: boolean;
   onOpen: (group: string) => void;
   /** `visible`: the focus came from the keyboard. */
   onFocusGroup: (group: string, visible: boolean) => void;
 }
 
-function GroupTileImpl({ G, info, box, measure, art, flags, tabbable, onOpen, onFocusGroup }: GroupTileProps) {
+function GroupTileImpl({ G, info, box, measure, art, flags, news = 0, tabbable, onOpen, onFocusGroup }: GroupTileProps) {
+  const changed = news ? `${news} ${news === 1 ? 'room' : 'rooms'} changed` : '';
   const f = useMemo(() => groupFacts(G.rooms, flags), [G, flags]);
   const c = useMemo(() => groupSpec(info.label, f, box.cw, box.ch, measure), [info, f, box, measure]);
   const b = G.b, R = G.rect;
@@ -45,7 +48,8 @@ function GroupTileImpl({ G, info, box, measure, art, flags, tabbable, onOpen, on
         <path className={g.fill} d={G.path} onClick={() => onOpen(G.group)} />
       </svg>
       <button type="button" className={g.card} style={cardStyle} data-role="l0-group-tile" data-group={G.group} data-col={!c.row || !!c.tiny || undefined} data-tiny={c.tiny ? true : undefined}
-        tabIndex={tabbable ? 0 : -1} aria-label={`${groupAria(info.long, f)} Opens the wing.`} onClick={() => onOpen(G.group)} onFocus={(e) => onFocusGroup(G.group, e.currentTarget.matches(':focus-visible'))}>
+        tabIndex={tabbable ? 0 : -1} aria-label={`${groupAria(info.long, f)}${changed ? ` ${changed}.` : ''} Opens the wing.`} onClick={() => onOpen(G.group)} onFocus={(e) => onFocusGroup(G.group, e.currentTarget.matches(':focus-visible'))}>
+        {news > 0 && <span className={g.news} aria-hidden="true">{c.tiny ? '' : changed}</span>}
         {c.pic > 0 && <span className={g.pic} style={{ width: c.pic, height: c.pic }}><ArtImg art={art} symbol={`group-${G.group}`} /></span>}
         <span className={g.text}>
           <span className={g.name} style={{ fontSize: c.name }}>{c.tiny === 'letter' ? info.label.charAt(0) : info.label}</span>

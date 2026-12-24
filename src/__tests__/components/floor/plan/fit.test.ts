@@ -11,7 +11,6 @@ import { firstAttention } from '@/components/floor/plan/attention';
 import { covered, placeTip } from '@/components/floor/plan/tipPlace';
 import { HALL, hallSpec, waitingWords } from '@/components/floor/plan/hallFit';
 import { decisionWords } from '@/components/floor/plan/summary';
-import { changesSince, firstNotes, readNotes, writeNotes } from '@/components/floor/plan/seen';
 import { groupFacts, groupSpec } from '@/components/floor/plan/groupFit';
 import { snapshotFor } from '@/components/floor/plan/snapshot';
 import { nameOptions } from '@/components/floor/plan/words';
@@ -223,38 +222,6 @@ describe('what the Hall says first', () => {
     expect(hallSpec({ ...base, W: 224, H: 180, waiting: undefined }).top.num).toBe('');
     expect(waitingWords(undefined, [{ id: 'g:problem:a', name: 'Choose the camera', title: 't', asks: true, who: 'You act', openedAt: '2026-12-01' }])).toMatchObject({ n: 1, first: 'Choose the camera', item: { kind: 'operation', id: 'g:problem:a' } });
     expect(waitingWords({ count: 0 }, [])).toMatchObject({ n: 0, first: 'Nothing needs you now' });
-  });
-});
-
-describe('what changed since the last visit', () => {
-  const { sums } = buildPlanModel(floorFixture('pof').l0), day = new Date('2026-12-20T12:00:00Z');
-  const room = sums.find((s) => s.state === 'measured' && (s.value ?? 0) > 5 && !s.money);
-  if (!room) throw new Error('the fixture has no counted room');
-  const now = (v: Partial<typeof room>) => sums.map((s) => (s.id === room.id ? { ...s, ...v } : s));
-  it('the first visit marks nothing, and the notes survive storage', () => {
-    const notes = firstNotes(sums, day);
-    expect(changesSince(sums, readNotes(writeNotes(notes))).size).toBe(0);
-    expect(readNotes(writeNotes(notes))).toEqual(notes);
-  });
-  it('says how many entries were added and since when; another unit is never compared', () => {
-    const notes = firstNotes(sums, day);
-    expect([...changesSince(now({ value: (room.value ?? 0) + 3 }), notes)]).toEqual([[room.id, { more: 3, words: '3 more since 20 Dec' }]]);
-    expect(changesSince(now({ value: (room.value ?? 0) - 1 }), notes).get(room.id)).toEqual({ words: '1 fewer since 20 Dec' });
-    const other = { ...room.area, metrics: room.area.metrics.map((x) => ({ ...x, label: 'other things' })) };
-    expect(changesSince(now({ value: (room.value ?? 0) + 3, area: other }), notes).size).toBe(0);
-  });
-  it('one is one, a fraction is short, and the day is the owner\u2019s own', () => {
-    const late = new Date(2026, 11, 20, 0, 30), built = (done: number) => now({ progress: { done, partial: 0, todo: 9 - done, words: ['built', 'partial', 'missing'] } });
-    expect(changesSince(built(4), firstNotes(built(3), late)).get(room.id)?.words).toBe('1 more built since 20 Dec');
-    expect(changesSince(now({ value: 0.3 }), firstNotes(now({ value: 0.1 }), late)).get(room.id)?.words).toBe('0.2 more since 20 Dec');
-  });
-  it('a note this browser kept from before still reads: its seventh column is skipped', () => {
-    const [id, note] = [...firstNotes(sums, day)][0];
-    const old = writeNotes(new Map([[id, note]])).split('\t');
-    expect(readNotes([...old.slice(0, 4), '2', ...old.slice(4)].join('\t'))).toEqual(new Map([[id, note]]));
-  });
-  it('a damaged note is dropped, not guessed', () => {
-    expect(readNotes('items\tabc\tentities\t1\t0\tmeasured\t2026-12-20\nnonsense').size).toBe(0);
   });
 });
 

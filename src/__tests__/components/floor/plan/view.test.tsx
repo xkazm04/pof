@@ -8,7 +8,8 @@ import { READABLE_K, cellRect, fitView, phoneViews, type Rect } from '@/componen
 import type { Cell } from '@/components/floor/plan/draft';
 import PlanView, { type PlanHandle, type PlanViewProps } from '@/components/floor/plan/PlanView';
 import { buildPlanModel } from '@/components/floor/plan/model';
-import { firstNotes, writeNotes } from '@/components/floor/plan/seen';
+import { firstNotes, readingsOf, writeNotes } from '@/components/floor/plan/changes/notes';
+import { navigate } from '@/components/floor/shell/route';
 import { artResolver } from '@/components/floor/plan/symbols';
 import { floorFixture } from '@/lib/floor/fixtures';
 
@@ -159,17 +160,18 @@ describe('a refresh that takes the focused room away', () => {
 
 describe('the mark of what changed since the last visit', () => {
   it('is settled by any way into the room, not only by its tile', async () => {
-    const handle = createRef<PlanHandle>(), p = propsOf('pof', { handle }), room = p.model.sums.find((s) => s.state === 'measured' && (s.value ?? 0) > 5 && !s.money);
+    const p = propsOf('pof'), room = p.model.sums.find((s) => s.state === 'measured' && (s.value ?? 0) > 5 && !s.money);
     if (!room) throw new Error('the fixture has no counted room');
-    window.localStorage.setItem('poof.floor.seen.1:pof', writeNotes(firstNotes(p.model.sums.map((s) => (s.id === room.id ? { ...s, value: (s.value ?? 0) - 3 } : s)), new Date())));
+    window.localStorage.setItem('poof.floor.seen.1:pof', writeNotes(firstNotes(readingsOf(p.model.sums.map((s) => (s.id === room.id ? { ...s, value: (s.value ?? 0) - 3 } : s)), p.l0), new Date())));
     const { container: c } = render(<PlanView {...p} />);
     await frames();
     const tile = () => c.querySelector(`[data-id="${room.id}"]`)?.outerHTML ?? '';
-    expect(tile()).toContain('3 more since');
-    // Find, a link and the room keys never touch the tile: the plan hears of the room when the owner comes back.
-    act(() => handle.current?.returnTo({ room: room.id }));
+    expect(tile()).toContain('3 more ');
+    // Find, a link and the room keys never touch the tile: all of them put the room in the address.
+    act(() => navigate({ layer: 'room', room: room.id }, 'replace'));
     await frames();
-    expect(tile()).not.toContain('3 more since');
+    expect(tile()).not.toContain('3 more ');
+    act(() => navigate({ layer: 'plan' }, 'replace'));
   });
 });
 

@@ -1,85 +1,99 @@
 'use client';
 
 /**
- * What changed in a room since the owner last looked, per browser and per game. The first visit notes every room as it
- * stands and marks nothing; from then on a room is compared with its own note, and opening it (by its tile, Find, a link
- * or the room keys) writes a new one. Only counts the plan already shows are compared, so a mark never claims more than the two readings say.
+ * What changed since the owner last looked, per browser and per game. The first visit notes every room as it stands and
+ * marks nothing; from then on a room stays marked until the owner opens it (by its tile, Find, a link, the room keys or
+ * the list: whatever puts it in the address) or marks all as seen. Nothing is dropped because time passed. The rules are
+ * in `changes/compare.ts`, the notes in `changes/notes.ts`.
  */
-import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
-import { fmt, type RoomSummary } from './summary';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import type { FloorL0 } from '@/lib/floor/types';
+import { hostRoom } from '../rooms/model/story';
+import { useFloorAt } from '../shell/route';
+import { compare, lost, sinceWords, type RoomChange } from './changes/compare';
+import { HALL, dayOf, figuresOf, firstNotes, noteOf, readNotes, readingsOf, recounted, writeNotes, type Note, type Notes, type Reading } from './changes/notes';
+import type { RoomSummary } from './summary';
 
 /** `more`: how many entries were added; absent when something else moved. `words` says which. */
 export interface Change { more?: number; words: string }
-interface Note { n: number | null; unit: string; done: number; reported?: number; state: string; at: string }
 
-const KEY = 'poof.floor.seen.1:';
+export const KEY = 'poof.floor.seen.1:';
 const EVENT = 'poof:floor-seen';
-/** The owner's own calendar day: just after midnight UTC still names yesterday. */
-const day = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-/** Money moves on its own with every run in the studio: it is no news about a room. */
-const compared = (s: RoomSummary) => (s.state === 'measured' || s.state === 'partial') && !s.money;
-function noteOf(s: RoomSummary, at: string): Note {
-  return { n: s.value ?? null, unit: s.area.metrics[0]?.label ?? s.unit, done: s.progress?.done ?? 0, ...(s.progress?.reported ? { reported: s.progress.reported } : {}), state: s.state, at };
+/** The marks of the tiles, from the same list the owner reads. */
+export function marksOf(list: readonly RoomChange[]): Map<string, Change> {
+  return new Map(list.filter((x) => !x.gone && x.id !== HALL).map((x) => {
+    const more = x.lines.length === 1 ? x.lines[0].more : undefined;
+    return [x.id, { ...(more ? { more } : {}), words: `${x.lines.map((l) => l.text).join('; ')}${sinceWords(x.at)}` }];
+  }));
 }
 
-/** One room per line, tab-separated: the note is plain text, so a damaged line only loses its own room. */
-export function writeNotes(notes: ReadonlyMap<string, Note>): string {
-  return [...notes].map(([id, x]) => [id, x.n ?? '', x.unit.replace(/\s/g, ' '), x.done, ...(x.reported ? [`r${x.reported}`] : []), x.state, x.at].join('\t')).join('\n');
-}
-export function readNotes(text: string): Map<string, Note> {
-  const out = new Map<string, Note>();
-  for (const line of text.split('\n')) {
-    // Notes from before 2027 have a seventh column, between `done` and `state`, that nothing reads.
-    const cols = line.split('\t'), [id, n, unit, done, fifth] = cols, [state, at] = cols.slice(-2);
-    const reported = /^r\d+$/.test(fifth) ? Number(fifth.slice(1)) : undefined;
-    if (!id || cols.length < 6 || [n, done].some((x) => !Number.isFinite(Number(x)))) continue;
-    out.set(id, { n: n === '' ? null : Number(n), unit, done: Number(done), ...(reported ? { reported } : {}), state, at });
-  }
-  return out;
-}
-export const firstNotes = (sums: readonly RoomSummary[], now: Date): Map<string, Note> => new Map(sums.filter(compared).map((s) => [s.id, noteOf(s, day(now))]));
-
-const since = (at: string) => { const d = new Date(`${at}T12:00:00`); return Number.isNaN(d.getTime()) ? '' : ` since ${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`; };
-/** The rooms that differ from their notes. A room with no note is new since the first visit. */
-export function changesSince(sums: readonly RoomSummary[], notes: ReadonlyMap<string, Note>): Map<string, Change> {
-  const out = new Map<string, Change>();
-  for (const s of sums.filter(compared)) {
-    const old = notes.get(s.id), now = noteOf(s, '');
-    if (!old) { out.set(s.id, { words: 'Counted for the first time' }); continue; }
-    const from = since(old.at), same = old.unit === now.unit && old.n !== null && now.n !== null, step = same ? Math.round(((now.n ?? 0) - (old.n ?? 0)) * 10) / 10 : 0;
-    const done = Math.abs(now.done - old.done);
-    if (step > 0) out.set(s.id, { more: step, words: `${fmt(step)} more${from}` });
-    else if (step < 0) out.set(s.id, { words: `${fmt(-step)} fewer${from}` });
-    else if ((now.reported ?? 0) > (old.reported ?? 0)) out.set(s.id, { words: `${fmt((now.reported ?? 0) - (old.reported ?? 0))} more reported done${from}` });
-    else if (done) out.set(s.id, { words: `${done} ${now.done > old.done ? 'more' : 'fewer'} ${s.progress?.words[0] ?? 'done'}${from}` });
-  }
-  return out;
+/** The note of a room the owner has just looked at. What could not be read keeps the figures from before. */
+export function settled(old: Note | undefined, now: Reading, today: string): Note {
+  const before = !now.damage || !old ? undefined : old.before ?? (lost(old, now) ? figuresOf(old) : undefined);
+  return { ...noteOf(now, today), ...(before ? { before } : {}) };
 }
 
 function store(game: string): { get: () => string | null; set: (t: string) => void } {
   return {
     get: () => { try { return window.localStorage.getItem(KEY + game); } catch { return null; } },
-    set: (t) => { try { window.localStorage.setItem(KEY + game, t); window.dispatchEvent(new Event(EVENT)); } catch { /* storage is off: nothing is marked */ } },
+    set: (t) => { try { window.localStorage.setItem(KEY + game, t); window.dispatchEvent(new Event(EVENT)); } catch { /* storage is off or full: nothing is settled */ } },
   };
 }
 const subscribe = (cb: () => void) => {
   window.addEventListener('storage', cb); window.addEventListener(EVENT, cb);
   return () => { window.removeEventListener('storage', cb); window.removeEventListener(EVENT, cb); };
 };
-const NONE: ReadonlyMap<string, Change> = new Map();
 
-/** The changes to mark, and the call that settles a room once it is opened. `on` = false for staged data. */
-export function useSeen(game: string, sums: readonly RoomSummary[], on: boolean): { changes: ReadonlyMap<string, Change>; look: (room: string) => void } {
+export interface Seen {
+  changes: ReadonlyMap<string, Change>;
+  list: RoomChange[];
+  since: string;
+  /** Poof counts differently than when the notes were made; say it until the owner has read it. */
+  notice: boolean;
+  dismiss: () => void;
+  markAll: () => void;
+  /** Takes "mark all as seen" back, once. */
+  undo: (() => void) | null;
+}
+
+/** `on` = false for staged data. */
+export function useSeen(game: string, sums: readonly RoomSummary[], on: boolean, l0?: Pick<FloorL0, 'gameId' | 'blockers'>): Seen {
   const text = useSyncExternalStore(subscribe, () => store(game).get(), () => null);
-  useEffect(() => { if (on && sums.length && store(game).get() === null) store(game).set(writeNotes(firstNotes(sums, new Date()))); }, [game, sums, on]);
-  const changes = useMemo(() => (on && text !== null ? changesSince(sums, readNotes(text)) : NONE), [on, text, sums]);
-  const look = useCallback((room: string) => {
-    const s = sums.find((x) => x.id === room), had = store(game).get();
-    if (!on || !s || !compared(s) || had === null) return;
-    const notes = readNotes(had);
-    notes.set(room, noteOf(s, day(new Date())));
-    store(game).set(writeNotes(notes));
-  }, [game, sums, on]);
-  return { changes, look };
+  const readings = useMemo(() => readingsOf(sums, l0), [sums, l0]);
+  const notes = useMemo<Notes | null>(() => (on && text !== null ? recounted(readNotes(text), readings, dayOf(new Date())) : null), [on, text, readings]);
+  const [was, setWas] = useState<string | null>(null);
+
+  // A game opened while it is empty keeps an empty note, so its first rooms are new.
+  useEffect(() => { if (on && store(game).get() === null) store(game).set(writeNotes(firstNotes(readings, new Date()))); }, [game, readings, on]);
+  useEffect(() => { if (notes && text !== null && readNotes(text).counting < notes.counting) store(game).set(writeNotes(notes)); }, [game, notes, text]);
+
+  const list = useMemo(() => (notes ? compare(readings, notes, new Set(sums.map((s) => s.id))) : []), [notes, readings, sums]);
+  const changes = useMemo(() => marksOf(list), [list]);
+
+  // A room is looked at when the address names it, once per visit: what changes while it is open stays marked.
+  const at = useFloorAt();
+  const open = at.layer === 'room' || at.layer === 'item' ? hostRoom(at.room, (id) => readings.has(id)) : at.layer === 'hall' ? HALL : null;
+  const visit = useRef<string | null>(null);
+  useEffect(() => {
+    if (open !== visit.current) visit.current = null;
+    const now = open ? readings.get(open) : undefined;
+    if (!open || visit.current === open || !notes || !now) return;
+    visit.current = open;
+    // Opening a room is moving on: the offer to take "mark all" back is gone with it.
+    setWas(null);
+    const rooms = new Map(notes.rooms).set(open, settled(notes.rooms.get(open), now, dayOf(new Date())));
+    store(game).set(writeNotes({ ...notes, rooms }));
+  }, [game, open, readings, notes]);
+
+  const markAll = useCallback(() => {
+    if (!notes) return;
+    const today = dayOf(new Date());
+    setWas(store(game).get());
+    store(game).set(writeNotes({ counting: notes.counting, since: today, rooms: new Map([...readings].map(([id, r]) => [id, settled(notes.rooms.get(id), r, today)])) }));
+  }, [game, notes, readings]);
+  const undo = useCallback(() => { if (was !== null) store(game).set(was); setWas(null); }, [game, was]);
+  const dismiss = useCallback(() => { if (notes) store(game).set(writeNotes({ counting: notes.counting, since: notes.since, rooms: notes.rooms })); }, [game, notes]);
+
+  return { changes, list, since: notes?.since ?? '', notice: !!notes?.notice, dismiss, markAll, undo: was === null ? null : undo };
 }

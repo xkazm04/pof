@@ -331,7 +331,14 @@ rest. A phone cannot read the whole building, so it rests on the Hall with rooms
 `phoneViews`); Fit and the Overview show the building without wing signs. Two fingers zoom on a touch screen (the stage turns the browser's pinch off). There is no entrance animation: the first painted frame has every name and number. The stage clips
 (`overflow: clip`) and moves itself: what the keyboard reaches off the stage is brought into view by the plan. It is one Tab
 stop, on the room last visited, or on the Hall when that room is gone. A live refresh keeps a zoom the owner chose.
-`plan/seen.ts` marks what changed in a room since it was last opened, by whatever way.
+Changes since the owner last looked stay until the owner opens the room, by whatever way, or marks all as seen (once
+undoable); time drops nothing. One comparison (`plan/changes/compare.ts`) makes the tile marks, the Overview's room
+counts and the list behind the line at the foot of the plan (`ChangesList.tsx`), the worst first: a failing check, a
+figure that fell, a room that lost its source or is gone, a new problem; then better; then new. Data that can not be read
+is said as that, never as a loss. The notes are kept in the browser (`plan/seen.ts`, `changes/notes.ts`, read through
+`lib/floor/doorSeen.ts`): a second browser starts over, and an empty game keeps an empty note so its first rooms are new.
+They carry a counting version (`COUNTING`): raise it when Poof counts the same facts differently, and old figures are
+read afresh and said once, not shown as changes.
 
 What is broken is said by name (`plan/broken.ts`). An area's `damage` stands on its tile before the symbol, and in its
 tooltip and spoken label; a failing check or damage that no line could hold is a corner mark. The tooltip names a room's

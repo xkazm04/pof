@@ -25,6 +25,8 @@ import { Site } from './Site';
 import { DemoTag } from './bars';
 import { firstAttention, type Attention } from './attention';
 import { useSeen } from './seen';
+import { ChangesList } from './changes/ChangesList';
+import { HALL } from './changes/notes';
 import type { TipSite } from './tipPlace';
 import { navigate } from '../shell/route';
 import { wholeShared } from '@/lib/floor/sharedNote';
@@ -175,7 +177,8 @@ function Stage(props: PlanViewProps) {
     return m;
   }, [demo, l0]);
   const first = useMemo(() => firstAttention(sums, asks), [sums, asks]);
-  const { changes, look } = useSeen(gameId, sums, !props.fixture);
+  const seen = useSeen(gameId, sums, !props.fixture, l0);
+  const { changes } = seen;
 
   const stageOf = useRef(layout.stage);
   useLayoutEffect(() => { stageOf.current = layout.stage; });
@@ -238,7 +241,6 @@ function Stage(props: PlanViewProps) {
       if (!id) return;
       setFocusId(id);
       setPing(r?.id ?? 'hall');
-      if (r) look(r.id);
       if (r && level !== 'overview') api.reveal(r, false); else if (!r) api.reveal(plan.hall, false);
       window.setTimeout(() => focusEl(id), 0);
       window.clearTimeout(timers.current.ping);
@@ -257,17 +259,17 @@ function Stage(props: PlanViewProps) {
   }, [api, wingRooms, focusEl]);
   const openRoom = useCallback((id: string) => {
     setFocusId(`room:${id}`);
-    look(id);
     hideTip();
     const r = plan.rooms.find((x) => x.id === id), st = stageRef.current?.getBoundingClientRect();
     if (!r || !st) return;
     const q = cellRect(r, api.view());
     live.current.onOpenRoom(id, levelRef.current === 'overview' ? null : new DOMRect(st.x + q.x, st.y + q.y, q.w, q.h));
-  }, [hideTip, plan, api, look]);
+  }, [hideTip, plan, api]);
   const openItem = useCallback((item: { kind: HallKind; id: string }) => { hideTip(); navigate({ layer: 'hall', item: { kind: item.kind, id: item.id } }); }, [hideTip]);
   const goFirst = useCallback((a: Attention) => { if (a.problem) openItem({ kind: 'operation', id: a.problem }); else if (a.id) openRoom(a.id); }, [openItem, openRoom]);
   const pointAt = useCallback((a: Attention | null) => setLit(a?.id ?? null), []);
   const openHall = useCallback((fig: HallFig) => { hideTip(); live.current.onOpenHall(fig); }, [hideTip]);
+  const openChanged = useCallback((id: string) => { if (id === HALL) openHall('waiting'); else openRoom(id); }, [openHall, openRoom]);
   const onLot = useCallback((lot: Lot, rect: DOMRect) => live.current.onLot(lot, rect), []);
   const onFocusFig = useCallback((f: HallFig, visible: boolean) => {
     setFocusId(`fig:${f}`);
@@ -291,6 +293,7 @@ function Stage(props: PlanViewProps) {
   const stop = focusId.startsWith('fig:') || stops(plan, groups, level === 'overview').some((x) => x.id === focusId) ? focusId : 'fig:waiting';
 
   return (
+    <>
     <main ref={stageRef} className={p.stage} data-ready={size && ready ? 'true' : 'false'}>
       <div className={p.ground} aria-hidden="true" />
       <div ref={worldRef} className={p.world} id="floor-map" data-role="l0-plan" data-level={level} data-lensing={lens ? true : undefined} data-winging={wing ? true : undefined}
@@ -308,7 +311,7 @@ function Stage(props: PlanViewProps) {
         })}
         {groups.map((G) => (
           <GroupTile key={`${gameId}:${G.group}`} G={G} info={info.get(G.group) ?? { id: G.group, label: G.group, long: G.group }} box={cur.groups[G.group] ?? NO_BOX} measure={measure} art={art}
-            flags={flags} tabbable={stop === `grp:${G.group}`} onOpen={openGroup} onFocusGroup={onFocusGroup} />
+            flags={flags} news={G.rooms.filter((r) => changes.has(r.id)).length} tabbable={stop === `grp:${G.group}`} onOpen={openGroup} onFocusGroup={onFocusGroup} />
         ))}
         <HallCell key={`${gameId}:hall`} gameId={gameId} cell={plan.hall} hall={l0.hall} asOf={l0.asOf} demo={demo} waiting={props.waiting} asks={asks} held={hall.held.length} W={cur.hall.W} H={cur.hall.H} measure={measure} art={art}
           focusFig={stop.startsWith('fig:') ? (stop.slice(4) as HallFig) : null} ping={ping === 'hall'}
@@ -337,6 +340,8 @@ function Stage(props: PlanViewProps) {
       <div className={p.toast} data-on={props.toast ? true : undefined} role="status" aria-live="polite">{props.toast?.text}</div>
       <div className={p.sr} aria-live="polite">{level === 'overview' ? `Overview: the rooms fold into their ${groups.length} groups.` : level === 'detail' ? 'Detail: rooms show their content instead of the symbol.' : 'Plan: every room with its symbol.'}</div>
     </main>
+    <ChangesList seen={seen} onOpen={openChanged} />
+    </>
   );
 }
 
