@@ -52,7 +52,7 @@ function Drops({ x, onOpen }: { x: LootSheet; onOpen: (kind: string, key: string
   const part = marks('row', 'drops', x.drops.map((d) => d.name));
   return (
     <Section title="What drops" count={`${count(x.drops.filter((d) => d.ref).length, 'item')}, from the ${x.sources ? 'worked design' : 'written list of drops'}`} dataRole="drops">
-      <Bars label="Share of all drops" nameWidth="13rem" valueWidth="4rem"
+      <Bars label="Share of all drops" nameWidth="13rem" valueWidth={x.drops.some((d) => d.pct === undefined) ? '6.2rem' : '4rem'}
         rows={x.drops.map((d, i) => ({ part: part[i], key: d.name, name: d.name, sub: d.sub ?? d.note, value: d.pct ?? 0, shown: d.pct === undefined ? 'not recorded' : `${fmt(d.pct)}%`, on: !!d.ref, off: !d.ref, onClick: d.ref ? () => onOpen(d.ref?.kind ?? '', d.ref?.key ?? '') : undefined }))} />
       <p className={c.small} style={{ marginTop: 10 }}>{x.drops.some((d) => d.pct === undefined) ? 'The chart is incomplete: a share that is not recorded has no bar. ' : ''}Share of everything this table hands out. The catalog row names no items{x.sources ? ', so this list stays the same whichever odds are shown' : ''}. Select an item{'\u2019'}s name to open it.</p>
     </Section>

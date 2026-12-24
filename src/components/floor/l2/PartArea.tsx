@@ -4,9 +4,11 @@
  * Rows, cards and block titles the owner can point at. An element says which one it is with `data-part`; a press or a
  * tap on it chooses it (links, buttons and selected text are left alone), and the choice is in the address. The area is
  * one Tab stop: the arrow keys walk it, Enter chooses, Esc takes the choice out before it leaves the page. What is
- * chosen is named on one line at the foot, with the way to speak about it.
+ * chosen is named on one line at the foot of the Desk, outside every scrolling region: inside one it fades with the last
+ * lines and sits under the "More" button.
  */
-import { useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { partIn, type PagePart } from '@/lib/floor/parts';
 import { useFloorKeys } from '../keys';
 import { thoughtMemory, useCanHand } from '../thoughts/thoughtMemory';
@@ -20,6 +22,7 @@ export function PartArea({ gameId, parts, children }: { gameId: string; parts: r
   const canHand = useCanHand(gameId);
   const box = useRef<HTMLDivElement>(null);
   const last = useRef<string>('');
+  const [foot, setFoot] = useState<Element | null>(null);
   const part = partIn(parts, value);
   const all = () => Array.from(box.current?.querySelectorAll<HTMLElement>('[data-part]') ?? []);
   const focused = () => { const el = document.activeElement; return el instanceof HTMLElement && el.dataset.part && box.current?.contains(el) ? el : null; };
@@ -44,10 +47,11 @@ export function PartArea({ gameId, parts, children }: { gameId: string; parts: r
     seen.observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-part'] });
     return () => seen.disconnect();
   });
-  // A link that names a part opens with it in view.
+  useLayoutEffect(() => setFoot(box.current?.closest('[data-testid="floor-l2"]') ?? null), []);
+  // A link that names a part opens with it in view, and the line at the foot does not cover what was just chosen.
   useLayoutEffect(() => {
-    if (!last.current) all().find((x) => x.dataset.part === value)?.scrollIntoView?.({ block: 'nearest' });
-  }, [value]);
+    if (value) all().find((x) => x.dataset.part === value)?.scrollIntoView?.({ block: 'nearest' });
+  }, [value, foot]);
 
   const walk = (by: number) => {
     const on = focused();
@@ -73,16 +77,17 @@ export function PartArea({ gameId, parts, children }: { gameId: string; parts: r
     const name = (e.target as HTMLElement).dataset.part;
     if (name) { last.current = name; for (const x of all()) x.tabIndex = x === e.target ? 0 : -1; }
   };
+  const line = value ? (
+    <div className={s.chosen} data-role="l2-chosen">
+      <p role="status">{part ? <><b>Chosen:</b> {part.name}</> : `The ${value.split(':')[0]} this link names is not in this record now.`}</p>
+      {part && canHand ? <button type="button" onClick={() => thoughtMemory.tell(gameId)}>Tell an agent about this {part.type}</button> : null}
+      <button type="button" onClick={() => choose(null)}>Clear the choice</button>
+    </div>
+  ) : null;
   return (
     <div ref={box} className={s.area} onClick={press} onFocus={kept}>
       {children}
-      {value ? (
-        <div className={s.chosen} data-role="l2-chosen">
-          <p role="status">{part ? <><b>Chosen:</b> {part.name}</> : `The ${value.split(':')[0]} this link names is not in this record now.`}</p>
-          {part && canHand ? <button type="button" onClick={() => thoughtMemory.tell(gameId)}>Tell an agent about this {part.type}</button> : null}
-          <button type="button" onClick={() => choose(null)}>Clear the choice</button>
-        </div>
-      ) : null}
+      {line && foot ? createPortal(line, foot) : line}
     </div>
   );
 }
