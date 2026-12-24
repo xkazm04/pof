@@ -1,0 +1,38 @@
+{
+  "$schema": "lens-manifest/1",
+  "id": "com.xkazm04.agent-dx",
+  "version": "1.0.0",
+  "name": "Agent DX",
+  "short": "ADX",
+  "description": "What a coding agent pays to make one correct change in the feature: what it must read first, how long the smallest safe check takes, what it must build or guess by itself, and what it must know that no tool says.",
+  "reader": { "role": "engineering", "density": "standard" },
+  "fields": [
+    { "key": "frictionSites", "label": "Friction sites", "type": "integer", "unit": "sites", "min": 0, "headline": true, "metric": { "better": "down", "method": "judgement", "target": 0, "warn_at": 3 }, "description": "Places where an agent must guess, rebuild a tool or remember a rule because nothing in the repo does it or says it at the moment of need." },
+    { "key": "taskTokensK", "label": "Source to read", "type": "number", "unit": "k tokens", "min": 0, "metric": { "better": "down", "method": "static", "warn_at": 60 }, "description": "Bytes of the feature's own source files, tests left out, divided by 4000." },
+    { "key": "briefTokensK", "label": "Read before starting", "type": "number", "unit": "k tokens", "min": 0, "metric": { "better": "down", "method": "static", "warn_at": 20 }, "description": "Bytes a session loads by itself or is told to read before any task, divided by 4000. Filled only for the feature that owns the tooling." },
+    { "key": "checkSeconds", "label": "Smallest safe check", "type": "number", "unit": "s", "min": 0, "metric": { "better": "down", "method": "static", "warn_at": 60 }, "description": "Wall time of the repo's own scoped gate for one changed file of the feature, median of 3. Filled only where it was timed." },
+    { "key": "unmappedFiles", "label": "Files off the map", "type": "integer", "unit": "files", "min": 0, "metric": { "better": "down", "method": "static", "target": 0, "warn_at": 5 }, "description": "Tracked source files in the feature's folders that no context of the map lists." },
+    { "key": "largeFiles", "label": "Files over 400 lines", "type": "integer", "unit": "files", "min": 0, "metric": { "better": "down", "method": "static", "target": 0, "warn_at": 2 }, "description": "Source files of the feature, tests left out, that are longer than 400 lines: an agent reads them in parts, again and again." }
+  ],
+  "health": {
+    "rules": [
+      { "when": { "field": "frictionSites", "gt": 5 }, "health": "bad", "reason": "{frictionSites} places where an agent must guess or rebuild", "short": "{frictionSites} friction sites" },
+      { "when": { "field": "frictionSites", "gt": 2 }, "health": "watch", "reason": "{frictionSites} places where an agent must guess or rebuild", "short": "{frictionSites} friction sites" },
+      { "when": { "field": "briefTokensK", "gt": 20 }, "health": "watch", "reason": "{briefTokensK} k tokens to read before a task starts", "short": "{briefTokensK} k brief" },
+      { "when": { "field": "checkSeconds", "gt": 60 }, "health": "watch", "reason": "The smallest safe check takes {checkSeconds} s", "short": "Check {checkSeconds} s" },
+      { "when": { "field": "unmappedFiles", "gt": 5 }, "health": "watch", "reason": "{unmappedFiles} files the context map does not list", "short": "{unmappedFiles} off the map" }
+    ],
+    "default": "good",
+    "rollup": { "method": "share", "watch": 0.25, "bad": 0.15 }
+  },
+  "presentation": {
+    "glyph": { "path": "M 3 4 L 7 8 L 3 12 M 9 12 L 13 12" },
+    "line": "solid",
+    "measures": "frictionSites",
+    "evidence": ["frictionSites", "checkSeconds", "briefTokensK", "taskTokensK"]
+  },
+  "scan": {
+    "method": "judgement",
+    "instructions": "Judge the feature as a coding agent that opens it for the first time to make one correct change. Count a friction site for each: a step the agent must do by hand that others have done by hand before (start an isolated app, seed it, drive a page); a rule kept only in prose or shared memory that a script, a type or a test could enforce; a check whose green does not cover what the change can break; an answer that needs a search because no index or map gives it; an output so long that the useful line is lost. Prefer evidence from recorded sessions over opinion, and name the file and line or the command and its count. Do not count tidiness, naming or duplicated code: the development lens has those. A feature nobody edits with an agent (vendored or generated) is no impact: set its facet to applicable false with the reason."
+  }
+}

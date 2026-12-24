@@ -113,6 +113,7 @@ docs/index.bleve/
 /.claude/skills/conform
 /.claude/skills/consult
 /.claude/skills/contest
+/.claude/skills/lens-scan
 /.claude/skills/npm-updates
 /.claude/skills/perfect
 /.claude/skills/scan-sweep
@@ -122,6 +123,7 @@ docs/index.bleve/
 /.claude/rules/ai-registry-game-production.md
 /.claude/rules/ai-registry-software-engineering.md
 /.ai/skill-runs.local.jsonl
+/.ai/queries.local.jsonl
 # END ai-registry linked skills
 # contest/spark arena + fallback vaults (entries are large and belong to no commit)
 .contest/
