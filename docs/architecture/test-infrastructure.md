@@ -40,12 +40,16 @@ loaded view can take that long under the full suite. Do not pass a shorter `time
 vitest writes snapshots with LF and rewrites a `.snap` that has other line ends, so a Windows checkout got dirty from a test run.
 `.gitattributes` holds `*.snap text eol=lf`. Keep it.
 
-## 4. Throwaway databases that a test names itself
+## 4. What a test leaves in the temp folder
 
-Name the file or folder with the process id **and** the start time (`${process.pid}-${started}`, with `const started = Date.now()` first in
-`vi.hoisted`). Windows reuses process ids, so the id alone can open an older run's rows: that made `voice-gate` fail now and then.
-`src/__tests__/infra/throwaway-db-names.test.ts` fails on a new one. `vitest.global-setup.ts` deletes files `pof-test-*.db` in the temp
-folder that are older than 30 minutes; it does not touch the folders in `pof-vitest/`.
+Every run has a temp folder of its own, `pof-vitest/run-<pid>/`. A test gets it from `os.tmpdir()`, and so does every program it starts. The
+run deletes it at its end, so a test may make folders there and leave them. The folder of a killed run goes a day later. Always ask
+`os.tmpdir()`; a path written out by hand stays behind.
+
+A database a test names itself has the process id **and** the start time in its name (`${process.pid}-${started}`, with
+`const started = Date.now()` first in `vi.hoisted`): files of one worker share the folder, and a second file of the same name would read the
+first one's rows. `src/__tests__/infra/throwaway-db-names.test.ts` fails on a new one without it. `vitest.global-setup.ts` also deletes
+`pof-test-*.db` files older than 30 minutes that earlier versions left in the temp folder itself.
 
 ## 5. The tests of one change
 

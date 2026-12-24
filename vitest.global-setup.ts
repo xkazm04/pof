@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { writeMarker } from './scripts/storage/scratch.mjs';
 
 /**
  * Where the test suite's SQLite lives.
@@ -18,26 +19,50 @@ import path from 'node:path';
  * that races `import '@/lib/db'`. Files that set their own `vi.hoisted` override still win;
  * this is the floor, not a ceiling.
  *
- * Keyed by the vitest process's own pid so two `npm run validate` runs in this shared
- * checkout cannot fight over one SQLite file. Each worker then narrows it to its own file
- * (`pof-test-<pid>-w<pool>.db`, set by `vitest.worker-env.ts`) so parallel files in ONE run do not
+ * It lies in the folder of this run, so two runs in this shared checkout cannot fight over one SQLite file. Each worker then
+ * narrows it to its own file (`pof-test-<pid>-w<pool>.db`, set by `vitest.worker-env.ts`) so parallel files in ONE run do not
  * share a database either.
  */
 export function testDbPath(): string {
-  return path.join(os.tmpdir(), 'pof-vitest', `pof-test-${process.pid}.db`);
+  return path.join(runTempDir(), `pof-test-${process.pid}.db`);
 }
 
-/** The run's floor DB plus every per-worker DB (and their WAL/SHM sidecars) that may exist. */
-function runDbFiles(): string[] {
-  const floor = testDbPath();
-  const dir = path.dirname(floor);
-  const stem = path.basename(floor, '.db');
-  const files = [floor, `${floor}-wal`, `${floor}-shm`];
-  if (!fs.existsSync(dir)) return files;
-  for (const name of fs.readdirSync(dir)) {
-    if (name.startsWith(`${stem}-w`)) files.push(path.join(dir, name));
-  }
-  return files;
+/** The temp folder of the computer. Read once: the tests of a run get another one (`tempEnv`). */
+const TEMP = os.tmpdir();
+const RUNS = path.join(TEMP, 'pof-vitest');
+
+/**
+ * The temp folder of this run, which every test gets as its `os.tmpdir()`. A run deletes it at its end, so a test may make folders
+ * and leave them. Before, a full run left about 340 of them (13,425 on 2026-12-24).
+ */
+export function runTempDir(): string {
+  return path.join(RUNS, `run-${process.pid}`);
+}
+
+/** What makes `os.tmpdir()` that folder, in a worker and in every program a test starts, on Windows and elsewhere. */
+export function tempEnv(): Record<string, string> {
+  const dir = runTempDir();
+  return { TEMP: dir, TMP: dir, TMPDIR: dir };
+}
+
+/** A run that was killed leaves its folder. After this long no run is still going. */
+export const STALE_RUN_MIN_AGE_MS = 24 * 60 * 60 * 1000;
+
+/** Which entries of `pof-vitest/` are folders of a killed run: never this run's own, never a younger one. */
+export function selectStaleRuns(entries: ReadonlyArray<{ name: string; mtimeMs: number }>, nowMs: number, ownPid: number = process.pid): string[] {
+  return entries.filter(({ name, mtimeMs }) => /^run-\d+$/.test(name) && name !== `run-${ownPid}` && nowMs - mtimeMs > STALE_RUN_MIN_AGE_MS).map((e) => e.name);
+}
+
+function sweepStaleRuns(): void {
+  try {
+    const entries = fs.readdirSync(RUNS, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => ({ name: d.name, mtimeMs: fs.statSync(path.join(RUNS, d.name)).mtimeMs }));
+    for (const name of selectStaleRuns(entries, Date.now())) removeDir(path.join(RUNS, name));
+  } catch { /* a sweep is a backstop, never a failure */ }
+}
+
+/** Best effort: Windows keeps a file that a program still holds. The folder is then old enough for a later run's sweep. */
+function removeDir(dir: string): void {
+  try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* the sweep has it later */ }
 }
 
 /** The operator's database, the one `db.ts` falls back to: its folder is never swept. `db-containment.test.ts` proves no test reaches it. */
@@ -60,7 +85,7 @@ export const STALE_TEST_DB_MIN_AGE_MS = 30 * 60 * 1000;
  *
  * Never selects: a name that is not a bare file name (no separators, so nothing outside the temp
  * dir), anything not matching the pattern (`pof.db`, the `pof-vitest/` dir), anything not older
- * than the age floor, or this run's own floor DB (`pof-test-<pid>…`, owned by `runDbFiles`).
+ * than the age floor, or this run's own floor DB (`pof-test-<pid>…`).
  */
 export function selectStaleTestDbs(
   entries: ReadonlyArray<{ name: string; mtimeMs: number }>,
@@ -79,7 +104,7 @@ export function selectStaleTestDbs(
 
 /** Delete stale throwaway DBs in the temp dir; returns how many went. Never throws. */
 function sweepStaleTestDbs(): number {
-  const dir = os.tmpdir();
+  const dir = TEMP;
   // Defensive: never sweep the real DB's directory, whatever TEMP points at.
   if (path.resolve(dir) === path.dirname(realDbPath())) return 0;
   let deleted = 0;
@@ -97,22 +122,16 @@ function sweepStaleTestDbs(): number {
 }
 
 export default function setup() {
-  // Start every run from an empty test DB. Leftovers from a previous run would make a suite's
-  // reads depend on whatever the last one happened to write.
-  const file = testDbPath();
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  for (const f of runDbFiles()) {
-    if (fs.existsSync(f)) fs.rmSync(f, { force: true });
-  }
+  // Windows reuses process ids: a killed run may have left a folder of this name, and a test must not read its rows.
+  const dir = runTempDir();
+  removeDir(dir);
+  fs.mkdirSync(dir, { recursive: true });
+  writeMarker(dir, { owner: 'vitest.global-setup.ts', purpose: 'temp folder of one vitest run', ttlDays: 1 });
+  sweepStaleRuns();
 
-  // Backstop for the pid-keyed per-file DBs that suites leave behind (see `selectStaleTestDbs`).
-  process.stdout.write(`[vitest.global-setup] swept ${sweepStaleTestDbs()} stale pof-test-* temp DB file(s)\n`);
+  // Backstop for the pid-keyed per-file DBs that runs before 2026-12-24 left in the temp folder itself (see `selectStaleTestDbs`).
+  const swept = sweepStaleTestDbs();
+  if (swept) process.stdout.write(`[vitest.global-setup] swept ${swept} stale pof-test-* temp DB file(s)\n`);
 
-  return () => {
-    // Clean up this run's throwaway DB. Best-effort: a leftover temp file is not worth
-    // failing a green suite over, and the next run deletes it anyway.
-    for (const f of runDbFiles()) {
-      try { if (fs.existsSync(f)) fs.rmSync(f, { force: true }); } catch { /* best effort */ }
-    }
-  };
+  return () => removeDir(dir);
 }

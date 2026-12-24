@@ -12,7 +12,7 @@
  * Only a path still equal to the floor is rewritten — a test that overrode it (`vi.hoisted`)
  * runs later and keeps winning.
  */
-// Deliberately no import of `vitest.global-setup` (this file runs in every worker). Its `runDbFiles()` sweeps the `-w<pool>` files named here.
+// Deliberately no import of `vitest.global-setup` (this file runs in every worker). The files lie in the folder of the run, which it deletes.
 const floor = process.env.POF_DB_PATH;
 const poolId = process.env.VITEST_POOL_ID;
 if (floor && poolId) process.env.POF_DB_PATH = floor.replace(/\.db$/, `-w${poolId}.db`);
