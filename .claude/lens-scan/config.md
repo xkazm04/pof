@@ -9,13 +9,11 @@ bundle_stats: .next/diagnostics/route-bundle-stats.json
 
 # lens-scan overlay
 
-Written by /adopt-bp 1.3.0 on 2026-10-25; lenses, gates and probes added 2026-12-24.
+Written by /adopt-bp 1.3.0 on 2026-10-25; lenses, gates, probes and the current tree since 2026-12-24.
 
-**Two product trees, until the owner chooses one.** `.ai/lens-scan/app-structure.json` is the declared tree of October
-(`provenance.product_tree: adopt-bp`): phase 1 merges into it and never remaps contexts 1:1. All of its 106 features describe
-code that left with the Floor Plan rebuild of 2026-12-23, so nothing current can be measured against it. The scans since then use
-`.ai/lens-scan/app-structure.contexts.json` (the 36 contexts of `context-map.json`, 1:1): pass `--structure` to `store.mjs` and
-`--out` to `structure.mjs`. An `/adopt-bp` rescan replaces both.
+**One product tree: the contexts.** Since 2026-12-24 `.ai/lens-scan/app-structure.json` holds the 36 contexts of `context-map.json`, 1:1. The
+owner dropped the tree of October (`/adopt-bp`, 106 features): the Floor Plan rebuild of 2026-12-23 removed the code it described. Refresh it
+with `structure.mjs --out .ai/lens-scan/app-structure.json` after the map changes.
 
 The lens manifests are kept in this repo (`standard_lenses`), so a scan needs no other checkout. `agent-dx` is this project's own
 lens (`com.xkazm04.agent-dx`): what a coding agent pays to make one correct change.
