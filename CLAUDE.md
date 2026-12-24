@@ -33,7 +33,8 @@ What holds for every task (the rest of shared memory is found by area):
 
 ## Project Context Map
 
-`npm run brief` reads this map for you; open it yourself only for a question about the whole.
+`npm run brief` reads this map for you; open it yourself only for a question about the whole. After you add, move or delete a source file, stage
+it and run `npm run map -- --fill`, and commit `context-map.json` with it (`src/__tests__/infra/context-map.test.ts` holds that).
 
 
 This project is organized into **36 contexts** across **5 groups**, rebuilt around the Floor Plan on 2026-12-23. The full machine-readable map lives in `context-map.json` at the project root — read it at task start to scope your edits to the relevant context's files.

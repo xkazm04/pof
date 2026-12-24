@@ -26,15 +26,18 @@ const LAYERS = new Set(['lib', 'app', 'api', 'components', 'packages', 'src', 't
 const words = (s) => s.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !PLAIN.has(w));
 const alike = (a, b) => a === b || (Math.min(a.length, b.length) >= 4 && (a.startsWith(b) || b.startsWith(a)));
 
-/** The context that owns a path: the one that lists it, or a folder above it, else the one with most files in the nearest folder. */
+/**
+ * The context that owns a path: the one that lists it, or a folder above it, else the one with most files in the nearest folder.
+ * `clear`: it has two thirds of that folder or more, so a new file there is surely its own.
+ */
 export function ownerOf(contexts, file) {
   for (let p = file; p !== '.' && p !== '/'; p = path.posix.dirname(p)) {
     const has = contexts.find((c) => c.file_paths.includes(p));
-    if (has) return { context: has, listed: true };
+    if (has) return { context: has, listed: true, clear: true };
   }
   for (let d = file; d !== '.' && d !== '/'; d = path.posix.dirname(d)) {
     const count = contexts.map((c) => [c.file_paths.filter((f) => f.startsWith(`${d}/`)).length, c]).filter(([n]) => n > 0).sort((a, b) => b[0] - a[0]);
-    if (count.length) return { context: count[0][1], listed: false };
+    if (count.length) return { context: count[0][1], listed: false, clear: count[0][0] * 3 >= 2 * count.reduce((n, [k]) => n + k, 0) };
   }
   return undefined;
 }

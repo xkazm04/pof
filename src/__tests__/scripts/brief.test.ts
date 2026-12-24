@@ -18,8 +18,8 @@ describe('what a brief is made of', () => {
   });
 
   it('finds the context of a listed file, and the nearest one for a file that is not listed yet', () => {
-    expect(ownerOf([thoughts, plan], 'src/components/floor/plan/nav.ts')).toEqual({ context: plan, listed: true });
-    expect(ownerOf([thoughts, plan], 'src/components/floor/plan/brandNew.ts')).toEqual({ context: plan, listed: false });
+    expect(ownerOf([thoughts, plan], 'src/components/floor/plan/nav.ts')).toMatchObject({ context: plan, listed: true });
+    expect(ownerOf([thoughts, plan], 'src/components/floor/plan/brandNew.ts')).toMatchObject({ context: plan, listed: false, clear: true });
     expect(ownerOf([thoughts, plan], 'elsewhere/x.ts')).toBeUndefined();
   });
 
