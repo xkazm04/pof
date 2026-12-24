@@ -36,6 +36,8 @@ export interface DiagramProps {
   onCramped?: () => void;
   /** Keep the drawing as it stands while the stage gets narrower (the reading column opens over a wide drawing). */
   hold?: boolean;
+  /** Something the drawing does not show is chosen (a check): Esc takes it out before it leaves the page. */
+  chosenElsewhere?: boolean;
 }
 
 /** What the reading column gives back, and what the checks on one line take instead. */
@@ -91,7 +93,7 @@ const tip = (t: Tip) => {
   return `${t.x},${t.y} ${t.x - t.dx * 10 + px * 5},${t.y - t.dy * 10 + py * 5} ${t.x - t.dx * 10 - px * 5},${t.y - t.dy * 10 - py * 5}`;
 };
 
-export default function Diagram({ doc, pick, onPick, warn, marks, now, been, bar, onCramped, hold }: DiagramProps) {
+export default function Diagram({ doc, pick, onPick, warn, marks, now, been, bar, onCramped, hold, chosenElsewhere }: DiagramProps) {
   const { ref, size, measure } = useStage(hold);
   const scene = useMemo(() => (measure ? buildScene(doc, { w: size.w - 4, h: size.h - 4 }, measure) : null), [doc, size, measure]);
   const [own, setOwn] = useState<number | null>(null);
@@ -124,7 +126,8 @@ export default function Diagram({ doc, pick, onPick, warn, marks, now, been, bar
     get 'diagram.right'() { return arrow('right'); },
     get 'diagram.select'() { return stop !== undefined && ref.current?.contains(document.activeElement) ? () => { go(stop); onPick({ node: stop }); } : undefined; },
     get 'diagram.clear'() {
-      if (!pick) return undefined;
+      if (!pick && !chosenElsewhere) return undefined;
+      if (!pick) return () => onPick(null);
       const back = 'node' in pick ? pick.node : doc.edges.find((e) => e.id === pick.edge)?.from;
       // What was read closes with its buttons: focus goes to the node it was about, never to nothing.
       return () => { onPick(null); if (!ref.current?.contains(document.activeElement)) go(back); };

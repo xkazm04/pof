@@ -12,7 +12,7 @@
  * An opened record therefore has Esc one step back (to the record or place it was opened from) within its game.
  */
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { STEP_PARAM, decodeAt, encodeAt, gameInAddress, withGame, type FloorAt } from '@/lib/floor/url';
+import { PART_PARAM, STEP_PARAM, decodeAt, encodeAt, gameInAddress, withGame, type FloorAt } from '@/lib/floor/url';
 import { withoutPlace } from '../rooms/model/listUrl';
 import { keepList, withList } from './listMemory';
 import { rememberedGame } from './paint';
@@ -73,11 +73,12 @@ export function useUnreadPlace(): boolean {
   return said;
 }
 
-/** The current address with `at` set (or removed for the plan); `/` and `:` stay readable. A step belongs to the record left behind. */
+/** The current address with `at` set (or removed for the plan); `/` and `:` stay readable. A step and a part belong to the record left behind. */
 export function hrefWithAt(at: FloorAt, href = window.location.href): string {
   const url = new URL(href);
   url.searchParams.delete('at');
   url.searchParams.delete(STEP_PARAM);
+  url.searchParams.delete(PART_PARAM);
   const enc = encodeAt(at);
   const rest = url.searchParams.toString();
   const query = [rest, enc === null ? '' : `at=${enc}`].filter(Boolean).join('&');

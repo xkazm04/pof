@@ -8,6 +8,7 @@
 import type { ThoughtRecords, ThoughtRecordsAsk, ThoughtReportWay } from '@pof-std/contracts';
 import { openOn } from '@/lib/dispatch/recordOpen';
 import { ASSET_ROOM } from '@/lib/floor/read/assetFiles';
+import { partIn, partsOfPage, partValue } from '@/lib/floor/parts';
 import { floorGame, type FloorGame } from '@/lib/floor/read/game';
 import { buildL1 } from '@/lib/floor/read/l1';
 import { buildL2Index, buildL2Page } from '@/lib/floor/read/l2';
@@ -39,11 +40,14 @@ function reportWay(game: FloorGame, room: string, shown: FloorL1, ids: readonly 
   return { report: 'none' };
 }
 
-type OnPage = Pick<ThoughtRecords, 'page' | 'step'>;
+type OnPage = Pick<ThoughtRecords, 'page' | 'step' | 'part'>;
+
+const sendAgain = 'Open the record again and send from there; nothing was sent';
 
 /**
  * A thought about ONE record: the page it is read on (the one the owner looks at, else the record's first) and, when
- * the address named one, the step of it. A page or step the record does not have now refuses the thought.
+ * the address named them, the step and the part of it. A page, step or part the record does not have now refuses the
+ * thought, and so does a part whose id is only a position and whose name changed.
  */
 function onPage(game: FloorGame, ask: ThoughtRecordsAsk, id: string, name: string): Result<OnPage, string> {
   const pages = buildL2Index(game)[ask.room]?.[id] ?? [];
@@ -51,12 +55,23 @@ function onPage(game: FloorGame, ask: ThoughtRecordsAsk, id: string, name: strin
     ? pages.find((p) => p.kind === ask.page!.kind && p.key === ask.page!.key)
     : pages.find((p) => p.kind !== 'dimension');
   if (ask.page && !page) return err(`the page you were on is not a page of "${name}" now. Open the record again and send from there; nothing was sent`);
-  if (!ask.step) return ok(page ? { page } : {});
+  if (!ask.step && !ask.part) return ok(page ? { page } : {});
   const item: unknown = page && buildL2Page(game, page.kind, page.key)?.item;
-  const steps = (item as { steps?: { name?: unknown }[] } | undefined)?.steps ?? [];
-  const step = steps.find((x): x is { name: string } => typeof x.name === 'string' && stepSlug(x.name) === ask.step);
-  if (!step) return err(`"${name}" has no step "${ask.step}" now. Open the record again and send from there; nothing was sent`);
-  return ok({ page, step: { slug: ask.step, name: step.name.slice(0, 200) } });
+  const found: OnPage = page ? { page } : {};
+  if (ask.step) {
+    const steps = (item as { steps?: { name?: unknown }[] } | undefined)?.steps ?? [];
+    const step = steps.find((x): x is { name: string } => typeof x.name === 'string' && stepSlug(x.name) === ask.step);
+    if (!step) return err(`"${name}" has no step "${ask.step}" now. ${sendAgain}`);
+    found.step = { slug: ask.step, name: step.name.slice(0, 200) };
+  }
+  if (ask.part) {
+    const part = partIn(partsOfPage(item), partValue(ask.part));
+    if (!part || (part.positional && ask.part.name !== part.name)) {
+      return err(`"${name}" has no "${ask.part.name ?? ask.part.id}" now. ${sendAgain}`);
+    }
+    found.part = { type: part.type, id: part.id, name: part.name, ...(part.detail ? { detail: part.detail } : {}) };
+  }
+  return ok(found);
 }
 
 /** What a thought about these records stores, or the sentence that refuses it. Reads only. */
@@ -76,6 +91,7 @@ export function readHandOver(gameId: string, ask: ThoughtRecordsAsk): Result<Tho
     return err(`not in ${shown.title} now: ${named}${more}. Take ${gone.length === 1 ? 'it' : 'them'} out of the list and send again; nothing was sent`);
   }
   if (ask.step && ids.length !== 1) return err('a step belongs to one record, and more than one is in the list; nothing was sent');
+  if (ask.part && ids.length !== 1) return err('a part belongs to one record, and more than one is in the list; nothing was sent');
   const where = ids.length === 1 ? onPage(game.data, ask, ids[0], rows.get(ids[0])!.name || ids[0]) : ok<OnPage>({});
   if (!where.ok) return where;
   return ok({

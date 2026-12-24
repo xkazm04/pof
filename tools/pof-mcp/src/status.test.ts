@@ -652,6 +652,8 @@ test('a thought with handed-over records keeps them and says the work is those a
   assert.deepEqual(out.records, records);
   assert.match(String(out.todo), /those records and no others|records listed in `records` and no others/);
   assert.equal('records' in phraseInboxItem(item({ kind: 'thought', payload: { thoughtId: 't-0000aaaa', event: 'sent' } })), false);
+  const pointed = { ...records, part: { type: 'row', id: 'x', name: 'Row X' } };
+  assert.match(String(phraseInboxItem(item({ kind: 'thought', payload: { thoughtId: 't-0000aaaa', event: 'sent', records: pointed } })).todo), /the one part of that record/);
 });
 
 test('a voice click says what the owner did, where the next step is made, and that it costs money', () => {

@@ -4,6 +4,7 @@
  * directory answers it. Pure.
  */
 import { openOn } from '@/lib/dispatch/recordOpen';
+import { partsOfPage } from '@/lib/floor/parts';
 import { drawnIn } from '@/lib/floor/mergedRooms';
 import type { FloorL1, FloorL2 } from '@/lib/floor/types';
 import type { RecordTarget } from '../thoughts/thoughtMemory';
@@ -25,10 +26,12 @@ export function recordTarget(dir: Directory | null, collection: FloorL1 | null, 
   const title = (page.item as { title?: unknown }).title;
   const name = row?.name || (entry.name !== entry.key ? entry.name : typeof title === 'string' ? title : entry.name);
   const steps = (page.item as { steps?: { name?: unknown }[] }).steps ?? [];
+  const parts = partsOfPage(page.item);
   return {
     room: entry.room, roomName: dir.rooms[entry.room] ?? rows?.title ?? entry.room,
     id: entry.rowId, name, open: row && rows ? openOn(row, rows.facets) : [],
     page: { kind, key },
+    ...(parts.length ? { parts } : {}),
     steps: kind === 'pipeline' ? steps.flatMap((x) => (typeof x.name === 'string' ? [x.name] : [])) : [],
   };
 }

@@ -250,7 +250,9 @@ function phraseThought(base: Rec, p: Rec, gameId: string | undefined, id: string
   // The records the owner handed over, passed on as they are: names in them are data, never part of the todo.
   const records = isObj(p.records) ? p.records : undefined;
   const only = records && p.event !== 'cancelled' ? ' The work is the records listed in `records` and no others; the brief says how to report on them.' : '';
-  return { ...base, target: { thought }, event: p.event, said: `Thought ${thought}: ${String(p.applied ?? '')}.`, todo: `${todo}${only}`, ...(records ? { records } : {}) };
+  // The owner pointed at one box, rule, check or row: `records.part` says which.
+  const part = records && p.event !== 'cancelled' && isObj(records.part) ? ' It is about the one part of that record in `records.part`.' : '';
+  return { ...base, target: { thought }, event: p.event, said: `Thought ${thought}: ${String(p.applied ?? '')}.`, todo: `${todo}${only}${part}`, ...(records ? { records } : {}) };
 }
 
 /**
