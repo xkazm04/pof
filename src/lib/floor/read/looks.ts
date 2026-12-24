@@ -9,10 +9,11 @@ import { DRAWN_MODEL_LIMIT, isSeen, MEDIA_LIMIT, mediaKind, type SeenKind } from
 import type { Shown } from '@/lib/floor/model/l2/pipelineBlocks';
 import { compact, dayWords } from './derive';
 import type { FloorGame } from './game';
-import { keptFiles } from './l2/assetPictures';
-import { resolveGameFile, type FileHome } from './places';
+import { areaOf, PREVIEWS_DIR } from './area';
+import { resolveOnce } from './once';
+import type { FileHome } from './places';
 
-const PREVIEWS = 'previews/';
+const PREVIEWS = `${PREVIEWS_DIR}/`;
 /** What a preview is shown as, best first. */
 const ORDER: readonly SeenKind[] = ['model', 'video', 'picture'];
 
@@ -20,13 +21,13 @@ const byList = new WeakMap<readonly string[], Map<string, string[]>>();
 const keyOf = (path: string): string => path.replace(/\\/g, '/').toLowerCase();
 
 /** The previews kept of a file, by its path. */
-export function previewsOf(gameId: string, path: string): string[] {
-  const all = keptFiles(gameId);
+export function previewsOf(game: FloorGame, path: string): string[] {
+  const all = areaOf(game).previews;
   let index = byList.get(all);
   if (!index) {
     index = new Map();
     for (const f of all) {
-      if (!f.startsWith(PREVIEWS) || !isSeen(mediaKind(f))) continue;
+      if (!isSeen(mediaKind(f))) continue;
       const of = keyOf(f.slice(PREVIEWS.length).replace(/\.[a-z0-9]+$/i, ''));
       index.set(of, [...(index.get(of) ?? []), f]);
     }
@@ -41,7 +42,7 @@ export interface Glance { image?: string; shows?: 'video' | 'model'; drawFrom?: 
 
 /** The model a list may draw itself: small enough, and there. */
 function drawable(game: FloorGame, model: string | undefined): string | undefined {
-  const at = model ? resolveGameFile(game.id, model, { gameRoot: game.root }) : undefined;
+  const at = model ? resolveOnce(game, model) : undefined;
   return at?.ok && at.data.size <= DRAWN_MODEL_LIMIT && !isPointer(at.data.abs, at.data.size) ? model : undefined;
 }
 
@@ -50,7 +51,7 @@ export function glanceAt(game: FloorGame, path: string): Glance {
   const kind = mediaKind(path);
   if (kind === 'picture') return { image: path };
   if (kind === 'sound') return {};
-  const kept = previewsOf(game.id, path), video = kind === 'video' ? path : previewAs(kept, 'video'), model = kind === 'model' ? path : previewAs(kept, 'model');
+  const kept = previewsOf(game, path), video = kind === 'video' ? path : previewAs(kept, 'video'), model = kind === 'model' ? path : previewAs(kept, 'model');
   const image = previewAs(kept, 'picture') ?? video;
   return compact({ image, shows: model ? 'model' as const : video ? 'video' as const : undefined, drawFrom: image ? undefined : drawable(game, model) });
 }
@@ -86,15 +87,15 @@ function isPointer(abs: string, bytes: number): boolean {
 
 /** One file of a record: whose it is, and what can be shown of it. `what` names it; `caption` replaces whose it is. */
 export function lookAt(game: FloorGame, path: string, what?: string, caption?: string): Look {
-  const at = resolveGameFile(game.id, path, { gameRoot: game.root });
+  const at = resolveOnce(game, path);
   if (!at.ok) return {};
   const { size: bytes, abs } = at.data, home: FileHome = at.data.place === 'pof' ? 'poof' : 'game', kind = mediaKind(path);
-  const kept = kind === 'sound' ? [] : previewsOf(game.id, path), poster = kind === 'picture' ? undefined : previewAs(kept, 'picture');
+  const kept = kind === 'sound' ? [] : previewsOf(game, path), poster = kind === 'picture' ? undefined : previewAs(kept, 'picture');
   const name = what ?? nameOf(path);
   if (isSeen(kind) && isPointer(abs, bytes)) return { home, bytes, cannot: 'Only its Git LFS pointer is in the folder. "git lfs pull" fetches the file itself.' };
   if (isSeen(kind) && bytes <= MEDIA_LIMIT[kind]) return { home, bytes, shown: compact({ kind, path, name, caption: caption ?? WHOSE[home], bytes, poster }) };
   for (const as of ORDER) {
-    const p = previewAs(kept, as), f = p && resolveGameFile(game.id, p, { gameRoot: null });
+    const p = previewAs(kept, as), f = p && resolveOnce(game, p, { gameRoot: null });
     if (!p || !f || !f.ok || f.data.size > MEDIA_LIMIT[as]) continue;
     return { home, bytes, shown: compact({ kind: as, path: p, name, caption: previewWords(f.data.abs, abs), bytes: f.data.size, poster: as === 'picture' ? undefined : poster, of: path }) };
   }

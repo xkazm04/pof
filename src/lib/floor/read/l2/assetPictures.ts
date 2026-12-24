@@ -7,10 +7,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { mediaKind } from '@/lib/floor/mediaKind';
 import type { Picture } from '@/lib/floor/model/l2/asset';
-import { dependOn, fileStamp } from '../deps';
+import { areaOf, keptArea } from '../area';
 import { compact, trunc } from '../derive';
 import type { FloorGame } from '../game';
-import { pofGameDir, resolveGameFile } from '../places';
+import { resolveOnce } from '../once';
 
 export const isPicture = (file: string): boolean => mediaKind(file) === 'picture';
 
@@ -77,7 +77,7 @@ export const fileWords = (rel: string): string => path.posix.basename(rel).repla
 
 /** A game file as a picture, or undefined when the game holds no such file. `kept` marks a copy Poof kept. */
 export function pictureOf(game: FloorGame, rel: string, name?: string, kept?: boolean): Picture | undefined {
-  const at = resolveGameFile(game.id, rel, { gameRoot: game.root });
+  const at = resolveOnce(game, rel);
   if (!at.ok) return undefined;
   const f = readFacts(at.data.abs);
   if (!f) return undefined;
@@ -90,7 +90,7 @@ export function pictureOf(game: FloorGame, rel: string, name?: string, kept?: bo
 /** The folder around a game picture: its picture files and its neighbour folders' (one level), relative paths. */
 export function pictureFolder(game: FloorGame, rel: string): { here: string[]; near: string[] } {
   const none = { here: [], near: [] };
-  const at = resolveGameFile(game.id, rel, { gameRoot: game.root });
+  const at = resolveOnce(game, rel);
   if (!at.ok) return none;
   const dir = path.posix.dirname(rel.replace(/\\/g, '/'));
   const absDir = path.dirname(at.data.abs);
@@ -111,39 +111,8 @@ export function pictureFolder(game: FloorGame, rel: string): { here: string[]; n
   return { here: here.sort(order), near: near.sort(order) };
 }
 
-const AREA_CAP = 40_000;
-const areas = new Map<string, { dirs: string[]; stamp: string; files: string[] }>();
-/** A folder's stamp changes when a file or folder in it comes or goes. */
-const foldersStamp = (dirs: readonly string[]): string => dirs.map(fileStamp).join('|');
-
-/** Every file of Poof's per-game area (relative paths), listed again only when one of its folders has changed. */
-export function keptFiles(gameId: string): string[] {
-  let dir: string;
-  try { dir = pofGameDir(gameId); } catch { return []; }
-  const depend = (dirs: readonly string[]) => dependOn(`area:${dir}`, () => foldersStamp(dirs));
-  const known = areas.get(dir);
-  if (known && foldersStamp(known.dirs) === known.stamp) { depend(known.dirs); return known.files; }
-  const files: string[] = [];
-  const dirs: string[] = [];
-  const stamps: string[] = [];
-  const walk = (abs: string, rel: string) => {
-    if (files.length >= AREA_CAP) return;
-    dirs.push(abs);
-    stamps.push(fileStamp(abs));
-    let entries: fs.Dirent[];
-    try { entries = fs.readdirSync(abs, { withFileTypes: true }); } catch { return; }
-    for (const e of entries) {
-      if (e.name.startsWith('.') || e.name === 'node_modules') continue;
-      const r = rel ? `${rel}/${e.name}` : e.name;
-      if (e.isDirectory()) walk(path.join(abs, e.name), r);
-      else if (e.isFile()) files.push(r);
-    }
-  };
-  walk(dir, '');
-  areas.set(dir, { dirs, stamp: stamps.join('|'), files });
-  depend(dirs);
-  return files;
-}
+/** Every file of Poof's per-game area (relative paths). */
+export const keptFiles = (gameId: string): readonly string[] => keptArea(gameId).files;
 
 /** How many path segments two paths share from the end. */
 export function sharedTail(a: string, b: string): number {
@@ -157,7 +126,7 @@ export function sharedTail(a: string, b: string): number {
 /** The copy Poof kept of a picture the game no longer holds: same file name, closest folders, newest first. */
 export function keptCopy(game: FloorGame, named: string): Picture | undefined {
   const rel = named.replace(/\\/g, '/');
-  const hits = keptFiles(game.id).map((f) => ({ f, tail: sharedTail(f, rel) })).filter((x) => x.tail > 0);
+  const hits = areaOf(game).files.map((f) => ({ f, tail: sharedTail(f, rel) })).filter((x) => x.tail > 0);
   if (!hits.length) return undefined;
   const best = Math.max(...hits.map((x) => x.tail));
   const pictures = hits.filter((x) => x.tail === best).slice(0, 40).map((x) => pictureOf(game, x.f, fileWords(rel), true)).filter((p): p is Picture => p !== undefined);

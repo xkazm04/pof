@@ -54,6 +54,8 @@ export interface PlacesDeps {
   gameRoot?: string | null;
   /** Default `pofGameDir(gameId)`. */
   pofDir?: string;
+  /** The real paths of the two folders, as far as one read has looked them up (`./once`). Never kept longer. */
+  realRoots?: Map<string, string>;
 }
 
 /** The roots to try for a game, game root first; a root not on disk is skipped. */
@@ -82,7 +84,8 @@ export function resolveGameFile(gameId: string, rel: string, deps: PlacesDeps = 
     let real: string;
     let realRoot: string;
     try {
-      realRoot = fs.realpathSync(root);
+      realRoot = deps.realRoots?.get(root) ?? fs.realpathSync(root);
+      deps.realRoots?.set(root, realRoot);
       real = fs.realpathSync(lex.data);
     } catch {
       continue;

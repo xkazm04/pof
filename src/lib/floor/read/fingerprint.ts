@@ -75,10 +75,10 @@ export interface Stored {
 let pending = 0;
 
 /** Whether the file a row named is still what it was. `verb`: what was done to it then ("checked", "imported"). */
-export function contentSince(gameId: string, was: Stored, places: PlacesDeps, budget: Budget, verb: string): Content {
+export function contentSince(gameId: string, was: Stored, places: PlacesDeps, budget: Budget, verb: string, find: typeof resolveGameFile = resolveGameFile): Content {
   if (was.size === null || was.mtime === null) return { state: 'not-known', words: `Not known: what the file was when it was ${verb} was not stored.` };
   // Looked for where it was, so a copy of the same name in the other folder does not stand in for it.
-  const f = resolveGameFile(gameId, was.path, was.home === 'poof' ? { gameRoot: null, pofDir: places.pofDir } : places);
+  const f = find(gameId, was.path, was.home === 'poof' ? { gameRoot: null, pofDir: places.pofDir } : places);
   if (!f.ok || (was.home && (f.data.place === 'pof' ? 'poof' : 'game') !== was.home)) return { state: 'missing', words: `the file is not there: ${was.path}` };
   const st = fs.statSync(f.data.abs), mtime = Math.floor(st.mtimeMs);
   const when = was.at ? ` on ${dayWords(was.at)}` : '';

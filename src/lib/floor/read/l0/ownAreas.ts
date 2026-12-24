@@ -9,7 +9,7 @@ import { contentsOf } from './ownContents';
 import { tally } from '../derive';
 import { damagedWords } from '../l1/ownRecords';
 import type { FloorGame } from '../game';
-import { resolveGameFile } from '../places';
+import { resolveOnce } from '../once';
 import { ownRecords, ownRooms, recordState, type OwnRoom } from '../ownRecords';
 
 const WORD: Readonly<Record<string, string>> = { missing: 'todo', 'n/a': 'na' };
@@ -35,7 +35,7 @@ function assetArea(game: FloorGame): FloorL0Area[] {
   const n = countHomes(game);
   if (!n) return [];
   // A file in neither folder was never found; one that had a folder and is gone from it now is counted apart.
-  const gone = assetFiles(game).filter((f) => f.home && !resolveGameFile(game.id, f.path, { gameRoot: game.root }).ok).length;
+  const gone = assetFiles(game).filter((f) => f.home && !resolveOnce(game, f.path).ok).length;
   return [{
     id: ASSET_ROOM, group: 'assets', label: 'Asset files', symbol: 'props', state: 'measured',
     metrics: [

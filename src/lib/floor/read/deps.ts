@@ -18,9 +18,15 @@ export interface Dep { seen: string; probe: () => string }
 export type Deps = Map<string, Dep>;
 
 let recording: Deps | null = null;
+/** The collectors around the current one, nearest last. */
+const around: Deps[] = [];
 
-export function dependOn(key: string, probe: () => string): void {
-  if (recording && !recording.has(key)) recording.set(key, { seen: probe(), probe });
+/** `seen`: what the probe answered before the value was read, for a caller that already asked. */
+export function dependOn(key: string, probe: () => string, seen?: string): void {
+  if (!recording || recording.has(key)) return;
+  // A signal a surrounding build already read is not read again: its earlier answer can only rebuild sooner.
+  const had = around.find((d) => d.has(key))?.get(key);
+  recording.set(key, had ?? { seen: seen ?? probe(), probe });
 }
 
 /** `<mtime>:<size>` of a file or folder, `-` when it is not there. */
@@ -40,9 +46,11 @@ export function tracked<T>(build: () => T): { value: T; deps: Deps } {
   const outer = recording;
   const deps: Deps = new Map();
   recording = deps;
+  if (outer) around.push(outer);
   try {
     return { value: build(), deps };
   } finally {
+    if (outer) around.pop();
     recording = outer;
     if (outer) for (const [k, d] of deps) if (!outer.has(k)) outer.set(k, d);
   }

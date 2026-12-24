@@ -9,6 +9,7 @@ import type { AssetRow } from '@/lib/game-status/statusDb';
 import { dependOnFile } from './deps';
 import { contentSince, READ_BUDGET_BYTES, type Content } from './fingerprint';
 import { hasTable, marks, perRead, type FloorGame } from './game';
+import { resolveOnce } from './once';
 import { pofGameDir, type FileHome } from './places';
 import { storeRead } from './storeRead';
 
@@ -42,7 +43,7 @@ export function assetContents(game: FloorGame): (f: AssetFile) => Content {
   const places = { gameRoot: game.root, pofDir: pofGameDir(game.id) }, budget = { left: READ_BUDGET_BYTES };
   return ({ row, path, home }) => contentSince(game.id, {
     path, home: home ?? null, size: row.file_size ?? null, mtime: row.file_mtime ?? null, hash: row.file_hash ?? null, at: row.file_at ?? null,
-  }, places, budget, 'imported');
+  }, places, budget, 'imported', (_, rel, from) => resolveOnce(game, rel, from));
 }
 
 export function countHomes(game: FloorGame): { game: number; poof: number; unknown: number } | undefined {

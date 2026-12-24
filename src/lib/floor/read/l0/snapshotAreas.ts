@@ -24,7 +24,7 @@ import type { FloorGame } from '../game';
 import { reviewedChecks } from '../gates';
 import { checkKey } from '@/lib/game-status/proof';
 import { combatTables, LORE_BROKEN, loreBroken, questLedger, questLedgerId, storedLore, voiceLines } from '../sources';
-import { resolveGameFile } from '../places';
+import { resolveOnce } from '../once';
 import { achievementsArea } from './productionAreas';
 import { claimState, proofReader } from '../claims';
 import { isSettled, type DecisionState } from '@/lib/floor/states';
@@ -52,19 +52,9 @@ export function namedImagePath(game: FloorGame, image: unknown): string | undefi
   return undefined;
 }
 
-/** Per read: path -> whether the media route can serve it (the game root, then Poof's per-game area). */
-const served = new WeakMap<FloorGame, Map<string, boolean>>();
-
 /** True when the media route serves `rel` for the game (same resolver, so a listed picture never 404s). */
 export function imageServed(game: FloorGame, rel: string): boolean {
-  let seen = served.get(game);
-  if (!seen) served.set(game, (seen = new Map()));
-  let ok = seen.get(rel);
-  if (ok === undefined) {
-    try { ok = resolveGameFile(game.id, rel, { gameRoot: game.root }).ok; } catch { ok = false; }
-    seen.set(rel, ok);
-  }
-  return ok;
+  try { return resolveOnce(game, rel).ok; } catch { return false; }
 }
 
 /**

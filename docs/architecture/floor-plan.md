@@ -57,6 +57,10 @@ proven says why (`unproven`: a failing check, no readable file, a changed file).
   only what applies. A list with no drawing of its own wears the first letters of its name (`plan/symbols.ts`); a picture of
   the game's own shows on its tile at Plan when the tile is large, and one kept by Poof only at Detail, named as Poof's.
   The room **Asset files** (`read/assetFiles.ts`) does the same for the imported assets.
+- **A read asks the disk once.** Poof's folder for a game is listed with `previews/` first and counted on its own, up to 40,000
+  files each (`read/area.ts`); a room says when the list was cut. A read checks its folders once and resolves a file once
+  (`read/once.ts`), so its cost grows with files plus folders. Nothing kept that way outlives the read, and it carries what
+  it depended on.
 - **The older catalogs are stored data too** (`src/lib/records/`). The two built-in games keep records in catalogs (items, enemies, zones, screens, ...),
   in three tables: `catalog_entities` (the record), `pipeline_artifacts` (what each production step made, and its
   result) and `judge_verdicts` (the reviews). `store.ts` is the one reader: a table nobody has made is empty, one that fails

@@ -18,7 +18,8 @@ import { voiceLines } from '../sources';
 import { asItem, type L2Ctx, type L2Entry } from './entry';
 import type { L2Family } from './family';
 import { actOf } from './asset';
-import { fileWords, keptFiles } from './assetPictures';
+import { areaOf } from '../area';
+import { fileWords } from './assetPictures';
 import { catalogAudioPage, soundCatalogs } from './audioCatalog';
 import { cuesInNote, filesInNote, inCue, soundBase, soundStem, type NoteCue } from './audioCues';
 import { soundFacts, soundShown } from './audioMeasure';
@@ -122,7 +123,7 @@ function questLines(game: FloorGame, all: readonly RegisteredMedia[], name: stri
 /** Recordings in Poof's folder for the game that no record claims (trial builds and experiments left out). */
 function looseRecordings(game: FloorGame, all: readonly RegisteredMedia[]): Take[] {
   const claimed = new Set(all.map((m) => m.path));
-  return keptFiles(game.id).filter((f) => /\.(wav|ogg|mp3)$/i.test(f) && !claimed.has(f) && !/^(explore|media|strips)\//.test(f)).sort().slice(0, 6)
+  return areaOf(game).files.filter((f) => /\.(wav|ogg|mp3)$/i.test(f) && !claimed.has(f) && !/^(explore|media|strips)\//.test(f)).sort().slice(0, 6)
     .map((f) => takeOf(game, all, f, { name: cap(fileWords(f).replace(/^\d+ /, '')) })).filter((t): t is Take => t !== undefined);
 }
 

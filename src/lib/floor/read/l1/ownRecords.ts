@@ -16,7 +16,8 @@ import { mediaKind, mediaWord } from '@/lib/floor/mediaKind';
 import { namedImagePath } from '../l0/snapshotAreas';
 import { glanceAt, type Glance } from '../looks';
 import { ownRecords, partCoverage, statedCoverage, type OwnRoom } from '../ownRecords';
-import { resolveGameFile } from '../places';
+import { areaCutWords } from '../area';
+import { resolveOnce } from '../once';
 import { rowPicture, type RowPicture } from './pictures';
 import { F } from './snapshot';
 
@@ -46,7 +47,7 @@ export function recordPicture(game: FloorGame, r: GameRecord): RowPicture & Glan
   const named = namedImagePath(game, r.image), first = r.files?.find((f) => mediaKind(f.path) === 'picture');
   const seen = [...(named && mediaKind(named) !== 'picture' ? [named] : []), ...(r.files ?? []).map((f) => f.path)].flatMap((path) => {
     const x = glanceAt(game, path);
-    return x.shows && resolveGameFile(game.id, path, { gameRoot: game.root }).ok ? [x] : [];
+    return x.shows && resolveOnce(game, path).ok ? [x] : [];
   });
   const picture: RowPicture & Glance = named && mediaKind(named) !== 'picture' ? {} : r.image ? rowPicture(game, r.image) : first ? rowPicture(game, { path: first.path }) : {};
   const still = picture.image ? undefined : seen.find((x) => x.image) ?? seen.find((x) => x.drawFrom);
@@ -97,7 +98,7 @@ export function ownCollection(game: FloorGame, own: OwnRoom, area: FloorL0Area |
     gameId: game.id, node: room, title: area?.label ?? own.label, source: `The collection "${c.label}", written by ${c.by} and last changed on ${dayWords(c.updatedAt)}.`,
     real: true, kindHint: rows.length > 20 ? 'library' : 'table', rows, facets, columns: columns.length ? columns : undefined,
     groups: Object.keys(groups).length > 1 ? { by: 'category', counts: groups } : undefined,
-    facts: [{ label: 'records', value: rows.length, source: `the collection "${c.label}"` }], note: damagedWords(c, records) ?? c.about,
+    facts: [{ label: 'records', value: rows.length, source: `the collection "${c.label}"` }], note: [areaCutWords(game), damagedWords(c, records) ?? c.about].filter(Boolean).join(' ') || undefined,
   }) as FloorL1;
 }
 
@@ -108,7 +109,7 @@ export const HOME_WORD = { game: 'In the game', poof: 'Kept by Poof', unknown: '
 const SINCE_WORD = { unchanged: 'Unchanged', changed: 'Changed', missing: 'Missing', 'not-known': 'Not known', 'too-large': 'Too large to compare' } as const;
 
 function assetRow(game: FloorGame, f: AssetFile, contentOf: ReturnType<typeof assetContents>): Row {
-  const { row, path } = f, there = resolveGameFile(game.id, path, { gameRoot: game.root }).ok;
+  const { row, path } = f, there = resolveOnce(game, path).ok;
   const made = [row.source, row.tool, row.model].some(Boolean);
   const content = contentOf(f);
   const missing = f.home === 'poof' ? 'It is no longer in Poof\u2019s folder for this game.' : 'It is not in the game\u2019s folder.';
@@ -136,6 +137,6 @@ export function assetFilesCollection(game: FloorGame, area: FloorL0Area | undefi
       F('origin', 'Origin', 'real: the source, tool or model the import states', { measured: true }),
     ],
     groups: { by: 'home', counts: tally(rows, (r) => String(r.home)) },
-    note: 'A file in the game\u2019s own folder is an asset the game uses. A file kept by Poof only helps to make the game: a concept, a reference, a capture. It never ships.',
+    note: [areaCutWords(game), 'A file in the game\u2019s own folder is an asset the game uses. A file kept by Poof only helps to make the game: a concept, a reference, a capture. It never ships.'].filter(Boolean).join(' '),
   };
 }

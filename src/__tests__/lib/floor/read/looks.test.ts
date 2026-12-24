@@ -79,7 +79,7 @@ describe('one file', () => {
   });
 
   it('is shown by the preview an agent keeps of it, which is called one, and said to be old when the file is newer', () => {
-    expect(previewsOf(G, `${D}/Lamp.blend`)).toEqual([`previews/${D}/Lamp.blend.glb`]);
+    expect(previewsOf(read(), `${D}/Lamp.blend`)).toEqual([`previews/${D}/Lamp.blend.glb`]);
     expect(lookAt(read(), `${D}/Lamp.blend`).shown).toMatchObject({ kind: 'model', path: `previews/${D}/Lamp.blend.glb`, name: 'Lamp.blend', of: `${D}/Lamp.blend`, caption: expect.stringMatching(/^A preview an agent kept on [^.]+\.$/) });
     expect(lookAt(read(), `${D}/Old.blend`).shown).toMatchObject({ kind: 'picture', caption: expect.stringContaining('The file is newer') });
   });
