@@ -88,19 +88,6 @@ export const SHELL_SURFACES: readonly ShellSurface[] = [
       stateClaim: 'Nothing was written or deleted: this page only reads the old rounds.',
     },
   },
-  {
-    route: '/story',
-    name: 'Story Map',
-    detail: 'imported story graphs - decisions, events and their impact - drawn as an orrery',
-    isHome: false,
-    navigable: true,
-    crash: {
-      headline: 'The story map crashed',
-      body:
-        'Something in the story map threw while rendering - the orrery wheel, the inspector, or the line detail.',
-      stateClaim: 'Nothing was written or deleted: the story map only reads graphs already imported.',
-    },
-  },
 ];
 
 /**

@@ -217,5 +217,5 @@ describe('at 800 quests', () => {
     process.stdout.write(`[story] 800 imported quests read in ${Math.round(ms)} ms, answer ${kb(bare)} KB without choices and endings, ${kb(s)} KB with\n`);
     expect([s.quests.length, s.quests.filter((q) => q.choices?.length).length, s.endings?.length]).toEqual([800, 800, 12]);
     expect(kb(s)).toBeLessThan(1500);
-  }, 30000);
+  });
 });

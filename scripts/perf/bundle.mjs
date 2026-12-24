@@ -12,7 +12,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 
 const at = process.argv.indexOf('--root'), root = path.resolve(at < 0 ? '.' : process.argv[at + 1]);
-const FEATURE = { '/': 'floor-shell-find', '/voice': 'voice-page', '/art': 'art-page', '/sim': 'combat-lab-page', '/story': 'story-orrery' };
+const FEATURE = { '/': 'floor-shell-find', '/voice': 'voice-page', '/art': 'art-page', '/sim': 'combat-lab-page' };
 const file = path.join(root, '.next/diagnostics/route-bundle-stats.json');
 if (!fs.existsSync(file)) { console.error(`${file} is missing: run "npm run build" first.`); process.exit(2); }
 const routes = Object.values(JSON.parse(fs.readFileSync(file, 'utf8')));

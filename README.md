@@ -22,10 +22,9 @@ it proven: that takes a file Poof can read, from a commit Poof can name.
 
 | Page | What it is for |
 |---|---|
-| `/` | **the Floor Plan**: the plan, a room for each area, the records in it, the game's lore, and the Hall |
+| `/` | **the Floor Plan**: the plan, a room for each area, the records in it, the game's lore, the story map with what each choice changes, and the Hall |
 | `/voice` | listen to recorded lines and approve them, cast the parts |
 | `/art` | look at old picture rounds (pictures are judged in the Hall) |
-| `/story` | the story as one map, with what each choice changes |
 | `/sim` | a game's combat tables beside what its test arena measured |
 
 An agent talks to the same app through the [`pof-mcp`](tools/pof-mcp) server: it writes decisions, problems, evidence and work, puts variants up for you to

@@ -1,19 +1,13 @@
 /**
- * F-11: the GTAI story map adapter (`campaignMapOf`) over `buildCampaignGraph`, and the
- * `GET /api/games/[gameId]/story` route over a temp games root. The empty ledger is the campaign
- * skeleton with "no contracts"; a package lands on the beat it realises, else in its act; the
- * open-canon beats stay locked; a folder whose quest.json does not load is listed, not hidden.
+ * F-11: the GTAI campaign adapter (`campaignMapOf`) over `buildCampaignGraph`. The empty ledger is the campaign
+ * skeleton with "no contracts"; a package lands on the beat it realises, else in its act; the open-canon beats stay
+ * locked.
  */
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import fs from 'fs';
-import os from 'os';
-import path from 'path';
-import { NextRequest } from 'next/server';
+import { describe, expect, it } from 'vitest';
 import { campaignMapOf } from '@/lib/games/story/campaignMap';
 import { ACT_IDS } from '@/lib/games/gtai-quest/types';
 import type { QuestDesign, QuestPackage } from '@/lib/games/gtai-quest/types';
 import { CLEAN, LEDGER_QUEST } from '@/__tests__/games/gtai-quest/fixtures';
-import { GET } from '@/app/api/games/[gameId]/story/route';
 
 const soulJob: QuestPackage = {
   ...LEDGER_QUEST,
@@ -64,44 +58,5 @@ describe('campaignMapOf', () => {
     const m = campaignMapOf([rogue]);
     expect(beat(m, 'act3.betrayal')?.state).toBe('locked');
     expect(m.acts.find((a) => a.act === 'act3')?.quests[0]).toMatchObject({ claimsBeat: 'act3.betrayal', placedOn: null });
-  });
-});
-
-describe('GET /api/games/[gameId]/story', () => {
-  const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'pof-story-map-'));
-  const prev = process.env.POF_GAMES_ROOT;
-  process.env.POF_GAMES_ROOT = ROOT;
-  const quests = path.join(ROOT, 'games', 'gtai', 'quests');
-  const ctx = (gameId: string) => ({ params: Promise.resolve({ gameId }) });
-  const get = async (gameId = 'gtai') => (await GET(new NextRequest(`http://localhost/api/games/${gameId}/story`), ctx(gameId))).json();
-
-  beforeEach(() => fs.rmSync(path.join(ROOT, 'games'), { recursive: true, force: true }));
-  afterAll(() => {
-    if (prev === undefined) delete process.env.POF_GAMES_ROOT; else process.env.POF_GAMES_ROOT = prev;
-    fs.rmSync(ROOT, { recursive: true, force: true });
-  });
-
-  it('with no quest folder returns the skeleton, a hash and no contracts', async () => {
-    const body = await get();
-    expect(body.success).toBe(true);
-    expect(body.data).toMatchObject({ gameId: 'gtai', contractCount: 0, notLoaded: [], source: 'games/gtai/quests' });
-    expect(body.data.hash).toMatch(/^[0-9a-f]{64}$|^sha256:/);
-    expect(body.data.acts).toHaveLength(ACT_IDS.length);
-  });
-
-  it('reads quest packages from disk, skips _council, and lists a folder that does not load', async () => {
-    fs.mkdirSync(path.join(quests, 'witnesses-are-crumbs'), { recursive: true });
-    fs.writeFileSync(path.join(quests, 'witnesses-are-crumbs', 'quest.json'), JSON.stringify(LEDGER_QUEST));
-    fs.mkdirSync(path.join(quests, '_council', 'run-1'), { recursive: true });
-    fs.mkdirSync(path.join(quests, 'half-written'), { recursive: true });
-    const body = await get();
-    expect(body.data.contractCount).toBe(1);
-    expect(body.data.notLoaded).toEqual(['half-written']);
-    expect(body.data.acts.find((a: { act: string }) => a.act === 'act1').quests[0].id).toBe('witnesses-are-crumbs');
-  });
-
-  it('is GTAI-only: another game is a 404', async () => {
-    const res = await GET(new NextRequest('http://localhost/api/games/pof/story'), ctx('pof'));
-    expect(res.status).toBe(404);
   });
 });

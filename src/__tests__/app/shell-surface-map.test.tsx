@@ -2,22 +2,22 @@
  * Every page of the app is declared once (`@/lib/shell/surfaces`), so a crash names the right page, and every page but
  * the first leads back to it. The routes are read from disk: a page added later is covered without editing a list.
  */
-import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, cleanup } from '@testing-library/react';
-import { readdirSync, existsSync } from 'node:fs';
+import { describe, it, expect, vi } from 'vitest';
+import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-vi.mock('@/components/story/StoryMap', () => ({ StoryMap: () => <div data-testid="story-map" /> }));
+const sent = vi.hoisted(() => vi.fn());
+vi.mock('next/navigation', () => ({ redirect: sent }));
 
 import StoryPage from '@/app/story/page';
-import { HOME_RETURN, SHELL_SURFACES } from '@/lib/shell/surfaces';
+import { SHELL_SURFACES } from '@/lib/shell/surfaces';
 
 const APP_DIR = join(process.cwd(), 'src', 'app');
+/** A page that only sends an old address on is no page to name. */
+const shows = (file: string) => existsSync(file) && !/\bredirect\(/.test(readFileSync(file, 'utf8'));
 const routesOnDisk = () => ['/', ...readdirSync(APP_DIR, { withFileTypes: true })
-  .filter((d) => d.isDirectory() && !d.name.startsWith('_') && d.name !== 'api' && existsSync(join(APP_DIR, d.name, 'page.tsx')))
+  .filter((d) => d.isDirectory() && !d.name.startsWith('_') && d.name !== 'api' && shows(join(APP_DIR, d.name, 'page.tsx')))
   .map((d) => `/${d.name}`)];
-
-afterEach(cleanup);
 
 describe('the list of pages', () => {
   it('is exactly the pages on disk', () => {
@@ -29,8 +29,11 @@ describe('the list of pages', () => {
   });
 });
 
-it('the story map leads back to the start page, in the words the owner knows', async () => {
-  const { container } = render(await StoryPage({ searchParams: Promise.resolve({}) }));
-  const back = container.querySelector(`a[aria-label="${HOME_RETURN.ariaLabel}"]`);
-  expect([back?.getAttribute('href'), back?.textContent]).toEqual(['/', '← Back to Poof']);
+it('the old story address goes to the Story map of that game, else to the plan', async () => {
+  const to = async (query: Record<string, string>) => {
+    await StoryPage({ searchParams: Promise.resolve(query) }).catch(() => {});
+    return sent.mock.lastCall?.[0];
+  };
+  expect(await to({ g: 'glass-ferry', from: 'acts' })).toBe('/?g=glass-ferry&at=story-map');
+  expect([await to({}), await to({ g: '../x' })]).toEqual(['/', '/']);
 });

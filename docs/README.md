@@ -14,7 +14,7 @@ Poof shows a person the state of the games they make with AI agents, and takes t
 | [architecture/game-workspaces.md](architecture/game-workspaces.md) | What a game is to Poof, how one of any engine is registered (`pof.game.json`), its folder and its evidence files; quest packages, voice, art rounds, the combat lab |
 | [architecture/decision-studio.md](architecture/decision-studio.md) | Explorations with rounds of variants, the owner's pick in the Hall, and the council of models that makes variants |
 | [architecture/dispatch.md](architecture/dispatch.md) | Thoughts: the owner's direction, worked by an agent in its own worktree by a recipe, reviewed, then merged |
-| [architecture/storygraph-standard.md](architecture/storygraph-standard.md) | `pof.storygraph/1`: a story as a graph, what can be proved about it, the walker, `/story` |
+| [architecture/storygraph-standard.md](architecture/storygraph-standard.md) | `pof.storygraph/1`: a story as a graph, what can be proved about it, the walker, the Story map |
 | [architecture/prompts-and-cli.md](architecture/prompts-and-cli.md) | How Poof starts a Claude Code process, which model it uses, what it costs; the Codex dispatcher |
 | [architecture/state-and-persistence.md](architecture/state-and-persistence.md) | The database and who owns which table, media files, what the browser keeps |
 | [architecture/runtime-patterns.md](architecture/runtime-patterns.md) | The API envelope, who may call a route that writes, the owner's page token, coding rules |

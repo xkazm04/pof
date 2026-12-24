@@ -211,10 +211,9 @@ under `orphans`, never deleted, and nothing is written under `games/`.
   other quest. `loadQuestContext` adds the economy table (`null` when missing), the voice bibles (basenames of
   `voices/*.md`) and the cast (`GTAI_CAST` plus every ledger package's characters). `loadProposals(runDir)`
   reads `proposals.{claude,grok}.json`; a missing file means that seat produced nothing.
-- **Story map.** `GET /api/games/<id>/story` composes the campaign from the packages on every read (`campaignMapOf`,
-  `src/lib/games/story/campaignMap.ts`): the graph, the acts with their beats (`open`, `locked` or `claimed` by a quest) and quests, the folders that
-  did not load (`notLoaded`) and the findings. Only the game these packages belong to has one, under either of its ids; any other is a 404.
-  `/story?g=<game>` draws it (`components/story/GtaiCampaignMap.tsx`). It is not imported into `story_graphs`, so it cannot be walked there.
+- **Story map.** The Floor Plan's Story map (`at=story-map`, `src/lib/floor/read/story/`) reads the packages on every read: each quest with its act,
+  giver, beats and what it waits for. Without recorded acts the main story is the composed arc (`campaignMapOf`, `src/lib/games/story/campaignMap.ts`); the
+  beats it keeps for the owner wait for the owner either way. A quest folder that does not load is named.
 - **Tests:** `src/__tests__/games/gtai-quest/` (one clean fixture, one mutation per code).
 
 ## Voice (`/voice`)
