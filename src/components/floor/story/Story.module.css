@@ -1,0 +1,74 @@
+/* The Story map's heading, side pane, strip and states. Tokens only. */
+.room { height: 100%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--ground); color: var(--ink); font: 13px/1.45 var(--font-ui); font-variant-numeric: tabular-nums; }
+.room h1, .room h2, .room h3, .room p, .room ul, .room ol { margin: 0; }
+.room button { cursor: pointer; }
+.head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 18px; }
+.title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; position: relative; }
+.title h1 { font: 400 24px/1.1 var(--font-display); text-transform: uppercase; }
+.title p { color: var(--ink-3); }
+.sources summary { cursor: pointer; color: var(--accent); font: 600 12px/24px var(--font-label); }
+.title .sources > div { position: absolute; top: 100%; left: 0; z-index: 20; width: min(360px, 90vw); max-height: 50vh; overflow: auto; padding: 10px 12px; background: var(--surface); border: var(--edge); border-radius: var(--radius-m); box-shadow: var(--shadow-3); display: grid; gap: 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.chip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 11px; border: 1px solid var(--line); border-radius: 99px; background: var(--paper); font: 600 13px/1 var(--font-label); }
+.chip:hover { border-color: var(--accent-2); }
+.chip[aria-pressed='true'] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.find { position: relative; width: 250px; }
+.find input { width: 100%; height: 34px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: var(--radius-s); background: var(--paper); }
+.hits { position: absolute; top: 40px; right: 0; width: max(100%, 300px); max-width: 92vw; max-height: 60vh; overflow: auto; z-index: 20; padding: 6px; background: var(--surface); border: var(--edge); border-radius: var(--radius-m); box-shadow: var(--shadow-3); }
+.hits p { padding: 6px 8px; color: var(--ink-3); }
+
+.body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: minmax(0, 1fr); gap: 12px; padding: 0 18px 10px; }
+.boardWrap { display: flex; flex-direction: column; min-width: 0; min-height: 0; gap: 6px; }
+.side { min-height: 0; overflow: auto; padding: 16px; background: var(--surface); border: var(--edge); border-radius: var(--radius-l); box-shadow: var(--shadow-1); }
+.side h2 { font: 700 18px/1.25 var(--font-label); }
+.side h3 { font: 700 13px/1.3 var(--font-label); color: var(--ink-2); margin-bottom: 4px; }
+.side ul, .side ol { padding-left: 18px; }
+.sec { margin-top: 14px !important; }
+.muted { color: var(--ink-3); margin-top: 8px; }
+.back, .more { background: none; border: 0; padding: 4px 0; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.more { padding: 6px 8px; }
+.row { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 34px; padding: 4px 8px; border: 0; border-radius: var(--radius-s); background: none; text-align: left; }
+.row:hover { background: var(--sky); }
+.row > span:last-child { min-width: 0; }
+.row b { display: block; font: 600 13px/1.3 var(--font-ui); }
+.row small { display: block; font-size: 12px; color: var(--ink-3); }
+.problem { padding: 4px 0; border-bottom: 1px solid var(--hairline); }
+.say { display: block; width: 100%; background: none; border: 0; padding: 3px 0; text-align: left; }
+button.say:hover { text-decoration: underline; }
+.state { display: flex; align-items: center; gap: 7px; margin-top: 6px !important; }
+.note { margin-top: 10px !important; padding: 9px 11px; border-radius: var(--radius-s); }
+.note[data-tone='bad'] { background: color-mix(in srgb, var(--signal-bad) 10%, var(--paper)); color: var(--signal-bad-ink); }
+.note[data-tone='you'] { background: var(--signal-attn); color: var(--signal-attn-ink); }
+.note a { color: inherit; font-weight: 700; }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.button { display: inline-flex; align-items: center; min-height: 34px; padding: 0 13px; border: 1px solid var(--line-2); border-radius: var(--radius-s); background: var(--paper); color: var(--ink); font: 600 13px/1 var(--font-label); text-decoration: none; }
+.button:hover { border-color: var(--accent-2); }
+.button[data-solid] { background: var(--action); border-color: var(--action); color: var(--action-ink); }
+.byHand { display: block; width: 100%; margin-top: 6px; font: 12px/1.4 var(--font-ui); }
+.legend { flex: none; display: flex; flex-wrap: wrap; gap: 3px 14px; list-style: none; padding: 0 4px !important; font-size: 12px; color: var(--ink-2); }
+.legend li { display: inline-flex; align-items: center; gap: 5px; }
+.legend span { --q: 14px; }
+.strip { display: none; }
+.blank { margin: auto; max-width: 520px; padding: 24px; display: grid; gap: 10px; justify-items: center; text-align: center; font-size: 14px; color: var(--ink-2); }
+.blank h1 { font: 400 28px/1.15 var(--font-display); text-transform: uppercase; color: var(--ink); }
+
+@media (max-width: 1100px) { .body { grid-template-columns: minmax(0, 1fr) 264px; } .find { width: 200px; } }
+@media (max-width: 720px) {
+  .room { overflow: hidden auto; }
+  .head { padding: 8px 12px; }
+  .chips { margin: 0; width: 100%; flex-wrap: nowrap; overflow-x: auto; padding: 2px; }
+  .chip { flex: none; min-height: 44px; }
+  .find { width: 100%; }
+  .find input { height: 44px; }
+  .strip { display: flex; flex: none; gap: 6px; overflow-x: auto; padding: 0 12px 8px; }
+  .strip button { flex: none; min-width: 92px; min-height: 44px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--paper); text-align: left; }
+  .strip button[aria-pressed='true'] { background: var(--wing-story); border-color: var(--wing-story); color: var(--on-wing); }
+  .strip b { display: block; font: 700 13px/1.3 var(--font-label); }
+  .strip small { font-size: 12px; }
+  .body { flex: none; display: flex; flex-direction: column; padding: 0 12px 12px; }
+  .boardWrap { flex: none; }
+  .side { flex: none; overflow: visible; }
+  .row, .button, .back, .more, .say, .sources summary { min-height: 44px; }
+  .room[data-pane='quest'] .head, .room[data-pane='quest'] .strip, .room[data-pane='quest'] .boardWrap { display: none; }
+  .room[data-pane='quest'] .body { padding-top: 12px; }
+}
