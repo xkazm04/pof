@@ -12,7 +12,7 @@ function check(stub: Stub = {}): { code: number; text: string; ran: Record<strin
   const code = scopedCheck({
     run: (name: string, args: string[]) => { ran[name] = args; return stub[name as keyof Stub] ?? OK; },
     log: (l: string) => { lines.push(l); },
-    read: (f: string) => { if (f.includes('gone')) throw new Error('ENOENT'); return f.includes('/walks') ? "readdirSync('src')" : 'expect(1).toBe(1)'; },
+    read: (f: string) => { if (f.includes('gone')) throw new Error('ENOENT'); return f.includes('/walks') ? "readdirSync('src')" : f.includes('/names') ? "readFileSync('next.config.ts')" : 'expect(1).toBe(1)'; },
   });
   return { code, text: lines.join('\n'), ran };
 }
@@ -47,10 +47,14 @@ describe('scoped-check', () => {
 
   const SUITE = ['far/away.test.ts', 'b.test.tsx', 'walks.test.ts', 'gone.test.ts', ...Array.from({ length: 8 }, (_, i) => `other${i}.test.ts`)].map((f) => `src/__tests__/${f}`);
   const changedSource: Stub = { diff: { status: 0, stdout: 'src/lib/a.ts\0' }, suite: { status: 0, stdout: ['src/lib/a.ts', ...SUITE].join('\0') } };
-  it('a changed source file alone runs the tests that import it and those that read the tree', () => {
+  it('a changed source file alone runs the tests that import it and those that read files', () => {
     const r = check({ ...changedSource, related: { status: 0, stdout: '[node] src/__tests__/far/away.test.ts\r\n[dom] src/__tests__/b.test.tsx\n' } });
     expect(r.ran.vitest).toEqual(['src/__tests__/far/away.test.ts', 'src/__tests__/b.test.tsx', 'src/__tests__/walks.test.ts']);
-    expect(r.text).toContain('3 test files: 2 related, 1 that read the tree');
+    expect(r.text).toContain('3 test files: 2 related, 1 that read files');
+  });
+  it('runs a test that names a changed file without importing it', () => {
+    const r = check({ diff: { status: 0, stdout: 'next.config.ts\0src/app/route.ts\0' }, suite: { status: 0, stdout: [...SUITE, 'src/__tests__/names.test.ts'].join('\0') } });
+    expect(r.ran.vitest).toEqual(['src/__tests__/walks.test.ts', 'src/__tests__/names.test.ts']);
   });
   it('runs the whole suite when a third of it is related', () => {
     const r = check({ ...changedSource, related: { status: 0, stdout: SUITE.slice(4, 8).map((f) => `[node] ${f}`).join('\n') } });

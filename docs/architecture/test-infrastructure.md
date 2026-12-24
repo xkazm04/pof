@@ -50,8 +50,8 @@ folder that are older than 30 minutes; it does not touch the folders in `pof-vit
 ## 5. The tests of one change
 
 `npm run check:scoped` checks what is not committed yet: types of the whole project, lint of the changed files, every test that imports a
-changed file however far away, and every test that lists source files by itself (it calls `readdirSync`, `globSync` or `git ls-files`), since
-no import leads to those. From a third of the suite on it runs all of it. It prints failures and totals only. Run it before a commit; it
+changed file however far away, and every test that names a changed file or lists source files by itself (`readdirSync`, `globSync`,
+`git ls-files`), since no import leads to those. From a third of the suite on it runs all of it. It prints failures and totals only. Run it before a commit; it
 sees nothing after one.
 
 ## 6. Measuring how fast it is

@@ -1,7 +1,6 @@
-/* eslint-disable no-console -- a CLI: printing is its output */
 // The gate of one change: typecheck the whole project (fast, isolates contract breaks), lint the files changed vs HEAD (new files
-// included), and run the tests that change can break: every test that imports a changed file, however far away, and every test
-// that reads the source tree itself, since no import leads to those. Prints failures and totals only.
+// included), and run the tests that change can break: every test that imports a changed file, however far away, names one, or
+// lists the source tree itself, since no import leads to those. Prints failures and totals only.
 // Every tool's own exit code counts: a tool that crashed or never started is a red, not an empty result.
 //   npm run check:scoped
 import { spawnSync } from 'node:child_process';
@@ -14,6 +13,8 @@ const LINTABLE = /\.(tsx?|mjs|cjs|jsx?)$/;
 const TEST = /^src\/.*\.test\.tsx?$/;
 /** A test with one of these lists files by itself: a change can break it without any import between the two. */
 const READS_TREE = /\b(readdirSync|globSync|ls-files)\b/;
+/** Names too common to say which file a test means. */
+const COMMON_NAME = /^(index|route|page|layout|types)\.\w+$/;
 /** From this share of the suite on, all of it is run: it costs little more, and nothing is left out. */
 const ALL_FROM = 1 / 3;
 
@@ -22,7 +23,7 @@ const TOOLS = {
   tsc: ['node', ['tsc', '--noEmit'], false],
   diff: ['git', ['diff', '--name-only', '--diff-filter=d', '-z', 'HEAD'], false],
   untracked: ['git', ['ls-files', '--others', '--exclude-standard', '-z'], false],
-  eslint: ['node', ['eslint', '--no-warn-ignored'], true],
+  eslint: ['node', ['eslint', '--no-warn-ignored', '--max-warnings', '0'], true],
   // Only names files, in about 4 s: vitest follows the imports of every test.
   related: ['node', ['vitest', 'list', '--filesOnly', '--changed', 'HEAD'], false],
   suite: ['git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', 'src'], false],
@@ -40,9 +41,11 @@ function runTool(name, args) {
   return { status: r.status, stdout: r.stdout ?? '', stderr: r.stderr || r.error?.message || '' };
 }
 
-/** A deleted test that is not committed yet is still listed: there is nothing to run. */
-function readsTree(/** @type {string} */ file, /** @type {(file: string) => string} */ read) {
-  try { return READS_TREE.test(read(file)); } catch { return false; }
+/** Does this test list files, or name a changed one? A deleted test that is not committed yet is still listed: nothing to run. */
+function readsFiles(/** @type {string} */ file, /** @type {string[]} */ names, /** @type {(file: string) => string} */ read) {
+  let text;
+  try { text = read(file); } catch { return false; }
+  return READS_TREE.test(text) || names.some((n) => text.includes(n));
 }
 
 /**
@@ -73,9 +76,10 @@ export function scopedCheck({ run = runTool, log = console.error, read = (f) => 
     const all = suite.stdout.split('\0').filter((f) => TEST.test(f));
     const pick = new Set(related.stdout.split(/\r?\n/).map((l) => l.replace(/^\[[^\]]*\]\s*/, '').trim()).filter((f) => TEST.test(f)));
     const near = pick.size;
-    for (const f of all) if (!pick.has(f) && readsTree(f, read)) pick.add(f);
+    const names = changed.map((f) => f.split('/').slice(-1)[0]).filter((n) => !COMMON_NAME.test(n));
+    for (const f of all) if (!pick.has(f) && readsFiles(f, names, read)) pick.add(f);
     const whole = pick.size >= all.length * ALL_FROM;
-    tested = whole ? `the whole suite: ${near} of ${all.length} test files are related` : `${pick.size} test files: ${near} related, ${pick.size - near} that read the tree`;
+    tested = whole ? `the whole suite: ${near} of ${all.length} test files are related` : `${pick.size} test files: ${near} related, ${pick.size - near} that read files`;
     if (run('vitest', whole ? [] : [...pick]).status !== 0) { log(`scoped-check: a test failed (${tested})`); return 1; }
   }
 

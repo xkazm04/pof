@@ -8,6 +8,7 @@
  */
 import path from 'path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { mainCheckout } from '../../../scripts/tool-path.mjs';
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..', '..');
 const CONFIG = path.join(REPO_ROOT, 'next.config.ts');
@@ -44,6 +45,7 @@ describe('next.config.ts DEV_INSPECT loader', () => {
 
   it('keeps the pinned workspace root alongside the loader rules', async () => {
     const cfg = await loadConfigFrom(path.join(path.parse(REPO_ROOT).root, 'somewhere-else'));
-    expect(path.resolve(cfg.turbopack?.root ?? '')).toBe(path.resolve(REPO_ROOT));
+    // In a git worktree the packages are in the main checkout around it (`scripts/tool-path.mjs`).
+    expect(path.resolve(cfg.turbopack?.root ?? '')).toBe(mainCheckout(REPO_ROOT) ?? path.resolve(REPO_ROOT));
   });
 });
