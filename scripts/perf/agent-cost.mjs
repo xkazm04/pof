@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/* eslint-disable no-console -- command-line tool; stdout is its interface. */
 /**
  * The static numbers of the `com.xkazm04.agent-dx` lens (`.claude/lens-scan/lenses/agent-dx.manifest.json`), per context of
  * `context-map.json`: one JSON array of `{ feature, lens, metric, value, unit, method, evidence, commit_sha }` for

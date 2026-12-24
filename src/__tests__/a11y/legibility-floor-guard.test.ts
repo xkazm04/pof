@@ -13,8 +13,8 @@ import path from 'node:path';
  *    could not see `text-[6px]` / `text-[7px]` at all, could not see a template
  *    className, and could not see `style={{ fontSize: 9 }}`. `npm run lint` runs a
  *    bare `eslint` with no `--max-warnings`, so 418 accumulated hits failed
- *    nothing. The rule is now complete, but a warning still cannot fail a build —
- *    which is why the hard floor is asserted here instead.
+ *    nothing. The rule is complete and an error since 2026-12-24; this guard also
+ *    holds what a rule cannot count.
  *  - The contrast rule was *proved* in `src/__tests__/lib/muted-text-contrast.test.ts`
  *    (muted text dimmed to /70 or /60 drops below WCAG AA 1.4.3 on the dark
  *    surface ladder) and then applied to nothing: 161 dimmed call sites shipped.
@@ -130,7 +130,6 @@ describe('legibility floor: text size', () => {
     const shown = sizeHits.map((h) => `${h.file}:${h.line} — ${h.text.slice(0, 110)}`);
     expect(
       shown,
-      // eslint-disable-next-line no-restricted-syntax -- naming the banned class in the failure message is the point
       'text-[6px] / text-[7px] is below TEXT_SCALE.meta (10px), which is itself the floor\'s only '
       + 'sanctioned exception. Promote to TEXT_SCALE.meta or ui/MicroLabel.\n' + shown.join('\n'),
     ).toEqual([]);

@@ -97,6 +97,7 @@ function StoredStoryMap({ gameId }: { gameId: string }) {
   useEffect(() => {
     read();
     return () => {
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- a counter, not a node: its value at cleanup is the point
       reads.current++;
     };
   }, [read]);

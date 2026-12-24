@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { mockFetch } from '../setup';
 import { apiFetch, tryApiFetch, apiSuccess, withRoute } from '@/lib/api-utils';
-import { ok } from '@/types/result';
 import { logger } from '@/lib/logger';
 
 describe('apiFetch', () => {

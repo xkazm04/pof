@@ -4,7 +4,7 @@
  * judgment.json (the director's reading of the frames). Output: poof-showcase/report/index.html, served by serve.mjs.
  * The page ends in one batch submit that downloads directions.json for the overnight run.
  */
-import fs from 'node:fs'; import path from 'node:path'; import { LANES } from './lanes.mjs'; import { REPO, SHOWCASE as root } from './roots.mjs';
+import fs from 'node:fs'; import { LANES } from './lanes.mjs'; import { REPO, SHOWCASE as root } from './roots.mjs';
 const out = `${root}/report`; const read = (f, d = null) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); const J = read(`${root}/review/judgment.json`, { games: {}, summary: [] }); const S = read(`${root}/run/status.json`);
 const genre = { 'mm-dnd-rpg': 'D&D party RPG', 'decision-hero-story': 'Decision story', 'browser-strategy': 'Browser strategy', 'browser-arpg': 'Browser action RPG', 'hex-tbs': 'Turn-based strategy', 'mech-shooter': 'Mech shooter', jrpg: 'jRPG', 'crpg-fallout': 'cRPG', 'wasteland-racing': 'Wasteland racing', 'battle-chess': 'Battle chess' };

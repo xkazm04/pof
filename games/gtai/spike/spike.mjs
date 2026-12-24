@@ -578,7 +578,6 @@ function runClaude(lane, text, timeoutMs, n, cfg, mode = billing.mode) {
         try { result = JSON.parse(line); break; } catch { /* partial line */ }
       }
       const errText = readIf(path.join(dir, 'logs', `iter-${tag}.err`));
-      const blob = `${result?.result ?? ''}\n${errText}\n${tail.slice(-6000)}`;
       // The stream's system/init event names the credential the CLI actually used: proof of the billing mode.
       const keySource = (head.match(/"apiKeySource"\s*:\s*"([^"]*)"/) ?? [])[1] ?? null;
       // Judge drainage on error surfaces only (result text, stderr, API-error lines), never on what the agent wrote:

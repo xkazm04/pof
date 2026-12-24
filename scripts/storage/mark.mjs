@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/* eslint-disable no-console -- a CLI: printing is its output */
 // Claim a folder for the storage sweep: writes <dir>/.poof-scratch.json (scratch.mjs writeMarker).
 //   node scripts/storage/mark.mjs <dir> --owner <game|poof> --purpose "<what it is>" [--ttl-days N | --keep]
 // --keep: no ttl; the sweep reports it but never removes it. Default ttl 7 days after the newest file.

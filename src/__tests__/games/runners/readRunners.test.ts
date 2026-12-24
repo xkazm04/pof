@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { readLanesBoard, readRunnerRoot, laneCwd } from '@/lib/games/runners/readRunners';
 import { laneFramesDir } from '@/lib/games/runners/frames';
 import { runnersConfigFor } from '@/lib/games/runners/runnersConfig';
-import { countFailedSessions, deriveLaneState, lastJournalLine } from '@/lib/games/runners/laneState';
+import { countFailedSessions, deriveLaneState } from '@/lib/games/runners/laneState';
 
 const NOW = new Date('2026-11-03T12:00:00');
 const DEADLINE = new Date('2026-11-03T18:00:00').toISOString();

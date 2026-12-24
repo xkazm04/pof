@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/* eslint-disable no-console -- command-line tool; stdout is its interface. */
 /**
  * Walks every page of Poof that shows one game, wide (1440) and on a phone (390), and says what the owner gets there.
  * It only looks: every request that is not a read is stopped before it leaves the browser, so it is safe on a real game.

@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/* eslint-disable no-console -- command-line tool; stdout is its interface. */
 /**
  * The JavaScript each page of Poof loads before it can start, from the production build's own list. One JSON line per page:
  * `{ metric: "bundleKb", feature, page, value, gzipKb, chunks }`; `value` is uncompressed, since the browser parses that.

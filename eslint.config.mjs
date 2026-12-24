@@ -3,8 +3,8 @@ import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import noGluedAlpha from "./scripts/eslint/noGluedAlpha.mjs";
 
-// The hex-colour selector and the 12px legibility-floor selectors, shared by the app-wide rule (warn) and the
-// Floor Plan v2 override (error, below).
+// The hex-colour selector and the 12px legibility-floor selectors, shared by the app-wide rule and the
+// stricter Floor Plan override (below).
 const HEX_COLOUR = [
   {
     selector: "Literal[value=/^#[0-9a-fA-F]{6,8}$/]",
@@ -51,16 +51,37 @@ const eslintConfig = defineConfig([
   {
     // An error from the start: no file had one left when the rule came (2026-12-23).
     plugins: { poof: { rules: { "no-glued-alpha": noGluedAlpha } } },
+    // Every rule is an error: a clean lint prints nothing, so one new finding is seen. What was there on 2026-12-24 is counted per
+    // file and rule in eslint-suppressions.json; a count may only go down (`npm run lint:prune` after fixing one). Never add to it.
+    linterOptions: { reportUnusedDisableDirectives: "error" },
     rules: {
       "poof/no-glued-alpha": "error",
-      // Warn on raw console usage — use src/lib/logger.ts instead.
-      // console.error is allowed since it's the standard error-reporting path.
-      "no-console": ["warn", { allow: ["error"] }],
-      // Warn on explicit 'any' to encourage proper typing.
-      "@typescript-eslint/no-explicit-any": "warn",
-      // Discourage hardcoded hex colors — use chart-colors.ts tokens or CSS variables instead.
-      "no-restricted-syntax": ["warn", ...HEX_COLOUR, ...LEGIBILITY_FLOOR],
+      "@typescript-eslint/no-explicit-any": "error",
+      // A name that starts with _ is there for its place, not its value.
+      "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_", destructuredArrayIgnorePattern: "^_" }],
     },
+  },
+  // The app only. A script prints because that is its output, and it has no page whose colours or text sizes could follow a token.
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    rules: {
+      // Raw console usage: use src/lib/logger.ts instead. console.error is the standard error-reporting path.
+      "no-console": ["error", { allow: ["error"] }],
+    },
+  },
+  // Not in tests: there a colour or a small size is the value under test.
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/__tests__/**"],
+    rules: {
+      // Hardcoded hex colors: use chart-colors.ts tokens or CSS variables instead.
+      "no-restricted-syntax": ["error", ...HEX_COLOUR, ...LEGIBILITY_FLOOR],
+    },
+  },
+  // The file the rule sends everyone to: it holds the colours.
+  {
+    files: ["src/lib/chart-colors.ts"],
+    rules: { "no-restricted-syntax": ["error", ...LEGIBILITY_FLOOR] },
   },
   // Floor Plan v2 (docs/architecture/floorplan-v2-port.md section 7): the new code starts at zero, as errors.
   // tokens.ts is the one file allowed to hold colour literals (the token source); it keeps every other rule.

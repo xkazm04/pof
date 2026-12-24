@@ -36,18 +36,17 @@ describe('ESLint design-system floor enforcement', () => {
     expect(config).toMatch(/Property\[key\.name='fontSize'\]/);
   });
 
-  it('both floors live under no-restricted-syntax at warn severity', () => {
-    expect(config).toMatch(/"no-restricted-syntax":\s*\[\s*"warn"/);
+  it('both floors are errors, and no rule is a warning that a clean lint would hide', () => {
+    expect(config).toMatch(/"no-restricted-syntax":\s*\[\s*"error", \.\.\.HEX_COLOUR, \.\.\.LEGIBILITY_FLOOR\]/);
+    expect(config).not.toMatch(/"warn"/);
+    const pkg = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')) as { scripts: Record<string, string> };
+    expect(pkg.scripts.lint).toContain('--max-warnings 0');
   });
 
-  it('records that warn severity alone cannot enforce the floor', () => {
-    // `npm run lint` is a bare `eslint` with no `--max-warnings`, so these rules
-    // cannot fail a build — 480 legibility warnings had accumulated by wave 19.
-    // The hard enforcement lives in src/__tests__/a11y/legibility-floor-guard.test.ts;
-    // this assertion exists so the two are not mistaken for one mechanism.
-    const pkg = JSON.parse(
-      readFileSync(join(process.cwd(), 'package.json'), 'utf8'),
-    ) as { scripts: Record<string, string> };
-    expect(pkg.scripts.lint).not.toContain('--max-warnings');
+  it('records old findings of the film scripts only, and never more of them', () => {
+    // Counted on 2026-12-24. After fixing some: `npm run lint:prune`, then lower this number. The app has none and gets none.
+    const old = JSON.parse(readFileSync(join(process.cwd(), 'eslint-suppressions.json'), 'utf8')) as Record<string, Record<string, { count: number }>>;
+    expect(Object.keys(old).filter((f) => !f.startsWith('scripts/showcase-build/film/'))).toEqual([]);
+    expect(Object.values(old).flatMap((rules) => Object.values(rules)).reduce((n, r) => n + r.count, 0)).toBeLessThanOrEqual(146);
   });
 });

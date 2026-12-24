@@ -477,7 +477,6 @@ export function presentRun(run: CouncilRun, reveal = false): CouncilRun {
     ...run,
     seats: [],
     // `log` is dropped too: the transcript names the model.
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- destructured to OMIT the key
     outputs: run.outputs.map(({ log: _log, ...o }) => ({ ...o, seatId: '', ...(o.error !== undefined ? { error: scrub(o.error, run.seats) } : {}) })),
   };
 }

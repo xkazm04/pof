@@ -1,4 +1,3 @@
-/* eslint-disable no-console -- CLI harness; stdout is its interface. */
 /**
  * Delegate a task to codex-cli under Claude's oversight.
  *

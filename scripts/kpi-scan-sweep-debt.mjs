@@ -1,4 +1,3 @@
-/* eslint-disable no-console -- CLI harness; stdout is its interface. */
 // Goal-2 KPI reading: the scan-sweep finding backlog per ISO week.
 //
 //   npm run kpi:sweep                      # one JSON reading on stdout

@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/* eslint-disable no-console -- command-line tool; stdout is its interface. */
 /**
  * What a page of Poof costs the browser, on a production build of a throwaway Poof filled by `seed.mjs`. One JSON line per
  * metric: `{ metric, feature, page, samples }`. It only looks: every request that is not a read is stopped.

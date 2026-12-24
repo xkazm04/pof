@@ -138,3 +138,6 @@ docs/index.bleve/
 
 # compiled copies python leaves beside a script
 __pycache__/
+
+# ESLint remembers what it has checked
+/.eslintcache

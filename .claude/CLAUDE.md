@@ -23,7 +23,7 @@ Three subprojects live here and are not part of the app: `standard/` (the browse
 ```bash
 npm run dev          # Start dev server
 npm run build        # Type-check with TypeScript 7, then the production build (bare `next build` checks with v6)
-npm run lint         # ESLint
+npm run lint         # ESLint; clean means no output. Old findings are counted in eslint-suppressions.json: never add to it
 npm run typecheck    # tsc --noEmit
 npm run test         # vitest run (all tests)
 npm run check:scoped # your uncommitted change: types, its lint, and every test it can break
@@ -95,7 +95,7 @@ One SQLite file, `~/.pof/pof.db` (`POF_DB_PATH` points elsewhere; tests always d
 Always use `@/` alias (maps to `src/`), never relative `../../`.
 
 ### No Raw Console
-Use `logger` from `@/lib/logger` — ESLint warns on `console.*` (except `console.error`).
+Use `logger` from `@/lib/logger` — ESLint refuses `console.*` in `src/` (except `console.error`).
 
 ### No Hardcoded Hex Colors
 The Floor Plan uses CSS variables. Elsewhere import from `@/lib/chart-colors` (`STATUS_SUCCESS`, `withOpacity`) or use CSS variables. ESLint enforces this.

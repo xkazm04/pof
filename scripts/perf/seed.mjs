@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/* eslint-disable no-console -- command-line tool; stdout is its interface. */
 /**
  * Fills a THROWAWAY Poof with a game of the owner's size (about 1,350 records), through the real write routes, so the
  * probes beside this file measure the plan under load. The names are made up; the pictures are real files of the game.

@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/* eslint-disable no-console -- a CLI: printing is its output */
 // Workspace storage sweep: where the disk goes across the folder that holds pof (C:/Users/kazda/kiro by default).
 //   node scripts/storage/sweep.mjs [--root <dir>] [--apply] [--strict] [--json] [--budget-gb N]
 // Every top-level entry is one of:

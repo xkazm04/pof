@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/* eslint-disable no-console -- command-line tool; stdout is its interface. */
 /**
  * What the Floor Plan's reads cost the server, on a throwaway Poof filled by `seed.mjs`. One JSON line per series:
  * `{ metric, feature, mode, samples }` in milliseconds. It WRITES to that Poof (one small fact before each `rebuilt` sample).

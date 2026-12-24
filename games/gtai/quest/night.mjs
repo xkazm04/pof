@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/* eslint-disable no-console -- a terminal CLI outside src/: stdout is its interface (repo law allows console here). */
 // night.mjs - an unattended build lane for one quest in the GTAI game repo (kiro/gtai), modelled on spike.mjs.
 //
 //   node games/gtai/quest/night.mjs run --lane <dir> --repo <gtai repo> --worktree <dir> --branch <name>

@@ -27,7 +27,7 @@ function search(q) {
       const raw = execFileSync('gh', ['search', 'repos', q, `--created=>=${since}`, '--limit', '60',
         '--sort', 'stars', '--json', FIELDS], { encoding: 'utf8', maxBuffer: 20e6 });
       return JSON.parse(raw);
-    } catch (e) { sleep(5000 * (attempt + 1)); }
+    } catch { sleep(5000 * (attempt + 1)); }
   }
   return [];
 }

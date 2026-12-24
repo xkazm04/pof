@@ -74,7 +74,7 @@ const FOCUS = [
   'Performance and robustness. 60 fps at 1920x1080, no hitches, no leaks, restart works ten times, window resize works. Spend any headroom on fidelity.',
 ];
 
-const firstPrompt = (l) => `You are the sole developer and art director of one showcase game for Poof. Work autonomously; nobody will answer questions.
+const firstPrompt = (_l) => `You are the sole developer and art director of one showcase game for Poof. Work autonomously; nobody will answer questions.
 
 Read AGENTS.md first (rules, tools, contract), then CONCEPT.md and PLAYBOOK.md. The attached image is TARGET.png: the look the owner approved, drawn as a mock-up. Your job is a real, playable game in this genre that gets as close to that frame as real time allows.
 

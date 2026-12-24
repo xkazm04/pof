@@ -1,4 +1,3 @@
-/* eslint-disable no-console -- a terminal CLI outside src/: stdout is its interface (repo law allows console here). */
 /**
  * assess-cli.ts - PoF guards over a council run or a quest package (spark `gta-quest-loop`, WP3).
  *

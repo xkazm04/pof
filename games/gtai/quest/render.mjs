@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/* eslint-disable no-console -- a terminal CLI outside src/: stdout is its interface (repo law allows console here). */
 // render.mjs - council proposals + guard verdicts -> one self-contained fuse page (`<runDir>/fuse.html`).
 //
 //   node games/gtai/quest/render.mjs <runDir>        (council.mjs render <runDir> calls renderFuse)

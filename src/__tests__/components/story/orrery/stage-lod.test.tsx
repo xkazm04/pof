@@ -239,7 +239,6 @@ describe('colour arithmetic parses what a browser actually serialises', () => {
     expect(parseCssColor('rgba(16 32 48 / 0.5)')).toEqual({ r: 16, g: 32, b: 48 });
     // A six-digit hex here is PARSER INPUT, not a design colour: `getComputedStyle` can serialise
     // one, so the parser has to read it. The repo's hex rule is about colours chosen in code.
-    // eslint-disable-next-line no-restricted-syntax
     expect(parseCssColor('#102030')).toEqual({ r: 16, g: 32, b: 48 });
     expect(parseCssColor('#abc')).toEqual({ r: 170, g: 187, b: 204 });
     const srgb = parseCssColor('color(srgb 0.5 0.25 0)');

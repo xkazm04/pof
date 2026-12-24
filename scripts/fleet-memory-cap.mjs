@@ -1,4 +1,3 @@
-/* eslint-disable no-console -- CLI harness; stdout is its interface. */
 // Artifact-level cap for .claude/fleet-memory.md.
 //
 // CLAUDE.md states two rules for this file: each session appends AT MOST 2 lines

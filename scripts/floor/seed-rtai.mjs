@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/* eslint-disable no-console -- CLI harness; stdout is its interface. */
 /**
  * Seed RTAI's owner-approved Floor Plan content into a running Poof through the REAL write ops (port plan, owner
  * decision 5 and the Director's rule "RTAI's approved content is seeded through the real write ops, not copied into

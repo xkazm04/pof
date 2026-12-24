@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/* eslint-disable no-console -- a terminal CLI outside src/: stdout is its interface (repo law allows console here). */
 // council.mjs - the GTAI quest council (spark `gta-quest-loop`, WP3).
 //
 //   node games/gtai/quest/council.mjs brief  --act <ActId> --goal "<owner goal>" [--constraints "<text>"] [--run <runId>]

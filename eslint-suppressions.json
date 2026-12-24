@@ -1,0 +1,197 @@
+{
+  "scripts/showcase-build/film/v2/accents.js": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 2
+    }
+  },
+  "scripts/showcase-build/film/v2/compare.js": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    }
+  },
+  "scripts/showcase-build/film/v2/drawing.js": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    }
+  },
+  "scripts/showcase-build/film/v2/engines.js": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 3
+    }
+  },
+  "scripts/showcase-build/film/v2/express.js": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 3
+    }
+  },
+  "scripts/showcase-build/film/v2/finale.js": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 2
+    }
+  },
+  "scripts/showcase-build/film/v2/ink.js": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 8
+    }
+  },
+  "scripts/showcase-build/film/v2/letters.js": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 2
+    }
+  },
+  "scripts/showcase-build/film/v2/mosaic.js": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 3
+    }
+  },
+  "scripts/showcase-build/film/v2/notebook.js": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    }
+  },
+  "scripts/showcase-build/film/v2/performance.js": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 2
+    }
+  },
+  "scripts/showcase-build/film/v2/rack.js": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 2
+    }
+  },
+  "scripts/showcase-build/film/v2/stage.js": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 32
+    }
+  },
+  "scripts/showcase-build/film/v2/studio.js": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    }
+  },
+  "scripts/showcase-build/film/v3/accents.js": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 2
+    }
+  },
+  "scripts/showcase-build/film/v3/booth.js": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    }
+  },
+  "scripts/showcase-build/film/v3/chess.js": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 2
+    }
+  },
+  "scripts/showcase-build/film/v3/compare.js": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    }
+  },
+  "scripts/showcase-build/film/v3/compositor.js": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 4
+    }
+  },
+  "scripts/showcase-build/film/v3/drawing.js": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    }
+  },
+  "scripts/showcase-build/film/v3/engines.js": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 3
+    }
+  },
+  "scripts/showcase-build/film/v3/express.js": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 3
+    }
+  },
+  "scripts/showcase-build/film/v3/finale.js": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 2
+    }
+  },
+  "scripts/showcase-build/film/v3/floe.js": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 2
+    }
+  },
+  "scripts/showcase-build/film/v3/ink.js": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 8
+    }
+  },
+  "scripts/showcase-build/film/v3/iris.js": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    }
+  },
+  "scripts/showcase-build/film/v3/lagoon.js": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    }
+  },
+  "scripts/showcase-build/film/v3/letters.js": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 2
+    }
+  },
+  "scripts/showcase-build/film/v3/midnight.js": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 2
+    }
+  },
+  "scripts/showcase-build/film/v3/mosaic.js": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 3
+    }
+  },
+  "scripts/showcase-build/film/v3/notebook.js": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    }
+  },
+  "scripts/showcase-build/film/v3/performance.js": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 2
+    }
+  },
+  "scripts/showcase-build/film/v3/rack.js": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 2
+    }
+  },
+  "scripts/showcase-build/film/v3/reel.js": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 3
+    }
+  },
+  "scripts/showcase-build/film/v3/salvo.js": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 2
+    }
+  },
+  "scripts/showcase-build/film/v3/stage.js": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 31
+    }
+  },
+  "scripts/showcase-build/film/v3/studio.js": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    }
+  },
+  "scripts/showcase-build/film/v3/timeline.js": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    }
+  },
+  "scripts/showcase-build/film/v3/tusklands.js": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 2
+    }
+  }
+}

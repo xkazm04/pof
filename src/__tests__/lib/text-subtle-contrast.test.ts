@@ -9,8 +9,6 @@
  *
  * The value mirrors `--app-text-subtle` in globals.css; `TEXT_SUBTLE` in chart-colors is its TS source of truth.
  */
-/* eslint-disable no-restricted-syntax -- this test's fixtures are literal theme hex
-   values mirrored from globals.css; the whole point is to assert those exact hexes clear WCAG AA. */
 import { describe, it, expect } from 'vitest';
 import { contrastRatio, meetsContrastAA, WCAG_AA_TEXT } from '@/lib/contrast';
 import { TEXT_SUBTLE } from '@/lib/chart-colors';

@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/* eslint-disable no-console -- command-line tool; stdout is its interface. */
 /**
  * What one open page costs the SERVER while nobody touches it: processor time and memory of the Poof process, and what the page
  * asks for. Four times of `--seconds` each, one JSON line per time: nothing open; the page open and nothing written; the page

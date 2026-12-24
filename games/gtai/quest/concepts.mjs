@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/* eslint-disable no-console -- a terminal CLI outside src/: stdout is its interface (repo law allows console here). */
 // concepts.mjs - concept turnaround sheets for every on-screen character in a council run who has no approved look.
 //
 //   node games/gtai/quest/concepts.mjs <runDir> [--only id,id] [--note "<id>: <owner note>"]... [--dry]

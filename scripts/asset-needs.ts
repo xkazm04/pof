@@ -1,4 +1,3 @@
-/* eslint-disable no-console -- CLI harness; stdout is its interface. */
 /**
  * Write asset-needs/<project>.json (`asset-needs/1`, src/lib/asset-needs/schema.ts) from the game project's own files.
  *   npx tsx scripts/asset-needs.ts bp

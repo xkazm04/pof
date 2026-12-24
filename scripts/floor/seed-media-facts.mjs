@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/* eslint-disable no-console -- CLI harness; stdout is its interface. */
 /**
  * Backfill the media facts Poof measures at ingest (`src/lib/game-status/mediaFacts.ts`: a GIF's frame times, size and
  * frame strip; an audio file's duration and peaks) for media a game registered before ingest measured them.
