@@ -1,10 +1,12 @@
 /**
- * What the server does once when it starts: a thought (`docs/architecture/dispatch.md`) left `running` or `applying`
+ * What the server does once when it starts. Every request is stamped with where its connection comes from
+ * (`@/lib/devices/peer`), before anything can fail. Then a thought (`docs/architecture/dispatch.md`) left `running` or `applying`
  * by the previous process has no live turn any more, so it becomes `interrupted` and can be resumed. Node runtime only
  * (the database is), once per process: the dev server registers again after a reload.
  */
 export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME !== 'nodejs') return;
+  (await import('@/lib/devices/peer')).stampPeers();
   const g = globalThis as typeof globalThis & { __pofStarted?: boolean };
   if (g.__pofStarted) return;
   const { logger } = await import('@/lib/logger');
