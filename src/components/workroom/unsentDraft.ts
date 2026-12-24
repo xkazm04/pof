@@ -6,7 +6,7 @@
  * does the same in `voice/castingDraft.ts`). Only what differs from the recorded answers is kept, so an answer recorded
  * elsewhere meanwhile is not covered by an old copy of it.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 type Entries = Record<string, object>;
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -30,7 +30,8 @@ function write(key: string, entries: Entries): void {
 
 /**
  * `recorded` is the draft the record alone gives; `blank` is an empty answer (a stored one is laid over it).
- * `sent(keys)` drops the answers a submit carried; anything else typed stays for the next one.
+ * `sent(keys)`, called from the submit's own render once the server took it, drops the answers it carried as they were
+ * then. Anything else, and anything changed while it was on its way, stays unsent.
  */
 export function useUnsentDraft<A extends object>(key: string, recorded: Record<string, A>, blank: A) {
   const [draft, setDraft] = useState<Record<string, A>>(() => {
@@ -41,11 +42,18 @@ export function useUnsentDraft<A extends object>(key: string, recorded: Record<s
     (d: Record<string, A>) => Object.fromEntries(Object.entries(d).filter(([id, a]) => !same(a, recorded[id]))),
     [recorded],
   );
-  useEffect(() => { write(key, unsent(draft)); }, [key, draft, unsent]);
+  /** The draft as it is now; `draft` inside `sent` is the one of the submit. */
+  const latest = useRef(draft);
+  useEffect(() => { latest.current = draft; write(key, unsent(draft)); }, [key, draft, unsent]);
   const sent = useCallback((ids: readonly string[]) => {
-    const rest = unsent(draft);
-    for (const id of ids) delete rest[id];
+    const rest = read(key); // also what a later view of the same round typed
+    for (const id of ids) {
+      const now = latest.current[id];
+      // Changed here since the submit, also back to the old record: that is the newer answer.
+      if (now && !same(now, draft[id])) rest[id] = now;
+      else if (same(rest[id], draft[id])) delete rest[id];
+    }
     write(key, rest);
-  }, [key, draft, unsent]);
+  }, [key, draft]);
   return { draft, setDraft, sent };
 }
