@@ -7,14 +7,14 @@ import { connectMcp, backendReachable, anyGame, exampleCall, ORIGIN, type McpHan
 /**
  * The contract with a running Poof. Every tool with a static `example` is called through the real MCP server: it must
  * answer without error and with a structured payload. The same examples are the ones TOOLS-REFERENCE.md shows. All of
- * them read. Skips cleanly when Poof is not running.
+ * them read. It reads only the Poof POF_APP_ORIGIN names, and skips without one or when nothing answers there.
  */
 const UP = await backendReachable();
 const game = UP ? await anyGame() : null;
 
 let mcp: McpHandle;
 before(async () => {
-  mcp = await connectMcp();
+  if (UP) mcp = await connectMcp();
 });
 after(async () => {
   await mcp?.close();
@@ -22,7 +22,8 @@ after(async () => {
 
 for (const tool of TOOLS.filter((t) => t.example)) {
   const args = exampleCall(tool, game);
-  const skip = !UP ? `Poof is not reachable at ${ORIGIN}: start it (npm run dev -- -p 3001) or set POF_APP_ORIGIN`
+  const skip = !ORIGIN ? 'no test address: set POF_APP_ORIGIN to the Poof these calls may read'
+    : !UP ? `Poof is not reachable at ${ORIGIN}: start it there or set POF_APP_ORIGIN`
     : args === null ? 'this Poof holds no game' : false;
   test(`contract: ${tool.name}`, { skip }, async () => {
     const res = await mcp.call(tool.name, args!);

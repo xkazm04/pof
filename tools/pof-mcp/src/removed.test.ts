@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TOOLS, GROUP_NAMES, GROUPS_ENV, groupReport } from './tools/index.js';
 import { isRemovedTool } from './tools/removed.js';
-import { connectMcp } from './harness.js';
+import { connectMcp, NO_POOF } from './harness.js';
 
 /** A client, a prompt or a script written before 2026-12-23 may still name what left that day. It must read why. */
 
@@ -21,7 +21,7 @@ test('the removed names are known as removed, and no tool of today is', () => {
 });
 
 test('a call of a removed tool says when and why it left; a mistyped one is only unknown', async () => {
-  const mcp = await connectMcp();
+  const mcp = await connectMcp({ POF_APP_ORIGIN: NO_POOF });
   try {
     const gone = await mcp.call('pof_drain_gates', { catalogId: 'items' });
     assert.equal(gone.isError, true);
@@ -36,7 +36,7 @@ test('a call of a removed tool says when and why it left; a mistyped one is only
 });
 
 test('a client whose config still names a removed group keeps its other groups and is told on connecting', async () => {
-  const mcp = await connectMcp({ [GROUPS_ENV]: 'pipeline,ue,status' });
+  const mcp = await connectMcp({ POF_APP_ORIGIN: NO_POOF, [GROUPS_ENV]: 'pipeline,ue,status' });
   try {
     const listed = (await mcp.listTools()).map((t) => t.name);
     assert.ok(listed.includes('poof_inbox'), 'the group that exists is served');
@@ -51,7 +51,7 @@ test('a client whose config still names a removed group keeps its other groups a
 });
 
 test('a client that named only removed groups gets every group, never none', async () => {
-  const mcp = await connectMcp({ [GROUPS_ENV]: 'pipeline,harness,sims,ue,design,assets,studio' });
+  const mcp = await connectMcp({ POF_APP_ORIGIN: NO_POOF, [GROUPS_ENV]: 'pipeline,harness,sims,ue,design,assets,studio' });
   try {
     assert.equal((await mcp.listTools()).length, TOOLS.length);
     assert.match(mcp.instructions() ?? '', /studio \(removed on 2026-12-23/);

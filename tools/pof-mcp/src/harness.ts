@@ -7,16 +7,36 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { createRequire } from 'node:module';
 import { EXAMPLE_GAME, type ToolDef } from './tools/shared.js';
+
+// The floor under every test (no paid program, no request off this machine), for this process and the servers it
+// starts. `dist/harness.js` and `src/harness.ts` sit the same number of folders under the repository.
+createRequire(import.meta.url)('../../../src/__tests__/helpers/spendFloor.cjs');
 
 const here = dirname(fileURLToPath(import.meta.url));
 /** dist/index.js sits next to dist/harness.js (flat dist output). */
 export const SERVER_ENTRY = join(here, 'index.js');
 
-export const ORIGIN = (process.env.POF_APP_ORIGIN || 'http://127.0.0.1:3001').replace(/\/$/, '');
+/** The Poof the tests may talk to: stated, never assumed. The server's own default is the owner's running Poof. */
+export const ORIGIN = (process.env.POF_APP_ORIGIN || '').replace(/\/$/, '');
+
+/** For a test that asks nothing of Poof: nothing listens here. */
+export const NO_POOF = 'http://127.0.0.1:1';
+
+/** The address a test stated, or a refusal. */
+export function testOrigin(env: Record<string, string | undefined> = {}): string {
+  const origin = env.POF_APP_ORIGIN || ORIGIN;
+  if (origin) return origin.replace(/\/$/, '');
+  throw new Error(
+    'A pof-mcp test needs an explicit Poof address, or it would talk to the running Poof on port 3001: ' +
+      'pass { POF_APP_ORIGIN } to connectMcp (NO_POOF when the test asks nothing of Poof), or set POF_APP_ORIGIN.',
+  );
+}
 
 /** Best-effort: is the PoF backend serving its API? */
 export async function backendReachable(timeoutMs = 2500): Promise<boolean> {
+  if (!ORIGIN) return false;
   try {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -30,7 +50,7 @@ export async function backendReachable(timeoutMs = 2500): Promise<boolean> {
 
 /** A game this Poof holds, for the examples that need one: a registered one before a sample, or null when it has none. */
 export async function anyGame(): Promise<string | null> {
-  const { data } = await (await fetch(`${ORIGIN}/api/games`)).json() as { data?: { games?: Array<{ id: string; builtIn?: boolean }> } };
+  const { data } = await (await fetch(`${testOrigin()}/api/games`)).json() as { data?: { games?: Array<{ id: string; builtIn?: boolean }> } };
   const games = data?.games ?? [];
   return (games.find((g) => !g.builtIn) ?? games[0])?.id ?? null;
 }
@@ -56,12 +76,12 @@ export interface McpHandle {
   close(): Promise<void>;
 }
 
-/** Spawn the built server and return a connected client. POF_APP_ORIGIN is threaded through. */
+/** Spawn the built server and return a connected client. It needs a stated address (`testOrigin`). */
 export async function connectMcp(env: Record<string, string | undefined> = {}): Promise<McpHandle> {
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: [SERVER_ENTRY],
-    env: { ...process.env, POF_APP_ORIGIN: ORIGIN, ...env } as Record<string, string>,
+    env: { ...process.env, ...env, POF_APP_ORIGIN: testOrigin(env) } as Record<string, string>,
     stderr: 'ignore',
   });
   const client = new Client({ name: 'pof-mcp-test', version: '0.1.0' }, { capabilities: {} });
