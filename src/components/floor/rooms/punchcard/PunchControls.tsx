@@ -3,7 +3,7 @@
  * (F), the coverage choice as counted segments (a choice that would keep everything or nothing is not offered), the
  * filters, the sort, and the presentations this room has.
  */
-import type { Ref } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { fmt } from '../model/text';
 import type { Mode, Order, Show } from '../model/view';
 import { Icon, type IconName } from '../parts/Icon';
@@ -109,6 +109,8 @@ export interface PunchControlsProps {
   mode: Mode;
   story: boolean;
   onMode: (m: Mode) => void;
+  /** The hand-over button. */
+  hand?: ReactNode;
 }
 
 const ORDERS: readonly (readonly [Order, string])[] = [['source', 'Source order'], ['name', 'Name A\u2013Z'], ['-name', 'Name Z\u2013A'], ['work', 'Most gaps'], ['least', 'Fewest gaps']];
@@ -128,6 +130,7 @@ export function PunchControls(p: PunchControlsProps) {
           {p.columnOrder && <option value={p.order}>{p.columnOrder}</option>}
         </select>
       )}
+      {p.hand}
       <ModeSwitch modes={p.modes} mode={p.mode} story={p.story} onMode={p.onMode} />
     </div>
   );

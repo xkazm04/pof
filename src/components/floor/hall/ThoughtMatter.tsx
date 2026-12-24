@@ -2,6 +2,8 @@
  * A thought's matter: the owner's own words, its parts as a short timeline, and what the part under review handed in.
  * The moves (approve, send back, pick, resume, cancel) are in the reply bar.
  */
+import type { HandedView } from '@/lib/dispatch/handedView';
+import { HandedList } from '../thoughts/HandedList';
 import { Prose } from './Prose';
 import { Question, Related, type MatterProps } from './parts';
 import { ThoughtItems } from './ThoughtItems';
@@ -46,6 +48,7 @@ export function ThoughtMatter(p: MatterProps) {
   const recipe = at(op, 'recipe');
   const waiting = atStr(op, 'waitingOn');
   const reason = atStr(op, 'reason');
+  const handed = at(op, 'handed') as HandedView | undefined;
   const earlier = view.parts.filter((x) => x.index !== view.partIndex && x.note);
   return (
     <>
@@ -57,6 +60,7 @@ export function ThoughtMatter(p: MatterProps) {
         <article className={`${ui.card} ${o.paper} ${t.card}`}>
           <div className={ui.label}>Your words</div>
           <Prose text={op.detail} />
+          {handed ? <><div className={`${ui.label} ${o.labelDeep}`}>Records you handed over</div><HandedList handed={handed} onOpen={p.openRoom} /></> : null}
           {view.unread ? <p className={ui.local} data-role="hall-session-unread">Sent to your session; it has not read it yet.</p> : null}
           {waiting && op.open ? <><div className={`${ui.label} ${o.labelDeep}`}>Waiting</div><Prose text={sentence(waiting)} /></> : null}
           {reason ? <><div className={`${ui.label} ${o.labelDeep}`}>{op.status === 'cancelled' ? 'Why it was cancelled' : 'Why it failed'}</div><Prose text={reason} /></> : null}

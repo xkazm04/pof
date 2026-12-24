@@ -17,6 +17,7 @@ import { ModelStill } from '../../media/ModelStill';
 import { describeEntry, drawFromOf, PICTURE_W, pictureOf, RecordLink, Reference, type RowCtx } from './PunchRow';
 import { StoryCell } from './StoryCells';
 import s from './cards.module.css';
+import t from './table.module.css';
 
 export interface CardsProps {
   rows: readonly Entry[];
@@ -41,7 +42,7 @@ export function Cards({ rows, ctx, attrs, sel, onRow, onHover }: CardsProps) {
         const href = ctx.hrefOf(d);
         const props = {
           className: `${s.card}${d.id === sel ? ` ${s.picked}` : ''}`,
-          'data-role': 'l1-card', 'data-key': d.index, 'data-pick': i,
+          'data-role': 'l1-card', 'data-key': d.index, 'data-pick': i, 'data-damaged': d.damaged || undefined,
           onPointerEnter: () => onHover(d, false), onFocus: () => onHover(d, false),
         };
         const face = <Face d={d} ctx={ctx} attrs={attrs} pictured={pictured} linked={href !== null} />;
@@ -66,7 +67,7 @@ function Face({ d, ctx, attrs, pictured, linked }: { d: Entry; ctx: RowCtx; attr
       <header className={s.head}>
         {pictured && <span className={s.pic}>{src ? <ArtImg src={src} vacant={without('The file could not be read')} /> : model ? <ModelStill path={model} urlOf={ctx.imageUrl} className={s.drawn}>{without('')}</ModelStill> : without('No picture yet')}{shows ? <i role="img" aria-label={SHOWS_WORD[shows]}><Icon name={shows} size={17} /></i> : null}</span>}
         <span className={s.title}>
-          <h2>{d.name}<Reference d={d} />{linked && <Icon name="right" size={18} className={s.cue} />}</h2>
+          <h2>{d.name}<Reference d={d} />{d.damaged && <span className={t.damaged}>Can not be read</span>}{linked && <Icon name="right" size={18} className={s.cue} />}</h2>
           <p>{describeEntry(d, ctx)}</p>
           {(facts.length > 0 || extra.length > 0) && (
             <dl className={s.facts}>

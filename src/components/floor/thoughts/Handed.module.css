@@ -1,0 +1,19 @@
+/* Records handed to a thought: the composer's list and the list on the thought's page. Tokens only. */
+.head { display: grid; gap: 2px; margin: 0; overflow-wrap: anywhere; }
+.head span { font-size: 13px; color: var(--ink-2); }
+.tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.tools button:disabled { opacity: .5; cursor: default; }
+.pick, .list { margin: 0; padding: 0; list-style: none; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-s); }
+.pick { max-height: min(200px, 28dvh); }
+.list { max-height: 260px; margin-top: 6px; }
+.pick li, .list li { content-visibility: auto; contain-intrinsic-size: auto 40px; }
+.pick label { display: flex; gap: 10px; align-items: flex-start; min-height: 36px; padding: 6px 10px; cursor: pointer; }
+.pick input { flex: none; margin: 3px 0 0; accent-color: var(--accent); }
+.pick span { min-width: 0; overflow-wrap: anywhere; }
+.pick small, .list small { display: block; font-size: 12px; color: var(--ink-3); }
+.list li { padding: 6px 10px; overflow-wrap: anywhere; }
+.list a { display: inline-block; color: var(--accent-2); font-weight: 600; }
+
+@media (max-width: 720px) {
+  .pick label, .list a { min-height: 44px; }
+}

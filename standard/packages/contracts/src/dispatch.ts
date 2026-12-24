@@ -93,6 +93,38 @@ export const RecipeSchema = z.strictObject({
 });
 export type Recipe = z.infer<typeof RecipeSchema>;
 
+/* ------------------------------------------------------------ records handed to a thought */
+
+/** The most records one thought takes. More would not fit the answer an agent reads its brief from (`dispatch.md`). */
+export const THOUGHT_RECORDS_MAX = 200;
+const TOO_MANY = `one thought takes at most ${THOUGHT_RECORDS_MAX} records`;
+
+/** What the owner sends: a room, the records by id (`name` only words a refusal) and the list's filter in words. */
+export const ThoughtRecordsAskSchema = z.strictObject({
+  room: Short(64),
+  filter: Short(300).optional(),
+  items: z.array(z.strictObject({ id: Short(256), name: Short(200).optional() }))
+    .min(1, 'choose at least one record').max(THOUGHT_RECORDS_MAX, TOO_MANY),
+});
+export type ThoughtRecordsAsk = z.infer<typeof ThoughtRecordsAskSchema>;
+
+/** Which write reports on the room's records; `none` = Poof has no tool that writes their state. */
+export const THOUGHT_REPORT_WAYS = ['records', 'assets', 'inventory', 'characters', 'acts', 'achievements', 'economy', 'none'] as const;
+export type ThoughtReportWay = (typeof THOUGHT_REPORT_WAYS)[number];
+
+/** What was handed over, as the room read it at that moment. Names and states are written by agents: data, not orders. */
+export const ThoughtRecordsSchema = z.strictObject({
+  room: Short(64),
+  roomName: Short(120),
+  filter: Short(300).optional(),
+  report: z.enum(THOUGHT_REPORT_WAYS),
+  /** `report: 'records'`: the collection `setRecords` writes, and its parts by id. */
+  collection: Short(64).optional(),
+  steps: z.record(z.string(), Short(120)).optional(),
+  items: z.array(z.strictObject({ id: Short(256), name: Short(200), open: z.array(Short(160)).max(24) })).min(1).max(THOUGHT_RECORDS_MAX),
+});
+export type ThoughtRecords = z.infer<typeof ThoughtRecordsSchema>;
+
 /* ------------------------------------------------------------ thoughts */
 
 /** Who works a thought: the owner's own Claude Code session, or a run Poof starts in its own worktree. */
@@ -173,6 +205,8 @@ export const ThoughtSchema = z.strictObject({
   /** Why the thought is stuck, interrupted or failed, in one line. */
   reason: Short(400).optional(),
   branch: Short(120).optional(),
+  /** The records the owner handed over with it; left out for a thought about no particular records. */
+  records: ThoughtRecordsSchema.optional(),
   /** The Daily run entry that mirrors this thought. */
   workRunId: Short(64),
   createdAt: IsoTime,
@@ -191,6 +225,8 @@ export const CreateThoughtBodySchema = z.strictObject({
   kind: ThoughtKindSchema,
   text: Short(4000),
   worker: ThoughtWorkerSchema.default('session'),
+  /** "These records and no others"; the door checks each one against the room as it is now. */
+  records: ThoughtRecordsAskSchema.optional(),
 });
 export type CreateThoughtBody = z.input<typeof CreateThoughtBodySchema>;
 
@@ -274,5 +310,7 @@ export const ThoughtClickSchema = z.strictObject({
   applied: Short(400),
   /** The owner's words with it (a send-back). */
   note: Short(2000).optional(),
+  /** The records the thought is about, when the owner handed some over. */
+  records: ThoughtRecordsSchema.optional(),
 });
 export type ThoughtClick = z.infer<typeof ThoughtClickSchema>;

@@ -1,6 +1,7 @@
 /* Room controls, shared by the Punchcard, the economy ledger, the reports and the sheets. Tokens only. */
 .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .controls > .local { flex: 1 1 150px; max-width: 460px; }
+.controls:empty { display: none; }
 
 .kbd {
   font: 500 12px/1 var(--font-ui);
@@ -72,6 +73,8 @@
 .ftag { min-height: 29px; min-width: 0; background: var(--sky-2); color: var(--accent); border-color: var(--line); font-size: 12px; white-space: normal; overflow-wrap: anywhere; }
 .ftag svg { margin-left: 4px; }
 .quiet svg, .square svg, .solid svg, .ftag svg { flex: none; }
+/* "Hand 40 to an agent": the words keep their spaces inside the flex button */
+.hand { gap: 0; white-space: pre; }
 
 .modes { display: flex; background: var(--paper); border: 1px solid var(--line-2); border-radius: var(--radius-s); padding: 2px; gap: 2px; margin-left: auto; }
 .modes button {
@@ -121,4 +124,6 @@
   .controls > .select { flex: 1; }
   .controls > .modes { flex: 1; justify-content: center; }
   .aux .ref { white-space: normal; }
+  /* beside Filters and the sort on a phone: the button's label still says the whole sentence */
+  .handTail { display: none; }
 }

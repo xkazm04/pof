@@ -7,6 +7,7 @@
 import { useEffect, useId, useRef } from 'react';
 import { THOUGHT_KINDS, THOUGHT_KIND_LABEL, THOUGHT_WORKERS, type ThoughtWorker } from '@pof-std/contracts';
 import s from './Thoughts.module.css';
+import { HandedRecords, handedProblem } from './HandedRecords';
 import { kindOfRoom, thoughtMemory, useThoughtMemory } from './thoughtMemory';
 import { useFloorKeys } from '../keys';
 import { useFocusBack } from '../shell/focusBack';
@@ -33,7 +34,9 @@ export function ThoughtComposer({ gameId, title, room, demo, onClose }: { gameId
   const field = useRef<HTMLTextAreaElement>(null);
   const id = useId();
   const k = useThoughtMemory(gameId);
-  const kind = k.kind ?? kindOfRoom(room) ?? 'other';
+  // With records, the kind is that of the room they come from, wherever the composer is opened.
+  const kind = k.kind ?? kindOfRoom(k.records?.room ?? room) ?? 'other';
+  const blocked = !!k.records && !!handedProblem(k.records);
   const focusBack = useFocusBack();
   useEffect(() => {
     const d = dlg.current, back = focusBack();
@@ -53,6 +56,8 @@ export function ThoughtComposer({ gameId, title, room, demo, onClose }: { gameId
           placeholder="A knight who changes sides in act 2, with a sword and a voice of their own"
           onChange={(e) => thoughtMemory.change(gameId, { text: e.target.value, error: null })} />
         {k.text.length >= NEAR && <p className={s.count} role="status">{k.text.length} of {THOUGHT_LIMIT} characters</p>}
+        {k.records && !k.text.trim() && <p className={s.says}>Write what should be done with these records, then Send.</p>}
+        {k.records && !demo && <HandedRecords gameId={gameId} handed={k.records} locked={k.sending} />}
         <fieldset className={s.set}>
           <legend className={s.label}>Kind</legend>
           <div className={s.chips}>
@@ -77,7 +82,7 @@ export function ThoughtComposer({ gameId, title, room, demo, onClose }: { gameId
         {!demo && <p className={s.says}>{WORKER[k.worker].sends(title)}</p>}
         <div className={s.actions}>
           <button type="button" className={s.quiet} onClick={onClose}>{demo ? 'Close' : 'Cancel'}</button>
-          {!demo && <button type="submit" className={s.solid} disabled={!k.text.trim() || k.sending}>{k.sending ? 'Sending\u2026' : 'Send'}</button>}
+          {!demo && <button type="submit" className={s.solid} disabled={!k.text.trim() || k.sending || blocked}>{k.sending ? 'Sending\u2026' : 'Send'}</button>}
         </div>
       </form>
     </dialog>

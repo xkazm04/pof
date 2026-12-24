@@ -16,6 +16,7 @@ import { SHOWS_WORD, showsOf, type Shows } from '../parts/Thumb';
 import { ModelStill } from '../../media/ModelStill';
 import { describeEntry, drawFromOf, PICTURE_W, pictureOf, RecordLink, type RowCtx } from './PunchRow';
 import s from './pictures.module.css';
+import t from './table.module.css';
 
 export interface PicturesProps {
   rows: readonly Entry[];
@@ -64,7 +65,7 @@ export function Pictures({ rows, ctx, sel, place, turn, onRow, onImage, onHover 
           const line = describeEntry(d, ctx);
           const props = {
             className: d.id === sel ? `${s.tile} ${s.picked}` : s.tile,
-            'data-pick': i, 'data-key': d.index, 'data-role': 'l1-picture', tabIndex: i === tab ? 0 : -1,
+            'data-pick': i, 'data-key': d.index, 'data-role': 'l1-picture', 'data-damaged': d.damaged || undefined, tabIndex: i === tab ? 0 : -1,
             onFocus: () => { setStop(i); onHover(d, false); },
             onPointerEnter: () => onHover(d, false),
           };
@@ -74,7 +75,7 @@ export function Pictures({ rows, ctx, sel, place, turn, onRow, onImage, onHover 
               <span className={s.words}>
                 <b data-hint={[d.name, line, d.row.imageFrom].filter(Boolean).join('\n')}>{d.name}</b>
                 <span className={s.states}>
-                  {measured.length === 1 ? <StateWord raw={d.states[measured[0]]} /> : (
+                  {d.damaged ? <span className={t.damaged}>Can not be read</span> : measured.length === 1 ? <StateWord raw={d.states[measured[0]]} /> : (
                     <span className={s.marks} data-hint={measured.map((j) => `${ctx.shortLabels[j]}: ${COVERAGE_STATE[normalizeState(d.states[j])].word}`).join('\n')}>
                       <em>{doneWords(progressOf(measured.map((j) => d.states[j])))}</em>
                       <i aria-hidden="true">{measured.map((j) => <StateDot key={ctx.fs[j].key} state={normalizeState(d.states[j])} />)}</i>

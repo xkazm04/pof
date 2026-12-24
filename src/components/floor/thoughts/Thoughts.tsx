@@ -4,7 +4,7 @@
  * The plan's way to send a thought: the composer (opened through `handle`) and, after a send, the notice with the link
  * to the thought in the Hall. The notice is a band in the page's flow, so it goes where the shell's layers begin. Its own state, so opening it never re-renders the plan or an open room.
  */
-import { useImperativeHandle, useState, type MouseEvent, type Ref } from 'react';
+import { useEffect, useImperativeHandle, useState, type MouseEvent, type Ref } from 'react';
 import s from './Thoughts.module.css';
 import { ThoughtComposer } from './ThoughtComposer';
 import { thoughtMemory, useThoughtMemory } from './thoughtMemory';
@@ -50,11 +50,17 @@ function Notice({ gameId }: { gameId: string }) {
 
 export function Thoughts({ handle, gameId, title, room, demo }: ThoughtsProps) {
   const [open, setOpen] = useState(false);
+  const { asked } = useThoughtMemory(gameId);
+  // A room offers to hand its records over only while this composer can write to the game.
+  useEffect(() => {
+    thoughtMemory.change(gameId, { canHand: !demo });
+    return () => thoughtMemory.change(gameId, { canHand: false, asked: false });
+  }, [gameId, demo]);
   useImperativeHandle(handle, () => ({ open: () => setOpen(true) }), []);
   return (
     <>
       <Notice gameId={gameId} />
-      {open && <ThoughtComposer gameId={gameId} title={title} room={room} demo={demo} onClose={() => setOpen(false)} />}
+      {(open || asked) && <ThoughtComposer gameId={gameId} title={title} room={room} demo={demo} onClose={() => { setOpen(false); thoughtMemory.change(gameId, { asked: false }); }} />}
     </>
   );
 }

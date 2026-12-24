@@ -259,9 +259,10 @@ function addMissingAssetColumns(db: Database.Database): void {
 /**
  * `gs_thoughts.pid` + `pid_started_at` (2026-12-23): the live agent session's process, so a restart can stop it.
  * `worker` (2026-12-23): `session` (the owner's own) or `poof` (the hidden run, which every older row is).
+ * `records_json`: the records the owner handed over (`ThoughtRecordsSchema`); null for a thought about none.
  */
 function addMissingThoughtColumns(db: Database.Database): void {
-  addMissingColumns(db, 'gs_thoughts', { pid: 'INTEGER', pid_started_at: 'INTEGER', worker: "TEXT NOT NULL DEFAULT 'poof'" });
+  addMissingColumns(db, 'gs_thoughts', { pid: 'INTEGER', pid_started_at: 'INTEGER', worker: "TEXT NOT NULL DEFAULT 'poof'", records_json: 'TEXT' });
 }
 
 /** `gs_inbox.dismissed_at` (2026-12-23): when the owner dismissed a click the agent could not apply. */
@@ -378,6 +379,7 @@ export interface ThoughtRow {
   session_id: string | null; worktree: string | null; turns: number; created_at: string; updated_at: string; ended_at: string | null;
   pid: number | null; pid_started_at: number | null;
   worker: 'session' | 'poof';
+  records_json: string | null;
 }
 export interface ThoughtPartRow {
   game_id: string; thought_id: string; idx: number; part_id: string; title: string; gate: string; state: string;

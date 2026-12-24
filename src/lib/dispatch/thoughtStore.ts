@@ -25,7 +25,7 @@ import {
   FinishThoughtBodySchema, SubmitPartBodySchema, THOUGHT_ENDED, THOUGHT_KIND_ROOM, THOUGHT_MAX, THOUGHT_WINDOW_MS, ThoughtProgressBodySchema,
   ThoughtSchema, runParse,
   type CreateThoughtBody, type FinishThoughtBody, type PartState, type Recipe, type RecipePart, type ReviewThoughtBody, type SetRecipeBody,
-  type SubmitPartBody, type Thought, type ThoughtItem, type ThoughtPart, type ThoughtProgressBody, type ThoughtState,
+  type SubmitPartBody, type Thought, type ThoughtItem, type ThoughtRecords, type ThoughtPart, type ThoughtProgressBody, type ThoughtState,
   type WorkState,
 } from '@pof-std/contracts';
 import { appendHistory, byOf, expireInbox, issuesText, refuse, run, type WriteOpts, type WriteResult } from '@/lib/game-status/writes';
@@ -117,6 +117,7 @@ function toThought(row: ThoughtRow, parts: ThoughtPartRow[]): Thought | undefine
     id: row.id, kind: row.kind, worker: row.worker, text: row.text, title: row.title, room: row.room, state: row.state,
     parts: parts.map(toPart), partIndex: row.part_index,
     ...(row.reason ? { reason: row.reason } : {}), ...(row.branch ? { branch: row.branch } : {}),
+    ...(row.records_json ? { records: parseJson(row.records_json) } : {}),
     workRunId: row.work_run_id, createdAt: row.created_at, updatedAt: row.updated_at,
     ...(row.ended_at ? { endedAt: row.ended_at } : {}),
   });
@@ -207,10 +208,14 @@ const labels = (items: { label: string }[]) => items.map((i) => i.label).join(',
 /**
  * The owner sends a thought: a `t-<8hex>` row in state `running`, its parts from the game's recipe of that kind (or a
  * single part 0 "Fit the recipe" when the game has none yet), and a linked Daily run entry (`logWork`, `thoughtId`).
+ * A body with `records` needs them already read and checked against the room (`opts.records`, `thoughtRecords.ts`).
  */
-export function createThought(gameId: string, body: CreateThoughtBody, opts: WriteOpts = {}): WriteResult<{ thought: Thought }> {
+export function createThought(gameId: string, body: CreateThoughtBody, opts: WriteOpts & { records?: ThoughtRecords } = {}): WriteResult<{ thought: Thought }> {
   return run(gameId, opts, (db, at) => {
     const b = parsed(CreateThoughtBodySchema, body);
+    const records = opts.records ? JSON.stringify(opts.records) : null;
+    // Never a thought that silently lost what it was about.
+    if (b.records && !records) refuse('the records of this thought were not read from their room; nothing was sent', 500);
     const recipe = gameRecipe(gameId, b.kind);
     const specs = recipe ? recipe.parts : [FIT_PART];
     const id = newId(db, gameId);
@@ -221,12 +226,12 @@ export function createThought(gameId: string, body: CreateThoughtBody, opts: Wri
       note: b.worker === 'session' ? `Sent to your session: ${specs[0].title}` : `Working on: ${specs[0].title}`,
     }, { history: false });
     db.prepare(`INSERT INTO gs_thoughts (game_id, id, kind, text, title, room, state, part_index, reason, branch, work_run_id,
-      fitting, recipe_json, session_id, worktree, turns, created_at, updated_at, ended_at, worker)
-      VALUES (?, ?, ?, ?, ?, ?, 'running', 0, NULL, NULL, ?, ?, ?, NULL, NULL, 0, ?, ?, NULL, ?)`)
-      .run(gameId, id, b.kind, b.text.trim(), title, room, work.value.id, recipe ? 0 : 1, recipe ? JSON.stringify(recipe) : null, at, at, b.worker);
+      fitting, recipe_json, session_id, worktree, turns, created_at, updated_at, ended_at, worker, records_json)
+      VALUES (?, ?, ?, ?, ?, ?, 'running', 0, NULL, NULL, ?, ?, ?, NULL, NULL, 0, ?, ?, NULL, ?, ?)`)
+      .run(gameId, id, b.kind, b.text.trim(), title, room, work.value.id, recipe ? 0 : 1, recipe ? JSON.stringify(recipe) : null, at, at, b.worker, records);
     specs.forEach((s, i) => insertPart(db, gameId, id, i, s, i === 0 ? 'running' : 'todo', at));
     appendHistory(db, gameId, at, { who: DECIDED_BY_OWNER, kind: 'thought-sent', to: 'running', what: `Thought sent: ${title}` });
-    queueThought(db, { game_id: gameId, id, worker: b.worker }, at, 'sent', `Sent a thought to your session: ${title}`);
+    queueThought(db, { game_id: gameId, id, worker: b.worker, records_json: records }, at, 'sent', `Sent a thought to your session: ${title}`);
     return { value: { thought: assemble(db, gameId, id) }, changed: true };
   });
 }

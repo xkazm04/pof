@@ -15,6 +15,19 @@ where does the game stand, what needs the owner, where to go. This page describe
 The shell (`FloorApp.tsx`, `floor/shell/`) owns the header, the footer, the address and which layer is mounted. Its header is
 the only bar of the page.
 
+**A room says what is wrong in it.** Directly under the mast, above whatever the room draws, one band
+(`rooms/troubles/`) lists worst first: data that can not be read, failing checks by name, files in neither folder, open
+problems by title, and what waits for the owner's answer. Each item with a place links to it (the Hall entry, the damaged
+record). It has no rule of its own: loss, failing checks and problems are the plan's (`plan/broken`, `plan/blockers`), and
+something waits exactly when the Hall's docket says so (`hall/docket`), so the room reads the Hall with its own data.
+Three items show, then "Show more"; with nothing to say there is no band. What it says is left out of the note, footer and
+lists below (Sources keeps all of it). A decision card also names its failing check.
+
+**Is a record complete?** For a game's own records the room files each row by the same state its tile counts and its page
+shows (`record` on the row): a declared step nobody reported on leaves the record incomplete, also when no record has a
+report of that step; the mast still names such a column once. A record that can not be read is incomplete, not unknown:
+it is in view by default, first and marked. A collection the store counts and can not read says so, never "0 records".
+
 A room's rail ends in doors: Graphics, and **Combat lab** for a room the combat lab's tables built (its L0 area
 `source` starts with `combat lab`: Enemies, Abilities). That door leaves the Floor Plan for `/sim?g=<game>&from=<room>`
 (`src/components/sim/`): the game's own combat tables, time to kill measured in the arena and designed from the weapons
@@ -318,6 +331,9 @@ The owner says what to make or change from any place of a game (`floor/thoughts/
   who works it: the owner's own session (default) or Poof's hidden run, each with what happens, and one line that says
   what Send will do. A room that draws exactly one kind (`THOUGHT_KIND_ROOM`: Characters, Story, Tech) preselects it;
   elsewhere it is Other. Nothing is added to the owner's words. A page on staged demo data says why it cannot send.
+- **Records can go with it** ([dispatch.md](dispatch.md), "Records handed over"): a room's "Hand 40 to an agent" opens
+  this same composer with the listed records, the filter in words and a tick on each ("All", "None", "Remove the
+  records"). They stay with the unsent words and are shown the next time the composer is opened.
 - **One press, one write** (`thoughts/thoughtMemory.ts`, `sendNewThought` in `hallWrites.ts`, with the page token).
   Unsent words, kind and worker are kept per game for the life of the page; a refusal or a lost reply keeps them, and a
   lost reply says the thought may have been recorded.

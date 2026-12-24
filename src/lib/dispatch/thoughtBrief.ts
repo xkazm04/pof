@@ -10,6 +10,7 @@
 import type { Recipe, RecipePart, RecipeProduce, Thought, ThoughtPart } from '@pof-std/contracts';
 import { THOUGHT_KIND_LABEL } from '@pof-std/contracts';
 import { APPLY_FAILED_MARK, applyStopOf } from '@/lib/dispatch/apply';
+import { recordsSection } from '@/lib/dispatch/recordsBrief';
 
 /** The id of part 0 when the game had no recipe of the thought's kind yet (the store creates it). */
 export const FIT_PART_ID = 'fit';
@@ -19,7 +20,7 @@ export const FIT_ITEM_ID = 'recipe';
 export interface BriefContext {
   gameId: string;
   gameTitle: string;
-  thought: Pick<Thought, 'id' | 'kind' | 'text' | 'title' | 'parts' | 'partIndex'>;
+  thought: Pick<Thought, 'id' | 'kind' | 'text' | 'title' | 'parts' | 'partIndex' | 'records'>;
   /** The thought's recipe (the game's, or the one the agent fitted); null before a fit. */
   recipe: Recipe | null;
   /** Poof's default recipe for the kind (shown on a fit); null for `other`. */
@@ -33,7 +34,7 @@ export interface BriefContext {
 
 /** What the brief of a session thought is built from: the owner's session works in the game's own folder. */
 export type SessionBriefContext = Pick<BriefContext, 'gameId' | 'gameTitle' | 'recipe' | 'defaultRecipe'> & {
-  thought: Pick<Thought, 'id' | 'kind' | 'text' | 'title' | 'parts' | 'partIndex' | 'state' | 'reason'>;
+  thought: Pick<Thought, 'id' | 'kind' | 'text' | 'title' | 'parts' | 'partIndex' | 'records' | 'state' | 'reason'>;
   /** The game's folder, when Poof knows it. */
   gameRoot: string | null;
   /** Poof's own folder for the game: what only helps to make it. */
@@ -122,6 +123,7 @@ export function buildThoughtFirstPrompt(ctx: BriefContext): string {
     '## The owner says',
     t.text,
     '',
+    ...recordsSection(t.records, ctx.gameId),
     ...recipe,
     ...partSection(ctx),
     '',
@@ -228,6 +230,7 @@ export function buildSessionBrief(ctx: SessionBriefContext): string {
     '## The owner says',
     t.text,
     '',
+    ...recordsSection(t.records, ctx.gameId),
     ...recipe,
     ...(approved.length ? ['## Approved so far', approved.map((p) => `${p.index}. ${p.title}`).join('; '), ...picks, ''] : []),
     ...sessionNow(ctx),

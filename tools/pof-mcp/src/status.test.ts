@@ -645,3 +645,11 @@ test('the digest passes on what can not be read, with the write that repairs it'
   assert.deepEqual((await turn({ gameId: 'g', unreadable: [lost] })).unreadable, [lost]);
   assert.equal('unreadable' in await turn({ gameId: 'g' }), false);
 });
+
+test('a thought with handed-over records keeps them and says the work is those and no others', () => {
+  const records = { room: 'props', roomName: 'Props', report: 'records', collection: 'props', items: [{ id: 'lamp', name: 'Lamp', open: ['Model: not started'] }] };
+  const out = phraseInboxItem(item({ kind: 'thought', payload: { thoughtId: 't-0000aaaa', event: 'sent', applied: 'Sent (about 1 record in Props)', records } }));
+  assert.deepEqual(out.records, records);
+  assert.match(String(out.todo), /those records and no others|records listed in `records` and no others/);
+  assert.equal('records' in phraseInboxItem(item({ kind: 'thought', payload: { thoughtId: 't-0000aaaa', event: 'sent' } })), false);
+});

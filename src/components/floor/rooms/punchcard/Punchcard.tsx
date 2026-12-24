@@ -15,6 +15,7 @@ import { patternName, PAGE_SIZE, type Order } from '../model/view';
 import { Icon } from '../parts/Icon';
 import { ActsOverview } from './ActsOverview';
 import { Cards } from './Cards';
+import { HandOverButton } from './HandOverButton';
 import { Inspector } from './Inspector';
 import { NoMatch, Paging, Paper } from './Paging';
 import { Pictures } from './Pictures';
@@ -109,11 +110,18 @@ export function Punchcard(p: PunchcardProps) {
     : overview ? (one ? 'act' : 'acts') : idx.hasActs ? (one ? 'record' : 'records') : one ? 'entry' : 'entries';
   const planned = !patterns && !overview && start + shown >= total ? <PlannedRow c={p.collection} /> : null;
 
+  // Everything the search, filters and coverage choice keep, every page of it; the act overview lists acts, not records.
+  const listed = [
+    ...(view.q ? [`search \u201C${view.q}\u201D`] : []), ...(view.show === 'all' ? [] : [SHOW_WORD[view.show]]),
+    ...filters.map((f) => f.words), ...(view.pattern ? ['Same pattern'] : []), ...(act ? [act.name] : []),
+  ].join(' \u00B7 ');
+  const hand = <HandOverButton collection={p.collection} entries={overview ? idx.storyEntries : derived.visible} filter={listed} />;
+
   // A handful of records needs no search, sort or pages: the cards are the whole room.
   if (view.mode === 'cards' && !punch.narrowed && total > 0) {
     return (
       <div className={s.content}>
-        {p.tabs && <div className={c.controls}><Tabs tabs={p.tabs} /></div>}
+        <div className={c.controls}>{p.tabs && <Tabs tabs={p.tabs} />}{hand}</div>
         <Cards rows={rows} ctx={ctx} attrs={attrs} sel={view.sel} onRow={open} onHover={p.onHover} />
         {planned}
         {notes.length > 0 && <p className={s.cardNotes}>{notes.map((n) => <span key={n.text} data-hint={n.hint}>{n.text}</span>)}</p>}
@@ -158,7 +166,7 @@ export function Punchcard(p: PunchcardProps) {
         show={view.show} counts={derived.counts} onShow={punch.setShow}
         filterCount={Object.keys(view.filter).length} onFilters={p.onFilters}
         order={view.order} columnOrder={columnOrder(view.order, idx, ctx)} onOrder={punch.setOrder}
-        modes={modes} mode={overview ? 'acts' : view.mode} story={idx.hasActs} onMode={punch.setMode}
+        modes={modes} mode={overview ? 'acts' : view.mode} story={idx.hasActs} onMode={punch.setMode} hand={hand}
       />
       {tags.length > 0 && (
         <div className={c.aux}>

@@ -8,6 +8,7 @@ import type { FloorHall, FloorL0, HallDecision, HallExploration, HallOperation, 
 import { DECISION_STATE, OPERATION_KIND, type DecisionState } from '@/lib/floor/states';
 import type { HallKind } from '@/lib/floor/url';
 import { voiceHref } from '@/components/voice/voiceAddress';
+import { aboutRecords } from '@/lib/dispatch/recordOpen';
 import { arr, at, atArr, atNum, atStr, bool, num, obj, str } from './json';
 import { cap, count, norm } from './format';
 import { symbolFor } from '../plan/symbols';
@@ -227,6 +228,7 @@ export function buildDocket(hall: FloorHall, l0: FloorL0 | null): Docket {
     const failing = atArr(o, 'failing');
     // An ask that offers nothing to choose between is a question, not two answers that disagree.
     const thought = o.kind === 'thought-recipe';
+    const handed = thought ? at(o, 'handed') : undefined;
     const word = o.kind === 'ask' && !atArr(at(o, 'action'), 'choices').length ? 'Question' : OPERATION_KIND[o.kind].word;
     const studies = thought ? Object.fromEntries(atArr(o, 'parts').flatMap((p) => atArr(p, 'items')).flatMap((i) => {
       const ex = hall.explorations.find((x) => x.id === atStr(i, 'explorationId'));
@@ -242,7 +244,7 @@ export function buildDocket(hall: FloorHall, l0: FloorL0 | null): Docket {
           : o.kind === 'inbox' && linked ? linked.name : o.title;
     const sub = click ? `${click.title} · With the agent` : conflict ? [decisionsById.get(linkedId ?? '')?.label, other?.label].filter(Boolean).join(' × ') || word
       : stale ? `${count(failing.length, 'failure')} · ${atNum(o, 'ageDays') ?? '?'}d old`
-        : `${word} · ${cap(o.status)}`;
+        : `${word} · ${cap(o.status)}${handed ? ` · ${aboutRecords(atArr(handed, 'items').length, atStr(handed, 'roomName') ?? 'a room')}` : ''}`;
     add({
       ...base, id: o.id, kind: 'op', urlKind: 'operation', name, sub, state: word, area: str(links.area), gate, stale,
       bucket: conflict ? (choices.length ? 'Conflicting answers' : 'Questions to answer') : stale ? 'Stale judge reviews' : gate ? 'Checks to review' : word,

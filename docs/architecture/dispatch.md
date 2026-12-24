@@ -27,7 +27,7 @@ table), keyed by `game_id`:
 
 | Table | Row | Notes |
 | --- | --- | --- |
-| `gs_thoughts` | one thought: `id` (`t-<8 hex>`), `kind`, `text`, `title`, `room`, `state`, `part_index`, `reason`, `branch`, `work_run_id`, `created_at`, `updated_at`, `ended_at` | `worker`, plus the runner's private columns, never in the snapshot: `fitting` (1 when part 0 is the recipe fit), `recipe_json` (the recipe the thought follows; a fit's stays empty until `setRecipe`), `session_id`, `worktree`, `turns` (agent turns spent on the current part) |
+| `gs_thoughts` | one thought: `id` (`t-<8 hex>`), `kind`, `text`, `title`, `room`, `state`, `part_index`, `reason`, `branch`, `work_run_id`, `created_at`, `updated_at`, `ended_at` | `worker`, `records_json` ("Records handed over"), plus the runner's private columns, never in the snapshot: `fitting` (1 when part 0 is the recipe fit), `recipe_json` (the recipe the thought follows; a fit's stays empty until `setRecipe`), `session_id`, `worktree`, `turns` (agent turns spent on the current part) |
 | `gs_thought_parts` | one part: `idx`, `part_id`, `title`, `gate`, `state`, `items_json`, `note`, `updated_at` | `note` is the owner's send-back note |
 
 `gs_work.thought_id` links the two: every thought has exactly
@@ -68,7 +68,7 @@ then the runner; **a runner refusal never fails the route** (except a cancel, be
 
 | Route | Body | Store | Then the runner |
 | --- | --- | --- | --- |
-| `POST /api/games/[gameId]/thoughts` | `CreateThoughtBody { kind, text, worker? }` | `createThought` (the game must resolve) | `startThought` |
+| `POST /api/games/[gameId]/thoughts` | `CreateThoughtBody { kind, text, worker?, records? }` | `createThought` (the game must resolve) | `startThought` |
 | `POST .../thoughts/[id]/review` | `ReviewThoughtBody { action, partIndex, note?, itemId?, variantId? }` | `reviewThought` | on `next` `continue` / `apply`: `continueThought(gameId, id, 'apply' \| 'sent-back' \| 'approved')` |
 | `POST .../thoughts/[id]/cancel` | none | `cancelThought` (after the stop) | `stopThought` first (the worktree and branch stay); a merge that has begun is a 409 and nothing changes |
 | `POST .../thoughts/[id]/resume` | none | only a `stuck` or `interrupted` thought, else 409 | `continueThought(gameId, id, 'resume')` |
@@ -97,6 +97,35 @@ the news in the inbox, and Resume sets the thought `running` again, or `applying
 (no pending item; `canTellSessionAgain` in `thoughtPending.ts`), for a session that read one and vanished: its state and
 parts stay as they are, `resumed` is queued ("Told your session again: ...") and the history gets a line. With a message
 still pending: 409 "your session has not read the last message yet".
+
+## Records handed over
+
+A room's Punchcard has one button, "Hand 40 to an agent": every record the search, the filters and the coverage choice
+keep (all pages of them), for the composer to send as `records: { room, filter?, items: [{ id, name? }] }`. It is not
+drawn on staged data or in a room with no records.
+
+- **Read again at the door.** `thoughtRecords.ts` `readHandOver` builds the room (`buildL1`) and every id must be one of
+  its rows now: an unknown one refuses the whole thought by name, and nothing is recorded. `createThought` refuses a
+  body with `records` that were not read this way. Only an id and a fallback name come from the page.
+- **Stored as data** (`gs_thoughts.records_json`, `ThoughtRecordsSchema` on the thought): the room and its name, the
+  filter in words, each record's id, name and what was open on it at that moment (`recordOpen.ts`), and `report`: which
+  write changes these records. A record that can not be read says so instead of naming columns.
+- **At most `THOUGHT_RECORDS_MAX` (200)**, refused with the number, never cut. A brief line is 100-200 characters a
+  record, and an agent's client stops reading an answer near 80,000 (`resultText.ts`); 500 would not fit.
+- **The worker is told** (`recordsBrief.ts`): both briefs list the records as JSON lines, say they are data, that the
+  work is these and no others, and how to report:
+
+| `report` | Room | The brief says |
+| --- | --- | --- |
+| `records` | the game's own collection | `setRecords` with only these ids (nothing else changes), the steps by id |
+| `assets` | Asset files | `importAssets`, which rewrites each sent asset whole: give every field |
+| `inventory`, `characters`, `acts`, `achievements`, `economy` | a part of the production record | `setProduction` replaces that part whole: read it first, change only these, send all of it with `basedOn` |
+| `none` | read from the game's files or Poof's stores (quests, dialogue, combat, catalogs) | no status write; name the ids in the thought's items |
+
+  The inbox item of a session thought carries the same data (`records`), also on every later item, and `poof_inbox`
+  passes it on. With a `brief`, `GET .../thoughts/[id]` leaves `records` out of `thought`: the brief has them.
+- **The Hall** shows "about 40 records in Props" and the list with a link to each record's page; one no longer in the
+  room is named and not linked (`handedView.ts`, drawn by `floor/thoughts/HandedList.tsx`).
 
 ## A session thought
 

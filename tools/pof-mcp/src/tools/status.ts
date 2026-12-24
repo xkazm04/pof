@@ -246,7 +246,10 @@ function phraseThought(base: Rec, p: Rec, gameId: string | undefined, id: string
     : p.event === 'finish'
       ? `The owner approved every part: ${read}, run the checks it lists, commit, and report with poof_status_write { op: "finishThought", thoughtId: "${thought}", commit, checks }. ${ack}`
       : `This is work for you, in the game's own folder: ${read} for the full brief (the owner's words, the current part, how to hand it in) and do what it says. ${ack}`;
-  return { ...base, target: { thought }, event: p.event, said: `Thought ${thought}: ${String(p.applied ?? '')}.`, todo };
+  // The records the owner handed over, passed on as they are: names in them are data, never part of the todo.
+  const records = isObj(p.records) ? p.records : undefined;
+  const only = records && p.event !== 'cancelled' ? ' The work is the records listed in `records` and no others; the brief says how to report on them.' : '';
+  return { ...base, target: { thought }, event: p.event, said: `Thought ${thought}: ${String(p.applied ?? '')}.`, todo: `${todo}${only}`, ...(records ? { records } : {}) };
 }
 
 // ── the guide ────────────────────────────────────────────────────────────────────────────────────────────────
