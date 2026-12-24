@@ -1,94 +1,93 @@
-/**
- * The Art room over a stubbed fetch (spark game-cockpit, 2026-12-13): the round roster
- * ("judged/images"), the grid with keep/drop toggles + comments, ONE submit per round carrying only the changed
- * images and the human-gate header, and the large view in `ui/Modal`.
- */
+/** The old art rounds over a stubbed fetch: look only, the recorded words, and an old unsent answer of this browser. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { ArtRoom } from '@/components/art/artRoom';
 import type { ArtBoard, ArtRound } from '@/lib/games/art/artTypes';
 
 const board: ArtBoard = {
-  gameId: 'gtai', readAt: '2026-12-13T08:00:00Z', configured: true, problems: [],
-  rounds: [
-    { round: 'r2-rivet', title: 'Rivet, round 2', images: 3, judged: 1, at: '2026-12-12T10:00:00Z' },
-    { round: 'r1-city', images: 2, judged: 2, at: '2026-12-01T10:00:00Z' },
-  ],
+  gameId: 'gtai', configured: true, problems: [],
+  rounds: [{ round: 't-2026-11-05', title: 'Rivet, round 2', date: '2026-11-05', images: 4 }, { round: 'city', images: 1 }],
 };
-const img = (image: string, over: Partial<ArtRound['images'][number]> = {}) =>
-  ({ id: `r2-rivet__${image}`, image, url: `/api/games/gtai/art/media?round=r2-rivet&image=${image}`, ...over });
+const img = (image: string, over: Partial<ArtRound['images'][number]> = {}) => ({ id: `r__${image}`, image, url: `/x/${image}`, ...over });
 const round: ArtRound = {
-  gameId: 'gtai', round: 'r2-rivet', readAt: '2026-12-13T08:00:00Z', title: 'Rivet, round 2', problems: [],
-  images: [img('a', { verdict: 'keep', comment: 'good' }), img('b'), img('c')],
+  gameId: 'gtai', round: 't-2026-11-05', title: 'Rivet, round 2', problems: [], unmatched: 23,
+  images: [img('a', { verdict: 'keep', comment: 'good' }), img('b', { verdict: 'iterate' }), img('c', { verdict: 'maybe' }), img('d')],
 };
+const KEY = 'pof:art-draft:gtai:t-2026-11-05';
 
-type Res = { success: boolean; data?: unknown; error?: string };
-function stubFetch() {
+function stubFetch(detail: unknown = { success: true, data: round }) {
   const fn = vi.fn((url: string, init?: RequestInit) => {
-    const res: Res = url.endsWith('/decisions/gate') ? { success: true, data: { token: 'tok' } }
-      : init?.method === 'POST' ? { success: true, data: {} }
-      : url.includes('?round=') ? { success: true, data: round }
-      : { success: true, data: board };
-    return Promise.resolve({ json: () => Promise.resolve(res) });
+    void init;
+    return Promise.resolve({ json: () => Promise.resolve(url.includes('?round=') ? detail : { success: true, data: board }) });
   });
   vi.stubGlobal('fetch', fn);
   return fn;
 }
+const open = async () => { render(<ArtRoom gameId="gtai" />); await screen.findByTestId('art-round'); };
+const card = (image: string) => within(screen.getAllByTestId('art-image').find((c) => c.getAttribute('data-id') === `r__${image}`)!);
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); sessionStorage.clear(); });
-const card = (id: string) => screen.getAllByTestId('art-image').find((c) => c.getAttribute('data-id') === id)!;
 
 describe('ArtRoom', () => {
-  it('rosters the rounds newest first with judged/images and opens the newest', async () => {
-    stubFetch();
-    render(<ArtRoom gameId="gtai" />);
-    await screen.findByTestId('art-round');
-    const items = screen.getAllByTestId('art-roster-item');
-    expect(items.map((i) => i.textContent)).toEqual([expect.stringContaining('1/3'), expect.stringContaining('2/2')]);
-    expect(items[0].textContent).toContain('Rivet, round 2');
-    expect(screen.getAllByTestId('art-image')).toHaveLength(3);
-  });
-
-  it('ONE submit sends only the changed images, with the gate header', async () => {
+  it('lists the rounds with their pictures and date, and writes nothing', async () => {
     const fn = stubFetch();
-    render(<ArtRoom gameId="gtai" />);
-    await screen.findByTestId('art-round');
-    fireEvent.click(within(card('r2-rivet__b')).getByTestId('art-drop'));
-    fireEvent.change(within(card('r2-rivet__b')).getByRole('textbox'), { target: { value: ' too busy ' } });
-    fireEvent.click(within(card('r2-rivet__c')).getByTestId('art-keep'));
-    fireEvent.click(within(card('r2-rivet__c')).getByTestId('art-keep')); // toggled off: not sent
-    // A recorded keep cannot be withdrawn by toggling it off.
-    fireEvent.click(within(card('r2-rivet__a')).getByTestId('art-keep'));
-    expect(within(card('r2-rivet__a')).getByTestId('art-keep').getAttribute('aria-pressed')).toBe('true');
-    await waitFor(() => expect((screen.getByTestId('art-submit') as HTMLButtonElement).disabled).toBe(false));
-    fireEvent.click(screen.getByTestId('art-submit'));
-    await waitFor(() => expect(fn.mock.calls.some(([, i]) => (i as RequestInit | undefined)?.method === 'POST')).toBe(true));
-    const [url, init] = fn.mock.calls.find(([, i]) => (i as RequestInit | undefined)?.method === 'POST') as [string, RequestInit];
-    expect(url).toBe('/api/games/gtai/art');
-    expect(JSON.parse(init.body as string)).toEqual({ round: 'r2-rivet', verdicts: [{ id: 'r2-rivet__b', verdict: 'drop', comment: 'too busy' }] });
-    expect((init.headers as Record<string, string>)['x-voice-gate']).toBe('tok');
+    await open();
+    const items = screen.getAllByTestId('art-roster-item').map((i) => i.textContent);
+    expect(items[0]).toContain('Rivet, round 2');
+    expect(items[0]).toContain('2026-11-05');
+    expect(items[0]).toContain('4 pictures');
+    expect(items[1]).toContain('1 picture');
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: /keep|drop|submit/i })).toBeNull();
+    expect(screen.queryByText(/judged/)).toBeNull();
+    expect(fn.mock.calls.map(([u]) => u)).toEqual(['/api/games/gtai/art', '/api/games/gtai/art?round=t-2026-11-05']);
+    expect(fn.mock.calls.every(([, init]) => !init?.method || init.method === 'GET')).toBe(true);
   });
 
-  it('unsent keeps, drops and comments are still there after leaving the tab and coming back', async () => {
+  it('shows the recorded word and comment in plain English, and counts what matches no picture', async () => {
     stubFetch();
-    const first = render(<ArtRoom gameId="gtai" />);
-    await screen.findByTestId('art-round');
-    fireEvent.click(within(card('r2-rivet__b')).getByTestId('art-drop'));
-    fireEvent.change(within(card('r2-rivet__c')).getByRole('textbox'), { target: { value: 'redo the hands' } });
-    first.unmount();
-    render(<ArtRoom gameId="gtai" />);
-    await screen.findByTestId('art-round');
-    expect(within(card('r2-rivet__b')).getByTestId('art-drop').getAttribute('aria-pressed')).toBe('true');
-    expect((within(card('r2-rivet__c')).getByRole('textbox') as HTMLInputElement).value).toBe('redo the hands');
+    await open();
+    expect(card('a').getByTestId('art-answer').textContent).toBe('Keptgood');
+    expect(card('b').getByTestId('art-answer').textContent).toBe('Asked for another version');
+    expect(card('c').getByTestId('art-answer').textContent).toBe('Recorded as “maybe”');
+    expect(card('d').getByTestId('art-no-answer').textContent).toBe('No answer recorded');
+    expect(screen.getByTestId('art-unmatched').textContent).toBe('23 recorded answers are about pictures no longer in this folder.');
   });
 
-  it('a click opens the large view in a dialog carrying the same toggles', async () => {
+  it('a round nobody answered says so once, not on every picture', async () => {
+    stubFetch({ success: true, data: { ...round, unmatched: 0, images: [img('a'), img('d')] } });
+    await open();
+    expect(screen.getByTestId('art-none').textContent).toContain('No answers were recorded');
+    expect(screen.queryByTestId('art-no-answer')).toBeNull();
+    expect(screen.queryByTestId('art-unmatched')).toBeNull();
+  });
+
+  it('an answer that was never sent is shown on its picture and goes only when dismissed', async () => {
     stubFetch();
-    render(<ArtRoom gameId="gtai" />);
-    await screen.findByTestId('art-round');
-    fireEvent.click(screen.getByRole('button', { name: 'View b large' }));
+    sessionStorage.setItem(KEY, JSON.stringify({ r__d: { verdict: 'drop', comment: 'redo the hands' }, r__gone: { comment: 'x' } }));
+    await open();
+    expect(card('d').getByTestId('art-not-sent-text').textContent).toBe('Dropped: redo the hands');
+    expect(screen.getByRole('group', { name: 'Not sent for r__gone' })).toBeTruthy();
+    expect(Object.keys(JSON.parse(sessionStorage.getItem(KEY)!))).toEqual(['r__d', 'r__gone']);
+    fireEvent.click(card('d').getByTestId('art-dismiss'));
+    expect(card('d').queryByTestId('art-not-sent')).toBeNull();
+    expect(Object.keys(JSON.parse(sessionStorage.getItem(KEY)!))).toEqual(['r__gone']);
+    fireEvent.click(screen.getByTestId('art-dismiss'));
+    expect(sessionStorage.getItem(KEY)).toBeNull();
+  });
+
+  it('a click opens the large view with the recorded answer', async () => {
+    stubFetch();
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'View a large' }));
     const dialog = await screen.findByRole('dialog');
-    expect(dialog.querySelector('img')?.getAttribute('src')).toContain('image=b');
-    fireEvent.click(within(dialog).getByTestId('art-keep'));
-    expect(within(card('r2-rivet__b')).getByTestId('art-keep').getAttribute('aria-pressed')).toBe('true');
+    expect(dialog.querySelector('img')?.getAttribute('src')).toBe('/x/a');
+    expect(within(dialog).getByTestId('art-answer').textContent).toBe('Keptgood');
+  });
+
+  it('a round that can not be read says so, with a retry', async () => {
+    stubFetch({ success: false, error: 'folder is locked' });
+    render(<ArtRoom gameId="gtai" />);
+    expect(await screen.findByText(/round t-2026-11-05 unavailable \(folder is locked\)/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /retry/i })).toBeTruthy();
   });
 });

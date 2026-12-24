@@ -7,8 +7,9 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { NextRequest } from 'next/server';
 
 vi.hoisted(() => {
+  const started = Date.now(); // process ids are reused: a pid alone can open an older run's files
   const dir = process.env.TEMP || process.env.TMPDIR || '/tmp';
-  process.env.POF_DB_PATH = `${dir}/pof-test-story-graphs-${process.pid}.db`;
+  process.env.POF_DB_PATH = `${dir}/pof-test-story-graphs-${process.pid}-${started}.db`;
 });
 import { GET as LIST, POST } from '@/app/api/story/graphs/route';
 import { GET as GET_ONE, DELETE } from '@/app/api/story/graphs/[graphId]/route';

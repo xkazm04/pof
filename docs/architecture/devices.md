@@ -11,6 +11,9 @@ that computer. The guards that use this are in [runtime-patterns.md](runtime-pat
 passed on (it carries forwarding headers) counts as another machine; so does a request with no stamp. `Host`, `Origin`,
 `Referer` and forwarded headers are never used to decide that a caller is here.
 
+In development (`npm run dev`) Next serves its page parts to known names only: `next.config.ts` lists this computer's own
+network addresses and names, and `POF_ALLOWED_HOSTS`. An address it got after the start counts after a restart.
+
 ## Letting a device in
 
 | Step | Route | Who |

@@ -74,16 +74,19 @@ export function OptionRounds({ item, ctx }: { item: DimensionItem; ctx: DeskCont
   return <>{ordered.map(([key, rounds]) => <Explored key={key} rounds={rounds} ctx={ctx} many={ordered.length > 1} />)}</>;
 }
 
-/** The round it was picked in (else the newest) is open; the others are folded, so their pictures load when asked for. */
+/** Every round with a picked option is open (else the newest); the others are folded, so their pictures load when asked for. */
 function Explored({ rounds, ctx, many }: { rounds: Round[]; ctx: DeskContext; many: boolean }) {
-  const lead = rounds.find(picked) ?? rounds.find((r) => r.options.some((o) => o.pickedEarlier)) ?? rounds[rounds.length - 1];
-  const rest = rounds.filter((r) => r !== lead).reverse();
+  const won = rounds.filter(picked);
+  const leads = won.length ? won : [rounds.find((r) => r.options.some((o) => o.pickedEarlier)) ?? rounds[rounds.length - 1]];
+  const rest = rounds.filter((r) => !leads.includes(r)).reverse();
   return (
     <>
-      <Section title={rest.length ? `Options, round ${lead.n}` : 'The options'} count={lead.options.length} dataRole="dimension-round">
-        {many && lead.exploration ? <p className={s.conceptNote}>Asked: {plain(lead.exploration.question)}</p> : null}
-        <Options r={lead} ctx={ctx} />
-      </Section>
+      {leads.map((lead, i) => (
+        <Section key={lead.n} title={rest.length || leads.length > 1 ? `Options, round ${lead.n}` : 'The options'} count={lead.options.length} dataRole="dimension-round">
+          {!i && many && lead.exploration ? <p className={s.conceptNote}>Asked: {plain(lead.exploration.question)}</p> : null}
+          <Options r={lead} ctx={ctx} />
+        </Section>
+      ))}
       {rest.length > 0 && <div className={s.older}>{rest.map((r) => <LazyFold key={r.n} title={`Round ${r.n}, ${r.options.length} ${r.options.length === 1 ? 'option' : 'options'}`}><Options r={r} ctx={ctx} /></LazyFold>)}</div>}
     </>
   );
@@ -130,15 +133,19 @@ const OPTION_W = 384;
 const PICKED_W = 768;
 const CONCEPT = 'Pictures made to choose from, not taken from the game.';
 
-/** The picture of the option that won. */
+/** The pictures of what was picked: the one option, or every kept one. */
 export function PickedPicture({ item, ctx }: { item: DimensionItem; ctx: DeskContext }) {
-  const won = item.rounds.flatMap((r) => r.options).find((o) => o.picked && o.image);
-  if (!won?.image) return null;
+  const all = item.rounds.flatMap((r) => r.options.filter((o) => o.picked).map((o) => ({ ...o, n: r.n })));
+  const spread = new Set(all.map((o) => o.n)).size > 1;
   return (
-    <figure className={s.concept}>
-      <Enlarge src={won.image} label={won.label} summary={won.summary} width={PICKED_W} ctx={ctx} />
-      <figcaption>Option {won.label}, the one picked. Made to choose from, not taken from the game.</figcaption>
-    </figure>
+    <>
+      {all.map((o) => (o.image ? (
+        <figure key={`${o.n}${o.label}`} className={s.concept}>
+          <Enlarge src={o.image} label={o.label} summary={o.summary} width={PICKED_W} ctx={ctx} />
+          <figcaption>{spread ? `Round ${o.n}, option` : 'Option'} {o.label}, {all.length > 1 ? `one of the ${all.length} kept` : 'the one picked'}. Made to choose from, not taken from the game.</figcaption>
+        </figure>
+      ) : null))}
+    </>
   );
 }
 

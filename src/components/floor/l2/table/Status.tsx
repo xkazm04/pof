@@ -58,13 +58,13 @@ export default function Status({ x, name }: { x: StatusSheet; name: string }) {
         <div className={r && x.rivals ? c.two : undefined}>
           {r ? (
             <Section title={r[0].unit === 'damage' ? `After ${x.damageType ? `${x.damageType.toLowerCase()} ` : ''}resistance` : 'Against tougher targets'}>
-              <Bars label="By target" nameWidth="6rem" valueWidth="6.4rem" rows={r.map((k) => ({ key: k.label, name: k.label, value: k.total, shown: k.note === 'Immune' ? 'Immune' : fmt(k.total), note: k.note === 'Immune' ? undefined : k.unit, title: k.note, on: !k.note?.startsWith('Planned'), off: k.note?.startsWith('Planned') }))} />
+              <Bars label="By target" nameWidth="6rem" valueWidth="6.4rem" rows={r.map((k) => ({ key: k.label, name: k.label, value: k.total, shown: k.note === 'Immune' ? 'Immune' : fmt(k.total), note: k.note === 'Immune' ? undefined : k.unit, said: k.note === 'Immune' || k.note?.startsWith('Planned') || k.note === k.unit ? undefined : k.note, on: !k.note?.startsWith('Planned'), off: k.note?.startsWith('Planned') }))} />
               {r.some((k) => k.note?.startsWith('Planned')) ? <p className={c.small} style={{ marginTop: 8 }}>Grey rows are planned: that resistance is not in the game yet, so today every target flies the full distance.</p> : null}
             </Section>
           ) : null}
           {x.rivals ? (
             <Section title="Next to the other lasting wounds">
-              <Bars label="Total damage from the same hit" nameWidth="6rem" valueWidth="6.4rem" rows={x.rivals.map((k) => ({ key: k.name, name: k.here ? name : k.name, sub: `over ${k.window}`, value: k.total, shown: fmt(k.total), note: `${fmt(k.perSecond)} a second`, on: k.here, title: k.stacking }))} />
+              <Bars label="Total damage from the same hit" nameWidth="6rem" valueWidth="6.4rem" rows={x.rivals.map((k) => ({ key: k.name, name: k.here ? name : k.name, sub: `over ${k.window}`, value: k.total, shown: fmt(k.total), note: `${fmt(k.perSecond)} a second`, on: k.here, said: k.stacking || undefined }))} />
               <p className={c.small} style={{ marginTop: 8 }}>One application of each, from the same hit.</p>
             </Section>
           ) : null}

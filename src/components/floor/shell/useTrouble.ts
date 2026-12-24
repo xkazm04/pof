@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { floorRoutes } from '@/lib/floor/routes';
-import { readFailures, refreshFloor, subscribeFailures } from '../data/floorSource';
+import { readFailures, refreshFloor, retryReads, subscribeFailures } from '../data/floorSource';
 import { brokeAt, reopenLine, subscribeLine } from '../data/health';
 
 /** A break shorter than this shows nothing. */
@@ -95,7 +95,8 @@ export function useTrouble(gameId: string): Trouble {
       if (next) clearTimeout(next);
     };
   }, [gameId]);
-  const retry = useCallback(() => ask.current(), []);
+  // A press does not wait behind a read that may never answer.
+  const retry = useCallback(() => { retryReads(); ask.current(); }, []);
   const mine = state.gameId === gameId;
   return { stale: mine ? state.stale : null, theme: mine ? state.theme : null, retry };
 }

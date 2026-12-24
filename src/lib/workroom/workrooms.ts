@@ -1,5 +1,5 @@
 /**
- * The work rooms with a page of their own: `/voice` (approve takes, cast parts) and `/art` (verdicts on art rounds).
+ * The work rooms with a page of their own: `/voice` (approve takes, cast parts) and `/art` (old art rounds, to look at).
  * A room's stores and routes are kept under a built-in game's id, so a registered game reaches them when it is bound to
  * the same folder (`FloorGame.dataIds`: RTAI is `rtai`, its voice store is `gtai`'s). The plan carries the answer
  * (`FloorL0.workRooms`), so the Floor Plan shows a door only where there is a room behind it.

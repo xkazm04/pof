@@ -101,7 +101,7 @@ export function achievementsCollection(game: FloorGame, part: AchievementsPart |
 /* ------------------------------------------------------------ dialogue */
 
 
-const VOICE_WORDS: Readonly<Record<VoiceState, string>> = { final: 'Its final voice is approved.', recorded: 'Recorded, not approved yet.', temporary: 'It plays a temporary voice, not the final one.', none: 'Not recorded yet.' };
+const VOICE_WORDS: Readonly<Record<VoiceState, string>> = { final: 'Final voice, in the game.', approved: 'Approved, not in the game yet.', outdated: 'Needs a new recording.', recorded: 'Recorded, not approved yet.', temporary: 'It plays a temporary voice, not the final one.', none: 'Not recorded yet.' };
 
 /** One row per voice line: the Quests room's Dialogue lines view. Null when the game has no lines. */
 export function dialogueCollection(game: FloorGame, title = 'Dialogue and voice'): L1 | null {
@@ -119,7 +119,7 @@ export function dialogueCollection(game: FloorGame, title = 'Dialogue and voice'
     return compact({
       id: uses[l.lineId] > 1 ? `${l.questId}:${l.lineId}` : l.lineId, name, subtitle: [who.name, l.beatTitle].filter(Boolean).join(' \u00B7 '),
       speaker: who.character ?? l.speaker, lineClass: l.lineClass ?? undefined, quest: l.questId, beat: l.beatTitle ?? undefined, text: trunc(text, 4000),
-      takes: voice.takes || undefined, detail: { voiced: voice.unsearched ? `Whether it is recorded is not known. ${voice.unsearched}` : VOICE_WORDS[voice.state] },
+      takes: voice.takes || undefined, detail: { voiced: voice.unsearched ? `Whether it is recorded is not known. ${voice.unsearched}` : voice.note ? `${voice.note}.` : VOICE_WORDS[voice.state] },
       coverage: { written: text ? 'done' : 'missing', voiced: voice.state === 'final' ? 'done' : voice.unsearched ? 'unknown' : voice.state === 'none' ? 'missing' : 'partial', speakerCast: voiceCoverage({ ...voices.get(who.character ?? l.speaker), ...voices.get(l.speaker) }) },
     }) as Row;
   });
@@ -129,7 +129,7 @@ export function dialogueCollection(game: FloorGame, title = 'Dialogue and voice'
     rows,
     facets: [
       F('written', 'Written', 'real: the line has its words in the voice store', { measured: true }),
-      F('voiced', 'Final voice', `real: the line's takes in the voice store and its sound file in the game (${rows.filter((r) => r.coverage.voiced === 'done').length} of ${rows.length} lines have an approved take; a recording nobody approved or a temporary voice is partial)`, { measured: true }),
+      F('voiced', 'Final voice', `real: the line's takes in the voice store and its sound file in the game (${rows.filter((r) => r.coverage.voiced === 'done').length} of ${rows.length} lines have an approved take that is in the game; an approval that is not in the game or no longer counts, a recording nobody approved or a temporary voice is partial)`, { measured: true }),
       F('speakerCast', 'Speaker voice cast', 'real: the voice store (the speaker\'s voice is cast: done; only candidates: partial; none: missing)', { measured: true }),
     ],
     note: 'Dialogue and voice are part of Quests.',

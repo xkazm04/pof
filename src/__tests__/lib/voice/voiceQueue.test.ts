@@ -1,8 +1,9 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.hoisted(() => {
+  const started = Date.now(); // process ids are reused: a pid alone can open an older run's files
   const dir = process.env.TEMP || process.env.TMPDIR || '/tmp';
-  process.env.POF_VOICE_DIR = `${dir}/pof-vitest/voice-queue-${process.pid}/voice`;
+  process.env.POF_VOICE_DIR = `${dir}/pof-vitest/voice-queue-${process.pid}-${started}/voice`;
 });
 import fs from 'node:fs';
 import path from 'node:path';
@@ -104,14 +105,15 @@ describe('line queue', () => {
 
   it('two generates at once save a designed voice at the provider once', async () => {
     syncQueue(db, 'gtai', root);
-    const d = await designForCharacter(db, root, 'gtai', 'dock-guard', { n: 1 }, {
+    const d = await designForCharacter(db, root, 'gtai', 'rivet', { n: 1, description: 'A nervous courier robot' }, {
       design: async (q) => ({ text: q.text, chars: 1, previews: [{ generatedVoiceId: 'g1', bytes: Buffer.from('p'), durationMs: 900 }] }), now: () => 5,
     });
     if (!d.ok) throw new Error(d.error);
     let made = 0;
     const slow: TakeDeps = { ...deps, createVoice: async () => { const id = `made-${++made}`; await new Promise((ok) => setTimeout(ok, 20)); return id; } };
-    const req = { gameId: 'gtai', questId: 'zulu', lineId: 'z1', n: 1, direction: '', voiceId: d.data.voices[0].id };
-    const both = await Promise.all([generateTakes(db, req, slow), generateTakes(db, req, slow)]);
+    const req = { gameId: 'gtai', questId: 'zulu', lineId: 'z2', n: 1, direction: '', voiceId: d.data.voices[0].id };
+    // Two lines of one speaker: one line takes one generate at a time.
+    const both = await Promise.all([generateTakes(db, req, slow), generateTakes(db, { ...req, questId: 'alpha', lineId: 'a1' }, slow)]);
     expect(both.map((r) => r.ok && r.data[0].providerVoiceId)).toEqual(['made-1', 'made-1']);
     expect(made).toBe(1);
   });
@@ -196,7 +198,7 @@ describe('export', () => {
     expect(targets).toEqual([{ lufs: -20, truePeakDb: -3, source: MIX_TABLE }]);
     expect(ex.data.mastering).toEqual(targets[0]);
     expect(ex.data.written).toEqual([{ lineId: 'z1', path: 'res://assets/audio/voice/zulu/z1.ogg', takeId: r.data[0].id, lufs: -22.1, onLevel: false }]);
-    expect(ex.data.skipped).toEqual([{ lineId: 'z2', reason: 'not proven (no-takes): rivet has no cast voice: cast rivet first' }]);
+    expect(ex.data.skipped).toEqual([{ lineId: 'z2', code: 'no-approval', reason: 'not proven (no-takes): rivet has no cast voice: cast rivet first' }]);
     // Rendered once into the room's as-game cache, then COPIED into the game: what ships is what was heard.
     expect(converted).toHaveLength(1);
     expect(path.dirname(converted[0])).toBe(path.join(String(process.env.POF_VOICE_DIR), 'as-game'));
@@ -219,7 +221,7 @@ describe('export', () => {
     fs.rmdirSync(shipped);
     if (!held.ok) throw new Error(held.error);
     expect(held.data.written).toEqual([]);
-    expect(held.data.skipped[0]).toMatchObject({ lineId: 'z1', reason: expect.stringContaining('could not write assets/audio/voice/zulu/z1.ogg') });
+    expect(held.data.skipped[0]).toMatchObject({ lineId: 'z1', code: 'write-failed', reason: expect.stringContaining('could not write assets/audio/voice/zulu/z1.ogg') });
 
     // The line's text changes in the package: its exported take is no longer proven. A second export
     // writes nothing for it, leaves the game file as is, and REPORTS that the game still plays it.

@@ -18,15 +18,15 @@ export function RoomButton({ children, onClick, disabled, testId, active, quiet,
   );
 }
 
-export function RoomTextarea({ label, value, onChange, rows, placeholder, testId }: {
-  label: string; value: string; onChange: (v: string) => void; rows: number; placeholder?: string; testId?: string;
+export function RoomTextarea({ label, value, onChange, rows, placeholder, testId, maxLength }: {
+  label: string; value: string; onChange: (v: string) => void; rows: number; placeholder?: string; testId?: string; maxLength?: number;
 }) {
   const id = useId();
   return (
     <>
       <label htmlFor={id} className={s.fieldLabel}>{label}</label>
       <textarea id={id} className={`focus-ring-inset ${s.field}`} value={value} onChange={(e) => onChange(e.target.value)} rows={rows}
-        placeholder={placeholder} data-testid={testId} />
+        placeholder={placeholder} maxLength={maxLength} data-testid={testId} />
     </>
   );
 }

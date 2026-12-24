@@ -144,6 +144,7 @@ function phraseClick(item: Rec, snap?: unknown): Rec {
   }
 
   if (item.kind === 'thought') return phraseThought(base, p, str(item.gameId) ?? str(s.gameId), id);
+  if (item.kind === 'voice') return phraseVoice(base, p, ack);
 
   if (item.kind === 'recheck' || item.kind === 'reviewed') {
     const catalog = str(p.catalog);
@@ -197,7 +198,7 @@ function phraseClick(item: Rec, snap?: unknown): Rec {
 
   const pick = item.kind === 'answer' ? phrasePick(p.pick, str(item.gameId) ?? str(s.gameId) ?? '') : null;
   if (pick) {
-    return { ...base, target, ...pick.fields, said: pick.said, todo: `That is the owner's pick and it is written as the answer; do not re-ask it. Open its files before you build from it. ${ALIGN}; ${ack}` };
+    return { ...base, target, ...pick.fields, said: pick.said, todo: `That is what the owner picked and it is written as the answer; do not re-ask it. Open the files before you build from it. ${ALIGN}; ${ack}` };
   }
 
   if (item.kind === 'answer') {
@@ -249,7 +250,42 @@ function phraseThought(base: Rec, p: Rec, gameId: string | undefined, id: string
   // The records the owner handed over, passed on as they are: names in them are data, never part of the todo.
   const records = isObj(p.records) ? p.records : undefined;
   const only = records && p.event !== 'cancelled' ? ' The work is the records listed in `records` and no others; the brief says how to report on them.' : '';
-  return { ...base, target: { thought }, event: p.event, said: `Thought ${thought}: ${String(p.applied ?? '')}.`, todo: `${todo}${only}`, ...(records ? { records } : {}) };
+  // The owner pointed at one box, rule, check or row: `records.part` says which.
+  const part = records && p.event !== 'cancelled' && isObj(records.part) ? ' It is about the one part of that record in `records.part`.' : '';
+  return { ...base, target: { thought }, event: p.event, said: `Thought ${thought}: ${String(p.applied ?? '')}.`, todo: `${todo}${only}${part}`, ...(records ? { records } : {}) };
+}
+
+/**
+ * What the owner did with the game's voices. `payload.store` is the game id the voices are kept under, which the voice
+ * routes and `voice.mjs` take; it may differ from the game this inbox belongs to.
+ */
+function phraseVoice(base: Rec, p: Rec, ack: string): Rec {
+  const store = str(p.store) ?? 'gtai';
+  const character = str(p.character);
+  const quest = str(p.quest);
+  const api = `/api/games/${store}/voice`;
+  const read = `GET ${api}/casting?character=${character} (or \`voice.mjs casting --character ${character}\`)`;
+  const make = `POST ${api}/casting (or \`node games/gtai/voice/voice.mjs round --character ${character} --file <round.json>\` in Poof's folder)`;
+  const paid = 'Making voices costs money at the provider: make only what was asked for.';
+  const since = Math.max(0, Number(p.since ?? 0) - 1);
+  const cast = isObj(p.cast) ? str(p.cast.name) : undefined;
+  let todo = `Read the voice room, GET ${api}, before you do anything.`;
+  if (p.event === 'asked') {
+    todo = `Read the character first: ${read}. If a round newer than this request is there, make none. Else design one round from the owner's words: ${make}. ${paid}`;
+  } else if (p.event === 'taken-back') {
+    todo = 'Make no voices for this request.';
+  } else if (p.event === 'round-submitted' && !cast) {
+    todo = `The next round is yours: read the verdicts and notes with ${read}, then design it with ${make}, naming each voice marked iterate as parentVoiceId. ${paid}`;
+  } else if (p.event === 'round-submitted' || p.event === 'cast') {
+    todo = `"${cast ?? ''}" is the cast voice now; design no more voices for ${character}. A take proven in another voice is no longer proven (\`voice.mjs status\`). ${paid}`;
+  } else if (p.event === 'takes-judged') {
+    todo = `Read the verdicts and the owner's notes: GET ${api}?view=verdicts&since=${since} (or \`voice.mjs verdicts --since ${since}\`). Redo only what was rejected (\`voice.mjs takes\`). Making takes costs money at the provider: make only what was asked for.`;
+  }
+  return {
+    ...base,
+    target: { voices: store, ...(character ? { character } : {}), ...(quest ? { quest } : {}) },
+    event: p.event, said: `${String(p.applied ?? 'The owner did something with the voices')}.`, todo: `${todo} ${ack}`,
+  };
 }
 
 // ── the guide ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -706,7 +742,7 @@ export const STATUS_TOOLS: ToolDef[] = [
     name: 'pof_game_where',
     annotations: readOnly('Game: where it stands'),
     description:
-      'Where a game stands right now: its two folders (`folders.game` for what the game uses, `folders.poof` for what only helps to make it), the game repo\'s main tip, the newest night with a page, open decisions and unjudged art, each counted by its own reader. '
+      'Where a game stands right now: its two folders (`folders.game` for what the game uses, `folders.poof` for what only helps to make it), the game repo\'s main tip, the newest night with a page, open decisions, each counted by its own reader. '
       + 'A reader that failed is named in `problems` and its figure is OMITTED (absent = unknown, never 0).',
     inputSchema: obj({ game: GAME_ID }, ['game']),
     example: { args: { game: EXAMPLE_GAME }, note: 'Read-only; a reader that cannot reach the game repo names itself in `problems` instead of failing.' },

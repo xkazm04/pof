@@ -77,7 +77,26 @@ async function saveProviderVoice(db: Database.Database, v: VoiceRow, deps: TakeD
 /** `stopped`: fewer takes than asked for were made, and why. The ones made are paid for and stored, so they are returned. */
 export type TakesResult = { ok: true; data: TakeRow[]; stopped?: string } | { ok: false; error: string };
 
+/** Lines whose takes are being made now. Takes are stored only as their paid calls answer, so this is what refuses a
+ *  second request in between. On `globalThis`: one set per server process, also across the dev server's module copies. */
+const generating = ((globalThis as typeof globalThis & { __pofTakesInFlight?: Set<string> }).__pofTakesInFlight ??= new Set<string>());
+
+/** What a second generate for a line is told (the route answers it 409). */
+export const takesBusy = (lineId: string): string =>
+  `Takes for ${lineId} are already being generated; nothing was sent to the provider. Wait for them, then ask again.`;
+
 export async function generateTakes(db: Database.Database, req: TakeRequest, deps: TakeDeps = DEFAULT_DEPS): Promise<TakesResult> {
+  const key = `${req.gameId}/${req.questId}/${req.lineId}`;
+  if (generating.has(key)) return { ok: false, error: takesBusy(req.lineId) };
+  generating.add(key);
+  try {
+    return await makeTakes(db, req, deps);
+  } finally {
+    generating.delete(key);
+  }
+}
+
+async function makeTakes(db: Database.Database, req: TakeRequest, deps: TakeDeps): Promise<TakesResult> {
   const line = getLine(db, req.gameId, req.questId, req.lineId);
   if (!line || !line.present) return { ok: false, error: `no line ${req.questId}/${req.lineId} in the queue` };
   const n = Math.floor(req.n);

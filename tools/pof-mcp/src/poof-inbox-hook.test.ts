@@ -254,3 +254,10 @@ test('a thought click names the thought and the call that reads it', async () =>
   assert.match(text, /poof_status_get \{ gameId: "demo", thought: "<thought id>" \}/);
   assert.doesNotMatch(text, /more \(poof_inbox/);
 });
+
+test('a click that kept several options names every one of them', async () => {
+  const mod = await import(pathToFileURL(HOOK).href);
+  const kept = [{ round: 1, label: 'A' }, { round: 1, label: 'C' }, { round: 2, label: 'B' }];
+  const text = mod.contextFor('demo', [{ id: 'ib-1', kind: 'answer', dimension: 'look.art', createdAt: 'now', payload: { applied: 'Answered: Kept 3', pick: { kept } } }]);
+  assert.match(text, /kept 3 options: round 1 A, round 1 C, round 2 B/);
+});

@@ -46,7 +46,7 @@ export const CueSchema = z.strictObject({
 });
 export type Cue = z.infer<typeof CueSchema>;
 
-export const ScriptLineSchema = z.strictObject({ id: Id, speaker: ShortText, text: Text, beat: ShortText.optional(), draft: z.boolean().optional(), take: Id.optional(), voice: z.enum(['final', 'recorded', 'temporary', 'none']).optional() });
+export const ScriptLineSchema = z.strictObject({ id: Id, speaker: ShortText, text: Text, beat: ShortText.optional(), draft: z.boolean().optional(), take: Id.optional(), voice: z.enum(['final', 'approved', 'outdated', 'recorded', 'temporary', 'none']).optional(), voiceNote: Text.optional(), voiceFix: z.literal(true).optional() });
 export type ScriptLine = z.infer<typeof ScriptLineSchema>;
 
 /** The written design of a catalog sound: its parts, the mixes they play in, the moves between mixes. */

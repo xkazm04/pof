@@ -3,11 +3,14 @@
 /**
  * L2 surface for the `graph` kind: a state graph, screen flow, dialogue tree, story arc, tutorial or input scheme. The
  * diagram (or the clip, or the drawn pad) is the page; a reading column says what the checks found and shows whatever
- * is chosen, with the production steps under it. The heading says the state and the next step first.
+ * is chosen, with the production steps under it. The heading says the state and the next step first. What is chosen (a
+ * box, a rule, a check) is in the address, so it survives a reload and goes along with a thought.
  */
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import type { GraphItem } from '@/lib/floor/model/l2/graph';
 import { Tooltip } from '@/components/ui/Tooltip';
+import { partIn, partsOfPage, partValue } from '@/lib/floor/parts';
+import { thoughtMemory, useCanHand } from '../../thoughts/thoughtMemory';
 import type { DeskContext } from '../L2Page';
 import { connections } from '../connections';
 import { LinksUnread } from '../LinksUnread';
@@ -15,6 +18,7 @@ import { Icon } from '../../media/Icon';
 import { Fold, LinksRow, RecordHead, ScrollBox, Section, asRec, plain, type StatItem } from '../parts';
 import Production from '../Production';
 import { stepsStatus } from '../recordStatus';
+import { usePart } from '../usePart';
 import { ClipStage, ClipStrip, LessonBar } from './Clip';
 import { ControlList, ControlStage } from './Controls';
 import Diagram, { type Marks, type Pick } from './Diagram';
@@ -47,9 +51,18 @@ function Tabs<T extends string>({ label, items, value, onChange }: { label: stri
 export default function GraphPage({ ctx, item }: { ctx: DeskContext; item: GraphItem }) {
   const g = item.graph;
   const [view, setView] = useState<View>(g ? 'diagram' : 'clip');
-  const [pick, setPick] = useState<Pick>(null);
+  const parts = useMemo(() => partsOfPage(item), [item]);
+  const [chosen, setChosen] = usePart();
+  const part = partIn(parts, chosen);
+  const pick = useMemo<Pick>(() => (part?.type === 'node' ? { node: part.id } : part?.edge ? { edge: part.edge } : null), [part]);
+  const setPick = useCallback((p: Pick) => {
+    const to = p && parts.find((x) => ('node' in p ? x.type === 'node' && x.id === p.node : x.edge === p.edge));
+    setChosen(to ? partValue(to) : null);
+  }, [parts, setChosen]);
+  const check = part?.type === 'check' ? part.id : undefined;
   const [trail, setTrail] = useState<Trail>([]);
-  const [playing, setPlaying] = useState(item.form === 'dialogue' && !!g);
+  // A link that names a part opens on it, not on the play-through.
+  const [playing, setPlaying] = useState(item.form === 'dialogue' && !!g && !chosen);
   const [layerKey, setLayerKey] = useState(item.controls?.layers[0]?.key ?? '');
   const [action, setAction] = useState<string | null>(null);
   // The reading column gives way when the drawing does not fit beside it; the owner's own choice wins.
@@ -61,6 +74,8 @@ export default function GraphPage({ ctx, item }: { ctx: DeskContext; item: Graph
   const [marked, setMarked] = useState<string | null>(null);
   const marks: Marks | undefined = useMemo(() => { const c = item.checks.find((x) => x.key === marked); return c?.marks && new Map(c.marks.map((m) => [m.edge, m])); }, [item.checks, marked]);
   const marking: Marking | undefined = g ? { on: marked, toggle: (key) => { setMarked(marked === key ? null : key); if (view === 'clip') setView('diagram'); } } : undefined;
+  const canHand = useCanHand(ctx.gameId);
+  const tell = canHand ? (key: string) => { setChosen(partValue({ type: 'check', id: key })); thoughtMemory.tell(ctx.gameId); } : undefined;
 
   const warn = useMemo(() => new Set(item.checks.filter((c) => c.tone === 'warn' && c.key !== 'ends').flatMap((c) => c.nodes)), [item.checks]);
   const been = useMemo(() => new Set(trail), [trail]);
@@ -95,7 +110,7 @@ export default function GraphPage({ ctx, item }: { ctx: DeskContext; item: Graph
       </>
     );
   } else if (g && view === 'diagram') {
-    stage = <Diagram doc={g} pick={pick} onPick={choose} warn={warn} marks={marks} now={playing ? standing(g, trail) : undefined} been={playing ? been : undefined} bar={bar} onCramped={onCramped} hold={cramped} />;
+    stage = <Diagram doc={g} pick={pick} onPick={choose} chosenElsewhere={!!check} warn={warn} marks={marks} now={playing ? standing(g, trail) : undefined} been={playing ? been : undefined} bar={bar} onCramped={onCramped} hold={cramped} />;
     if (item.form === 'clip' && item.clip) stage = <>{stage}<div className={s.under}><ClipStrip clip={item.clip} /></div></>;
   } else if (g && view === 'text') {
     stage = <><div className={s.bar}>{bar}</div><div className={s.stage}><AsText doc={g} marks={marks} /></div></>;
@@ -110,12 +125,14 @@ export default function GraphPage({ ctx, item }: { ctx: DeskContext; item: Graph
   const original = own.length ? <p><button type="button" className={s.more} onClick={() => ctx.dialog('Sources \u00b7 word for word', <dl className={s.words}>{own.map((x, i) => <div key={i}><dt>{x.of}</dt><dd>{x.text}</dd></div>)}</dl>)}>Read it as the source writes it</button></p> : null;
   const node = g && pick && 'node' in pick ? g.nodes.find((n) => n.id === pick.node) : undefined;
   const edge = g && pick && 'edge' in pick ? g.edges.find((e) => e.id === pick.edge) : undefined;
+  // The address names a part the record does not have now.
+  const lost = chosen && !part ? chosen.split(':')[0] : null;
   const bound = layer?.bindings.filter((b) => b.action === action) ?? [];
   const showNode = g && view !== 'clip' ? (id: string) => { setView('diagram'); choose({ node: id }); } : undefined;
 
   const rest = (
     <>
-      <Checks checks={item.checks} onShow={showNode} marking={marking} />
+      <Checks checks={item.checks} onShow={showNode} marking={marking} at={pick && 'node' in pick ? pick.node : undefined} chosen={check} onTell={tell} />
       {item.lesson?.outcomes?.length ? <Fold title="How each ending is reached"><Facts facts={[{ label: 'Endings', items: item.lesson.outcomes.map((o) => `${o.name}: ${[o.when, o.effect].filter(Boolean).join('. ')}`) }]} /></Fold> : null}
       {item.lesson?.lines?.length ? <Facts facts={[{ label: 'What the coach says', items: item.lesson.lines.map((l) => `${l.name}: \u201C${l.text}\u201D`) }]} /> : null}
       {item.limits?.length ? <Facts facts={[{ label: 'Known gaps, from the source', items: item.limits }]} /> : null}
@@ -126,10 +143,11 @@ export default function GraphPage({ ctx, item }: { ctx: DeskContext; item: Graph
     </>
   );
 
+  // `rest` keeps its place whatever is read above it, so a button pressed in it keeps the keyboard.
+  const read = !g || view === 'clip' ? null : node ? <NodeReading doc={g} node={node} onPick={setPick} /> : edge ? <EdgeReading doc={g} edge={edge} onPick={setPick} /> : null;
   let side: ReactNode;
   if (g && playing && view !== 'clip') side = <Player doc={g} trail={trail} onTrail={setTrail} />;
-  else if (g && node && view !== 'clip') side = <><NodeReading doc={g} node={node} onPick={setPick} />{original}{rest}</>;
-  else if (g && edge && view !== 'clip') side = <><EdgeReading doc={g} edge={edge} onPick={setPick} />{original}{rest}</>;
+  else if (g) side = <>{read}{read ? original : null}{rest}</>;
   else if (layer) {
     side = (
       <>
@@ -145,13 +163,14 @@ export default function GraphPage({ ctx, item }: { ctx: DeskContext; item: Graph
       </>
     );
   } else side = rest;
+  const hint = !!g && !playing && !read && view === 'diagram';
 
   return (
     <div className={s.page} data-testid="graph-page" data-form={item.form}>
       <RecordHead stamp={item.family} meta={[item.clip?.category]} title={item.title} intro={item.subtitle ?? item.purpose} status={stepsStatus(item.steps)} figures={figuresOf(item)} dataRole="graph-head" />
       <div className={s.body} data-wide={roomy || undefined}>
         <div className={s.main}>
-          {roomy ? <CheckStrip checks={item.checks} marking={marking} /> : null}
+          {roomy ? <CheckStrip checks={item.checks} marking={marking} chosen={check} onTell={tell} /> : null}
           {item.lesson ? <LessonBar lesson={item.lesson} /> : null}
           {stage}
         </div>
@@ -161,7 +180,8 @@ export default function GraphPage({ ctx, item }: { ctx: DeskContext; item: Graph
           ) : null}
           <ScrollBox name={playing ? 'the conversation' : 'checks and production'}>
             <div className={s.sideIn}>
-              {side === rest && g && view === 'diagram' ? <p className={s.hint}>Choose a {g.words.node}{g.edges.some((e) => e.label) ? ' or a rule' : ''} on the diagram to read it in full.</p> : null}
+              {lost ? <p className={s.hint} role="status">The {lost === 'node' && g ? g.words.node : lost} this link names is not in this record now.</p> : null}
+              {hint && g ? <p className={s.hint}>Choose a {g.words.node}{g.edges.some((e) => e.label) ? ' or a rule' : ''} on the diagram to read it in full.</p> : null}
               {side}
             </div>
           </ScrollBox>

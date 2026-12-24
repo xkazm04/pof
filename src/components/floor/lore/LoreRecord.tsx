@@ -25,6 +25,8 @@ import { rowKind } from './LoreReader';
 import { Symbol } from './LoreMast';
 import { Icon } from './Icon';
 import g from './LoreBoard.module.css';
+import { backsOntoRoom } from '../shell/route';
+import { LORE_ROOM } from '../shell/useLoreRoom';
 import s from './LoreRecord.module.css';
 import rd from './LoreReader.module.css';
 
@@ -118,7 +120,7 @@ export function LoreRecord({ p, r, heroSrc, onBack, sliceRef }: LoreRecordProps)
   return (
     <article ref={root} className={s.record} data-role="lore-record" data-key={r.key} aria-label={r.name}>
       <header className={s.head}>
-        <button type="button" className={s.back} onClick={onBack}><Icon name="back" size={16} />Stripboard <kbd>Esc</kbd></button>
+        <button type="button" className={s.back} onClick={onBack}><Icon name="back" size={16} />{backsOntoRoom(LORE_ROOM) ? 'Stripboard' : 'Back'} <kbd>Esc</kbd></button>
         <div className={s.id}>
           {'l1' in r.raw && r.raw.l1 ? face : <Symbol src={heroSrc} className={s.symbol} />}
           <div>

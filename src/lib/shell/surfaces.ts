@@ -78,14 +78,14 @@ export const SHELL_SURFACES: readonly ShellSurface[] = [
   {
     route: '/art',
     name: 'Art',
-    detail: "a game's art rounds waiting for a verdict",
+    detail: "a game's old picture rounds, to look at",
     isHome: false,
     navigable: false,
     unlistedReason: "it belongs to one game: the Floor Plan's rooms open it with ?g=",
     crash: {
       headline: 'The art page crashed',
-      body: 'Something in the art page threw while rendering: a round, a picture or its verdict.',
-      stateClaim: 'Verdicts you had already sent are saved.',
+      body: 'Something in the art page threw while rendering: a round, a picture or what was recorded about it.',
+      stateClaim: 'Nothing was written or deleted: this page only reads the old rounds.',
     },
   },
   {

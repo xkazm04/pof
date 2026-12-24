@@ -49,12 +49,12 @@ export interface FindRowProps {
   place: 'game' | 'room' | '';
   art: ArtResolver;
   media: MediaUrl;
-  onPoint: (item: FindItem) => void;
+  onPoint: (item: FindItem, n: number) => void;
   onRun: (item: FindItem) => void;
 }
 
 export const FindRow = memo(function FindRow({ item, n, selected, mark, words, place, art, media, onPoint, onRun }: FindRowProps) {
-  const common = { role: 'option', id: `floor-find-${n}`, 'data-idx': n, 'aria-selected': selected, onPointerMove: () => { if (!selected) onPoint(item); }, onClick: () => onRun(item) } as const;
+  const common = { role: 'option', id: `floor-find-${n}`, 'data-idx': n, 'aria-selected': selected, onPointerMove: () => { if (!selected) onPoint(item, n); }, onClick: () => onRun(item) } as const;
   if (item.is === 'more') return <div {...common} className={f.more}>{item.label}</div>;
   if (item.is === 'filter') return <div {...common} className={f.filter}><code>{item.code}</code><span>{item.label}</span></div>;
   const d = item.doc;

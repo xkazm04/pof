@@ -6,6 +6,7 @@ import { forwardRef } from 'react';
 import type { Entry } from './docket';
 import type { Draft, ReplyMode, ReplyPlan } from './reply';
 import { isPlainAnswer, isReadOnly, modesOf } from './reply';
+import { finishLabel, finishable, keptOf } from './finish';
 import { Icon } from './Icon';
 import w from './Work.module.css';
 import ui from './ui.module.css';
@@ -78,7 +79,7 @@ export const ReplyBar = forwardRef<HTMLTextAreaElement, ReplyBarProps>(function 
   const plain = isPlainAnswer(e);
   /** Dismissing sends no words, so there is no field to type into. */
   const dismiss = plan.write?.door === 'status/actions' && plan.write.body.kind === 'dismiss';
-  const modes = modesOf(e);
+  const modes = modesOf(e, q);
   const current = modes.find(([k]) => k === q.mode) ?? modes[0];
   const placeholder = plan.placeholder ?? (q.mode === 'own' ? 'Write your answer…' : q.mode === 'ask' ? 'What should change?' : q.mode === 'park' ? 'Optional note…' : e.kind === 'voice' ? 'Add a casting note…' : e.kind === 'op' ? 'Optional note, sent with your answer…' : 'Optional direction for the agent…');
   return (
@@ -102,6 +103,7 @@ export const ReplyBar = forwardRef<HTMLTextAreaElement, ReplyBarProps>(function 
             )}
           </div>
         )}
+        {q.mode !== 'kept' && finishable(e, q) ? <button type="button" className={`${ui.btn} ${ui.bordered}`} data-testid="hall-finish" onClick={() => onMode('kept')}>{finishLabel(keptOf(e, q).length)}</button> : null}
         {onCouncil && q.mode === 'ask' ? <button type="button" className={`${ui.btn} ${ui.bordered}`} data-testid="hall-council-open" onClick={onCouncil}>Ask a council…</button> : null}
         <Tooltip content="Skip for now (J)"><button type="button" className={`${ui.btn} ${ui.skip}`} onClick={onSkip}>Skip</button></Tooltip>
         <button type="button" className={`${ui.btn} ${ui.primary}`} disabled={!plan.valid || sending} onClick={onConfirm} data-testid="hall-confirm">
@@ -109,7 +111,7 @@ export const ReplyBar = forwardRef<HTMLTextAreaElement, ReplyBarProps>(function 
         </button>
       </div>
       <Tooltip content={plan.says} multiline>
-      <div className={w.says} data-testid="hall-says">
+      <div className={`${w.says} ${q.mode === 'kept' ? w.saysAll : ''}`} data-testid="hall-says">
         {plan.write ? null : <b>Not sent · </b>}{plan.says}
       </div>
       </Tooltip>

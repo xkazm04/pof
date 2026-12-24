@@ -6,7 +6,8 @@ import { useSyncExternalStore } from 'react';
 import { THOUGHT_KINDS, THOUGHT_KIND_ROOM, THOUGHT_RECORDS_MAX, type ThoughtKind, type ThoughtWorker } from '@pof-std/contracts';
 import { sendNewThought, THOUGHT_UNANSWERED, type ThoughtSent } from '@/lib/floor/hallWrites';
 import { invalidateFloor } from '../data/floorSource';
-import { stepSlug, STEP_PARAM } from '@/lib/floor/url';
+import { partIn, type PagePart } from '@/lib/floor/parts';
+import { PART_PARAM, stepSlug, STEP_PARAM } from '@/lib/floor/url';
 
 /** Records taken from a room's list (or the one record of the open page), and the ones the owner has unticked. */
 export interface Handed {
@@ -20,6 +21,8 @@ export interface Handed {
   from?: 'page';
   page?: { kind: string; key: string };
   step?: { slug: string; name: string };
+  /** The one part of the record the owner chose; they can take it off. */
+  part?: Pick<PagePart, 'type' | 'id' | 'name'>;
 }
 
 /** The record whose page is open, as that page knows it. */
@@ -32,6 +35,8 @@ export interface RecordTarget {
   page: { kind: string; key: string };
   /** The names of the page's steps: the address says which one is shown. */
   steps: string[];
+  /** What can be pointed at on the page: the address says which one is chosen. */
+  parts?: PagePart[];
 }
 
 export const chosenOf = (h: Handed) => h.items.filter((i) => !h.out.has(i.id));
@@ -68,6 +73,11 @@ function stepShown(steps: readonly string[]): { slug: string; name: string } | u
   const name = slug ? steps.find((n) => stepSlug(n) === slug) : undefined;
   return name && slug ? { slug, name } : undefined;
 }
+/** The part the address names, when the record has it now. */
+function partShown(parts: readonly PagePart[]): Handed['part'] {
+  const part = partIn(parts, new URLSearchParams(window.location.search).get(PART_PARAM) ?? '');
+  return part && { type: part.type, id: part.id, name: part.name };
+}
 const subscribe = (cb: () => void) => { listeners.add(cb); return () => { listeners.delete(cb); }; };
 
 /** The kind whose room this is, when the contract's mapping names exactly one. */
@@ -99,9 +109,10 @@ export const thoughtMemory = {
     const k = thoughtMemory.of(gameId);
     if (!t || !k.canHand || k.sending) return;
     const step = stepShown(t.steps);
+    const part = partShown(t.parts ?? []);
     const records: Handed = {
       room: t.room, roomName: t.roomName, items: [{ id: t.id, name: t.name, open: t.open }], out: new Set(),
-      from: 'page', page: t.page, ...(step ? { step } : {}),
+      from: 'page', page: t.page, ...(step ? { step } : {}), ...(part ? { part } : {}),
     };
     const same = k.records?.room === t.room && k.records.items.length === 1 && k.records.items[0].id === t.id;
     const list = [k.records, k.other].find((h) => h && h.from !== 'page' && !(h.items.length === 1 && h.items[0].id === t.id)) ?? null;
@@ -123,6 +134,7 @@ export const thoughtMemory = {
       items: chosen.map((i) => ({ id: i.id, ...(i.name ? { name: i.name.slice(0, 200) } : {}) })),
       ...(records.page && chosen.length === 1 ? { page: records.page } : {}),
       ...(records.step && chosen.length === 1 ? { step: records.step.slug } : {}),
+      ...(records.part && chosen.length === 1 ? { part: records.part } : {}),
     };
     const r = await sendNewThought(gameId, { kind, text: text.trim(), worker, ...(handed ? { records: handed } : {}) });
     // The door changed the game, or may have when its reply was lost: what the page holds of it is read again.

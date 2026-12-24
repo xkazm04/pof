@@ -25,6 +25,7 @@ import type { FloorDirectory } from '@/lib/floor/model/directory';
 import type { PofTheme } from '@pof-std/contracts';
 import { createFloorCache, type Fetched, type ReadOpts } from './floorCache';
 import { revisionOf } from './mediaWatch';
+import { UI_TIMEOUTS } from '@/lib/constants';
 
 /** What a source already holds, without waiting (`undefined` = not held). */
 export interface FloorPeek {
@@ -51,6 +52,8 @@ export interface FloorSource {
   /** Every record with its name and picture, and the room titles, in one read (a source without it is asked room by room). */
   directory?(gameId: string): Promise<Result<FloorDirectory, string>>;
   peek?: FloorPeek;
+  /** The same models, each confirmed by the server before it is answered; listeners hear of the ones that changed. */
+  fresh?: FloorSource;
 }
 
 /* ------------------------------------------------------------------ the server */
@@ -66,18 +69,29 @@ function noteArt(url: string, res: Response): void {
 }
 
 /** One conditional GET of a read route. With a tag the browser cache steps aside and a 304 reaches us as such. */
-async function getModel(url: string, tag: string | undefined): Promise<Fetched> {
+async function getModel(url: string, tag: string | undefined, given?: AbortSignal): Promise<Fetched> {
+  // One limit for the headers and the body: a server that accepts and never answers must not hold the page for ever.
+  const stop = new AbortController();
+  let late = false;
+  const limit = setTimeout(() => { late = true; stop.abort(); }, UI_TIMEOUTS.floorReadReply);
+  const giveUp = () => stop.abort();
+  given?.addEventListener('abort', giveUp);
+  const slow = `the Poof server did not answer within ${Math.round(UI_TIMEOUTS.floorReadReply / 1000)} seconds`;
   try {
-    const res = await fetch(url, tag ? { headers: { 'If-None-Match': tag } } : undefined);
+    const res = await fetch(url, { signal: stop.signal, ...(tag ? { headers: { 'If-None-Match': tag } } : {}) });
     noteArt(url, res);
     if (res.status === 304) return { status: 'same' };
     let body: ApiResponse<unknown> | null = null;
     try { body = (await res.json()) as ApiResponse<unknown>; } catch { /* reported with the status below */ }
+    if (late) return { status: 'error', error: slow };
     if (!body?.success) return { status: 'error', code: res.status, error: (body && 'error' in body && body.error) || `Request failed (HTTP ${res.status})` };
     const etag = res.headers?.get('etag') ?? undefined;
     return { status: 'ok', data: body.data, ...(etag ? { tag: etag } : {}) };
   } catch (e) {
-    return { status: 'error', error: e instanceof Error ? e.message : 'Network error' };
+    return { status: 'error', error: late ? slow : e instanceof Error ? e.message : 'Network error' };
+  } finally {
+    clearTimeout(limit);
+    given?.removeEventListener('abort', giveUp);
   }
 }
 
@@ -88,6 +102,8 @@ const held = <T,>(url: string) => cache.peek(url)?.data as T | undefined;
 
 /** After a write: nothing held for the game (every game when omitted) is shown as current until the server answers. */
 export const invalidateFloor = (gameId?: string): void => cache.invalidate(gameId);
+/** The owner asks again: reads still on their way are given up and sent anew. */
+export const retryReads = (): void => cache.retry();
 /** The server may have moved on: ask again for these models of the game; listeners hear about the ones that changed. */
 export const refreshFloor = (gameId: string, urls: readonly string[]): void => { for (const url of urls) void cache.read(gameId, url, { refresh: true }); };
 /** Called with the url of a model that changed on the server, or with nothing after an invalidation. */
@@ -97,24 +113,32 @@ export const subscribeFloor = (gameId: string, cb: (url?: string) => void): (() 
 export const readFailures = (gameId: string) => cache.failures(gameId);
 export const subscribeFailures = (gameId: string, cb: () => void): (() => void) => cache.subscribeFailures(gameId, cb);
 
-const directoryOf = (g: string) => read<FloorDirectory>(g, floorRoutes.directory(g));
+const directoryOf = (g: string, opts?: ReadOpts) => read<FloorDirectory>(g, floorRoutes.directory(g), opts);
+
+/** The read models, read one way (`opts`). */
+const models = (opts?: ReadOpts) => ({
+  l0: (g: string) => read<FloorL0>(g, floorRoutes.l0(g), opts),
+  l1: (g: string, room: string) => read<FloorL1 | null>(g, floorRoutes.l1(g, room), opts),
+  // The index travels with the directory: rooms and the Desk share one request.
+  l2Index: async (g: string): Promise<Result<FloorL2Index, string>> => { const d = await directoryOf(g, opts); return d.ok ? { ok: true, data: d.data.index } : d; },
+  l2: (g: string, kind: string, key: string) => read<FloorL2 | null>(g, floorRoutes.l2(g, kind, key), opts),
+  lore: (g: string) => read<FloorLore | null>(g, floorRoutes.lore(g), opts),
+  hall: (g: string) => read<FloorHall>(g, floorRoutes.hall(g), { verify: true, ...opts }),
+  theme: (g: string) => read<PofTheme | null>(g, floorRoutes.theme(g), opts),
+  directory: (g: string) => directoryOf(g, opts),
+});
+
+const mediaUrl: FloorSource['mediaUrl'] = (g, path, size) => {
+  const art = artVersions.get(floorRoutes.theme(g));
+  const url = floorRoutes.media(g, path, { ...size, ...(art && path.startsWith(`${art.dir}/`) ? { v: art.v } : {}) });
+  const revision = revisionOf(g, path);
+  return revision ? `${url}&r=${revision}` : url;
+};
 
 export const apiSource: FloorSource = {
-  l0: (g) => read(g, floorRoutes.l0(g)),
-  l1: (g, room) => read(g, floorRoutes.l1(g, room)),
-  // The index travels with the directory: rooms and the Desk share one request.
-  l2Index: async (g) => { const d = await directoryOf(g); return d.ok ? { ok: true, data: d.data.index } : d; },
-  l2: (g, kind, key) => read(g, floorRoutes.l2(g, kind, key)),
-  lore: (g) => read(g, floorRoutes.lore(g)),
-  hall: (g) => read(g, floorRoutes.hall(g), { verify: true }),
-  theme: (g) => read(g, floorRoutes.theme(g)),
-  directory: directoryOf,
-  mediaUrl: (g, path, size) => {
-    const art = artVersions.get(floorRoutes.theme(g));
-    const url = floorRoutes.media(g, path, { ...size, ...(art && path.startsWith(`${art.dir}/`) ? { v: art.v } : {}) });
-    const revision = revisionOf(g, path);
-    return revision ? `${url}&r=${revision}` : url;
-  },
+  ...models(),
+  fresh: { ...models({ refresh: true }), mediaUrl },
+  mediaUrl,
   peek: {
     l0: (g) => held(floorRoutes.l0(g)),
     l1: (g, room) => held(floorRoutes.l1(g, room)),

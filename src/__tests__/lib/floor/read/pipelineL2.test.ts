@@ -113,7 +113,7 @@ describe('what only the engine reads', () => {
     expect(b.find((x) => x.t === 'table')).toMatchObject({ columns: ['Item'], rows: [['Coin'], ['Potion']] });
     expect(JSON.stringify(b)).toContain('It drops once.');
     expect(notes).toContain('bLootDispensed on UARPGLootDropComponent');
-    expect(left).toBe(4);
+    expect([left, notes.length]).toEqual([0, 4]); // each cause has its own count
   });
   it('says a lone asset name as its words, and keeps the plain clause of a check', () => {
     expect(legible('A_Hero_Fall_StandUp')).toBe('Hero fall stand up');

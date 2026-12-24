@@ -12,11 +12,11 @@ import path from 'node:path';
 import type Database from 'better-sqlite3';
 import { readBible } from '@/lib/voice/design';
 import { listVoiceChanges, listVoices } from '@/lib/voice/voice-db';
-import { roundViews, type RoundView } from '@/lib/voice/castingDb';
+import { roundViews, standingRequest, standingRequests, type RoundView } from '@/lib/voice/castingDb';
 import type { VoiceChange, VoiceRow } from '@/lib/voice/types';
 
 export interface CastingArt { file: string; label: string }
-import { CASTING_GROUPS, type CastingCharacter, type CastingGroup } from '@/lib/voice/castingTypes';
+import { CASTING_GROUPS, type CastRequest, type CastingCharacter, type CastingGroup } from '@/lib/voice/castingTypes';
 export { CASTING_GROUPS, type CastingCharacter, type CastingGroup };
 
 /** The bible's `- id:` line minus the id and `name:` segments: "protagonist · line unit L9-04, …". */
@@ -42,6 +42,8 @@ export interface CastingView {
   art: Array<{ n: number; label: string }>;
   rounds: RoundView[];
   cast: VoiceRow | null;
+  /** The owner's standing request for voices, if any. */
+  request?: CastRequest | null;
   /** Who was cast and which take profile was set before, newest first. */
   changes: VoiceChange[];
   /** The character's voices by id. */
@@ -100,19 +102,21 @@ export function bibleExcerpt(bible: string): string {
 
 export function castingCharacters(db: Database.Database, root: string, gameId: string): CastingCharacter[] {
   const art = readArtMap(root);
-  const cast = new Set(listVoices(db, gameId).filter((v) => v.status === 'cast').map((v) => v.characterId));
+  const cast = new Map(listVoices(db, gameId).filter((v) => v.status === 'cast').map((v) => [v.characterId, v.name]));
   let bibles: string[] = [];
   try { bibles = fs.readdirSync(path.join(root, 'games', 'gtai', 'voices')).filter((f) => f.endsWith('.md')).map((f) => f.slice(0, -3)); } catch { /* no bibles */ }
   const roles = readRoles(root);
   const ids = [...new Set([...Object.keys(art), ...bibles])];
   const rounds = db.prepare('SELECT characterId, COUNT(*) AS n, SUM(status = \'open\') AS open FROM voice_cast_rounds WHERE gameId=? GROUP BY characterId').all(gameId) as Array<{ characterId: string; n: number; open: number }>;
   const byChar = new Map(rounds.map((r) => [r.characterId, r]));
+  const asked = standingRequests(db, [gameId]);
   return ids.map((id): CastingCharacter => {
     const bible = readBible(root, id);
     const role = roles[id] ?? bibleRole(bible);
     return {
-      id, title: titleOf(bible, id), hasArt: (art[id]?.length ?? 0) > 0, cast: cast.has(id), role, group: groupOf(id, role),
+      id, title: titleOf(bible, id), hasArt: (art[id]?.length ?? 0) > 0, cast: cast.has(id), ...(cast.has(id) ? { castName: cast.get(id) } : {}), role, group: groupOf(id, role),
       rounds: byChar.get(id)?.n ?? 0, open: (byChar.get(id)?.open ?? 0) > 0,
+      ...(asked.has(`${gameId}/${id}`) ? { asked: true } : {}),
     };
   }).sort((a, b) => CASTING_GROUPS.indexOf(a.group) - CASTING_GROUPS.indexOf(b.group) || Number(b.hasArt) - Number(a.hasArt) || a.title.localeCompare(b.title));
 }
@@ -128,6 +132,7 @@ export function castingView(db: Database.Database, root: string, gameId: string,
     art: (readArtMap(root)[characterId] ?? []).map((a, n) => ({ n, label: a.label })),
     rounds: roundViews(db, gameId, characterId),
     cast: voices.find((v) => v.status === 'cast') ?? null,
+    request: standingRequest(db, gameId, characterId),
     changes: listVoiceChanges(db, gameId, characterId),
     voiceNames: Object.fromEntries(voices.map((v) => [v.id, v.name])),
     characters: castingCharacters(db, root, gameId),

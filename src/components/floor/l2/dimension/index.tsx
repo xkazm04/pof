@@ -60,7 +60,8 @@ export default function DimensionPage({ ctx, item }: { ctx: DeskContext; item: D
 
 function Ruling({ item, waiting, onHall }: { item: DimensionItem; waiting: boolean; onHall: () => void }) {
   // Who wrote the line down is what is stored; only the owner's own name means the owner decided (B4 stamp).
-  const from = [item.pick ? `Option ${item.pick.label} in round ${item.pick.round}` : '', item.origin ?? ''].filter(Boolean).join(' \u00b7 ');
+  const kept = item.rounds.flatMap((r) => r.options).filter((o) => o.picked).length;
+  const from = [item.pick ? `Option ${item.pick.label} in round ${item.pick.round}` : kept > 1 ? `${kept} options kept` : '', item.origin ?? ''].filter(Boolean).join(' \u00b7 ');
   return (
     <section className={s.ruling} data-basis={item.basis} data-role="dimension-ruling">
       <h2>{item.basis === 'none' && item.state === 'na' ? 'The question' : BASIS_TITLE[item.basis]}</h2>

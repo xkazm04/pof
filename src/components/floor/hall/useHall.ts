@@ -17,14 +17,15 @@ import { sampleAsked } from '../shell/sample';
 import { hallMemory, isSending, useHallMemory } from './hallMemory';
 import type { ClipClock } from './parts';
 import { unsentOf } from './reply';
+import type { HallReads } from './useGone';
 
 export type HallRead =
   | { kind: 'loading' }
   | { kind: 'error'; message: string }
   | { kind: 'ok'; hall: FloorHall; l0: FloorL0 | null; theme: PofTheme | null };
 
-export function useHallData(source: FloorSource, gameId: string): { read: HallRead; retry: () => void } {
-  const [read, setRead] = useState<{ key: string; read: HallRead }>({ key: '', read: { kind: 'loading' } });
+export function useHallData(source: FloorSource, gameId: string): { read: HallRead; retry: () => void; reads: HallReads } {
+  const [read, setRead] = useState<{ key: string; read: HallRead; answered: number; failed: number }>({ key: '', read: { kind: 'loading' }, answered: -1, failed: -1 });
   const key = `${gameId}`;
   const [tries, setTries] = useState(0);
   useEffect(() => {
@@ -33,14 +34,16 @@ export function useHallData(source: FloorSource, gameId: string): { read: HallRe
       if (!live) return;
       setRead((was) => {
         // A re-read that failed keeps the Hall on the page: the drafts and the session log live in it.
-        if (!h.ok) return was.key === key && was.read.kind === 'ok' ? was : { key, read: { kind: 'error', message: h.error } };
-        return { key, read: { kind: 'ok', hall: h.data, l0: l0.ok ? l0.data : null, theme: th.ok ? th.data : null } };
+        if (!h.ok) return was.key === key && was.read.kind === 'ok' ? { ...was, failed: tries } : { key, read: { kind: 'error', message: h.error }, answered: was.answered, failed: tries };
+        return { key, read: { kind: 'ok', hall: h.data, l0: l0.ok ? l0.data : null, theme: th.ok ? th.data : null }, answered: tries, failed: was.failed };
       });
     });
     return () => { live = false; };
   }, [source, gameId, key, tries]);
-  const retry = useCallback(() => { setRead({ key: '', read: { kind: 'loading' } }); setTries((n) => n + 1); }, []);
-  return { read: read.key === key ? read.read : { kind: 'loading' }, retry };
+  const retry = useCallback(() => { setRead({ key: '', read: { kind: 'loading' }, answered: -1, failed: -1 }); setTries((n) => n + 1); }, []);
+  /** Reads again and keeps the Hall on the page meanwhile. */
+  const reread = useCallback(() => setTries((n) => n + 1), []);
+  return { read: read.key === key ? read.read : { kind: 'loading' }, retry, reads: { asked: tries, answered: read.answered, failed: read.failed, reread } };
 }
 
 /** Whether the floor root currently shows the game's own theme (the shell's Theme switch). */
@@ -103,7 +106,7 @@ export interface HallSession {
 }
 
 /** Whether a write answers the question (feedback and a request for a new round leave it open). */
-const decides = (w: HallWrite) => w.door === 'status/actions' || (w.door === 'studio/submit' && !!(w.body.pickVariantId || w.body.override));
+const decides = (w: HallWrite) => w.door === 'status/actions' || (w.door === 'studio/submit' && !!(w.body.pickVariantId || w.body.override || w.body.finish));
 
 /** A picked variant leaves its part to approve; a message sent again leaves the thought as it was. */
 const staysOpen = (w: HallWrite) => w.door === 'thoughts' && (w.move === 'review' ? w.body.action === 'pick' : !!w.again);

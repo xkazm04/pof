@@ -108,8 +108,11 @@
 .tips button { display: inline-flex; align-items: center; gap: 7px; min-height: 28px; padding: 0 2px; border: 0; background: none; color: var(--ink-2); cursor: pointer; border-radius: 6px; font: inherit; }
 .tips button:hover { color: var(--ink); }
 .tips button:hover code { background: var(--sky); }
-.help { flex: none; display: flex; align-items: center; gap: 16px; height: 40px; padding: 0 16px; border-top: var(--edge); background: var(--wash); color: var(--ink-2); font-size: 13px; }
+.help { flex: none; display: flex; align-items: center; gap: 16px; min-height: 40px; padding: 4px 16px; border-top: var(--edge); background: var(--wash); color: var(--ink-2); font-size: 13px; }
 .help span { display: inline-flex; align-items: center; gap: 5px; }
-.help .status { margin-left: auto; }
-@media (max-width: 750px) { .preview { display: none; } .cols { grid-template-columns: minmax(0, 1fr); } .scopes { flex-wrap: wrap; } }
+.help .status { display: block; min-width: 0; margin-left: auto; text-align: right; }
+/* narrow: every filter stays reachable on a second line, and the footer's words take the room of the key hints */
+@media (max-width: 750px) { .preview { display: none; } .cols { grid-template-columns: minmax(0, 1fr); } .scopes, .scopes > div { flex-wrap: wrap; } .help .hint { display: none; } .help .status { margin-left: 0; text-align: left; } }
+/* no keyboard to press */
+@media (hover: none) and (pointer: coarse) { .help .hint { display: none; } }
 @media (prefers-reduced-motion: reduce) { .dialog[open] { animation: none; } }

@@ -13,7 +13,7 @@ function Side({ title, rows, total, max }: { title: string; rows: Flow['sources'
     <Section title={title} count={`${fmt(total)} gold an hour`}>
       {rows.map((r) => (
         <div key={r.name} className={s.entry}>
-          <Bars label={r.name} max={max} nameWidth="9.5rem" valueWidth="5.4rem" rows={[{ key: r.name, name: r.name, value: r.perHour, shown: fmt(r.perHour), note: r.pct !== undefined ? `${fmt(r.pct, 1)}%` : undefined, on: true, title: r.formula }]} />
+          <Bars label={r.name} max={max} nameWidth="9.5rem" valueWidth="5.4rem" rows={[{ key: r.name, name: r.name, value: r.perHour, shown: fmt(r.perHour), note: r.pct !== undefined ? `${fmt(r.pct, 1)}%` : undefined, on: true }]} />
           <span className={s.why}>{r.why}{r.formula ? <span className={s.formula}>{r.formula}</span> : null}</span>
         </div>
       ))}

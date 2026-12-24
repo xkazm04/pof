@@ -6,6 +6,7 @@
  *  - `addRound`         adds a round of variants (the agent, a finished council run, or the owner's override). A
  *                       variant's files live in the round folder (`./fileArea.ts`); `copyFrom` brings them in.
  *  - `submit`           the page's batch: verdicts and notes, then at most one of pick / override / more.
+ *                       `finish: 'kept'` ends the question with every option marked keep (`./kept.ts`).
  *                       A pick writes the decision's answer through the owner door (`recordOwnerAction`, kind
  *                       `answer`) in the same transaction, so the Floor Plan and the agent's inbox see it.
  *                       `more` with a council preset starts a council run into the next round's folder; without one
@@ -32,6 +33,7 @@ import { TEXT_MAX, isKnownDimension, recordOwnerAction, retiredReason, unknownDi
 import { RETIRED_DIMENSIONS, currentDimensionId } from '@pof-std/contracts';
 import { presetSeats, readCouncilRun, revealCouncilRun, startCouncilRun, stopCouncilRun } from './councilPort';
 import { pickStands } from './decisionNow';
+import { keptAnswer, pickedIds } from './kept';
 import { makersRevealed } from './makers';
 import { copyInto, copySourceRoots, fileInsideDir, roundDir } from './fileArea';
 import {
@@ -127,6 +129,7 @@ function toExploration(db: Database.Database, e: ExplorationRow): Exploration {
       variants: (variantsOf.all(r.id) as VariantRow[]).map((v) => toVariant(v, revealed || r.blind !== 1)),
     })),
     ...(e.picked_variant_id ? { pickedVariantId: e.picked_variant_id } : {}),
+    ...(pickedIds(e).length > 1 ? { pickedVariantIds: pickedIds(e) } : {}),
     ...(e.owner_note ? { ownerNote: e.owner_note } : {}),
   };
 }
@@ -422,6 +425,10 @@ export function submit(gameId: string, s: StudioSubmit, opts: { now?: Date } = {
     const park = s.park;
     if (park !== undefined && typeof park !== 'boolean') refuse('park must be true or false');
     if (park !== undefined && (pick || override || more)) refuse('park cannot be combined with a pick, an override or more');
+    const finish = s.finish;
+    if (finish !== undefined && finish !== 'kept') refuse("finish must be 'kept'");
+    if (finish && (pick || override || more || park !== undefined)) refuse('finishing with what you kept cannot be combined with a pick, an own answer, a new round or setting aside');
+    if (finish && ex.state === 'parked') refuse(`exploration ${ex.id} is parked; take it up again before finishing`, 409);
     if (park === true && ex.state !== 'exploring') refuse(`exploration ${ex.id} is ${ex.state}; only an open one can be set aside`, 409);
     if (park === false) {
       if (ex.state !== 'parked') refuse(`exploration ${ex.id} is ${ex.state}; only one that was set aside can be taken up again`, 409);
@@ -431,7 +438,10 @@ export function submit(gameId: string, s: StudioSubmit, opts: { now?: Date } = {
     // A picked question takes one thing more: the owner moving their pick (or making it the answer again).
     if ((override || more) && ex.state !== 'exploring') refuse(`exploration ${ex.id} is ${ex.state}; it takes verdicts, notes and a moved pick only`, 409);
     if (pick && ex.state === 'parked') refuse(`exploration ${ex.id} is parked; take it up again before picking`, 409);
-    if (pick && ex.state === 'picked' && pick === ex.picked_variant_id && pickStands(db, gameId, ex)) refuse('that option is already your pick and the recorded answer', 409);
+    /** The question already ended with exactly these, and that is still the decision's answer. */
+    const endedSo = (ids: readonly string[]) => ex.state === 'picked' && pickedIds(ex).length === ids.length
+      && ids.every((id) => pickedIds(ex).includes(id)) && pickStands(db, gameId, ex);
+    if (pick && endedSo([pick])) refuse('that option is already your pick and the recorded answer', 409);
     const note = str(s.note, 'note', NOTE_MAX);
 
     const inExploration = db.prepare(`SELECT v.*, r.n AS n FROM studio_variants v JOIN studio_rounds r ON r.id = v.round_id
@@ -450,7 +460,7 @@ export function submit(gameId: string, s: StudioSubmit, opts: { now?: Date } = {
     });
     if (pick) variantOf(pick);
     // A run that already finished keeps its round; only one that is still working is stopped by the pick below.
-    if (pick || override || park) syncRounds(gameId, opts.now);
+    if (pick || override || park || finish) syncRounds(gameId, opts.now);
 
     let presetSeatList: ReturnType<typeof presetSeats> = null;
     if (more?.preset) {
@@ -477,7 +487,7 @@ export function submit(gameId: string, s: StudioSubmit, opts: { now?: Date } = {
       }
       if (note) {
         // Latest wins on the exploration; every note stays in `studio_notes` with what it was sent with.
-        const withKind = override ? 'override' : pick ? 'pick' : more ? 'more' : park !== undefined ? 'park' : 'note';
+        const withKind = override ? 'override' : pick || finish ? 'pick' : more ? 'more' : park !== undefined ? 'park' : 'note';
         db.prepare('UPDATE studio_explorations SET owner_note = ? WHERE id = ?').run(note, ex.id);
         db.prepare(`INSERT INTO studio_notes (id, game_id, exploration_id, note, with_kind, created_at) VALUES (?, ?, ?, ?, ?, ?)`)
           .run(newId('n'), gameId, ex.id, note, withKind, at);
@@ -491,11 +501,24 @@ export function submit(gameId: string, s: StudioSubmit, opts: { now?: Date } = {
         pickedId = variantIds[0];
       }
 
+      /** Set when several were kept; one kept is a pick like any other. */
+      let kept: (VariantRow & { n: number })[] | undefined;
+      if (finish) {
+        const rows = db.prepare(`SELECT v.*, r.n AS n FROM studio_variants v JOIN studio_rounds r ON r.id = v.round_id
+          WHERE r.exploration_id = ? AND v.verdict = 'keep' ORDER BY r.n, v.position`).all(ex.id) as (VariantRow & { n: number })[];
+        if (!rows.length) refuse('nothing is marked keep: keep the options you want first, then finish');
+        if (endedSo(rows.map((r) => r.id))) refuse(rows.length === 1 ? 'that option is already your pick and the recorded answer' : 'those are already what you kept and the recorded answer', 409);
+        pickedId = rows[0].id;
+        if (rows.length > 1) kept = rows;
+      }
+
       if (pickedId) {
         const v = variantOf(pickedId);
         // An override is the owner's own words, written as the round's one variant; it is picked like any other.
-        const value = pickAnswer(override ? override.replace(/\s+/g, ' ') : v.summary, ex.dimension, v.n, v.label, note);
-        db.prepare(`UPDATE studio_explorations SET state = 'picked', picked_variant_id = ?, updated_at = ? WHERE id = ?`).run(pickedId, at, ex.id);
+        const value = kept ? keptAnswer(kept, ex.dimension, note)
+          : pickAnswer(override ? override.replace(/\s+/g, ' ') : v.summary, ex.dimension, v.n, v.label, note);
+        db.prepare(`UPDATE studio_explorations SET state = 'picked', picked_variant_id = ?, picked_ids_json = ?, updated_at = ? WHERE id = ?`)
+          .run(pickedId, kept ? JSON.stringify(kept.map((k) => k.id)) : null, at, ex.id);
         // Last statement of the transaction: the owner door commits with the pick or not at all.
         const r = recordOwnerAction(gameId, { kind: 'answer', dimension: ex.dimension, value }, { now: new Date(at) });
         if (!r.ok) refuse(`the pick was not recorded: ${r.error}`, r.status);
@@ -751,6 +774,8 @@ export interface StudioAnswer {
   updatedAt: string;
   /** The picked variant (an override is the `owner` round's one variant; `override` then carries its words). */
   picked?: { variantId: string; label: string; round: number; summary: string };
+  /** Set when several options were kept: all of them, `picked` being the first. */
+  kept?: { variantId: string; label: string; round: number; summary: string }[];
   override?: string;
   ownerNote?: string;
   /** The owner's exploration-level notes sent after `since` (all of them without `since`), oldest first. */
@@ -790,12 +815,14 @@ export function listAnswers(gameId: string, since?: string): StudioResult<Studio
       let picked: StudioAnswer['picked'];
       let override: string | undefined;
       const verdicts: StudioAnswer['verdicts'] = [];
+      const kept: NonNullable<StudioAnswer['kept']> = [];
       for (const r of ex.rounds) {
         for (const v of r.variants) {
           if (v.id === ex.pickedVariantId) {
             picked = { variantId: v.id, label: v.label, round: r.n, summary: v.summary };
-            if (r.by === 'owner') override = v.body ?? v.summary;
+            if (r.by === 'owner' && !ex.pickedVariantIds) override = v.body ?? v.summary;
           }
+          if (ex.pickedVariantIds?.includes(v.id)) kept.push({ variantId: v.id, label: v.label, round: r.n, summary: v.summary });
           if (v.verdict !== 'none' || v.note) {
             verdicts.push({ variantId: v.id, label: v.label, round: r.n, verdict: v.verdict, ...(v.note ? { note: v.note } : {}) });
           }
@@ -803,7 +830,7 @@ export function listAnswers(gameId: string, since?: string): StudioResult<Studio
       }
       return {
         explorationId: ex.id, dimension: ex.dimension, question: ex.question, state: ex.state, updatedAt: ex.updatedAt,
-        ...(picked ? { picked } : {}), ...(override ? { override } : {}), ...(ex.ownerNote ? { ownerNote: ex.ownerNote } : {}),
+        ...(picked ? { picked } : {}), ...(kept.length ? { kept } : {}), ...(override ? { override } : {}), ...(ex.ownerNote ? { ownerNote: ex.ownerNote } : {}),
         notes: (notesOf.all(ex.id, sinceIso ?? '') as NoteRow[]).map((n) => ({ note: n.note, with: n.with_kind, at: n.created_at })),
         verdicts,
         pendingRequests: (requestsOf.all(ex.id) as RequestRow[]).map((q) => ({ id: q.id, direction: q.direction, createdAt: q.created_at, ...(q.kind ? { kind: q.kind as StudioRequest['kind'] } : {}) })),

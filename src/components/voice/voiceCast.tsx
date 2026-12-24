@@ -14,6 +14,7 @@ import { fmtMs } from './voiceRoomData';
 import { VoiceAudio } from './voiceAudio';
 import { VoiceProfile } from './voiceProfile';
 import { NO_CLONE_NOTE } from './noCloneNote';
+import { useRun } from './runs';
 
 /** Speakers in first-appearance (play) order. Exported for tests. */
 export function speakersInOrder(queue: readonly QueueEntry[]): string[] {
@@ -62,17 +63,13 @@ function VoiceCard({ v, gate, onChanged }: { v: VoiceRow; gate: string | null; o
 
 function SpeakerCast({ speaker, voices, gate, onChanged }: { speaker: string; voices: VoiceRow[]; gate: string | null; onChanged: () => void }) {
   const api = useVoiceApi();
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const design = async () => {
-    setBusy(true);
-    setMsg(null);
+  const [{ busy, msg }, start] = useRun(`design:${api.base}:${speaker}`);
+  const design = () => start(async () => {
     const r = await api.post<{ voices: VoiceRow[]; chars: number }>('/voices', { action: 'design', characterId: speaker, n: 3 });
-    setBusy(false);
-    if (!r.ok) { setMsg({ ok: false, text: r.error }); return; }
-    setMsg({ ok: true, text: `${r.data.voices.length} candidates designed · ${r.data.chars} chars` });
-    onChanged();
-  };
+    if (!r.ok) return { ok: false, text: r.error };
+    onChanged(); // the room's reload: it outlives this tab
+    return { ok: true, text: `${r.data.voices.length} candidates designed · ${r.data.chars} chars` };
+  });
   const cast = voices.find((v) => v.status === 'cast');
   return (
     <section data-testid="voice-cast-speaker" data-speaker={speaker} style={{ display: 'grid', gap: 6, padding: 9, border: '1px solid var(--line)', borderRadius: 6 }}>
@@ -80,7 +77,7 @@ function SpeakerCast({ speaker, voices, gate, onChanged }: { speaker: string; vo
         <strong style={{ fontFamily: 'var(--font-label)', color: 'var(--ink)' }}>{speaker}</strong>
         <MicroLabel mono tone="muted">{cast ? `cast: ${cast.name}` : 'no voice cast'} · {voices.length} voices</MicroLabel>
         <span style={{ marginLeft: 'auto' }}>
-          <RoomButton testId="voice-design" disabled={busy} onClick={() => void design()}>{busy ? 'Designing…' : 'Design new voice from bible'}</RoomButton>
+          <RoomButton testId="voice-design" disabled={busy} onClick={design}>{busy ? 'Designing…' : 'Design new voice from bible'}</RoomButton>
         </span>
       </div>
       {msg && <span role={msg.ok ? 'status' : 'alert'} style={{ fontSize: 14, color: msg.ok ? 'var(--signal-ok)' : 'var(--signal-bad-ink)' }}>{msg.text}</span>}

@@ -10,6 +10,7 @@ import type { AudioItem, Take } from '@/lib/floor/model/l2/audio';
 import AudioPlayer, { type AudioHandle } from '../../media/AudioPlayer';
 import type { DeskContext } from '../L2Page';
 import { connections } from '../connections';
+import { voicePageOf } from '../voicePage';
 import Production from '../Production';
 import { stepsStatus } from '../recordStatus';
 import { LinksRow, RecordHead, ScrollBox, Section, StateLine, asRec } from '../parts';
@@ -55,7 +56,7 @@ export default function AudioPage({ ctx, item }: { ctx: DeskContext; item: Audio
           {take && (item.notSearched ?? item.unread) ? <p className={s.quiet} role="status">{item.notSearched ?? item.unread}</p> : null}
           {only ? null : <ScrollBox label={below}>
             <div className={s.body}>
-              {item.script?.length ? <Script lines={item.script} takes={item.takes} current={picked} onPlay={play} unsure={!!(item.notSearched ?? item.unread)} /> : null}
+              {item.script?.length ? <Script lines={item.script} takes={item.takes} current={picked} onPlay={play} unsure={!!(item.notSearched ?? item.unread)} voicePage={voicePageOf(ctx)} /> : null}
               {item.takes.length > 1 && !item.script?.length ? <TakeTiles item={item} current={picked} onPlay={play} /> : null}
               {item.recordings?.length ? (
                 <Section title="Recordings of the game" count={item.recordings.length} dataRole="audio-recordings">

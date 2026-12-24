@@ -180,7 +180,7 @@ describe('the shortcuts dialog', () => {
     const no = () => {};
     const [zone, record] = groups({ 'questmap.zoomIn': no, 'questmap.up': no, 'questmap.down': no, 'questmap.left': no, 'questmap.right': no, 'questmap.leftFar': no }, 'questmap');
     expect(zone).toEqual(['On a map or diagram', 'Zoom in: +', 'Move the map: \u2191 \u2193 \u2190 \u2192', 'Move it in larger steps: Shift \u2190']);
-    expect(record).toEqual(['On a record', 'Back to the room: Esc']);
+    expect(record).toEqual(['On a record', 'One step back: Esc']);
     expect(groups({ 'diagram.fit': no }, 'diagram')[0]).toEqual(['On a map or diagram', 'Fit it to the page: 0']);
     expect(groups({}, 'questmap').map((g) => g[0])).toEqual(['On a record']);
   });

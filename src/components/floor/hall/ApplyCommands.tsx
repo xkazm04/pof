@@ -22,7 +22,8 @@ function lead(r: ThoughtRuns): string {
 function then(r: ThoughtRuns): string {
   if (r.worker === 'session') return 'Poof merges nothing: your session commits the work itself.';
   const into = r.branch ? `the branch ${r.branch}` : "the game's main branch";
-  return r.commands?.length ? `When all of them pass, the work is merged into ${into}.` : `The work is then merged into ${into}.`;
+  if (!r.commands?.length) return `The work is then merged into ${into}.`;
+  return `When ${r.commands.length === 1 ? 'it passes' : 'all of them pass'}, the work is merged into ${into}.`;
 }
 
 export function ApplyCommands({ runs }: { runs: ThoughtRuns }) {

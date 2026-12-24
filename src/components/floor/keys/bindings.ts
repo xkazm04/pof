@@ -93,7 +93,7 @@ export const FLOOR_BINDINGS: readonly KeyBinding[] = [
   { scope: 'room', surface: 'lorerecord', keys: ['Enter'], action: 'lore.activate', label: 'Select what is focused', source: 'v2: LoreRecord' },
 
   /* item: the L2 Desk */
-  { scope: 'item', keys: ['Escape'], action: 'item.back', label: 'Back to the room', source: 'detail.js:439-442' },
+  { scope: 'item', keys: ['Escape'], action: 'item.back', label: 'One step back', source: 'detail.js:439-442' },
   { scope: 'item', keys: ['f'], action: 'item.browse', label: 'Browse every record of the game', source: 'detail.js:443' },
   // Brackets only: plain arrows on the Desk belong to its sliders, clips, tabs, maps and graphs.
   { scope: 'item', keys: ['['], action: 'item.prev', label: 'Previous record', line: 'Previous or next record', source: 'v2: L2Page pager' },
@@ -119,6 +119,9 @@ export const FLOOR_BINDINGS: readonly KeyBinding[] = [
   { scope: 'hall', keys: ['k', 'ArrowUp', '['], action: 'hall.prev', label: 'Previous item', line: 'Next or previous item', source: 'hall.js:562-563' },
   // One action per digit: a handler receives the binding, not the key, so `n` must be in the action (WP-U4).
   ...DIGITS_1_9.map((d): KeyBinding => ({ scope: 'hall', keys: [d], action: `hall.choose.${d}`, label: `Choose option ${d}; for a voice, play take ${d}`, line: 'Choose an option, or play a voice take', source: 'hall.js:572-573' })),
+  { scope: 'hall', keys: ['y'], action: 'hall.keep', label: 'Keep the chosen option', source: 'v3: keep several' },
+  { scope: 'hall', keys: ['x'], action: 'hall.drop', label: 'Drop the chosen option', source: 'v3: keep several' },
+  { scope: 'hall', keys: ['f'], action: 'hall.finish', label: 'Finish with what you kept', source: 'v3: keep several' },
   { scope: 'hall', keys: ['n'], action: 'hall.note', label: 'Write a note', source: 'hall.js:565' },
   { scope: 'hall', keys: ['Enter'], action: 'hall.confirm', label: 'Confirm the choice', source: 'hall.js:576' },
   { scope: 'hall', keys: ['Mod+Enter'], action: 'hall.confirm', label: 'Confirm from the note', inInputs: true, source: 'hall.js:552' },

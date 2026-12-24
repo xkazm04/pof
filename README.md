@@ -24,7 +24,7 @@ it proven: that takes a file Poof can read, from a commit Poof can name.
 |---|---|
 | `/` | **the Floor Plan**: the plan, a room for each area, the records in it, the game's lore, and the Hall |
 | `/voice` | listen to recorded lines and approve them, cast the parts |
-| `/art` | keep or drop the pictures of an art round |
+| `/art` | look at old picture rounds (pictures are judged in the Hall) |
 | `/story` | the story as one map, with what each choice changes |
 | `/sim` | a game's combat tables beside what its test arena measured |
 

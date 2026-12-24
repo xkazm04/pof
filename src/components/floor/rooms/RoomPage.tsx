@@ -31,6 +31,7 @@ import type { StripHandle } from './mast/CoverageStrip';
 import { roomTroubles } from './troubles/roomTroubles';
 import { TroubleBand } from './troubles/TroubleBand';
 import { plainNote } from './roomFacts';
+import { SlowRead } from '../shell/SlowRead';
 import controls from './punchcard/controls.module.css';
 import s from './room.module.css';
 
@@ -119,6 +120,7 @@ export default function RoomPage({ source, gameId, room, onOpen, onBack, onRoom,
         />
         <div className={s.main} tabIndex={-1}>
           {load.status === 'loading' && <p className={s.status} role="status">Opening the room…</p>}
+          {load.status === 'loading' && <SlowRead what={room} />}
           {failed && (
             <div className={s.status} role="alert">
               <p>{`This room could not be read: ${failed}`}</p>

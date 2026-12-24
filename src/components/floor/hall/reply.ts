@@ -7,13 +7,14 @@
 import type { HallWrite, StatusActionBody, StudioSubmitBody } from '@/lib/floor/hallWrites';
 import type { HallDecision } from '@/lib/floor/types';
 import type { VariantVerdict } from '@/lib/decision-studio/types';
-import type { Entry } from './docket';
+import type { Entry, Variant } from './docket';
+import { finishLabel, finishSays, keptOf, finishable } from './finish';
 import { atArr } from './json';
 import { isThought, thoughtView } from './thoughtModel';
 import { thoughtModes, thoughtPlan } from './thoughtReply';
 import { voicePlan, type VoiceMark } from './voiceReply';
 
-export type ReplyMode = 'pick' | 'own' | 'ask' | 'park';
+export type ReplyMode = 'pick' | 'own' | 'ask' | 'park' | 'kept';
 
 export interface Draft {
   round: number; pick: string; note: string; mode: ReplyMode;
@@ -89,13 +90,14 @@ export const isReadOnly = (e: Entry, q: Draft) =>
 const openStudio = (e: Entry) => (e.exploration?.state === 'exploring' ? e.exploration : undefined);
 
 /** The modes the reply bar offers for a matter (only those some door can record, plus the note). */
-export function modesOf(e: Entry): [ReplyMode, string][] {
+export function modesOf(e: Entry, q?: Draft): [ReplyMode, string][] {
   if (isThought(e)) return thoughtModes(e);
+  const kept: [ReplyMode, string][] = q && finishable(e, q) ? [['kept', finishLabel(keptOf(e, q).length)]] : [];
   // With no options up yet, an agent's draft is still there to confirm.
-  if (e.kind === 'decision' && openStudio(e)) return [['pick', !e.variants.length && draftOf(e.decision) ? 'Confirm draft' : 'Note'], ['own', 'My answer'], ['ask', 'New round'], ['park', 'Set aside']];
+  if (e.kind === 'decision' && openStudio(e)) return [['pick', !e.variants.length && draftOf(e.decision) ? 'Confirm draft' : 'Note'], ...kept, ['own', 'My answer'], ['ask', 'New round'], ['park', 'Set aside']];
   if (e.kind === 'decision' && e.exploration?.state === 'parked') return [['pick', 'Note'], ['own', 'My answer'], ['park', 'Take up again']];
   if (isOpenAsk(e)) return [['own', 'My answer']];
-  if (e.kind === 'decision') return [['pick', draftOf(e.decision) ? 'Confirm draft' : 'Note'], ['own', 'My answer']];
+  if (e.kind === 'decision') return [['pick', draftOf(e.decision) ? 'Confirm draft' : 'Note'], ...kept, ['own', 'My answer']];
   return [['pick', 'Note']];
 }
 
@@ -177,9 +179,18 @@ export function planOf(e: Entry, q: Draft): ReplyPlan {
     return { label: 'Request new round', valid: true, write: { door: 'studio/submit', body: submitBody(e, q, { more: { direction: note } }), says: '' },
       says: `Enter asks the agent for a new round of ${label} with your direction.` };
   }
+  // Ending the question with everything marked keep. Fewer than two kept by now: it is a note again.
+  if (q.mode === 'kept' && ex && finishable(e, q)) {
+    const kept: Variant[] = keptOf(e, q);
+    return { label: finishLabel(kept.length), valid: true, write: { door: 'studio/submit', body: submitBody(e, q, { finish: 'kept' }), says: '' },
+      says: finishSays(e, label, kept, !!note) };
+  }
   const v = e.variants.find((b) => b.id === q.pick);
+  const set = ex?.pickedVariantIds;
   if (v && ex && ex.state === 'picked') {
-    // The one thing a picked question still takes: the pick moved, or made the answer again.
+    // What a picked question still takes: the pick moved, or made the answer again, or a kept set made one pick.
+    if (set) return { label: `Pick only ${v.ref}`, valid: true, write: { door: 'studio/submit', body: submitBody(e, q, { pickVariantId: v.id }), says: '' },
+      says: `Enter replaces the ${set.length} you kept with ${v.ref} alone as the answer of ${label}, and the agent is told${note ? ', with your note' : ''}.` };
     if (v.id === ex.pickedVariantId && !ex.superseded) return none(`Pick ${v.ref}`, `${v.ref} is already your pick.`);
     const again = v.id === ex.pickedVariantId;
     return { label: again ? `Make ${v.ref} the answer` : `Move pick to ${v.ref}`, valid: true, write: { door: 'studio/submit', body: submitBody(e, q, { pickVariantId: v.id }), says: '' },
@@ -198,11 +209,12 @@ export function planOf(e: Entry, q: Draft): ReplyPlan {
     return { label: 'Confirm draft', valid: true, write: { door: 'status/actions', body, says: '' },
       says: `Enter confirms the agent's draft as your answer to ${label}.${withNote}` };
   }
+  const finish = finishable(e, q) ? ` ${finishLabel(keptOf(e, q).length)} (F) ends it with them.` : '';
   if (ex && (marked || note)) {
     return { label: 'Save feedback', valid: true, write: { door: 'studio/submit', body: submitBody(e, q, {}), says: '' },
-      says: `Enter saves your verdicts and notes on ${label}. Nothing is picked${open && !note ? ', and the question stays on your list' : ''}.` };
+      says: `Enter saves your verdicts and notes on ${label}. Nothing is picked${open && !note ? ', and the question stays on your list' : ''}.${finish}` };
   }
-  return none('Confirm pick', ex ? 'Choose an option (1-9), mark one, or write a note.' : 'Nothing to confirm here.');
+  return none('Confirm pick', ex ? `Choose an option (1-9), mark one, or write a note.${finish}` : 'Nothing to confirm here.');
 }
 
 /** Returns the plan with `write.says` filled (the door client logs it). */

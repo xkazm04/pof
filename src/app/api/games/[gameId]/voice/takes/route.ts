@@ -13,7 +13,7 @@ import { getVoiceDb, questRoot, VOICE_GAMES } from '@/lib/voice/conn';
 import { staleReason, syncQueue, voiceCtx } from '@/lib/voice/lineQueue';
 import { takeView } from '@/lib/voice/room';
 import { getLine, getTake, setReadbackStatus } from '@/lib/voice/voice-db';
-import { generateTakes } from '@/lib/voice/takes';
+import { generateTakes, takesBusy } from '@/lib/voice/takes';
 import { readbackInBackground, reapOrphanedPending } from '@/lib/voice/readbackQueue';
 import type { TakeSettings } from '@/lib/voice/types';
 
@@ -36,7 +36,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
       voiceId: typeof b.voiceId === 'string' ? b.voiceId : undefined,
       settings: (b.settings && typeof b.settings === 'object' ? b.settings : {}) as Partial<TakeSettings>,
     });
-    if (!r.ok) return apiError(r.error, 422);
+    if (!r.ok) return apiError(r.error, r.error === takesBusy(b.lineId) ? 409 : 422);
     const ids = r.data.map((t) => t.id);
     if (process.env.NODE_ENV !== 'test' && process.env.POF_VOICE_READBACK !== '0') {
       reapOrphanedPending(db, gameId);

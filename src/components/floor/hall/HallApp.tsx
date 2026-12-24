@@ -27,8 +27,11 @@ import { MatchCompare } from './MatchCompare';
 import { AgentsDialog, BriefDialog, EditDialog, RechecksDialog, RecordDialog, SessionDialog, ShortcutsDialog } from './HallDialogs';
 import type { Entry } from './docket';
 import type { MatterProps } from './parts';
-import { isPlainAnswer } from './reply';
+import { isPlainAnswer, newDraft } from './reply';
 import { isThought } from './thoughtModel';
+import { useGone, type HallReads } from './useGone';
+import { GoneMatter } from './GoneMatter';
+import { SlowRead } from '../shell/SlowRead';
 import { useFloorKeys } from '../keys';
 import { paneOf, usePane } from './onePane';
 import css from './HallApp.module.css';
@@ -49,13 +52,13 @@ export interface HallAppProps {
 export default function HallApp(props: HallAppProps) {
   const { source, gameId } = props;
   const root = useRef<HTMLDivElement>(null);
-  const { read, retry } = useHallData(source, gameId);
+  const { read, retry, reads } = useHallData(source, gameId);
   const art = useArt(root, source, gameId, read.kind === 'ok' ? read.theme : null, props.artUrl);
   return (
     <div ref={root} className={css.root} data-testid="floor-hall" data-item={props.item ? `${props.item.kind}:${props.item.id}` : ''}>
       {read.kind === 'ok'
-        ? <HallBody key={gameId} {...props} hall={read.hall} l0={read.l0} theme={read.theme} art={art} root={root} />
-        : read.kind === 'loading' ? <div className={css.status} role="status">Opening the Hall…</div>
+        ? <HallBody key={gameId} {...props} reads={reads} hall={read.hall} l0={read.l0} theme={read.theme} art={art} root={root} />
+        : read.kind === 'loading' ? <><div className={css.status} role="status">Opening the Hall…</div><SlowRead what={gameId} /></>
           : <HallUnread message={read.message} onRetry={retry} onExit={props.onExit} />}
     </div>
   );
@@ -73,12 +76,13 @@ function HallUnread({ message, onRetry, onExit }: { message: string; onRetry: ()
 }
 
 interface BodyProps extends HallAppProps {
-  hall: FloorHall; l0: FloorL0 | null; theme: PofTheme | null; art: (key: string) => string; root: RefObject<HTMLDivElement | null>;
+  reads: HallReads; hall: FloorHall; l0: FloorL0 | null; theme: PofTheme | null; art: (key: string) => string; root: RefObject<HTMLDivElement | null>;
 }
 
-function HallBody({ source, gameId, item, onSelect, onExit, onOpen, hall, l0, art, root }: BodyProps) {
+function HallBody({ source, gameId, item, onSelect, onExit, onOpen, reads, hall, l0, art, root }: BodyProps) {
   const session = useHallSession(gameId);
   const c = useHallController(hall, l0, item, onSelect, session);
+  const gone = useGone(c.missing, reads);
   const clips = useClipClock(`${c.active?.id ?? ''}:${c.q?.round ?? 0}`, root);
   const search = useRef<HTMLInputElement>(null);
   const note = useRef<HTMLTextAreaElement>(null);
@@ -95,7 +99,7 @@ function HallBody({ source, gameId, item, onSelect, onExit, onOpen, hall, l0, ar
     if (el) void el.play().catch(() => undefined);
   }, [root, setListening]);
 
-  const pane = usePane(root, paneOf(item, { active: !!c.active, search: c.view.search }));
+  const pane = usePane(root, paneOf(item, { active: !!c.active || !!c.missing, search: c.view.search }));
   const toList = pane === 'matter' ? () => onSelect(null) : undefined;
   useHallKeys({ c, clips, session, root, search, playTake, onExit, toList });
 
@@ -106,11 +110,13 @@ function HallBody({ source, gameId, item, onSelect, onExit, onOpen, hall, l0, ar
     e, d: c.d, q, recorded: c.recorded, warning: session.log.find((l) => l.entryId === e.id)?.warning, update: c.update, media, art, pick: c.pick, jump: c.jump,
     // Compare opens at the instant the clips reached (they pause there).
     openRoom: onOpen, compare: (focusId, pair) => { clips.toggle(false); c.openMatch(focusId, pair); }, record: () => c.setDialog({ kind: 'record' }), brief: () => c.setDialog({ kind: 'brief' }),
-    edit: (variantId) => c.setDialog({ kind: 'edit', variantId }), clips, listening: c.listening, onListen: setListening, play: playTake,
+    edit: (variantId) => c.setDialog({ kind: 'edit', variantId, of: e }), clips, listening: c.listening, onListen: setListening, play: playTake,
   } : null;
   const backName = c.history.at(-1)?.id ? c.d.byId.get(c.history.at(-1)?.id ?? '')?.name ?? null : c.history.length ? 'the previous view' : null;
   const queueLeft = c.queueSize > 0;
   const dlg = c.dialog;
+  const edited = dlg?.kind === 'edit' && dlg.of ? c.d.byId.get(dlg.of.id) ?? dlg.of : null;
+  const eq = edited ? c.drafts[edited.id] ?? newDraft(edited) : null;
   /** The reply bar is on the page: a notice stands above it. In a list or an empty queue it stands above the footer. */
   const replying = !!p && !!c.plan && pane !== 'list';
 
@@ -123,7 +129,8 @@ function HallBody({ source, gameId, item, onSelect, onExit, onOpen, hall, l0, ar
         searchRef={search} picture={picture} onView={c.patchView} onRow={c.select}
         onWithAgents={() => { c.selectTab('ops'); c.patchView({ filter: 'agent' }); }} onSession={() => c.setDialog({ kind: 'session' })}
         rechecks={c.stale.length} sending={session.sending} onRechecks={() => c.setDialog({ kind: 'rechecks' })} />
-      <HallWork p={p} plan={c.plan} index={e ? c.rail.visible.indexOf(e) : 0} total={c.rail.visible.length} back={backName} sending={session.sending} noteRef={note}
+      <HallWork p={p} gone={c.missing ? <GoneMatter kind={c.missing.kind} state={gone.state} draft={c.drafts[c.missing.id]} onList={toList} onAgain={gone.again} onQueue={() => c.selectTab('queue')} /> : null}
+        plan={c.plan} index={e ? c.rail.visible.indexOf(e) : 0} total={c.rail.visible.length} back={backName} sending={session.sending} noteRef={note}
         empty={{
           title: c.view.search ? 'No matches in this game' : queueLeft ? 'No items in this view' : 'Your queue is clear',
           text: c.view.search ? 'Try a name, room or decision.' : 'What you send from here is recorded at once; the session log lists it.',
@@ -134,8 +141,8 @@ function HallBody({ source, gameId, item, onSelect, onExit, onOpen, hall, l0, ar
         }}
         onBack={c.back} onList={toList} onStep={c.step} onEmpty={() => (queueLeft ? c.selectTab('queue') : c.setDialog({ kind: 'session' }))}
         onHandoff={() => { void session.send('handoff', 'Hand-off', 'Hand off', { door: 'studio/handoff', says: 'Hand off to the agent.' }); }}
-        onAgain={c.again} onNote={(n) => c.update({ note: n })} onMode={(m) => { c.update({ mode: m }); requestAnimationFrame(() => note.current?.focus()); }}
-        onExpand={() => c.setDialog({ kind: 'edit' })} onConfirm={() => { void c.confirm(); }} notice={replying ? session.notice : null} />
+        onAgain={c.again} onNote={(n) => c.update({ note: n })} onMode={(m) => { c.update({ mode: m }); if (m !== 'kept') requestAnimationFrame(() => note.current?.focus()); }}
+        onExpand={() => c.setDialog({ kind: 'edit', of: e })} onConfirm={() => { void c.confirm(); }} notice={replying ? session.notice : null} />
       <HallFooter voice={e?.kind === 'voice'} recorded={session.log.filter((l) => l.status === 'recorded').length}
         onPlan={onExit} onKeys={() => c.setDialog({ kind: 'keys' })} onSession={() => c.setDialog({ kind: 'session' })} />
       {session.notice && !replying ? <HallNotice text={session.notice} /> : null}
@@ -146,11 +153,11 @@ function HallBody({ source, gameId, item, onSelect, onExit, onOpen, hall, l0, ar
       {dlg?.kind === 'session' ? <SessionDialog log={session.log} title={hall.game.title} has={(id) => c.d.byId.has(id)} onJump={c.jump} onClose={() => c.setDialog(null)} /> : null}
       {dlg?.kind === 'rechecks' ? <RechecksDialog items={c.stale} onSend={() => { c.setDialog(null); void c.recheckAll(); }} onClose={() => c.setDialog(null)} /> : null}
       {dlg?.kind === 'keys' ? <ShortcutsDialog onClose={() => c.setDialog(null)} /> : null}
-      {dlg?.kind === 'edit' && e && q ? (
+      {dlg?.kind === 'edit' && edited && eq ? (
         <EditDialog
-          title={dlg.variantId ? `Note on ${e.variants.find((v) => v.id === dlg.variantId)?.ref ?? ''}` : isThought(e) ? 'What should change' : q.mode === 'own' || isPlainAnswer(e) ? 'Your answer' : 'Your direction'}
-          initial={dlg.variantId ? q.notes[dlg.variantId] ?? '' : q.note} saveLabel="Keep draft"
-          onSave={(text) => { if (dlg.variantId) c.update({ notes: { ...q.notes, [dlg.variantId]: text.trim() } }); else c.update({ note: text }); c.setDialog(null); }}
+          title={dlg.variantId ? `Note on ${edited.variants.find((v) => v.id === dlg.variantId)?.ref ?? ''}` : isThought(edited) ? 'What should change' : eq.mode === 'own' || isPlainAnswer(edited) ? 'Your answer' : 'Your direction'}
+          initial={dlg.variantId ? eq.notes[dlg.variantId] ?? '' : eq.note} saveLabel="Keep draft"
+          onSave={(text) => { c.update(dlg.variantId ? { notes: { ...eq.notes, [dlg.variantId]: text.trim() } } : { note: text }, edited); c.setDialog(null); }}
           onClose={() => c.setDialog(null)} />
       ) : null}
       {dlg?.kind === 'match' && e && q ? (

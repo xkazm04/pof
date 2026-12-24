@@ -23,7 +23,7 @@ export function recipeSheet(ctx: RecordCtx): RecipeSheet {
     inputs: list(io?.inputs).map((i) => {
       const options = arr(i.options).flatMap((o) => { const r = refOf(ctx, o); return r.name ? [compact({ name: r.name, ref: r.ref })] : []; });
       return compact({
-        name: text(i.flavorName) ?? 'Ingredient', qty: num(i.quantity) ?? 1, what: words(text(i.itemSubtype), text(i.rarity)) || 'Material',
+        name: text(i.flavorName) ?? 'Ingredient', qty: num(i.quantity), what: words(text(i.itemSubtype), text(i.rarity)) || 'Material',
         from: prose(ctx, i.gatherSource)?.replace(/^./, (c) => c.toUpperCase()), options: options.length ? options : undefined,
       });
     }),
@@ -89,16 +89,20 @@ export function vendorSheet(ctx: RecordCtx): VendorSheet {
     const need = text(r.standingRequirement)?.replace(/\s*\([^)]*\)/g, '');
     const id = text(r.base)?.split('::')[1];
     return compact({
-      name: text(r.name) ?? name ?? 'Item', ref, rarity: text(r.rarity), itemLevel: num(r.itemLevel), qty: num(r.qtyPerCycle) ?? 1, list: num(r.listGold) ?? 0,
+      name: text(r.name) ?? name ?? 'Item', ref, rarity: text(r.rarity), itemLevel: num(r.itemLevel), qty: num(r.qtyPerCycle), list: num(r.listGold),
       cost: num(r.vendorCostGold), buys: num(r.sellInGold), repair: num(r.fullRepairGold), rotating: r.slot === 'rotating' ? true : undefined,
       needs: need && need !== 'none' ? need : undefined, hours: r.stackable === true ? undefined : hours.get(id),
     });
   });
   const ladder = list(obj(ctx.step('Reputation Modifiers')?.repMods)?.ladder);
-  const standing = ladder.map((t) => compact({
-    tier: text(t.tier) ?? 'Tier', trade: t.tradeAllowed === true, discountPct: num(t.discountPct),
-    prices: [num(t.priceItem1Gold), num(t.priceItem5Gold)].filter((x): x is number => x !== undefined),
-  }));
+  const standing = ladder.map((t) => {
+    // Each price keeps its column: a missing one is `null`, so the other is not read as this good's.
+    const prices = [num(t.priceItem1Gold) ?? null, num(t.priceItem5Gold) ?? null];
+    return compact({
+      tier: text(t.tier) ?? 'Tier', trade: typeof t.tradeAllowed === 'boolean' ? t.tradeAllowed : undefined, discountPct: num(t.discountPct),
+      prices: prices.some((x) => x !== null) ? prices : [],
+    });
+  });
   // The ladder prices two goods by row id; their names come from the stock (a game without the item catalog has no row to ask).
   const goods = ['item-1', 'item-5'].flatMap((id) => { const r = rows.find((x) => x.base === `items::${id}`); return text(r?.name) ? [text(r?.name) as string] : []; });
   return compact({

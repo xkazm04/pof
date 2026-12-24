@@ -17,6 +17,7 @@ import { FindRow, markPattern, type MediaUrl } from './FindRow';
 import { FindPreview } from './FindPreview';
 import { useFloorAt } from '../shell/route';
 import { useFocusBack } from '../shell/focusBack';
+import { sinceWords } from '../shell/PageNotice';
 import { ArtImg } from '../plan/pictures';
 import type { ArtResolver } from '../plan/symbols';
 import { encodeAt } from '@/lib/floor/url';
@@ -39,6 +40,14 @@ const SCOPES: readonly [FindScope, string][] = [['', 'Everything'], ['area', 'Ro
 const NONE: ReadonlySet<string> = new Set();
 const count = (n: number) => n.toLocaleString('en-US');
 
+/** The chosen line wherever it moved to (the nearest, when it is listed twice); gone, the line now in its place. */
+function selectedLine(items: readonly FindItem[], picked: { key: string; at: number } | null): number {
+  if (!picked) return 0;
+  let best = -1;
+  items.forEach((it, i) => { if (itemKey(it) === picked.key && (best < 0 || Math.abs(i - picked.at) < Math.abs(best - picked.at))) best = i; });
+  return best >= 0 ? best : Math.max(0, Math.min(picked.at, items.length - 1));
+}
+
 export function FindDialog({ handle, gameId, room, games, art, media, onOpen, onClose }: FindDialogProps) {
   const dlg = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -48,13 +57,13 @@ export function FindDialog({ handle, gameId, room, games, art, media, onOpen, on
   const [scope, setScope] = useState<FindScope>('');
   const [onlyHere, setOnlyHere] = useState(false);
   const [open, setOpen] = useState<ReadonlySet<string>>(NONE);
-  /** The line the person chose, by name; none until they move: then the best match is the selection. */
-  const [picked, setPicked] = useState<string | null>(null);
+  /** The line the person chose, by name and place; none until they move: then the best match is the selection. */
+  const [picked, setPicked] = useState<{ key: string; at: number } | null>(null);
   const [wait, setWait] = useState(false);
   const at = useFloorAt();
   const roomId = at.layer === 'room' || at.layer === 'item' ? at.room : undefined;
   const here = encodeAt(at) ?? '';
-  const { indexes, own, version, reading, failed } = useFindIndex(gameId, games.map((g) => g.id), roomId);
+  const { indexes, own, version, reading, failed, waiting, checking, old } = useFindIndex(gameId, games.map((g) => g.id), roomId);
   const saved = useRecent((s) => s.list);
   const recent = useMemo(() => recentDocs(saved, gameId, here), [saved, gameId, here]);
 
@@ -66,17 +75,17 @@ export function FindDialog({ handle, gameId, room, games, art, media, onOpen, on
     return asked ? findAll(indexes, late, { gameId, room }, { scope, onlyHere }) : null;
   }, [asked, indexes, version, late, gameId, room, scope, onlyHere]);
   const sections = useMemo<FindSection[]>(() => {
-    if (!found) return homeSections(own, recent, scope);
+    if (!found) return homeSections(own, recent, scope, waiting);
     const more = completions(late, indexes, gameId);
     return [...(more.length ? [{ key: 'filters', label: 'Narrow to', items: more }] : []), ...sectionsOf(found, open)];
-  }, [found, own, recent, scope, late, indexes, gameId, open]);
+  }, [found, own, recent, scope, waiting, late, indexes, gameId, open]);
   // Tips look through every record, so they are worked out as the index doubles and once more when it is whole.
   const grown = reading ? Math.ceil(Math.log2((own?.docs.length ?? 0) + 1)) : -1;
   const hints = useMemo(() => { void grown; return asked ? [] : tips(own, room, games); }, [asked, own, grown, room, games]);
   const items = useMemo(() => sections.flatMap((s) => s.items), [sections]);
   const words = useMemo(() => [...parseQuery(late).words, ...(found?.read.map((r) => r.to) ?? [])], [late, found]);
   const mark = useMemo(() => markPattern(words), [words]);
-  const n = Math.max(0, picked === null ? 0 : items.findIndex((it) => itemKey(it) === picked));
+  const n = selectedLine(items, picked);
   const cur: FindItem | undefined = items[n];
 
   const shownRoom = cur?.is === 'hit' && cur.doc.kind === 'area' ? cur.doc : null;
@@ -100,7 +109,7 @@ export function FindDialog({ handle, gameId, room, games, art, media, onOpen, on
     else { setQ(it.query); setPicked(null); setOpen(NONE); }
     if (it.is !== 'hit') input.current?.focus();
   }, [openDoc]);
-  const point = useCallback((it: FindItem) => { setPicked(itemKey(it)); setWait(false); }, []);
+  const point = useCallback((it: FindItem, at: number) => { setPicked({ key: itemKey(it), at }); setWait(false); }, []);
 
   // Enter on a first match waits for the open game's rooms: a better match may still be on its way.
   const early = picked === null && (late !== q || (asked && !!reading?.rooms));
@@ -112,7 +121,7 @@ export function FindDialog({ handle, gameId, room, games, art, media, onOpen, on
       if (!items.length) return;
       // One step wraps; a page stops at the ends, so holding PageDown never jumps back to the top.
       const to = Math.abs(delta) === 1 ? (n + delta + items.length) % items.length : Math.max(0, Math.min(items.length - 1, n + delta));
-      setPicked(itemKey(items[to]));
+      setPicked({ key: itemKey(items[to]), at: to });
       setWait(false);
       requestAnimationFrame(() => {
         if (to === 0) list.current?.scrollTo?.({ top: 0 });
@@ -126,6 +135,11 @@ export function FindDialog({ handle, gameId, room, games, art, media, onOpen, on
   const manyGames = !onlyHere && games.length > 1;
   const busy = reading?.rooms ? `Reading ${reading.rooms.read} of ${reading.rooms.of} rooms` : reading ? `Reading ${reading.games} more ${reading.games === 1 ? 'game' : 'games'}` : '';
   const answer = found ? (found.total ? `${count(found.total)} ${found.total === 1 ? 'match' : 'matches'} in ${count(found.rooms)} ${found.rooms === 1 ? 'group' : 'groups'}` : busy ? '' : 'No matches') : `${count(indexes.reduce((t, x) => t + x.docs.length, 0))} places to go`;
+  const lost = old ? `${old.title ?? `${old.parts} ${old.parts === 1 ? 'part' : 'parts'}`} could not be refreshed, shown from ${sinceWords(old.since)}` : '';
+  // Parts with nothing to show of them; a whole game that was not opened is said by `lost`.
+  const unread = failed - (old ? old.parts || 1 : 0);
+  const missing = unread > 0 ? `${unread} ${unread === 1 ? 'part' : 'parts'} could not be read` : '';
+  const status = [wait ? 'Opens the best match when every room is read' : answer, busy, checking.size ? 'Checking what waits for you\u2026' : '', !busy ? lost : '', !busy ? missing : ''];
   return (
     <dialog ref={dlg} className={f.dialog} aria-label="Find anything" onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => { if (e.target === dlg.current) onClose(); }}>
       <header className={f.head}>
@@ -178,7 +192,7 @@ export function FindDialog({ handle, gameId, room, games, art, media, onOpen, on
           )}
         </div>
         {items.length > 0 && <aside className={f.preview} aria-label="Selected result">
-          {cur?.is === 'hit' ? <FindPreview doc={cur.doc} inside={inside} art={art} media={media} mark={mark} onOpen={openDoc} />
+          {cur?.is === 'hit' ? <FindPreview doc={cur.doc} checking={cur.doc.kind === 'hall' && checking.has(cur.doc.g)} inside={inside} art={art} media={media} mark={mark} onOpen={openDoc} />
             : <p className={f.hold}>{cur?.is === 'filter' ? `Press Enter to narrow the search to ${cur.label}.` : cur?.is === 'more' ? 'Press Enter to see them all.' : ''}</p>}
         </aside>}
       </div>
@@ -189,8 +203,8 @@ export function FindDialog({ handle, gameId, room, games, art, media, onOpen, on
         </div>
       )}
       <footer className={f.help}>
-        <span><kbd className={f.kbd}>{'\u2191'}</kbd><kbd className={f.kbd}>{'\u2193'}</kbd> move</span><span><kbd className={f.kbd}>Enter</kbd> open</span><span><kbd className={f.kbd}>Esc</kbd> close</span>
-        <span role="status" className={f.status}>{[wait ? 'Opens the best match when every room is read' : answer, busy, !busy && failed ? `${failed} ${failed === 1 ? 'part' : 'parts'} could not be read` : ''].filter(Boolean).join(' \u00B7 ')}</span>
+        <span className={f.hint}><kbd className={f.kbd}>{'\u2191'}</kbd><kbd className={f.kbd}>{'\u2193'}</kbd> move</span><span className={f.hint}><kbd className={f.kbd}>Enter</kbd> open</span><span className={f.hint}><kbd className={f.kbd}>Esc</kbd> close</span>
+        <span role="status" className={f.status}>{status.filter(Boolean).join(' \u00B7 ')}</span>
       </footer>
     </dialog>
   );

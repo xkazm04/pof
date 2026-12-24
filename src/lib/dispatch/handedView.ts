@@ -13,6 +13,8 @@ export interface HandedItem {
   id: string; name: string; open: string[]; gone?: true; at?: { room: string; kind: string; key: string };
   /** A thought about one step of the record: its name, and how the address spells it. */
   step?: { slug: string; name: string };
+  /** And about one part of it. */
+  part?: { type: string; id: string; name: string };
 }
 export interface HandedView { roomName: string; filter?: string; items: HandedItem[] }
 
@@ -30,7 +32,8 @@ export function handedView(game: FloorGame, recordsJson: string | null | undefin
       // The page the owner was on when the thought was about one record; else the record's first.
       const seen = records.page;
       const page = pages[id]?.find((p) => p.kind === seen?.kind && p.key === seen.key) ?? pages[id]?.[0];
-      return { id, name, open, ...(records.step ? { step: records.step } : {}), ...(page ? { at: { room: host, kind: page.kind, key: page.key } } : {}) };
+      const part = records.part && { type: records.part.type, id: records.part.id, name: records.part.name };
+      return { id, name, open, ...(records.step ? { step: records.step } : {}), ...(part ? { part } : {}), ...(page ? { at: { room: host, kind: page.kind, key: page.key } } : {}) };
     }),
   };
 }

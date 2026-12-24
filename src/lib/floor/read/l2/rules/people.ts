@@ -16,19 +16,18 @@ export function factionSheet(ctx: RecordCtx): FactionSheet {
     ladder: tiers.map((t) => {
       const k = text(t.tier);
       return compact({
-        tier: k ?? 'Tier', from: num(t.minPoints) ?? 0, to: num(t.maxPoints) ?? 0, trade: t.tradeAllowed === true, discountPct: num(t.discountPct) ?? 0, decayPerDay: num(t.decayPerDay) ?? 0,
+        tier: k ?? 'Tier', from: num(t.minPoints), to: num(t.maxPoints), trade: typeof t.tradeAllowed === 'boolean' ? t.tradeAllowed : undefined, discountPct: num(t.discountPct), decayPerDay: num(t.decayPerDay),
         label: text(t.label, 1000), reward: firstSentence(prose(ctx, rewards.get(k)?.reward)), greeting: text(hooks.get(k)?.en, 600)?.replace(/\{(\w+)\}/g, '[your $1]'), mood: text(hooks.get(k)?.disposition),
       });
     }),
     moves: list(ctx.step('Action \u2192 Reputation')?.actionDeltas).flatMap((a) => {
       const delta = num(a.delta);
-      if (delta === undefined) return [];
       const lo = num(a.minTierIndex);
       return [compact({
         action: text(a.action) ?? 'Action', delta, sets: a.mode === 'set' ? true : undefined, often: text(a.cooldown)?.replace(/\s*[\u2014;].*$/, ''),
         cap: text(a.capGroup), from: lo ? names.get(lo) : undefined,
       })];
-    }).sort((a, b) => b.delta - a.delta),
+    }).sort((a, b) => (b.delta ?? -Infinity) - (a.delta ?? -Infinity)),
     members: list(ctx.step('NPC Members')?.members).map((m) => {
       const { ref } = refOf(ctx, m.catalogEntity, 'characters');
       return compact({ name: text(m.name) ?? 'Member', role: (text(m.role) ?? '').split(' \u2014 ')[0] || 'Member', post: prose(ctx, m.post)?.replace(/^./, (c) => c.toUpperCase()), ref });
@@ -46,7 +45,8 @@ function engineDelta(effect: Json, balance: Json | undefined): StatusSheet['engi
   const [far, real] = [num(cross?.derivedLaunchDistanceM), num(cross?.realizedLaunchDistanceM)];
   const out: NonNullable<StatusSheet['engine']> = [];
   if (m) {
-    out.push({ label: 'Lasts', design: `${num(effect.duration)} s`, built: `${Number(m[1])} s` }, { label: 'Ticks every', design: `${num(effect.period)} s`, built: `${Number(m[2])} s` });
+    const design = (v: unknown) => (num(v) === undefined ? 'not recorded' : `${num(v)} s`);
+    out.push({ label: 'Lasts', design: design(effect.duration), built: `${Number(m[1])} s` }, { label: 'Ticks every', design: design(effect.period), built: `${Number(m[2])} s` });
     out.push({ label: 'Damage per tick', design: num(balance?.referenceHit) !== undefined ? 'grows with the hit' : 'set by the hit', built: `always ${Number(m[3])}` });
   }
   if (far !== undefined && real !== undefined && far !== real) out.push({ label: 'Throws the target', design: `${far} m`, built: `${real} m` });

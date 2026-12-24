@@ -7,8 +7,9 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import { cleanup, render, screen } from '@testing-library/react';
 
 vi.hoisted(() => {
+  const started = Date.now(); // process ids are reused: a pid alone can open an older run's files
   const dir = process.env.TEMP || process.env.TMPDIR || '/tmp';
-  process.env.POF_VOICE_DIR = `${dir}/pof-vitest/voice-readback-status-${process.pid}/voice`;
+  process.env.POF_VOICE_DIR = `${dir}/pof-vitest/voice-readback-status-${process.pid}-${started}/voice`;
 });
 vi.mock('next/font/google', () => {
   const f = () => ({ className: 'font-mock', variable: 'font-var' });

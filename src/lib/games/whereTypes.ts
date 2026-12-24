@@ -21,7 +21,5 @@ export interface WhereItStands {
   lastNight?: NightSummary;
   /** Open design asks on the decisions board. */
   openDecisions?: number;
-  /** Images without a keep/drop across all art rounds. */
-  artUnjudged?: number;
   problems: string[];
 }

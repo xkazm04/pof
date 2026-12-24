@@ -5,6 +5,7 @@
 .page h1 { margin: 0; font: 400 38px/1.1 var(--font-display); text-transform: uppercase; overflow-wrap: anywhere; }
 .page h2 { margin: 14px 0 6px; font: 700 13px/1.3 var(--font-label); color: var(--ink-2); }
 .page p { margin: 0 0 8px; overflow-wrap: anywhere; color: var(--ink-2); }
+.page [data-testid="damaged-database"] { justify-items: start; }
 .page ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .page label { display: block; margin-bottom: 6px; color: var(--ink-2); }
 .path, .request { overflow-wrap: anywhere; user-select: text; }

@@ -17,7 +17,7 @@ does that with its own tools and reports the result as facts with their source.
 - `poof_records_get {gameId, collection?, id?, from?}` — the game's own records as stored: read before `setRecords`
 - `poof_inbox {gameId}` — everything the owner did that waits for the agent (clicks, thoughts, and from the Hall requests, notes, set-aside questions and saved marks), each phrased as `said` (what the owner did) + `todo` (what to do, and the call that settles it); never acks
 - `poof_inbox_ack {gameId, id, state: applied|failed, note}` — settle one item of the inbox; 409 when it was already settled or replaced
-- `pof_game_where {game}` — where a game stands: main tip, newest night, open decisions, unjudged art; a reader that failed is named and its figure omitted
+- `pof_game_where {game}` — where a game stands: main tip, newest night, open decisions; a reader that failed is named and its figure omitted
 
 The `UserPromptSubmit` hook that puts what waits in the inbox in front of the agent on the owner's next message is
 `hooks/poof-inbox-hook.mjs` (install snippet: [hooks/README.md](./hooks/README.md)).

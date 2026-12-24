@@ -25,3 +25,16 @@ describe('the options of a decision asked about twice', () => {
     expect(screen.queryByText(/the one picked/)).toBeNull();
   });
 });
+
+describe('a decision ended with several options kept, over two rounds', () => {
+  const item = {
+    rounds: [1, 2].map((n) => ({ n, at: `2026-12-0${n}`, exploration: { id: 'ex-1', question: 'Which?' }, options: [option('A', { picked: true, image: `/a${n}.png` }), option('B')] })),
+  } as unknown as DimensionItem;
+
+  it('opens both rounds, marks each kept option and shows its picture', () => {
+    render(<><OptionRounds item={item} ctx={{} as DeskContext} /><PickedPicture item={item} ctx={{} as DeskContext} /></>);
+    expect(screen.getAllByText('Picked')).toHaveLength(2);
+    expect(screen.getAllByText(/one of the 2 kept/).map((e) => e.textContent?.split(',')[0])).toEqual(['Round 1', 'Round 2']);
+    expect(document.querySelector('details')).toBeNull();
+  });
+});

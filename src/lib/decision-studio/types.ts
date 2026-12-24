@@ -25,8 +25,10 @@ export interface Exploration {
   createdAt: string;
   updatedAt: string;
   rounds: Round[];
-  /** Set when picked: the variant id written as the answer. */
+  /** Set when picked: the variant id written as the answer (the first of them when several were kept). */
   pickedVariantId?: string;
+  /** Set when the question ended with several options kept: all of them, in order of round and label. */
+  pickedVariantIds?: string[];
   /** The owner's latest exploration-level note (sent with any submit; the history is kept server-side). */
   ownerNote?: string;
 }
@@ -93,6 +95,11 @@ export interface StudioSubmit {
   override?: string;
   /** Ask for another round. `preset` = a council preset id; omitted = the chat agent serves it. */
   more?: { direction: string; preset?: string; kind?: OutputKind };
+  /**
+   * `'kept'` ends the question with every option of any round whose verdict is `keep`, this submit's verdicts counted
+   * first. One kept is the same as picking it; none is refused. Not with a pick, an override, `more` or `park`.
+   */
+  finish?: 'kept';
   /** true sets an open exploration aside (`parked`), false takes it up again. Not with a pick, an override or `more`. */
   park?: boolean;
   /**

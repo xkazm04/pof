@@ -6,6 +6,7 @@
  *   ...&at=<roomId>                                         a room (L1)
  *   ...&at=<roomId>/<kind>:<key>                            a record in that room (L2, or a lore selection)
  *   ...&at=<roomId>/<kind>:<key>&step=<step>                one production step of that record (`stepSlug` of its name)
+ *   ...&at=<roomId>/<kind>:<key>&part=<type>:<id>           one part of that record: a box, a rule, a check (`parts.ts`)
  *   ...&at=hall                                             the Hall
  *   ...&at=hall/<kind>:<id>                                 a Hall section or item
  *
@@ -13,8 +14,8 @@
  * percent-encoded per component. A key may itself contain `/` or `:` (`enemies/swat`, `quest:collect-call`): the
  * room ends at the first `/`, the kind at the first `:` after it, and the rest is the key.
  *
- * `step` belongs to the record in `at`: every move to another place drops it (`shell/route.ts`), a step the record does
- * not have shows the record itself.
+ * `step` and `part` belong to the record in `at`: every move to another place drops them (`shell/route.ts`), one the
+ * record does not have shows the record itself.
  */
 import { err, ok, type Result } from '@/types/result';
 import { isWellFormedGameId } from '@/lib/games/types';
@@ -83,10 +84,25 @@ export const STEP_PARAM = 'step';
 /** `Facial / Lipsync` -> `facial-lipsync`: a step's name as the address spells it. */
 export const stepSlug = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-/** The address with its record opened at a step, or at the record itself (null). Every other parameter stays as it was written. */
+/** The parameter that names the one part of the record the owner chose. */
+export const PART_PARAM = 'part';
+/** `<type>:<id>` as the address spells it. */
+export const partQuery = (value: string): string => `${PART_PARAM}=${enc(value)}`;
+
+/** The address with one of the record's own parameters set, or removed (null). Every other one stays as it was written. */
+function withOwn(search: string, name: string, written: string | null): string {
+  const kept = search.replace(/^\?/, '').split('&').filter((x) => x && x.split('=')[0] !== name);
+  return `?${[...kept, ...(written === null ? [] : [written])].join('&')}`;
+}
+
+/** The address with its record opened at a step, or at the record itself (null). */
 export function withStep(search: string, step: string | null): string {
-  const kept = search.replace(/^\?/, '').split('&').filter((x) => x && x.split('=')[0] !== STEP_PARAM);
-  return `?${[...kept, ...(step === null ? [] : [`${STEP_PARAM}=${stepSlug(step)}`])].join('&')}`;
+  return withOwn(search, STEP_PARAM, step === null ? null : `${STEP_PARAM}=${stepSlug(step)}`);
+}
+
+/** The address with one part of its record chosen, or none (null). */
+export function withPart(search: string, value: string | null): string {
+  return withOwn(search, PART_PARAM, value === null ? null : partQuery(value));
 }
 
 /** The address with its game named (first, so a copied link starts with it). Every other parameter stays as it was written. */

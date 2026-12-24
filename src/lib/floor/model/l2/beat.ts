@@ -9,9 +9,10 @@ import { z } from 'zod';
 import { Count, Id, OpenFileSchema, RawState, ShortText, Text } from '../shared';
 import { Open, RecordCore } from '../l2Base';
 
-/** What a written line has for a voice: an approved take, a recording nobody approved, a stand-in the game calls
+/** What a written line has for a voice: an approved take in the game, one not in the game yet, an approval that no longer
+ *  counts, a recording nobody approved, a stand-in the game calls
  *  temporary, nothing, or not known because the game's folder could not be searched. */
-export const LINE_VOICES = ['final', 'recorded', 'temporary', 'none', 'unknown'] as const;
+export const LINE_VOICES = ['final', 'approved', 'outdated', 'recorded', 'temporary', 'none', 'unknown'] as const;
 
 /** One written line. `takes`: recordings in the voice store; `sound`: the file that plays it, with its waveform. */
 export const StoryLineSchema = z.strictObject({
@@ -23,6 +24,10 @@ export const StoryLineSchema = z.strictObject({
   when: z.array(ShortText).optional(),
   takes: Count,
   voice: z.enum(LINE_VOICES),
+  /** For an approved take: whether it counts and is in the game, in words. */
+  voiceNote: Text.optional(),
+  /** The Voice page can help with this line. */
+  voiceFix: z.literal(true).optional(),
   sound: z.strictObject({ path: z.string().min(1).max(400), durationS: z.number().min(0).optional(), peaks: z.array(z.number().min(0).max(100)).optional(), measuring: z.literal(true).optional(), unmeasured: z.literal(true).optional() }).optional(),
 });
 export type StoryLine = z.infer<typeof StoryLineSchema>;

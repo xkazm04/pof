@@ -19,7 +19,9 @@ describe('/art', () => {
     await open({ g: 'gtai', from: 'store' });
     await screen.findByText('No art rounds yet');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Art');
-    expect(fetch.mock.calls.map(([u]) => u).sort()).toEqual(['/api/games/gtai/art', '/api/games/gtai/decisions/gate']);
+    expect(fetch.mock.calls.map(([u]) => u)).toEqual(['/api/games/gtai/art']);
+    expect(screen.getByTestId('art-what').textContent).toBe('Old picture rounds, to look at. Pictures are now judged in the Hall.');
+    expect(screen.getByRole('link', { name: 'the Hall' }).getAttribute('href')).toBe('/?g=gtai&at=hall');
     expect(back().getAttribute('href')).toBe('/?g=gtai&at=store');
   });
 

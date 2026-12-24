@@ -122,13 +122,17 @@ export function tips(ix: GameIndex | undefined, room: string | undefined, games:
   return out.slice(0, 4);
 }
 
-/** Before a word is typed: where you were, what waits for you, every room. */
-export function homeSections(ix: GameIndex | undefined, recent: readonly FindDoc[], scope: FindScope): FindSection[] {
+/**
+ * Before a word is typed: where you were, what waits for you, every room. `waiting`: the Hall's queue as documents, or
+ * why there is none; left out, the index's own marks are read.
+ */
+export function homeSections(ix: GameIndex | undefined, recent: readonly FindDoc[], scope: FindScope, waiting?: readonly FindDoc[] | 'checking' | 'unread'): FindSection[] {
   const out: FindSection[] = [];
   const list = (docs: readonly FindDoc[]): FindItem[] => docs.map(hitOf);
   if (recent.length) out.push({ key: 'recent', label: 'Recent', items: list(recent) });
   if (!ix || scope) return out;
-  const waits = ix.docs.filter((d) => d.waits);
+  const waits = typeof waiting === 'string' ? [] : waiting ?? ix.docs.filter((d) => d.waits);
+  if (typeof waiting === 'string') out.push({ key: 'waits', label: 'Waiting for you', aside: waiting === 'checking' ? 'Checking\u2026' : 'Could not be checked', items: [] });
   if (waits.length) out.push({ key: 'waits', label: 'Waiting for you', aside: String(waits.length), items: [...list(waits.slice(0, 3)), ...(waits.length > 3 ? list([hallDoc(ix)]) : [])] });
   // Rooms with something in them first; the plan's own order within each.
   const rank = (d: FindDoc) => (d.symbol?.v === '' ? 0 : d.symbol?.v === 'plan' ? 1 : 2);

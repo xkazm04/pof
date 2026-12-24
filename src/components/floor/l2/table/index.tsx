@@ -20,7 +20,8 @@ function headOf(item: TableItem): Head {
   const x = item.sheet;
   switch (x.type) {
     case 'affix': {
-      const weights = x.tiers.reduce((a, t) => a + (t.weight ?? 0), 0);
+      // A total over tiers one of which has no weight would be short, so none is given.
+      const weights = x.tiers.every((t) => t.weight !== undefined) ? x.tiers.reduce((a, t) => a + (t.weight ?? 0), 0) : 0;
       const max = Math.max(...x.tiers.map((t) => t.max ?? 0));
       const u = x.unit === '%' ? '%' : '';
       const curse = item.title.endsWith('(curse)');
@@ -33,11 +34,11 @@ function headOf(item: TableItem): Head {
     }
     case 'loot': return {
       stamp: 'Loot table', meta: [x.rank], intro: `What ${x.enemy} leaves behind when it dies.`, links: 'Connected',
-      figures: [{ label: x.sources || x.drops ? 'Drop chance, catalog row' : 'Drop chance', value: `${fmt(x.base.dropChance)}%` }, ...(x.base.bonusGold !== undefined ? [{ label: 'Bonus gold', value: fmt(x.base.bonusGold) }] : [])],
+      figures: [...(x.base.dropChance !== undefined ? [{ label: x.sources || x.drops ? 'Drop chance, catalog row' : 'Drop chance', value: `${fmt(x.base.dropChance)}%` }] : []), ...(x.base.bonusGold !== undefined ? [{ label: 'Bonus gold', value: fmt(x.base.bonusGold) }] : [])],
     };
     case 'recipe': return { stamp: 'Recipe', meta: [item.subtitle?.split(' \u00b7 ')[1]], intro: item.description?.split(/(?<=\.)\s/)[0], links: 'Connected', figures: [...(x.gold !== undefined ? [{ label: 'Gold', value: fmt(x.gold) }] : []), ...(x.inputs.length ? [{ label: 'Ingredients', value: x.inputs.length }] : [])] };
     case 'currency': return { stamp: 'Currency', meta: [], intro: item.description, links: 'Connected', figures: x.flow ? [{ label: 'In, per hour', value: fmt(x.flow.inTotal) }, { label: 'Out, per hour', value: fmt(x.flow.outTotal) }] : [] };
-    case 'vendor': return { stamp: 'Vendor', meta: [], intro: item.description, links: 'Connected', figures: x.stock.length ? [{ label: 'Goods', value: x.stock.length }, { label: 'Dearest, gold', value: fmt(Math.max(...x.stock.map((r) => r.list))) }] : [] };
+    case 'vendor': return { stamp: 'Vendor', meta: [], intro: item.description, links: 'Connected', figures: x.stock.length ? [{ label: 'Goods', value: x.stock.length }, ...(x.stock.every((r) => r.list !== undefined) ? [{ label: 'Dearest, gold', value: fmt(Math.max(...x.stock.map((r) => r.list ?? 0))) }] : [])] : [] };
     case 'faction': return { stamp: 'Faction', meta: [], intro: item.description, links: 'Connected', figures: [...(x.ladder.length ? [{ label: 'Ranks', value: x.ladder.length }] : []), ...(x.moves.length ? [{ label: 'Acts that count', value: x.moves.length }] : [])] };
     case 'status': return {
       stamp: 'Status effect', meta: [x.family], intro: item.description, links: 'Connected',

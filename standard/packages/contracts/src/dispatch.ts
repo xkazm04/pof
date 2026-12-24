@@ -102,6 +102,14 @@ const TOO_MANY = `one thought takes at most ${THOUGHT_RECORDS_MAX} records`;
 /** A record's page on the Floor Plan (the `kind:key` of its address). */
 const RecordPageSchema = z.strictObject({ kind: Short(40), key: Short(256) });
 
+/**
+ * One part of a record the owner pointed at: of a diagram a node, a rule or a failed check; of a table or a production
+ * sheet a row, a titled block or a card. `id` is what the page's address says (`part=<type>:<id>`).
+ */
+export const THOUGHT_PART_TYPES = ['node', 'rule', 'check', 'row', 'block', 'card'] as const;
+export type ThoughtPartType = (typeof THOUGHT_PART_TYPES)[number];
+const PartTypeSchema = z.enum(THOUGHT_PART_TYPES);
+
 /** What the owner sends: a room, the records by id (`name` only words a refusal) and the list's filter in words. */
 export const ThoughtRecordsAskSchema = z.strictObject({
   room: Short(64),
@@ -112,6 +120,8 @@ export const ThoughtRecordsAskSchema = z.strictObject({
   page: RecordPageSchema.optional(),
   /** One record only: the step of that page in its address (`step=`). */
   step: Short(200).optional(),
+  /** One record only: the part of that page the owner chose. `name` is what they saw, to tell a moved row from a kept one. */
+  part: z.strictObject({ type: PartTypeSchema, id: Short(300), name: Short(200).optional() }).optional(),
 });
 export type ThoughtRecordsAsk = z.infer<typeof ThoughtRecordsAskSchema>;
 
@@ -132,6 +142,8 @@ export const ThoughtRecordsSchema = z.strictObject({
   /** A thought about one record: its page, and the one step of it the owner was looking at. */
   page: RecordPageSchema.optional(),
   step: z.strictObject({ slug: Short(200), name: Short(200) }).optional(),
+  /** And the one part of it: its name and `detail` (how to find it) are read from the server's page, never sent. */
+  part: z.strictObject({ type: PartTypeSchema, id: Short(300), name: Short(200), detail: Short(600).optional() }).optional(),
 });
 export type ThoughtRecords = z.infer<typeof ThoughtRecordsSchema>;
 

@@ -1,7 +1,21 @@
 import type { NextConfig } from "next";
+import os from "os";
 import path from "path";
 
+/**
+ * This computer's own names on the network, and those of `POF_ALLOWED_HOSTS` (the ones `src/lib/devices/hostName.ts` knows).
+ * The dev server otherwise serves its page parts to a page opened at `localhost` only, and a phone stays at "Opening
+ * the Floor Plan" for ever. Read once: a new address counts after a restart.
+ */
+const ownNames = (): string[] => {
+  const own = os.hostname().toLowerCase().replace(/\.local$/, "");
+  const addresses = Object.values(os.networkInterfaces()).flatMap((list) => list ?? []).filter((a) => a.family === "IPv4" && !a.internal);
+  const listed = (process.env.POF_ALLOWED_HOSTS ?? "").split(",").map((name) => name.trim().toLowerCase()).filter(Boolean);
+  return [own, `${own}.local`, ...addresses.map((a) => a.address), ...listed];
+};
+
 const nextConfig: NextConfig = {
+  allowedDevOrigins: ownNames(),
   // Pin the workspace root to THIS directory. Sibling projects share
   // `C:/Users/kazda/kiro/`, which carries its own `package-lock.json`, so Next's
   // multi-lockfile inference can silently select the PARENT as the root. When it

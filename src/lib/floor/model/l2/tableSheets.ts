@@ -28,20 +28,20 @@ export const LootSheetSchema = z.strictObject({
   type: z.literal('loot'),
   enemy: ShortText, rank: ShortText, enemyRef: Ref.optional(),
   /** The table's row in the catalog: what every table states. */
-  base: z.strictObject({ dropChance: N, odds: Odds, bonusGold: N.optional() }),
+  base: z.strictObject({ dropChance: N.optional(), odds: Odds, bonusGold: N.optional() }),
   /** The worked design: chance and odds by how strong the enemy is. */
   sources: z.array(z.strictObject({ name: ShortText, dropChance: N, perKill: N, count: ShortText, odds: Odds.optional() })).optional(),
-  drops: z.array(z.strictObject({ name: ShortText, sub: ShortText.optional(), ref: Ref.optional(), pct: N, note: Text.optional() })).optional(),
+  drops: z.array(z.strictObject({ name: ShortText, sub: ShortText.optional(), ref: Ref.optional(), pct: N.optional(), note: Text.optional() })).optional(),
   classes: Odds.optional(),
   perHour: z.strictObject({ kills: N, items: N, lines: z.array(z.strictObject({ name: ShortText, value: N })), rareTarget: N.optional() }).optional(),
   dryStreak: z.strictObject({ threshold: N, ramp: N, cap: N }).optional(),
-  tables: z.array(z.strictObject({ key: Id, name: ShortText, rank: ShortText, dropChance: N, top: N })),
+  tables: z.array(z.strictObject({ key: Id, name: ShortText, rank: ShortText, dropChance: N.optional(), top: N.optional() })),
 });
 export type LootSheet = z.infer<typeof LootSheetSchema>;
 
 export const RecipeSheetSchema = z.strictObject({
   type: z.literal('recipe'),
-  inputs: z.array(z.strictObject({ name: ShortText, qty: N, what: ShortText, from: Text.optional(), options: z.array(z.strictObject({ name: ShortText, ref: Ref.optional() })).optional() })),
+  inputs: z.array(z.strictObject({ name: ShortText, qty: N.optional(), what: ShortText, from: Text.optional(), options: z.array(z.strictObject({ name: ShortText, ref: Ref.optional() })).optional() })),
   output: z.strictObject({ name: ShortText, qty: N.optional(), what: ShortText.optional(), effect: ShortText.optional(), ref: Ref.optional() }).optional(),
   gold: N.optional(),
   station: z.strictObject({ name: ShortText, tier: N.optional(), skill: N.optional(), seconds: N.optional() }).optional(),
@@ -62,12 +62,12 @@ export type CurrencySheet = z.infer<typeof CurrencySheetSchema>;
 export const VendorSheetSchema = z.strictObject({
   type: z.literal('vendor'),
   stock: z.array(z.strictObject({
-    name: ShortText, ref: Ref.optional(), rarity: ShortText.optional(), itemLevel: N.optional(), qty: N, list: N, cost: N.optional(), buys: N.optional(), repair: N.optional(),
+    name: ShortText, ref: Ref.optional(), rarity: ShortText.optional(), itemLevel: N.optional(), qty: N.optional(), list: N.optional(), cost: N.optional(), buys: N.optional(), repair: N.optional(),
     rotating: z.boolean().optional(), needs: ShortText.optional(), hours: N.optional(),
   })),
   rules: z.array(z.strictObject({ label: ShortText, value: ShortText, note: Text.optional() })),
-  /** The same two goods priced at every standing. `price` absent = no trade. */
-  standing: z.array(z.strictObject({ tier: ShortText, trade: z.boolean(), discountPct: N.optional(), prices: z.array(N) })).optional(),
+  /** The same two goods priced at every standing. `trade` absent: not recorded; a price `null`: that good's is not recorded. */
+  standing: z.array(z.strictObject({ tier: ShortText, trade: z.boolean().optional(), discountPct: N.optional(), prices: z.array(N.nullable()) })).optional(),
   standingGoods: z.array(ShortText).optional(),
 });
 export type VendorSheet = z.infer<typeof VendorSheetSchema>;
@@ -75,9 +75,9 @@ export type VendorSheet = z.infer<typeof VendorSheetSchema>;
 export const FactionSheetSchema = z.strictObject({
   type: z.literal('faction'),
   ladder: z.array(z.strictObject({
-    tier: ShortText, from: N, to: N, trade: z.boolean(), discountPct: N, decayPerDay: N, label: Text.optional(), reward: Text.optional(), greeting: Text.optional(), mood: ShortText.optional(),
+    tier: ShortText, from: N.optional(), to: N.optional(), trade: z.boolean().optional(), discountPct: N.optional(), decayPerDay: N.optional(), label: Text.optional(), reward: Text.optional(), greeting: Text.optional(), mood: ShortText.optional(),
   })),
-  moves: z.array(z.strictObject({ action: ShortText, delta: N, sets: z.boolean().optional(), often: ShortText.optional(), cap: ShortText.optional(), from: ShortText.optional() })),
+  moves: z.array(z.strictObject({ action: ShortText, delta: N.optional(), sets: z.boolean().optional(), often: ShortText.optional(), cap: ShortText.optional(), from: ShortText.optional() })),
   members: z.array(z.strictObject({ name: ShortText, role: ShortText, post: Text.optional(), ref: Ref.optional() })),
 });
 export type FactionSheet = z.infer<typeof FactionSheetSchema>;

@@ -27,18 +27,39 @@ export function MarkKey({ marks }: { marks: Marks }) {
   return <p className={s.key} role="status">{[...kinds.values()].sort((a, b) => Number(b.grave) - Number(a.grave)).map((m) => <span key={m.say}><Sign m={m} />{m.say}: {m.n}</span>)}</p>;
 }
 
-export function Checks({ checks, onShow, marking }: { checks: readonly GraphCheck[]; onShow?: (id: string) => void; marking?: Marking }) {
+interface Telling {
+  /** The check a thought would be about. */
+  chosen?: string;
+  /** Left out where no thought can be sent from. */
+  onTell?: (key: string) => void;
+}
+
+function TellCheck({ c, onTell }: { c: GraphCheck } & Telling) {
+  return onTell && c.tone === 'warn' ? <button type="button" aria-label={`Tell an agent about this check: ${c.title}`} onClick={() => onTell(c.key)}>Tell an agent about this check</button> : null;
+}
+
+/** Each press goes to the next box the check is about, so none of them is only in its words. */
+function ShowBoxes({ c, at, onShow }: { c: GraphCheck; at?: string; onShow: (id: string) => void }) {
+  const n = c.nodes.length;
+  const now = at === undefined ? -1 : c.nodes.indexOf(at);
+  const next = (now + 1) % n;
+  const words = now < 0 || n === 1 ? 'Show on the diagram' : 'Show the next one';
+  return <button type="button" onClick={() => onShow(c.nodes[next])}>{n > 1 ? `${words} (${next + 1} of ${n})` : words}</button>;
+}
+
+export function Checks({ checks, onShow, marking, at, chosen, onTell }: { checks: readonly GraphCheck[]; onShow?: (id: string) => void; marking?: Marking; at?: string } & Telling) {
   const bad = checks.filter((c) => c.tone === 'warn').length;
   return (
     <Section title="At a glance" count={bad ? `${bad} ${bad === 1 ? 'problem' : 'problems'}` : undefined} dataRole="graph-checks">
       <ul className={s.checks}>
         {[...checks].sort((a, b) => 'warn good note'.indexOf(a.tone) - 'warn good note'.indexOf(b.tone)).map((c) => (
-          <li key={c.key} data-tone={c.tone}>
+          <li key={c.key} data-tone={c.tone} aria-current={chosen === c.key || undefined}>
             <i aria-label={TONE[c.tone]} role="img">{GLYPH[c.tone]}</i>
-            <b>{c.title}</b>
+            <b>{c.title}{chosen === c.key ? <em> (chosen)</em> : null}</b>
             <p>{c.text}</p>
-            {onShow && c.tone === 'warn' && c.nodes.length ? <button type="button" onClick={() => onShow(c.nodes[0])}>Show on the diagram</button> : null}
+            {onShow && c.tone === 'warn' && c.nodes.length ? <ShowBoxes c={c} at={at} onShow={onShow} /> : null}
             <MarkButton c={c} marking={marking} />
+            <TellCheck c={c} onTell={onTell} />
           </li>
         ))}
       </ul>
@@ -47,10 +68,10 @@ export function Checks({ checks, onShow, marking }: { checks: readonly GraphChec
 }
 
 /** The checks on one line, for when the diagram takes the whole width. */
-export function CheckStrip({ checks, marking }: { checks: readonly GraphCheck[]; marking?: Marking }) {
+export function CheckStrip({ checks, marking, chosen, onTell }: { checks: readonly GraphCheck[]; marking?: Marking } & Telling) {
   return (
     <ul className={s.strip} aria-label="At a glance">
-      {checks.map((c) => <li key={c.key} data-tone={c.tone}><i aria-label={TONE[c.tone]} role="img">{GLYPH[c.tone]}</i><div>{c.title}{c.tone === 'warn' ? <span>. {c.text}</span> : null}<MarkButton c={c} marking={marking} /></div></li>)}
+      {checks.map((c) => <li key={c.key} data-tone={c.tone} aria-current={chosen === c.key || undefined}><i aria-label={TONE[c.tone]} role="img">{GLYPH[c.tone]}</i><div>{c.title}{chosen === c.key ? <em> (chosen)</em> : null}{c.tone === 'warn' ? <span>. {c.text}</span> : null}<MarkButton c={c} marking={marking} /><TellCheck c={c} onTell={onTell} /></div></li>)}
     </ul>
   );
 }

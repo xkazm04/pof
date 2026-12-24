@@ -48,7 +48,7 @@ export function TakeTiles({ item, current, onPlay }: { item: AudioItem; current?
 }
 
 /** The written lines, beat by beat; a recorded line plays when pressed. */
-export function Script({ lines, takes, current, onPlay, unsure }: { lines: readonly ScriptLine[]; takes: readonly Take[]; current?: string; onPlay: (t: Take) => void; unsure?: boolean }) {
+export function Script({ lines, takes, current, onPlay, unsure, voicePage }: { lines: readonly ScriptLine[]; takes: readonly Take[]; current?: string; onPlay: (t: Take) => void; unsure?: boolean; voicePage?: string }) {
   const beats: { name?: string; lines: ScriptLine[] }[] = [];
   for (const l of lines) {
     const last = beats[beats.length - 1];
@@ -70,6 +70,7 @@ export function Script({ lines, takes, current, onPlay, unsure }: { lines: reado
                 <li key={l.id}>
                   {t ? <button type="button" className={s.line} aria-pressed={t.id === current} onClick={() => onPlay(t)}><i aria-hidden="true"><Glyph name="play" /></i>{words}</button>
                     : <div className={s.line}><i data-none="" aria-hidden="true" />{words}</div>}
+                  {l.voiceNote ? <p className={s.quiet} data-role="audio-voice">{l.voiceNote}{l.voiceFix && voicePage ? <> <a href={voicePage}>Open the Voice page</a></> : null}</p> : null}
                 </li>
               );
             })}

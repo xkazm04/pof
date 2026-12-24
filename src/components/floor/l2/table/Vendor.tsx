@@ -5,7 +5,7 @@ import { Section, StatStrip } from '../parts';
 import { fmt } from './common/Bars';
 import c from './common/Rules.module.css';
 
-const gold = (n: number | undefined) => (n === undefined ? <small>none</small> : fmt(n));
+const gold = (n: number | null | undefined) => (n === undefined || n === null ? <small>not recorded</small> : fmt(n));
 
 export default function Vendor({ x, onOpen }: { x: VendorSheet; onOpen: (kind: string, key: string) => void }) {
   const goods = x.standingGoods ?? [];
@@ -21,7 +21,7 @@ export default function Vendor({ x, onOpen }: { x: VendorSheet; onOpen: (kind: s
                   <tr key={r.name}>
                     <td>{r.ref ? <button type="button" className={c.inline} onClick={() => onOpen(r.ref?.kind ?? '', r.ref?.key ?? '')}>{r.name}</button> : <b>{r.name}</b>}
                       <small>{[r.rarity, r.itemLevel !== undefined ? `item level ${r.itemLevel}` : undefined, r.rotating ? 'takes turns in one slot' : undefined, r.needs ? `needs standing ${r.needs}` : undefined].filter(Boolean).join(', ')}</small></td>
-                    <td>{r.qty}</td><td><b>{fmt(r.list)}</b></td><td>{r.hours !== undefined ? fmt(r.hours) : <small>not worked out</small>}</td><td>{gold(r.cost)}</td><td>{gold(r.buys)}</td><td>{gold(r.repair)}</td>
+                    <td>{gold(r.qty)}</td><td><b>{gold(r.list)}</b></td><td>{r.hours !== undefined ? fmt(r.hours) : <small>not worked out</small>}</td><td>{gold(r.cost)}</td><td>{gold(r.buys)}</td><td>{gold(r.repair)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -43,7 +43,8 @@ export default function Vendor({ x, onOpen }: { x: VendorSheet; onOpen: (kind: s
               <tbody>
                 {x.standing.map((t) => (
                   <tr key={t.tier}><td><b>{t.tier}</b></td>
-                    {t.trade ? <><td>{t.discountPct ? `${t.discountPct}%` : 'none'}</td>{goods.map((g, i) => <td key={g}>{gold(t.prices[i])}</td>)}</> : <td colSpan={1 + goods.length}>Will not trade</td>}
+                    {t.trade === false ? <td colSpan={1 + goods.length}>Will not trade</td> : t.trade === undefined ? <td colSpan={1 + goods.length}><small>Whether it trades is not recorded</small></td>
+                      : <><td>{t.discountPct === undefined ? <small>not recorded</small> : t.discountPct ? `${t.discountPct}%` : 'none'}</td>{goods.map((g, i) => <td key={g}>{gold(t.prices[i])}</td>)}</>}
                   </tr>
                 ))}
               </tbody>

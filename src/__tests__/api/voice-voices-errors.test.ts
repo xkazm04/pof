@@ -6,8 +6,9 @@ const voice = { id: 'v1', gameId: 'gtai', characterId: 'dock-guard' };
 const m = vi.hoisted(() => ({ list: vi.fn(), log: vi.fn(() => '/log.md') }));
 vi.mock('@/lib/voice/conn', () => ({ getVoiceDb: () => ({}), questRoot: () => '/root', VOICE_GAMES: ['gtai'] }));
 vi.mock('@/lib/voice/gate', () => ({ gateRefusal: () => null }));
-vi.mock('@/lib/voice/voice-db', async (load) => ({ ...(await load<object>()), listVoices: m.list, getVoice: () => voice, castVoice: () => voice }));
+vi.mock('@/lib/voice/voice-db', async (load) => ({ ...(await load<object>()), listVoices: m.list, getVoice: () => voice }));
 vi.mock('@/lib/voice/castingView', () => ({ writeCastingLog: m.log }));
+vi.mock('@/lib/voice/ownerActions', () => ({ castByOwner: () => voice }));
 import { GET } from '@/app/api/games/[gameId]/voice/voices/route';
 import { POST as cast } from '@/app/api/games/[gameId]/voice/voices/cast/route';
 

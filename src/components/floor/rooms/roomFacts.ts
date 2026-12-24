@@ -62,7 +62,7 @@ const fig = (n: number | string, label: string, of?: string): Figure => ({ n: ty
 /** The headline figures under the title, in the room's own words; null = say the room's note instead. */
 export function figuresOf({ home, shown, idx, dialogue, voice, lines, sum }: FigureInput): Figure[] | string {
   const L: LineStats | null = dialogue ? lineStats(dialogue.rows, voice) : null;
-  if (lines && L) return [fig(L.n, 'lines'), ...(L.unknown === L.n ? [] : [fig(L.voiced, 'recorded')]), ...(L.unknown ? [fig(L.unknown, 'not known if recorded')] : []), ...(L.temp ? [fig(L.temp, 'with temporary voices')] : [])];
+  if (lines && L) return [fig(L.n, 'lines'), ...(L.unknown === L.n ? [] : [fig(L.voiced, 'with a final voice')]), ...(L.unknown ? [fig(L.unknown, 'not known if recorded')] : []), ...(L.temp ? [fig(L.temp, 'with temporary voices')] : [])];
   if (home.node === 'quests' && L) {
     const q = home.rows.filter((r) => r.kind === 'quest').length;
     return [fig(q, plural(q, 'quest', 'quests')), fig(home.rows.length - q, 'beats'), fig(L.n, 'lines')];

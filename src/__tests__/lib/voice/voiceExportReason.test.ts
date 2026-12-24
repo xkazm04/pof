@@ -1,0 +1,88 @@
+/** Export names why each line was not written, and runs one export of a quest at a time. */
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.hoisted(() => {
+  const started = Date.now(); // process ids are reused: a pid alone can open an older run's files
+  const dir = process.env.TEMP || process.env.TMPDIR || '/tmp';
+  process.env.POF_VOICE_DIR = `${dir}/pof-vitest/voice-export-reason-${process.pid}-${started}/voice`;
+});
+import fs from 'node:fs';
+import path from 'node:path';
+import Database from 'better-sqlite3';
+import { castVoice, createVoiceDb, setVerdict } from '@/lib/voice/voice-db';
+import { syncQueue } from '@/lib/voice/lineQueue';
+import { generateTakes, type TakeDeps } from '@/lib/voice/takes';
+import { addStockCandidate } from '@/lib/voice/design';
+import { exportQuest, type ExportDeps } from '@/lib/voice/exportQuest';
+import { exportNoteText } from '@/components/voice/exportNote';
+import { makeFixtureRoot, makeGameRoot, writeQuest } from './voiceFixture';
+
+const takeDeps: TakeDeps = {
+  synth: async () => ({ bytes: Buffer.from('mp3'), format: 'mp3', sentText: 's', chars: 1 }),
+  createVoice: async () => 'created-voice',
+  measure: async () => ({ durationMs: 1, loudnessLufs: -18, maxSilenceMs: 0 }),
+  now: () => 1000,
+};
+const writes: ExportDeps = { convert: async (_s, d) => { fs.writeFileSync(d, 'ogg'); return null; }, measureLufs: async () => null };
+
+let db: Database.Database;
+
+async function approved(): Promise<string> {
+  castVoice(db, addStockCandidate(db, 'gtai', 'dock-guard', `stock-${Math.random()}`, 'Chris', null).id);
+  const r = await generateTakes(db, { gameId: 'gtai', questId: 'zulu', lineId: 'z1', n: 1, direction: '' }, takeDeps);
+  if (!r.ok) throw new Error(r.error);
+  setVerdict(db, r.data[0].id, 'approved', null);
+  return r.data[0].id;
+}
+
+beforeEach(() => {
+  db = new Database(':memory:');
+  createVoiceDb(db);
+  syncQueue(db, 'gtai', makeFixtureRoot());
+});
+afterAll(() => fs.rmSync(String(process.env.POF_VOICE_DIR), { recursive: true, force: true }));
+
+describe('export reasons', () => {
+  it('a conversion that fails is not a missing approval', async () => {
+    await approved();
+    const ex = await exportQuest(db, 'gtai', 'zulu', makeGameRoot('zulu', ['z1', 'z2']), { convert: async () => 'ffmpeg could not master it', measureLufs: async () => null });
+    if (!ex.ok) throw new Error(ex.error);
+    expect(ex.data.skipped.map((s) => [s.lineId, s.code])).toEqual([['z1', 'convert-failed'], ['z2', 'no-approval']]);
+  });
+
+  it('an approval whose text changed is out of date', async () => {
+    await approved();
+    const root = makeFixtureRoot();
+    writeQuest(root, 'zulu', 'act1', '2026-11-02T00:00:00Z', [{ id: 'z1', speaker: 'dock-guard', text: 'Rewritten.' }]);
+    syncQueue(db, 'gtai', root);
+    const ex = await exportQuest(db, 'gtai', 'zulu', makeGameRoot('zulu', ['z1']), writes);
+    if (!ex.ok) throw new Error(ex.error);
+    expect(ex.data.skipped.map((s) => s.code)).toEqual(['stale-approval']);
+  });
+
+  it('refuses a second export of the quest while one runs, and takes the next one after it', async () => {
+    await approved();
+    const game = makeGameRoot('zulu', ['z1']);
+    let release = () => {};
+    const gate = new Promise<void>((r) => { release = r; });
+    const first = exportQuest(db, 'gtai', 'zulu', game, { convert: async (s, d, t) => { await gate; return writes.convert(s, d, t); }, measureLufs: async () => null });
+    const second = await exportQuest(db, 'gtai', 'zulu', game, writes);
+    expect(second).toEqual({ ok: false, error: expect.stringContaining('already running') });
+    release();
+    expect((await first).ok).toBe(true);
+    expect((await exportQuest(db, 'gtai', 'zulu', game, writes)).ok).toBe(true);
+    expect(fs.readdirSync(path.join(game, 'project', 'quests', 'zulu')).filter((f) => f.endsWith('.tmp'))).toEqual([]);
+  });
+});
+
+describe('the note', () => {
+  it('counts and names the lines by reason, and cuts a long list with its number', () => {
+    const many = Array.from({ length: 11 }, (_, i) => ({ lineId: `n${i}`, code: 'no-approval' as const }));
+    const text = exportNoteText({
+      written: [], stale: [], mastering: { lufs: -18, truePeakDb: -2, source: 'x' },
+      skipped: [...many, { lineId: 'w1', code: 'write-failed' }, { lineId: 's1', code: 'stale-approval' }],
+    });
+    expect(text).toBe('0 written · 11 skipped, no approved take: n0, n1, n2, n3, n4, n5, n6, n7 and 3 more · '
+      + '1 not written, the game holds the file or it can not be written: w1 · 1 skipped, the approval is out of date: s1');
+  });
+});

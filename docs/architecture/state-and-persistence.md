@@ -15,7 +15,7 @@ Each module creates its own tables on first use:
 |---|---|
 | `gs_meta`, `gs_decisions`, `gs_problems`, `gs_evidence`, `gs_assets`, `gs_history`, `gs_inbox`, `gs_views`, `gs_production`, `gs_work`, `gs_thoughts`, `gs_thought_parts`, `gs_floor_structure`, `gs_lore`, `gs_survey`, `gs_collections`, `gs_records` | the status of a game ([project-status.md](project-status.md), [dispatch.md](dispatch.md)): `src/lib/game-status/statusDb.ts` |
 | `studio_*`, `council_*` | [decision-studio.md](decision-studio.md): `src/lib/decision-studio/studioDb.ts`, `src/lib/council/councilDb.ts` |
-| `voice_*` | the Voice page: `src/lib/voice/voice-db.ts`, `castingDb.ts` |
+| `voice_*` | the Voice page: `src/lib/voice/voice-db.ts`, `castingDb.ts` (`voice_cast_requests`: the owner's standing request for voices, one per character, answered when a newer round exists) |
 | `story_graphs` | the story map: `src/lib/story/story-db-conn.ts` |
 | `registered_games` | [game-workspaces.md](game-workspaces.md): `src/lib/games/registered/registeredDb.ts` |
 | `catalog_entities`, `pipeline_artifacts`, `pipeline_artifact_revisions`, `catalog_lifecycle` | the older records of the two built-in games; a registered game keeps its own in `gs_records`. The Floor Plan reads them (`src/lib/records/store.ts`, with `judge_verdicts`); the quest ledger writes its mirror there (`src/lib/games/quests/questMirrorDb.ts`) |
@@ -94,7 +94,7 @@ All of these move with `POF_DB_PATH`:
 | `~/.pof/dispatch/logs/`, `~/.pof/studio/` | logs of a thought's runs, and the MCP config they start with (`POF_STUDIO_DIR`) |
 
 Outside that folder Poof writes only on an owner's or an agent's explicit request: a fitted recipe and the merge of an approved
-thought ([dispatch.md](dispatch.md)), art verdicts beside their round, and the Voice export and casting log
+thought ([dispatch.md](dispatch.md)), and the Voice export and casting log
 ([game-workspaces.md](game-workspaces.md)). It reads the rest of a game's folder and never changes it.
 
 ## In the browser
@@ -105,7 +105,9 @@ later read fails. The Floor Plan's models live in an in-memory cache ([floor-pla
 | Kept in | What | Code |
 |---|---|---|
 | `localStorage` | the game opened last, each game's theme for the first paint, the theme switch, what was seen in each room, how a room is shown | `floor/shell/paint.ts`, `floor/plan/seen.ts`, `floor/rooms/model/preference.ts` |
-| `sessionStorage` | answers that were typed and not sent: the Hall, Voice and Art, casting | `floor/hall/hallMemory.ts`, `workroom/unsentDraft.ts`, `voice/castingDraft.ts` |
+| `sessionStorage` | answers that were typed and not sent: the Hall, casting; `/art` only shows and dismisses old ones | `floor/hall/hallMemory.ts`, `voice/castingDraft.ts`, `art/oldDraft.ts` |
+| `sessionStorage` | the Voice page's unsent notes and directions and its open line (`pof:kept-text`, at most 60 entries of 4,000 characters) | `workroom/keptText.ts` |
+| `localStorage` | casts not yet saved at the voice provider (`pof:voice-cast-unsaved:<api base>`) | `voice/castUnsaved.tsx` |
 | `history.state` | scroll and focus of a place | `floor/rooms/model/listUrl.ts` |
 
 Every one of them may be blocked or empty: the page then starts from the server's record.

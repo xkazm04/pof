@@ -52,7 +52,7 @@ describe('the rail', () => {
     rail(doorsOf(plan({ workRooms: ['voice', 'art'] }), 'rtai', 'characters'));
     const door = screen.getByTestId('room-voice');
     expect([door.tagName, door.getAttribute('href')]).toEqual(['A', '/voice?g=rtai&from=characters']);
-    expect(screen.getByTestId('room-art').textContent).toContain('Art rounds');
+    expect(screen.getByTestId('room-art').textContent).toContain('Old picture rounds');
   });
 
   it('draws none for a room without any', () => {

@@ -3,7 +3,7 @@
  * Refused 403 unless it is a browser fetch carrying the page token in `x-poof-gate` (the Floor Plan's gate,
  * `@/lib/game-status/gate`; the page gets a token from `GET .../status/gate`). Applies verdicts and notes, then at
  * most one of: `pickVariantId` (writes the decision's answer through `recordOwnerAction` in the same transaction),
- * `override` (an `owner` round with one variant, picked), `more` (with `preset`: a council run into the next round's
+ * `finish: 'kept'` (ends the question with every option marked keep), `override` (an `owner` round with one variant, picked), `more` (with `preset`: a council run into the next round's
  * folder; without: a request for the chat agent), `park` (true sets the question aside and stops its council run, false
  * takes it up again). An optional `note` travels with any of them: stored as the
  * exploration's `ownerNote` (history in `studio_notes`) and, with a pick, appended to the answer. Answers `{ exploration, inboxId?, councilRunId?, roundId?, requestId?, note? }`.

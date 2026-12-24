@@ -7,7 +7,8 @@ import type { NextRequest } from 'next/server';
 import { apiError, apiSuccess } from '@/lib/api-utils';
 import { getVoiceDb, questRoot, VOICE_GAMES } from '@/lib/voice/conn';
 import { gateRefusal } from '@/lib/voice/gate';
-import { getLine, getTake, setVerdict } from '@/lib/voice/voice-db';
+import { getLine, getTake } from '@/lib/voice/voice-db';
+import { judgeTake } from '@/lib/voice/ownerActions';
 import { approvalRefusal } from '@/lib/voice/approval';
 import { staleReason, syncQueue, voiceCtx } from '@/lib/voice/lineQueue';
 import { takeView } from '@/lib/voice/room';
@@ -35,7 +36,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
       const why = approvalRefusal(take, line, voiceCtx(db, gameId));
       if (why) return apiError(why, 409);
     }
-    const t = setVerdict(db, take.id, verdict, note);
+    const t = judgeTake(db, take.id, verdict, note);
     const vctx = voiceCtx(db, gameId);
     return apiSuccess({ take: t && line ? takeView(t, staleReason(t, line, vctx)) : null });
   } catch (e) {

@@ -11,6 +11,7 @@
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import '../tokens/tokens.generated.css';
 import b from './Boot.module.css';
+import { useSlowRead } from './SlowRead';
 import { useCopies } from './copies/client';
 import { DamagedNotice } from './copies/DamagedNotice';
 import { PAINT_SCRIPT, applyPaint } from './paint';
@@ -26,9 +27,16 @@ function Shape({ layer }: { layer: Layer }) {
 
 /** The shape of one layer over the page (the plan's data is still being read, or a record's). */
 export function LayerSkeleton({ layer, word }: { layer: Layer; word: string }) {
+  const { slow, again } = useSlowRead(word);
   return (
     <div className={`${b.box} ${layer === 'plan' ? '' : b[layer]}`} role="status" aria-busy="true" data-testid="floor-loading">
-      <Shape layer={layer} /><p className={b.word}>{word}</p>
+      <Shape layer={layer} />
+      {slow ? (
+        <p className={b.word} data-slow>
+          This is taking longer than usual.
+          <button type="button" className={b.again} onClick={again}>Try again</button>
+        </p>
+      ) : <p className={b.word}>{word}</p>}
     </div>
   );
 }
@@ -63,6 +71,7 @@ export function FloorBoot({ gameId }: { gameId?: string }) {
 /** A failure in plain words; the technical text is one press away, for the agent who fixes it. */
 export function plainReason(error: string, databaseOk = false): string {
   if (/no fixture|HTTP 404|not found|unknown game/i.test(error)) return 'Poof has no plan for this game yet. An agent working on the game writes it.';
+  if (/did not answer within/i.test(error)) return 'The Poof server took too long to answer. Check that it is running, then try again.';
   if (/failed to fetch|network|load failed|offline/i.test(error)) return 'The Poof server did not answer. Check that it is running, then try again.';
   // "Nothing is lost" is said only when the database was looked at and is whole.
   return `Poof could not read this game\u2019s plan.${databaseOk ? ' Nothing is lost: the plan is read from the game\u2019s own files.' : ''}`;

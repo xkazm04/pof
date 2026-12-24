@@ -37,9 +37,9 @@ export function voicePlan(e: Entry, q: Draft): ReplyPlan {
   /** Nothing can be sent for this character: the bar says why and offers no Confirm. */
   const closed = (says: string): ReplyPlan => ({ label: 'Cast voice', valid: false, write: null, closed: true, says });
   const last = e.voiceRounds.at(-1);
-  const where = (what: string) => (e.castIn ? ` ${what} is asked for in the Voice room.` : '');
-  if (!last) return closed(`There is no casting round yet.${where('A first one')}`);
-  if (!round) return closed(`Round ${last.n} is closed, so there is nothing to send.${where('A new round')}`);
+  if (!round && e.voiceAsk) return closed('Voices are asked for, so there is nothing to send until an agent brings them.');
+  if (!last) return closed('There is no casting round yet, so there is nothing to send.');
+  if (!round) return closed(`Round ${last.n} is closed, so there is nothing to send.`);
   if (!round.writable || !round.id || !round.gameId) return closed('Poof cannot write the voices of this game yet, so nothing can be sent.');
   if (!round.takes.length) return closed(`Round ${round.n} has no voices yet.`);
 

@@ -3,7 +3,7 @@
 /**
  * The composer's records: how many, from which room, the list they were taken from in words, and each record with a
  * tick the owner can take out and put back. "All" and "None" let them pick a few; "Remove" sends a thought about none.
- * One record reads as one line, with its step. Whatever was chosen before stays visible as the other choice.
+ * One record reads as one line, with its step and the chosen part, which can be taken off. Whatever was chosen before stays visible as the other choice.
  */
 import { THOUGHT_RECORDS_MAX } from '@pof-std/contracts';
 import { recordCount } from '@/lib/dispatch/recordOpen';
@@ -18,6 +18,9 @@ export function handedProblem(h: Handed): string | null {
   if (n <= THOUGHT_RECORDS_MAX) return null;
   return `One thought takes at most ${THOUGHT_RECORDS_MAX} records and ${n} are chosen. Take ${n - THOUGHT_RECORDS_MAX} out, or close this and narrow the room with its search or filters.`;
 }
+
+/** How the composer names a part's kind when it offers to leave it out. */
+const PART_NOUN: Readonly<Record<NonNullable<Handed['part']>['type'], string>> = { node: 'box', rule: 'rule', check: 'check', row: 'row', block: 'block', card: 'card' };
 
 const remove = (gameId: string) => thoughtMemory.change(gameId, { records: null, error: null });
 
@@ -50,11 +53,16 @@ export function HandedRecords({ gameId, handed, locked }: { gameId: string; hand
       <fieldset className={t.set} disabled={locked} data-role="thought-records">
         <legend className={t.label}>The record it is about</legend>
         <p className={s.head}>
-          <b role="status">{`${recordCount(1)} from ${handed.roomName}: ${only.name}`}</b>
+          <b role="status">{`${recordCount(1)} from ${handed.roomName}: ${only.name}${handed.part ? ` \u00B7 ${handed.part.name}` : ''}`}</b>
           {handed.step ? <span>Step: {handed.step.name}</span> : null}
           {only.open.length ? <span>{only.open.join(' \u00B7 ')}</span> : null}
         </p>
         <div className={s.tools}>
+          {handed.part ? (
+            <button type="button" className={t.quiet} onClick={() => thoughtMemory.change(gameId, { records: { ...handed, part: undefined }, error: null })}>
+              {`Leave out the ${PART_NOUN[handed.part.type]}, keep the record`}
+            </button>
+          ) : null}
           <button type="button" className={t.quiet} onClick={() => remove(gameId)}>Remove the record</button>
         </div>
       </fieldset>

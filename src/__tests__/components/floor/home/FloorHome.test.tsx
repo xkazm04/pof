@@ -155,6 +155,6 @@ describe('nothing to open', () => {
     cleanup();
     kept = { ...kept, copies: [copy], lastGood: copy };
     render(<FloorHome />);
-    expect((await screen.findByTestId('copies-section')).textContent).toContain('Last good copy');
+    expect((await screen.findByText(/^Last good copy/)).closest('[data-testid=copies-section]')).toBeTruthy();
   });
 });

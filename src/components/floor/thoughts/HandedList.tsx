@@ -2,29 +2,33 @@
 
 /**
  * The records a thought was handed, on its page in the Hall: how many, from which room, and each with a link to its
- * page (at its step, when the thought is about one). A record that is gone since is named and not linked. One record
+ * page (at its step and part, when the thought is about one). A record that is gone since is named and not linked. One record
  * is one line, not a list of one.
  */
 import type { MouseEvent } from 'react';
 import type { HandedItem, HandedView } from '@/lib/dispatch/handedView';
-import { aboutRecords } from '@/lib/dispatch/recordOpen';
-import { withStep } from '@/lib/floor/url';
+import { aboutRecords, insideRecord } from '@/lib/dispatch/recordOpen';
+import { withPart, withStep } from '@/lib/floor/url';
 import { hrefWithAt, NAV_EVENT } from '../shell/route';
 import s from './Handed.module.css';
 
 export function HandedList({ handed, onOpen }: { handed: HandedView; onOpen: (room: string, kind: string, key: string) => void }) {
-  const open = (at: NonNullable<HandedItem['at']>, step?: HandedItem['step']) => (e: MouseEvent) => {
+  const open = (at: NonNullable<HandedItem['at']>, { step, part }: HandedItem) => (e: MouseEvent) => {
     if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return; // a new tab is the browser's
     e.preventDefault();
     onOpen(at.room, at.kind, at.key);
-    // Opening a record drops any step of the address; this one is put back on it.
-    if (!step) return;
-    window.history.replaceState(window.history.state, '', `${window.location.pathname}${withStep(window.location.search, step.slug)}${window.location.hash}`);
+    // Opening a record drops any step and part of the address; these are put back on it.
+    if (!step && !part) return;
+    let search = window.location.search;
+    if (step) search = withStep(search, step.slug);
+    if (part) search = withPart(search, `${part.type}:${part.id}`);
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}${search}${window.location.hash}`);
     window.dispatchEvent(new Event(NAV_EVENT));
   };
   const line = (i: HandedItem) => (
     <>
-      {i.at ? <a href={`${hrefWithAt({ layer: 'item', ...i.at })}${i.step ? `&step=${i.step.slug}` : ''}`} onClick={open(i.at, i.step)}>{i.name}</a> : <span>{i.name}</span>}
+      {i.at ? <a href={`${hrefWithAt({ layer: 'item', ...i.at })}${insideRecord(i.step, i.part)}`} onClick={open(i.at, i)}>{i.name}</a> : <span>{i.name}</span>}
+      {i.part ? <small>{i.part.name}</small> : null}
       {i.step ? <small>step: {i.step.name}</small> : null}
       {i.gone ? <small>no longer in {handed.roomName}</small> : null}
     </>

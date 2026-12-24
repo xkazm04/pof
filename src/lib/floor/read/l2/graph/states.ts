@@ -56,19 +56,23 @@ export function stateMachine(step: StepData): GraphDoc | undefined {
     return [{ id, ...titleAndBody(str(n?.label) ?? id), role: n?.terminal === true ? 'end' : i === 0 ? 'entry' : 'step', ...(facts.length ? { facts } : {}) }];
   });
   const drawn = new Set(nodes.map((n) => n.id));
+  const missing: GraphEdge[] = [];
   const edges: GraphEdge[] = arr(g.edges).flatMap((x, i): GraphEdge[] => {
     const e = obj(x);
     const from = str(e?.from); const to = str(e?.to);
-    if (!from || !to || !drawn.has(from) || !drawn.has(to)) return [];
+    if (!from || !to) return [];
     const raw = str(e?.label);
     const r = rules.get(`${from}>${to}`);
     const facts: GraphFact[] = [];
     if (str(r?.priority)) facts.push({ label: 'Order it is checked in', items: [str(r?.priority) as string] });
     if (str(r?.effects)) facts.push({ label: 'What it changes', items: [capital(str(r?.effects) as string)] });
     if (str(r?.ueConditionType)) facts.push({ label: 'Engine check', items: [str(r?.ueConditionType) as string] });
-    return [{ id: `e${i}`, from, to, ...(raw ? { label: plainRule(raw), condition: raw.replace(/^guard:\s*/, '') } : {}), ...(facts.length ? { facts } : {}), kind: 'go' }];
+    const edge: GraphEdge = { id: `e${i}`, from, to, ...(raw ? { label: plainRule(raw), condition: raw.replace(/^guard:\s*/, '') } : {}), ...(facts.length ? { facts } : {}), kind: 'go' };
+    if (drawn.has(from) && drawn.has(to)) return [edge];
+    missing.push(edge);
+    return [];
   });
-  return { entry: nodes[0]?.id, nodes, edges, relation: 'own', words: WORDS, about: 'The enemy state machine written for this clip.' };
+  return { entry: nodes[0]?.id, nodes, edges, ...(missing.length ? { missing } : {}), relation: 'own', words: WORDS, about: 'The enemy state machine written for this clip.' };
 }
 
 interface Clip { key: string; name: string; category: string; frames: number; fps: number; blendInS: number; rootMotion: boolean; memoryMB: number }
@@ -107,9 +111,10 @@ const pairsOf = (list: unknown): Set<string> => new Set(arr(list).flatMap((x) =>
 export function testedCheck(cover: Record<string, unknown> | undefined, edges: readonly GraphEdge[]): GraphCheck | undefined {
   const total = cover?.edgesTotal; const walked = cover?.edgesWalked;
   if (typeof total !== 'number' || typeof walked !== 'number') return undefined;
-  const base = { key: 'tests', tone: walked < total ? 'warn' as const : 'good' as const, title: 'Tested changes', nodes: [] };
+  // The record holds what a test would walk and nothing that says it ran, so a full plan is a note, never a pass.
+  const base = { key: 'tests', tone: walked < total ? 'warn' as const : 'note' as const, title: 'Test plan', nodes: [] };
   const head = `The test plan walks ${walked} of the ${total} changes between states`;
-  if (walked >= total) return { ...base, text: `${head}.` };
+  if (walked >= total) return { ...base, text: `${head}. Nothing here says that it was run.` };
   const [run, rule, none] = [pairsOf(cover?.walked), pairsOf(cover?.predicateOnly), pairsOf(cover?.uncovered)];
   const drawn = edges.map((e) => ({ id: e.id, pair: `${e.from}>${e.to}`.toLowerCase() }));
   const named = new Set([...run, ...rule, ...none]);

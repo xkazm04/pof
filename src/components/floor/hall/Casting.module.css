@@ -1,5 +1,6 @@
 /* Voice casting (prototype hall.css 355-396, 452-459, 539-547): the character card, the take rows, the controls. */
 .bar { display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.ask { margin-top: 12px; }
 .vgrid { display: grid; grid-template-columns: minmax(0, .54fr) minmax(0, 1fr); margin-top: 12px; gap: clamp(16px, 1.4vw, 25px); align-items: start; }
 .panel { display: grid; gap: 7px; }
 .portrait { position: relative; display: grid; place-items: center; overflow: hidden; }

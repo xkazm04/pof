@@ -13,6 +13,7 @@
 import { logDamaged } from '@/lib/game-status/damaged';
 import { decisionNow, pickStands } from '@/lib/decision-studio/decisionNow';
 import { exploreRoot } from '@/lib/decision-studio/fileArea';
+import { pickedIds } from '@/lib/decision-studio/kept';
 import { makersRevealed, makerWords } from '@/lib/decision-studio/makers';
 import { optionFiles } from '@/lib/decision-studio/optionFiles';
 import { jsonOf } from '@/lib/floor/door';
@@ -21,7 +22,7 @@ import { hasTable, marks, type FloorGame } from '@/lib/floor/read/game';
 import type { HallDecision, HallExploration } from '@/lib/floor/types';
 import { decisionId } from './decisions';
 
-interface ExRow { id: string; game_id: string; dimension: string; question: string; state: string; picked_variant_id: string | null; owner_note: string | null; created_at: string; updated_at: string; pick_inbox_id?: string | null; opened_by?: string | null }
+interface ExRow { id: string; game_id: string; dimension: string; question: string; state: string; picked_variant_id: string | null; picked_ids_json?: string | null; owner_note: string | null; created_at: string; updated_at: string; pick_inbox_id?: string | null; opened_by?: string | null }
 interface RoundRow { id: string; exploration_id: string; n: number; direction: string; council_run_id: string | null; by: string; blind: number; created_at: string }
 interface VariantRow { id: string; round_id: string; position: number; label: string; kind: string; summary: string; body: string | null; files_json: string | null; verdict: string; note: string | null; recommended: number; source_json: string | null }
 interface RequestRow { id: string; exploration_id: string; direction: string; kind: string | null; state: string; created_at: string; settled_at: string | null; note: string | null }
@@ -86,7 +87,7 @@ export function buildExplorations(game: FloorGame, opts: { exploreDir?: string }
           recommended: v.recommended === 1,
           verdict: VERDICTS.has(v.verdict) ? v.verdict : 'none',
           ownerNote: trunc(v.note, 4000),
-          picked: e.picked_variant_id === v.id,
+          picked: pickedIds(e).includes(v.id),
           maker: r.blind !== 1 || makersRevealed(e.state) ? trunc(makerWords(v.source_json, r.by), 400) : undefined,
           files: files.length || undefined,
           media: media.length ? media : undefined,
@@ -101,9 +102,9 @@ export function buildExplorations(game: FloorGame, opts: { exploreDir?: string }
     const newest = myRounds.at(-1);
     const mine = requests.filter((q) => q.exploration_id === e.id);
     const latestReq = mine.at(-1);
-    const picked = myRounds.flatMap((r) => r.variants).find((v) => v.picked);
+    const picked = myRounds.flatMap((r) => r.variants).filter((v) => v.picked);
     let studioStatus: string;
-    if (e.state === 'picked') studioStatus = DEFER.test(String(picked?.summary ?? '')) ? 'deferred' : 'answered';
+    if (e.state === 'picked') studioStatus = picked.length && picked.every((v) => DEFER.test(String(v.summary ?? ''))) ? 'deferred' : 'answered';
     else if (e.state === 'parked') studioStatus = 'deferred';
     else if (councils.some((c) => c.origin === `studio:${e.id}` && c.state === 'running')) studioStatus = 'generating';
     else if (mine.some((q) => q.state === 'pending' && !(newest && newest.createdAt > q.created_at))) studioStatus = 'with-agent';
@@ -117,6 +118,7 @@ export function buildExplorations(game: FloorGame, opts: { exploreDir?: string }
       state: (EX_STATES.has(e.state) ? e.state : 'exploring') as HallExploration['state'],
       studioStatus,
       pickedVariantId: e.picked_variant_id ?? undefined,
+      pickedVariantIds: pickedIds(e).length > 1 ? pickedIds(e) : undefined,
       superseded: e.state === 'picked' && !pickStands(db, game.id, e) ? compact({ answer: trunc(decisionNow(db, game.id, e.dimension).answer, BODY_HELD) }) : undefined,
       openedBy: trunc(e.opened_by, 120),
       ownerNote: trunc(e.owner_note, 4000),

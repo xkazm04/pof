@@ -31,9 +31,9 @@ export const MAX_ENTRIES = 240;
 
 /** What the transport answers: a new value with its tag, "unchanged since `tag`", or why it failed. */
 export type Fetched = { status: 'ok'; data: unknown; tag?: string } | { status: 'same' } | { status: 'error'; error: string; code?: number };
-export type Fetcher = (url: string, tag: string | undefined) => Promise<Fetched>;
+export type Fetcher = (url: string, tag: string | undefined, signal?: AbortSignal) => Promise<Fetched>;
 
-interface Flight { gen: number; tell: boolean; promise: Promise<Result<unknown, string>> }
+interface Flight { gen: number; tell: boolean; stop: AbortController; promise: Promise<Result<unknown, string>> }
 interface Entry { gameId: string; url: string; held?: { data: unknown }; tag?: string; checkedAt: number; stale: boolean; gen: number; flight?: Flight; failed?: { error: string; at: number } }
 
 /** A model that could not be read: since when, and when it was last read (0 = never). */
@@ -52,6 +52,8 @@ export interface FloorCache {
   peek(url: string): { data: unknown; stale: boolean } | undefined;
   /** A write happened: nothing held for the game (every game when omitted) is served again unchecked. */
   invalidate(gameId?: string): void;
+  /** Gives up every read still on its way and asks anew; whoever waits gets the new answer, never the old one. */
+  retry(): void;
   /** Called with the url of a value that changed, or with nothing after an `invalidate`. */
   subscribe(gameId: string, cb: (url?: string) => void): () => void;
   /** The game's models whose last read failed. */
@@ -97,17 +99,18 @@ export function createFloorCache(fetcher: Fetcher, now: () => number = () => Dat
 
   function load(e: Entry, telling: boolean): Promise<Result<unknown, string>> {
     if (e.flight && e.flight.gen === e.gen) { e.flight.tell ||= telling; return e.flight.promise; }
-    const flight: Flight = { gen: e.gen, tell: telling, promise: Promise.resolve({ ok: false, error: '' }) };
+    const flight: Flight = { gen: e.gen, tell: telling, stop: new AbortController(), promise: Promise.resolve({ ok: false, error: '' }) };
     flight.promise = (async (): Promise<Result<unknown, string>> => {
       let got: Fetched;
-      try { got = await fetcher(e.url, e.held ? e.tag : undefined); } catch (x) { got = { status: 'error', error: x instanceof Error ? x.message : String(x) }; }
+      try { got = await fetcher(e.url, e.held ? e.tag : undefined, flight.stop.signal); } catch (x) { got = { status: 'error', error: x instanceof Error ? x.message : String(x) }; }
       if (e.flight === flight) e.flight = undefined;
       // Invalidated while it was on the way: this answer may predate the write. Read again for whoever waits.
       if (e.gen !== flight.gen) return load(e, flight.tell);
       // A first value that arrives after a failure is news to whoever went without it.
       const missed = e.failed !== undefined && e.held === undefined;
       mark(e, got);
-      if (got.status === 'error') return { ok: false, error: got.error };
+      // A 404 says so (`gone`): the model is not there, which is not the same as not read.
+      if (got.status === 'error') return { ok: false, error: got.error, ...(got.code === 404 ? { gone: true } : {}) };
       if (got.status === 'same') {
         if (!e.held) return { ok: false, error: 'the server said "unchanged" for a value this page does not hold' };
         e.checkedAt = now(); e.stale = false;
@@ -135,6 +138,16 @@ export function createFloorCache(fetcher: Fetcher, now: () => number = () => Dat
     peek(url) {
       const e = entries.get(url);
       return e?.held ? { data: e.held.data, stale: e.stale } : undefined;
+    },
+    retry() {
+      for (const e of [...entries.values()]) {
+        const old = e.flight;
+        if (!old || old.gen !== e.gen) continue;
+        // The same rule as a write: the old answer is void, so it can not land on the new one.
+        e.gen++;
+        void load(e, old.tell);
+        old.stop.abort();
+      }
     },
     invalidate(gameId) {
       const games = new Set<string>();

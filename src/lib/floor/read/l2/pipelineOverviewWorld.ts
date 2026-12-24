@@ -44,7 +44,7 @@ export function propOverview(ctx: RecordCtx): Overview {
     const o = obj(v), r = span(o?.hpRange), zero = /^0\b/.test(text(o?.hpRange) ?? '');
     return o && (r || zero) ? [compact({ name: label(k), from: r?.[0] ?? 0, to: r?.[1] ?? 0, range: text(o.hpRange), text: say(text(o.mesh)?.replace(/, \w+\.\w+\)/, ')'), 220) })] : [];
   }).map((b, i, all) => ({ ...b, to: all[i + 1]?.from ?? b.to })); // "80 to 41", then "40 to 1": one bar without gaps
-  const tris = Object.entries(obj(ctx.step('3D & LODs')?.triBudget) ?? {}).flatMap(([k, v], i) => { const o = obj(v), n = num(o?.tris), d = num(o?.switchDistanceM); return n === undefined ? [] : [[k.replace('LOD', 'Level '), i === 0 ? 'Up close' : `From ${d} m`, n.toLocaleString('en-US')]]; });
+  const tris = Object.entries(obj(ctx.step('3D & LODs')?.triBudget) ?? {}).flatMap(([k, v], i) => { const o = obj(v), n = num(o?.tris), d = num(o?.switchDistanceM); return n === undefined ? [] : [[k.replace('LOD', 'Level '), i === 0 ? 'Up close' : d === undefined ? 'Distance not recorded' : `From ${d} m`, n.toLocaleString('en-US')]]; });
   const phys = obj(ctx.step('Collision & Physics')?.physics), drop = obj(obj(ctx.step('Loot on Destroy')?.lootOnDestroy)?.dropCount), either = obj(drop?.destroy) ?? obj(drop?.intact_open);
   const tint = rgbOf(obj(obj(ctx.step('Material')?.material)?.parameters)?.BaseColorTint);
   const ways = ([['Open it', act?.openBehavior], ['Break it', act?.destroyBehavior]] as const).flatMap(([name, v]) => { const t = say(v, 420); return t ? [{ name, text: t }] : []; });
@@ -90,11 +90,15 @@ export function characterOverview(ctx: RecordCtx): Overview {
   });
   const mesh = tries('3D Generation').map(card), plates = tries('Concept 2D').map(card);
   const gates = (['Face Gate 2D', 'Face Gate 3D'] as const).flatMap((step) => list(ctx.step(step)?.checks).map((k) => {
-    const where = step === 'Face Gate 2D' ? 'In the drawing' : 'In the model', ok = k.result === 'pass', seen = say(k.value, 240) ?? '';
-    return { text: ok ? say(k.criterion, 200) ?? '' : seen, state: ok ? 'done' : 'unknown', said: ok ? `${where}: ${seen}` : `${where}. Nobody has decided yet whether it counts.` };
+    const where = step === 'Face Gate 2D' ? 'In the drawing' : 'In the model', seen = say(k.value, 240) ?? '', criterion = say(k.criterion, 200) ?? '';
+    const result = typeof k.result === 'string' ? k.result.trim().toLowerCase() : '';
+    if (result === 'pass') return { text: criterion, state: 'done', said: `${where}: ${seen}` };
+    if (result === 'fail') return { text: criterion || seen, word: 'Failed', off: true, said: criterion && seen ? `${where} it failed: ${seen}` : `${where} it failed.` };
+    // Undecided is only a check with no result; a word the page does not know is said as it was written.
+    return { text: seen || criterion, state: 'unknown', said: result ? `${where}. Its result reads \u201C${result}\u201D, which is neither a pass nor a fail.` : `${where}. Nobody has decided yet whether it counts.` };
   })).filter((x) => x.text);
   const tier = obj(ctx.step('Game-Tier Convert')?.measured), before = num(obj(tier?.hqMaster)?.triangles), after = num(tier?.triangles);
-  const clips = list(obj(ctx.step('Rig & Clips')?.clipCensus)?.clips).map((c) => [label(String(c.preset)), `${num(c.durationSec)} s`, `${num(c.sizeMB)} MB`]);
+  const clips = list(obj(ctx.step('Rig & Clips')?.clipCensus)?.clips).map((c) => [label(String(c.preset)), num(c.durationSec) === undefined ? 'Not recorded' : `${num(c.durationSec)} s`, num(c.sizeMB) === undefined ? 'Not recorded' : `${num(c.sizeMB)} MB`]);
   const plays = arr(ctx.step('Playable Wire')?.features).map((x) => say(x, 240)).filter((x): x is string => !!x);
   return {
     intro: 'A hero made end to end by the pipeline: drawn, modelled, rigged, and running in a test project of her own.',

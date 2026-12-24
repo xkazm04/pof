@@ -140,6 +140,9 @@
 .checks { list-style: none; display: grid; margin: 0; padding: 0; }
 .checks li { display: grid; grid-template-columns: 20px 1fr; gap: 1px 9px; padding: 8px 0; border-top: var(--rim); font-size: 14px; line-height: 1.42; }
 .checks li:first-child { border-top: 0; padding-top: 0; }
+/* The check a thought would be about: a bar and a word, not colour alone. */
+.checks li[aria-current], .strip li[aria-current] { box-shadow: inset 3px 0 0 var(--pop); padding-left: 9px; }
+.checks b em, .strip em { font-style: normal; font-weight: 500; color: var(--ink-2); }
 .checks li > i { grid-row: 1 / span 2; font: 750 13px/18px var(--font-ui); font-style: normal; width: 19px; height: 19px; text-align: center; border-radius: 50%; border: 1.5px solid currentColor; }
 .checks li[data-tone=good] > i { color: var(--paper); background: var(--signal-ok); border-color: var(--signal-ok); }
 .checks li[data-tone=warn] > i { color: var(--signal-bad-ink); }

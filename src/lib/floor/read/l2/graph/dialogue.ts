@@ -64,15 +64,18 @@ export function branches(step: StepData): GraphDoc | undefined {
     if (does.length) facts.push({ label: 'What it changes', items: does });
     return [{ id, ...line, role: n?.terminal === true ? 'end' : i === 0 ? 'entry' : 'step', ...(facts.length ? { facts } : {}) }];
   });
-  const edges: GraphEdge[] = arr(g.edges).flatMap((x, i): GraphEdge[] => {
+  const drawn = new Set(nodes.map((n) => n.id));
+  const all: GraphEdge[] = arr(g.edges).flatMap((x, i): GraphEdge[] => {
     const e = obj(x);
     const from = str(e?.from); const to = str(e?.to);
     return from && to ? [{ id: `e${i}`, from, to, ...branchOf(str(e?.label)) }] : [];
   });
+  const edges = all.filter((e) => drawn.has(e.from) && drawn.has(e.to));
+  const missing = all.filter((e) => !drawn.has(e.from) || !drawn.has(e.to));
   // A bracket that repeats the rule on the branch into the line is said once, on the branch.
   const ruled = new Set(edges.filter((e) => e.condition && e.kind === 'go').map((e) => e.to));
   for (const n of nodes) if (ruled.has(n.id) && n.speaker) delete n.body;
-  return { entry: nodes[0]?.id, nodes, edges, relation: 'own', words: WORDS, about: 'The whole conversation: every line, every answer and where it leads.' };
+  return { entry: nodes[0]?.id, nodes, edges, ...(missing.length ? { missing } : {}), relation: 'own', words: WORDS, about: 'The whole conversation: every line, every answer and where it leads.' };
 }
 
 export function buildDialogue(entity: StoredRecord, step: StepData): Built {

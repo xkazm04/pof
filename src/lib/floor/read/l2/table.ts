@@ -25,7 +25,7 @@ const BUILD: Readonly<Record<TableCatalog, (r: RecordCtx) => Built>> = {
   },
   'loot-tables'(r) {
     const { sheet, conflicts } = lootSheet(r);
-    const links = [...(sheet.enemyRef ? linkOf({ ref: sheet.enemyRef }, 'Drops this loot') : []), ...(sheet.drops ?? []).flatMap((d) => linkOf(d, `${d.pct}% of its drops`))];
+    const links = [...(sheet.enemyRef ? linkOf({ ref: sheet.enemyRef }, 'Drops this loot') : []), ...(sheet.drops ?? []).flatMap((d) => linkOf(d, d.pct === undefined ? 'One of its drops' : `${d.pct}% of its drops`))];
     return { sheet, title: `${sheet.enemy} loot`, subtitle: `Loot table \u00b7 ${sheet.rank}`, links, conflicts: [...conflicts, ...linkConflicts(r, itemsIn(sheet.drops))] };
   },
   'crafting-recipes'(r) {
@@ -36,7 +36,7 @@ const BUILD: Readonly<Record<TableCatalog, (r: RecordCtx) => Built>> = {
   currencies: (r) => ({ sheet: currencySheet(r), subtitle: 'Currency', links: namedIn(r, r.step('Balance')) }),
   vendors(r) {
     const sheet = vendorSheet(r);
-    return { sheet, subtitle: 'Vendor', conflicts: [...linkConflicts(r, itemsIn(sheet.stock)), ...standingConflicts(r)], links: [...sheet.stock.flatMap((s) => linkOf(s, `Sold for ${s.list} gold`)), ...namedIn(r, r.step('Reputation Modifiers')).filter((l) => l.kind === 'table')] };
+    return { sheet, subtitle: 'Vendor', conflicts: [...linkConflicts(r, itemsIn(sheet.stock)), ...standingConflicts(r)], links: [...sheet.stock.flatMap((s) => linkOf(s, s.list === undefined ? 'Sold here, price not recorded' : `Sold for ${s.list} gold`)), ...namedIn(r, r.step('Reputation Modifiers')).filter((l) => l.kind === 'table')] };
   },
   factions(r) {
     const sheet = factionSheet(r);

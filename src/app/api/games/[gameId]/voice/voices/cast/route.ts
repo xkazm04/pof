@@ -7,7 +7,8 @@ import { apiError, apiSuccess } from '@/lib/api-utils';
 import { writeCastingLog } from '@/lib/voice/castingView';
 import { getVoiceDb, questRoot, VOICE_GAMES } from '@/lib/voice/conn';
 import { gateRefusal } from '@/lib/voice/gate';
-import { castVoice, getVoice } from '@/lib/voice/voice-db';
+import { getVoice } from '@/lib/voice/voice-db';
+import { castByOwner } from '@/lib/voice/ownerActions';
 
 type Ctx = { params: Promise<{ gameId: string }> };
 
@@ -22,7 +23,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     const db = getVoiceDb();
     const v = getVoice(db, b.voiceId);
     if (!v || v.gameId !== gameId) return apiError(`no voice ${b.voiceId}`, 404);
-    const voice = castVoice(db, v.id);
+    const voice = castByOwner(db, v.id);
     // The log names the cast voice, also one cast outside a round (null when the character has no rounds).
     return apiSuccess({ voice, log: writeCastingLog(db, questRoot(), gameId, v.characterId) });
   } catch (e) {

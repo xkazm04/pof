@@ -68,12 +68,17 @@ const open = async (source: FloorSource, item: HallAppProps['item'] = { kind: 'd
   return view.container;
 };
 const $ = <T extends Element>(c: Element, q: string) => c.querySelector(q) as T;
+/** The button comes with the presets, which are read after the page is drawn. */
+const openForm = async (c: Element) => {
+  await waitFor(() => expect($(c, '[data-testid="hall-council-open"]')).not.toBeNull());
+  fireEvent.click($(c, '[data-testid="hall-council-open"]'));
+};
 const posted = () => calls.filter((x) => x.method === 'POST' && x.url.includes('/submit'));
 
 it('reads the terms, chooses nothing by itself, and starts only on the second press', async () => {
   const c = await open(fixtureSource);
   fireEvent.change($(c, 'select[aria-label="Response type"]'), { target: { value: 'ask' } });
-  fireEvent.click($(c, '[data-testid="hall-council-open"]'));
+  await openForm(c);
   await waitFor(() => expect(c.querySelector('input[name="council-preset"]')).not.toBeNull());
   const review = () => $<HTMLButtonElement>(c, '[data-testid="hall-council-review"]');
   expect(c.querySelector('input[name="council-preset"]:checked')).toBeNull();
@@ -103,7 +108,7 @@ it('reads the terms, chooses nothing by itself, and starts only on the second pr
 it('a preset that can not make the asked kind says why and can not be chosen', async () => {
   const c = await open(fixtureSource);
   fireEvent.change($(c, 'select[aria-label="Response type"]'), { target: { value: 'ask' } });
-  fireEvent.click($(c, '[data-testid="hall-council-open"]'));
+  await openForm(c);
   await waitFor(() => expect(c.querySelector('input[name="council-preset"]')).not.toBeNull());
   fireEvent.click(c.querySelectorAll('input[name="council-kind"]')[1]);
   expect($<HTMLInputElement>(c, 'input[name="council-preset"]').disabled).toBe(true);

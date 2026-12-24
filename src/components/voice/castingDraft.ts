@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { CastVerdict, RoundView } from '@/lib/voice/castingDb';
 import { useVoiceApi } from './voiceApi';
+import { rememberUnsaved } from './castUnsaved';
 
 export type Pick = Exclude<CastVerdict, 'pending'>;
 interface Draft { picks: Record<string, Pick | null>; notes: Record<string, string>; comment: string; heard: string[] }
@@ -69,7 +70,9 @@ export function useRoundDraft(r: RoundView, gate: string | null, onSubmitted: ()
     const res = await api.post<{ warning: string | null }>('/casting/submit', { roundId, verdicts, note: d.comment }, gate);
     setBusy(false);
     if (!res.ok) { setError(res.error); return; }
-    if (res.data.warning) setError(res.data.warning);
+    const cast = r.candidates.find((c) => c.voice.id === castId);
+    // The round closes and this form goes: the warning is kept where the room keeps showing it.
+    if (res.data.warning && cast) rememberUnsaved(api.base, cast.voice.id, cast.candidate.label, res.data.warning);
     try { sessionStorage.removeItem(key(roundId)); } catch { /* nothing to clear */ }
     onSubmitted();
   };

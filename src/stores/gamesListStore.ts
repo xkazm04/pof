@@ -55,7 +55,8 @@ export const useGamesListStore = create<GamesListState>()((set, get) => ({
     if (!opts?.force && get().status === 'ok') return Promise.resolve();
     // A list that was read stays read while it is read again: the page under it does not start over.
     if (get().status !== 'ok') set({ status: 'loading' });
-    inFlight = tryApiFetch<unknown>(GAMES_URL).then((r) => {
+    // A server that never answers must not hold the first screen for ever.
+    inFlight = tryApiFetch<unknown>(GAMES_URL, { signal: AbortSignal.timeout(UI_TIMEOUTS.floorReadReply) }).then((r) => {
       if (r.ok && isGamesList(r.data)) {
         // The same list read again keeps its identity, so the page does not draw again for nothing.
         const { games } = r.data;

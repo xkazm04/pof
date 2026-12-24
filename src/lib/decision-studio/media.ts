@@ -34,6 +34,8 @@ export interface DimensionMedia {
   state: 'exploring' | 'picked';
   /** Round number of the pick (picked) is inside `picked`'s round; `picked` is present only when state is picked. */
   picked?: MediaItem & { round: number };
+  /** Set when several options were kept: all of them, `picked` being the first. */
+  kept?: (MediaItem & { round: number })[];
   /** The newest round, present only while exploring. */
   current?: { roundId: string; n: number; variants: MediaItem[] };
 }
@@ -63,11 +65,10 @@ export function mediaItem(gameId: string, explorationId: string, roundId: string
 /** One exploration's media: the pick (picked) or the newest round (exploring); null for a parked one. */
 export function dimensionMedia(gameId: string, ex: Exploration): DimensionMedia | null {
   if (ex.state === 'picked') {
-    for (const r of ex.rounds) {
-      const v = r.variants.find((x) => x.id === ex.pickedVariantId);
-      if (v) return { explorationId: ex.id, state: 'picked', picked: { ...mediaItem(gameId, ex.id, r.id, v), round: r.n } };
-    }
-    return { explorationId: ex.id, state: 'picked' };
+    const ids = ex.pickedVariantIds ?? (ex.pickedVariantId ? [ex.pickedVariantId] : []);
+    const items = ex.rounds.flatMap((r) => r.variants.filter((x) => ids.includes(x.id)).map((v) => ({ ...mediaItem(gameId, ex.id, r.id, v), round: r.n })));
+    const picked = items.find((i) => i.variantId === ex.pickedVariantId);
+    return { explorationId: ex.id, state: 'picked', ...(picked ? { picked } : {}), ...(items.length > 1 ? { kept: items } : {}) };
   }
   if (ex.state !== 'exploring') return null;
   const newest = ex.rounds.reduce<Exploration['rounds'][number] | undefined>((a, r) => (!a || r.n > a.n ? r : a), undefined);

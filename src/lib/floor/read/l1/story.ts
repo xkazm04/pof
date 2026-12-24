@@ -24,8 +24,8 @@ type L1 = FloorL1;
 const COV: Readonly<Record<string, L1Coverage>> = { done: 'done', reported: 'reported', partial: 'partial', missing: 'missing', todo: 'missing', 'n/a': 'n/a' };
 const cov = (state: string | undefined): L1Coverage => COV[state ?? ''] ?? 'unknown';
 
-type SaidVoice = { state: VoiceState; unsearched?: string };
-const pickVoice = ({ state, unsearched }: SaidVoice): SaidVoice => ({ state, unsearched });
+type SaidVoice = { state: VoiceState; unsearched?: string; unplaced?: true };
+const pickVoice = ({ state, unsearched, unplaced }: SaidVoice): SaidVoice => ({ state, unsearched, unplaced });
 
 /** Quest rows (quests + quest beats), shared by Quests and the Story acts room. A quest's steps, a line's voice and a
  *  beat's state come from the functions its page uses (`l2/questProduction`, `l2/questVoice`, `l2/quest`). */

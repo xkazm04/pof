@@ -44,11 +44,11 @@ export function OpenRound({ r, gate, onChanged, lineageName }: {
         {r.candidates.map((c, i) => (
           <CastingRow key={c.voice.id} c={c} index={i} pick={d.draft.picks[c.voice.id] ?? null} note={d.draft.notes[c.voice.id] ?? ''}
             heard={d.draft.heard.includes(c.voice.id)} onPick={(p) => d.pick(c.voice.id, p)} onNote={(v) => d.note(c.voice.id, v)} onHeard={() => d.heard(c.voice.id)}
-            lineage={c.candidate.parentVoiceId ? lineageName(c.candidate.parentVoiceId) : null} />
+            lineage={c.candidate.parentVoiceId ? lineageName(c.candidate.parentVoiceId) : null} busy={d.busy} />
         ))}
       </ul>
       <div data-testid="casting-submit-bar" style={{ display: 'flex', gap: 12, alignItems: 'stretch', flexWrap: 'wrap' }}>
-        <textarea aria-label="Comment for the next round" value={d.draft.comment} onChange={(e) => d.comment(e.target.value)} rows={2} data-testid="casting-round-note"
+        <textarea aria-label="Comment for the next round" value={d.draft.comment} onChange={(e) => d.comment(e.target.value)} rows={2} data-testid="casting-round-note" readOnly={d.busy} maxLength={4000}
           placeholder={d.castId ? 'Optional: what made this the one' : 'Comment for the next round: where to move (younger, more metallic, keep #2 but faster…)'}
           className="focus-ring-inset" style={{ flex: '1 1 360px', fontSize: 15, padding: '8px 10px', borderRadius: 6, border: '1px solid var(--line)', background: 'transparent', color: 'var(--ink)', resize: 'vertical', fontFamily: 'inherit' }} />
         <div style={{ display: 'grid', gap: 6, alignContent: 'center', flex: 'none' }}>
@@ -56,7 +56,7 @@ export function OpenRound({ r, gate, onChanged, lineageName }: {
             {d.busy ? 'Sending…' : castLabel ? `Cast “${castLabel}” and submit` : 'Submit round'}
           </RoomButton>
           <MicroLabel mono tone="muted">
-            {d.judged}/{d.total} judged{counts.length ? ` · ${counts.map(([p, n]) => `${n} ${p}`).join(' · ')}` : ''}{!gate ? ' · waiting for the room token' : ''}
+            {d.judged}/{d.total} judged{counts.length ? ` · ${counts.map(([p, n]) => `${n} ${p}`).join(' · ')}` : ''}
           </MicroLabel>
         </div>
       </div>

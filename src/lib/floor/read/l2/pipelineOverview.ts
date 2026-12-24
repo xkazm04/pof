@@ -7,10 +7,15 @@ import type { Block, BlockOf } from '@/lib/floor/model/l2/pipelineBlocks';
 import { compact, trunc } from '../derive';
 import { arr, obj } from './catalog';
 import { label, plainSayer, rgbOf } from './pipelineBlocks';
+import { listWords } from './graph/words';
 import { at, shortName, some, type Overview } from './pipelineParts';
 import { propOverview, savePointOverview, vfxOverview, characterOverview } from './pipelineOverviewWorld';
 import { STORY_CHECK } from './questProduction';
 import { linkOf, list, num, refTo, text, type RecordCtx } from './rules/record';
+
+/** A beat's place on the clock; an end nobody recorded is said, never read as 0:00. */
+const when = (from: number | undefined, to: number | undefined): string | undefined =>
+  (from === undefined ? undefined : to === undefined ? `From ${at(from)}, end not recorded` : `${at(from)} to ${at(to)}`);
 
 function cutscene(ctx: RecordCtx): Overview {
   const say = plainSayer(ctx);
@@ -45,7 +50,7 @@ function cutscene(ctx: RecordCtx): Overview {
         t: 'cards', title: 'Beat by beat', wide: true, ordered: true,
         items: beats.map((b, i) => {
           const whole = say(b.description, 420) ?? '', head = whole.split(/(?<=[.!?])\s+/)[0], rest = whole.slice(head.length).trim();
-          return compact({ name: trunc(head, 200) ?? `Beat ${i + 1}`, tag: num(b.tcIn) !== undefined ? `${at(num(b.tcIn) ?? 0)} to ${at(num(b.tcOut) ?? 0)}` : undefined, text: rest || undefined, facts: say(b.shot, 260) ? [{ label: 'Camera', text: say(b.shot, 260) ?? '' }] : undefined });
+          return compact({ name: trunc(head, 200) ?? `Beat ${i + 1}`, tag: when(num(b.tcIn), num(b.tcOut)), text: rest || undefined, facts: say(b.shot, 260) ? [{ label: 'Camera', text: say(b.shot, 260) ?? '' }] : undefined });
         }),
       } satisfies Block)),
       ...some(drama.length > 0 && ({ t: 'facts', title: 'The drama', rows: drama } satisfies Block)),
@@ -177,11 +182,14 @@ function iconSet(ctx: RecordCtx): Overview {
   const say = plainSayer(ctx);
   const atlas = obj(ctx.step('Atlas')?.atlas), tax = obj(ctx.step('Taxonomy')?.taxonomy), members = list(tax?.members);
   const cells = num(atlas?.slots) ?? num(tax?.pageSlots), count = num(tax?.count);
-  const groups = members.map((m) => compact({ name: text(m.school) ?? text(m.name) ?? 'Group', count: num(m.count) ?? 0, rgb: /^none/.test(text(m.accent) ?? '') ? undefined : rgbOf(m.accent), text: text(m.glyph) ? `Marked with a ${text(m.glyph)}` : undefined, names: arr(m.rows).map((r) => label(String(r).split('_').pop() ?? '')) }));
+  const nameOf = (m: (typeof members)[number]) => text(m.school) ?? text(m.name) ?? 'Group';
+  // A family without a count cannot take places on the sheet: it is named below instead of drawn as none.
+  const uncounted = members.filter((m) => num(m.count) === undefined).map(nameOf);
+  const groups = members.filter((m) => num(m.count) !== undefined).map((m) => compact({ name: nameOf(m), count: num(m.count) as number, rgb: /^none/.test(text(m.accent) ?? '') ? undefined : rgbOf(m.accent), text: text(m.glyph) ? `Marked with a ${text(m.glyph)}` : undefined, names: arr(m.rows).map((r) => label(String(r).split('_').pop() ?? '')) }));
   return {
-    figures: [...some(count !== undefined && { label: 'Icons planned', value: count }), ...some(groups.length > 0 && { label: 'Families', value: groups.length }), ...some(cells !== undefined && { label: 'Places on the sheet', value: cells })],
+    figures: [...some(count !== undefined && { label: 'Icons planned', value: count }), ...some(members.length > 0 && { label: 'Families', value: members.length }), ...some(cells !== undefined && { label: 'Places on the sheet', value: cells })],
     blocks: [
-      ...some(cells !== undefined && groups.length > 0 && ({ t: 'sheet', title: 'The sheet, family by family', wide: true, columns: Math.round(Math.sqrt(cells)), cells, groups, note: 'A colour marks a damage type. Families that deal no elemental damage carry none. The empty places are kept for later icons.' } satisfies Block)),
+      ...some(cells !== undefined && groups.length > 0 && ({ t: 'sheet', title: 'The sheet, family by family', wide: true, columns: Math.round(Math.sqrt(cells)), cells, groups, note: `A colour marks a damage type. Families that deal no elemental damage carry none. ${uncounted.length ? `The sheet is incomplete: how many icons ${listWords(uncounted)} ${uncounted.length === 1 ? 'has' : 'have'} is not recorded, so ${uncounted.length === 1 ? 'it is' : 'they are'} not drawn.` : 'The empty places are kept for later icons.'}` } satisfies Block)),
       ...some(atlas && ({ t: 'facts', title: 'How each icon is drawn', rows: [['Size', atlas.cellSize], ['Room inside', atlas.liveArea], ['Layout', atlas.gridLayout]].flatMap(([l, v]) => { const t = say(v, 200); return t ? [{ label: String(l), text: t }] : []; }) } satisfies Block)),
     ],
   };

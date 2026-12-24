@@ -39,20 +39,20 @@ describe.runIf(process.platform === 'win32')('stopLeftoverProcess: the session u
     expect(await stopLeftoverProcess(s)).toEqual({ ok: true, data: 'stopped' });
     expect(running(s.pid)).toBe(false);
     expect(running(s.child)).toBe(false);
-  }, 30_000);
+  });
 
   it('is found and stopped when the wrapper alone is already gone', async () => {
     const s = await session(false);
     expect(running(s.child)).toBe(true);
     expect(await stopLeftoverProcess(s)).toEqual({ ok: true, data: 'stopped' });
     expect(running(s.child)).toBe(false);
-  }, 30_000);
+  });
 
   it('a child born at another time is not ours: the wrapper id may have been given out again', async () => {
     const s = await session(false);
     expect(await stopLeftoverProcess({ pid: s.pid, startedAt: s.startedAt - 3_600_000 })).toEqual({ ok: true, data: 'gone' });
     expect(running(s.child)).toBe(true);
-  }, 30_000);
+  });
 });
 
 describe('stopLeftoverProcess', () => {

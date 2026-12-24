@@ -7,7 +7,7 @@ Floor Plan itself works is in [floor-plan.md](floor-plan.md).
 |---|---|---|---|
 | `/` | the Floor Plan of one game | `?g=<game>&at=<place>` | `src/components/floor/` |
 | `/voice` | takes to approve, parts to cast | `?g=<game>&from=<place>[&cast=<character>]` | `src/components/voice/` |
-| `/art` | art rounds waiting for a verdict | `?g=<game>&from=<place>` | `src/components/art/` |
+| `/art` | old picture rounds, to look at | `?g=<game>&from=<place>` | `src/components/art/` |
 | `/sim` | the combat lab: a game's own tables, time to kill, arena sessions | `?g=<game>&from=<place>` | `src/components/sim/` |
 | `/story` | the story map | `[?g=<game>&from=<place>]` | `src/components/story/` |
 
@@ -37,11 +37,11 @@ that throws is held by `SurfaceBoundary` (`floor/l2/SurfaceBoundary.tsx`), so th
 
 ## Work rooms: Voice and Art
 
-These two pages are where only the owner may write. `openWorkroom` (`src/lib/workroom/openWorkroom.ts`) finds the game, the id
+Voice is where only the owner may write; Art only shows old picture rounds. `openWorkroom` (`src/lib/workroom/openWorkroom.ts`) finds the game, the id
 its stores are kept under, the place to go back to and the game's theme, before the page renders; a game without the room gets the
-reason in words. `src/components/workroom/` is what they share: the frame (`Workroom`), the list on the side (`Roster`), the
-controls, the owner's page token (`gate.ts`, see [runtime-patterns.md](runtime-patterns.md)) and the unsent draft
-(`unsentDraft.ts`). What the rooms do is in [game-workspaces.md](game-workspaces.md).
+reason in words. `src/components/workroom/` holds the frame (`Workroom`) and the controls they share, the list on the side that Art
+uses (`Roster`), and Voice's page token (`gate.ts`, see [runtime-patterns.md](runtime-patterns.md)) and unsent text
+(`keptText.ts`). What the rooms do is in [game-workspaces.md](game-workspaces.md).
 
 ## The combat lab
 

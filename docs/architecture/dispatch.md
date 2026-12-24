@@ -148,6 +148,23 @@ Hall) or on a page no row opens (the game's graphics page).
   holds (`source.peek.hall`): no read of its own, so on a page opened straight from a link the line may be absent.
 - On a decision page, a problem that needs the owner links to its own entry in the Hall ("Answer in the Hall").
 
+### One part of a record
+
+What the owner chose on the page goes along: `part=<type>:<id>` in the address, beside `step=`. It is written by
+replacing the history entry (Back still leaves the record), survives a reload, and every move to another record drops it.
+
+- **What can be pointed at** (`lib/floor/parts.ts` `partsOfPage`, read by the page and the server alike): on a diagram a
+  box (`node`, its own id), a rule (`rule`, the two boxes it joins, `from>to`; with its words when several join the same
+  two) and a check that found a problem (`check`, its key, chosen with "Tell an agent about this check"). The contract
+  also has `row`, `block` and `card`, for tables and production sheets. A kind of page with no list has no parts.
+- **One part, on one record.** The ask carries `part { type, id, name? }`; the server finds it on the page it builds and
+  stores `records.part { type, id, name, detail? }` with its own name. A part that is gone refuses the thought. An id
+  that is only a position (two rules alike) is also checked by name.
+- **The worker** is told what kind of part it is, its name, how to find it (`detail`) and the page's address with it;
+  `poof_inbox` passes it on in `records`. The composer shows it beside the record and can leave it out; the Hall names it
+  and its link opens the page with it chosen. A thought or a `pof-mcp` from before the field works as it did.
+- A part the address names and the record does not have: the page opens without it and says so.
+
 ## A session thought
 
 Poof never starts, resumes, stops or restart-scans anything for it (`runner.ts` refuses it at the door and skips it at

@@ -77,9 +77,40 @@ const PICK_BODY = 600;
 
 const fileLine = (f: Rec) => ({ path: f.path, folder: `${String(f.folder)}'s folder`, ...(f.gone ? { gone: 'the file is gone' } : {}) });
 
+const shortBody = (body: string, full: string) => (body.length > PICK_BODY ? `${body.slice(0, PICK_BODY)}… (${body.length - PICK_BODY} more characters: ${full})` : body);
+
 /**
- * A click that was a pick in the Hall (`payload.pick`, `ownerPick.ts`): the option, the owner's notes and its files, so
- * the agent can open what was picked. Null for any other click.
+ * Several options kept (`payload.pick.kept`): every one by round and label, with the owner's note on it and its files.
+ * The files named are shared among them, so one option can not take the whole allowance.
+ */
+function phraseKept(pick: Rec, kept: Rec[], others: string[], full: string): { said: string; fields: Rec } {
+  const share = Math.max(2, Math.floor(PICK_FILES / kept.length));
+  const lines = kept.map((k) => `round ${String(k.round)} ${String(k.label)}: "${String(k.summary)}"${str(k.note) ? ` (they wrote: "${String(k.note)}")` : ''}`);
+  const notes = [str(pick.ownerNote) ? `On the question: "${String(pick.ownerNote)}".` : '', others.length ? `On the other options: ${others.join('; ')}.` : ''].filter(Boolean).join(' ');
+  return {
+    said: `The owner kept ${kept.length} options for "${String(pick.question)}" (${String(pick.dimension)}), and all ${kept.length} are the answer: ${lines.join('; ')}.${notes ? ` ${notes}` : ''}`,
+    fields: {
+      pick: {
+        dimension: pick.dimension, explorationId: pick.explorationId,
+        kept: kept.map((k) => {
+          const files = arr(k.files).filter(isObj).map(fileLine);
+          const body = str(k.body);
+          return {
+            round: k.round, option: k.label, variantId: k.variantId, summary: k.summary,
+            ...(str(k.note) ? { ownerNote: k.note } : {}), ...(body ? { body: shortBody(body, full) } : {}),
+            ...(files.length ? { files: files.slice(0, share) } : {}),
+            ...(files.length > share ? { moreFiles: `${files.length - share} more: ${full}` } : {}),
+          };
+        }),
+        ...(others.length ? { otherOptions: others } : {}),
+      },
+    },
+  };
+}
+
+/**
+ * A click that was a pick in the Hall (`payload.pick`, `ownerPick.ts`): the option (or every kept option), the owner's
+ * notes and the files, so the agent can open what was picked. Null for any other click.
  */
 export function phrasePick(pick: unknown, gameId: string): { said: string; fields: Rec } | null {
   if (!isObj(pick)) return null;
@@ -87,6 +118,8 @@ export function phrasePick(pick: unknown, gameId: string): { said: string; field
   const others = arr(pick.others).filter(isObj).map(markLine);
   const body = str(pick.body);
   const full = `pof_decide_list { gameId: "${gameId}", explorationId: "${String(pick.explorationId)}" }`;
+  const kept = arr(pick.kept).filter(isObj);
+  if (kept.length > 1) return phraseKept(pick, kept, others, full);
   const notes = [str(pick.note) ? `On it they wrote: "${String(pick.note)}".` : '', str(pick.ownerNote) ? `On the question: "${String(pick.ownerNote)}".` : '',
     others.length ? `On the other options: ${others.join('; ')}.` : ''].filter(Boolean).join(' ');
   return {
@@ -95,7 +128,7 @@ export function phrasePick(pick: unknown, gameId: string): { said: string; field
       pick: {
         dimension: pick.dimension, explorationId: pick.explorationId, round: pick.round, option: pick.label, variantId: pick.variantId,
         ...(str(pick.note) ? { ownerNote: pick.note } : {}), ...(others.length ? { otherOptions: others } : {}),
-        ...(body ? { body: body.length > PICK_BODY ? `${body.slice(0, PICK_BODY)}… (${body.length - PICK_BODY} more characters: ${full})` : body } : {}),
+        ...(body ? { body: shortBody(body, full) } : {}),
         ...(files.length ? { files: files.slice(0, PICK_FILES) } : {}),
         ...(files.length > PICK_FILES ? { moreFiles: `${files.length - PICK_FILES} more: ${full}` } : {}),
       },

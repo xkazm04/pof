@@ -34,14 +34,14 @@ A room's rail ends in doors: Graphics, and **Combat lab** for a room the combat 
 table, arena stations and sessions. The page renders with its first read already in it (`serveCombatLab`), and the
 client re-reads through `GET /api/games/<g>/combat-lab`, which answers from the same function. Its way back returns to
 the room. The other doors (`rooms/model/doors.ts`) are **Story map** (`/story`, from Story acts), **Voice** (from Quests,
-Dialogue, Voice lines, Characters) and **Art rounds** (from the rooms whose records are pictures); the last two show only
+Dialogue, Voice lines, Characters) and **Old picture rounds** (from the rooms whose records are pictures); the last two show only
 for a game whose plan lists them (`FloorL0.workRooms`, from `src/lib/workroom/workrooms.ts`).
 
-The two rooms where only the owner may write have pages of their own: `/voice?g=<game>&from=<place>` (takes to approve,
-parts to cast; `cast=<character>` opens the Casting page, an empty `cast=` its picker) and `/art?g=<game>&from=<place>`
-(keep or drop for each picture of a round). `from` is any place an `at=` can name, so the Hall's casting matter links to
+Two rooms have pages of their own. `/voice?g=<game>&from=<place>` (takes to approve, parts to cast; `cast=<character>`
+opens the Casting page, an empty `cast=` its picker) is where only the owner may write. `/art?g=<game>&from=<place>` only
+shows the old picture rounds; pictures are judged in the Hall. `from` is any place an `at=` can name, so the Hall's casting matter links to
 `/voice?...&cast=...` and the way back returns to that matter. `src/components/workroom/` holds what they share: the frame
-in the Floor Plan's tokens and the game's own theme, the page token of the human gate, and the unsent draft. The rooms are
+in the Floor Plan's tokens and the game's own theme. The page token of the human gate and the unsent text there are Voice's. The rooms are
 `src/components/voice/` and `src/components/art/`. Their stores and routes are kept under a built-in game's id, so the page
 resolves it on the server (`openWorkroom`: a registered `rtai` in the folder of `gtai` reads `gtai`) and says why when a
 game has no such room.
@@ -117,7 +117,10 @@ proven says why (`unproven`: a failing check, no readable file, a changed file).
   inventory item is, `read/l2/enemyChecks.ts` reads the enemy register, `read/l2/rules/agree.ts` finds linked records that
   disagree. `voiceLines` and `voiceTakes` (`sources.ts`) are the one read of lines and takes, for the Hall's casting too: a cut
   line is gone, a take belongs to a line of its own quest, and the voice a character has is `voice_voices.status = 'cast'`, not
-  an old round's verdict. `speakersOf` (`questVoice.ts`) matches a quest's own cast to the Characters room, `pointsAt` (`rules/record.ts`)
+  an old round's verdict. A line's voice is `final` only when its approved take still counts by the Voice page's rule and the
+  game's `quest.json` names it in `audioTake.takeId`; else it is `approved` (not in the game) or `outdated`, with the reason
+  or that a new recording waits (`read/l2/approvedVoice.ts`). A quest with no readable record says it is not known.
+  `speakersOf` (`questVoice.ts`) matches a quest's own cast to the Characters room, `pointsAt` (`rules/record.ts`)
   reads a stored address, `rollSteps` adds up a record's steps, and `sources.ts` holds the one reader of each stored
   document and of the combat tables. Do not count the same thing again somewhere else.
 - **The room and the page are compared, not trusted.** `l2-conformance.test.ts` gives every catalog mixed step results and
@@ -172,6 +175,11 @@ that the facts may be old, since when, why, and **Try again**. It asks again by 
 while hidden) and at once when the browser comes online or the tab returns; a read that works takes the line away. A
 theme file that can not be used (`pof.theme.json`) is named in the same band and the page wears the normal look.
 
+**A read ends.** One read, headers and body, ends after `UI_TIMEOUTS.floorReadReply` (60 s) as a failed read; so does the
+list of games. After `floorReadSlow` (8 s) the plan, a room, a record, the Hall and the lore board say that it is taking
+longer than usual (`shell/SlowRead.tsx`). **Try again** there and in the band gives up the reads on their way
+(`retryReads`) and sends new ones; a given-up answer never lands.
+
 **New things appear by themselves.** Every write that changes what a floor route answers tells the page after it
 committed (`publishStatusChanged`, `lib/game-status/events.ts`): the status writes, the Decision Studio (also when a
 council run it started ends and lands as a round) and the voice stores (`lib/voice/announce.ts`). A write that changed
@@ -207,8 +215,17 @@ room's default is written. Scroll and focus live in `history.state.floorPlace`, 
 decision, tech, spend and economy rooms write the same grammar through `rooms/report/useInfoList.ts`, and
 `shell/listMemory.ts` keeps each room's list until the page is reloaded.
 
-History: opening a room or a record pushes an entry; `[` and `]` replace it; Esc always goes one layer up (record, room,
-plan), whatever was visited before.
+History (`shell/route.ts`): opening a room or a record pushes an entry; `[` and `]` replace it. A result of Find pushes one
+entry from every place, also into another game (one write carries the game and the place, `currentGame.openIn`); the place
+already open adds none. Choosing a game in the switcher replaces. Browser Back returns to the exact place left: game, room,
+list, Hall item.
+
+A way back of the page's own (Esc, the header, a button that names a place) never changes the game: it pops only onto an
+entry of the open game, else it rewrites this one. From a room or the Hall it leads to the plan. From a record it is one step
+back, to what the record was opened from. An entry without `g` belongs to whichever game is open.
+
+An `at=` that can not be read is rewritten to the plan and the page band says so until the owner moves. A well-formed room
+or record the game does not have is said by the room or the record page.
 
 ## L1: a room
 
@@ -306,12 +323,18 @@ What a file can be shown as, and in whose words, comes from `lookAt` in `read/lo
 The Hall writes the owner's decisions (through the status, Studio and thought doors, `hallWrites.ts`), and no door it writes through has an undo. Six rules keep an answer with its question:
 
 - **The item on the page stays until the owner leaves it.** A refresh can reorder the queue or settle the item; it never puts
-  another one under the note field and Enter (`useHallController.ts`, `held`).
+  another one under the note field and Enter (`useHallController.ts`, `held`). That holds when the item is not there at all: a
+  link to something the Hall does not have, or an open item that left, is said in the matter's place (`GoneMatter.tsx`, no
+  reply bar, no answering key) with a button to what waits; J / K and the list lead on, and words typed for it are shown to
+  copy. A link is looked for in one more read, made after it was followed, before it is called gone (`useGone.ts`), and opens
+  by itself when a later read brings it.
 - **One press, one write.** A held Enter is ignored, Confirm waits `UI_TIMEOUTS.arrivalGuard` after the Hall moved on by
   itself, and a write that lands after the owner moved leaves them where they are.
 - **A decision is answered through its open Studio question.** It can have several. A set-aside one takes no pick; a
-  picked one takes only a moved pick; an own answer then goes to the decision itself (`reply.ts`,
+  picked one takes only a moved pick or another kept set; an own answer then goes to the decision itself (`reply.ts`,
   [decision-studio.md](decision-studio.md)).
+- **A question with options can end with several kept.** With two or more marked keep and none chosen, "Finish with N kept"
+  (`F`) turns the reply to it and Confirm sends it; `Y` and `X` keep and drop the option in focus (`hall/finish.ts`).
 - **Confirm draft names the draft that was read.** An agent can draft again on an answered decision, so the page shows the
   draft and the recorded answer apart, and the door refuses a draft that was replaced since (`reply.ts`, `draftOf`).
 - **An item leaves the queue when it is answered, and comes back when the game moves past the answer**: a newer round or
@@ -330,6 +353,9 @@ The Hall writes the owner's decisions (through the status, Studio and thought do
   until it is read on the new one. A session thought whose inbox item is unread says so; once read, a `running` or
   `applying` one offers **Tell my session again** (the resume route, `canTellSessionAgain`), which waits for nobody, and an expired or failed item
   never asks beside the thought it left waiting.
+- **Voices are asked for in the Hall and on the Voice page** ("Ask for voices", when no round is open): it starts nothing and
+  waits for an agent, which reads it in its inbox. A casting item is the owner's while a round waits for verdicts, or when
+  nobody is cast and nothing was asked for or brought yet; otherwise, uncast, it is with the agent.
 - **A voice is cast from the Hall** (`hall/voiceReply.ts`): every voice of the open round is marked cast, iterate or
   decline, with a note per voice and one for the round, and sent once through the Voice room's door with its own page
   token, under the round's game. With a cast, unmarked voices go as declined and the bar says how many; without one
@@ -400,12 +426,16 @@ A game whose plan and Hall were both read and hold nothing says so (`plan/NewGam
   an open dialog takes every key. The shortcuts dialog lists only what is wired in the current view.
 - `[` and `]` step to the neighbour: a room, a record, or on a full lore record the next one of its kind.
 - What waits for the owner is one list, the Hall's queue (`hall/docket.ts`): the switcher's number and Find's "Waiting for you" read it.
+  Folded into one button, the switcher shows the other games' total beside the open game's number, "at least" while one is not counted.
   The plan and the tab's number follow it on every layer (`data/prefetch.ts`, `modelsOf`); the other games are counted again
   one per `UI_TIMEOUTS.floorOtherGameCount`, in turn. The Hall's tile gives the time Poof last checked, not the model's
   `asOf`, and says when a count is being read or could not be. A recorded problem the owner has answered is held by an agent.
   A Studio question with a pending request or a running council is with the agent and not in it; it returns with a new round, or when the request is settled without one. So is one with no options yet, unless the agent's draft waits beside it.
 - Find (`Ctrl+K`, `floor/find/`) indexes all games in the page, the open one first, in slices of a few milliseconds. Filters: `in:`, `game:`,
-  `type:`, `<state>:<column>`.
+  `type:`, `<state>:<column>`. It keeps what it read of each game part by part (`find/kept.ts`): every game gets old after a
+  minute and is read again quietly at the next opening, confirmed by the server, one game at a time. A part that failed keeps its last
+  lines, is named with its time in the footer and is asked again at the next opening; a 404 goes. "Waiting for you" leaves out
+  what this visit recorded, and from a write until the Hall is read again it says that it is checking.
 
 ## Gates
 

@@ -15,8 +15,11 @@ import d from '../L2Page.module.css';
 /** The ways taken so far, by link id. */
 export type Trail = readonly string[];
 
+/** A way by its id, also one that leads to a line nobody wrote. */
+const wayOf = (doc: GraphDoc, id: string | undefined): GraphEdge | undefined => [...doc.edges, ...(doc.missing ?? [])].find((e) => e.id === id);
+
 export function standing(doc: GraphDoc, trail: Trail): string | undefined {
-  const last = doc.edges.find((e) => e.id === trail[trail.length - 1]);
+  const last = wayOf(doc, trail[trail.length - 1]);
   return last?.to ?? doc.entry ?? doc.nodes[0]?.id;
 }
 
@@ -33,11 +36,10 @@ export default function Player({ doc, trail, onTrail }: { doc: GraphDoc; trail: 
     moved.current = false;
     end.current?.querySelector('button')?.focus({ preventScroll: true });
   }, [trail]);
-  if (!node) return null;
-  const ways = doc.edges.filter((e) => e.from === at && e.kind !== 'influence');
-  const taken = trail.map((id) => doc.edges.find((e) => e.id === id)).filter((e): e is GraphEdge => !!e);
+  const ways = [...doc.edges, ...(doc.missing ?? [])].filter((e) => e.from === at && e.kind !== 'influence');
+  const taken = trail.map((id) => wayOf(doc, id)).filter((e): e is GraphEdge => !!e);
   const path = [doc.nodes.find((n) => n.id === (doc.entry ?? doc.nodes[0]?.id)), ...taken.map((e) => doc.nodes.find((n) => n.id === e.to))];
-  const effects = node.facts?.filter((f) => f.label === 'What it changes') ?? [];
+  const effects = node?.facts?.filter((f) => f.label === 'What it changes') ?? [];
   const choice = ways.some((e) => e.kind === 'choice');
   return (
     <div className={s.talk} data-testid="graph-player">
@@ -58,14 +60,15 @@ export default function Player({ doc, trail, onTrail }: { doc: GraphDoc; trail: 
       })}
       </div>
       <div className={s.answers} ref={end}>
-        {!ways.length && node.role !== 'end' ? <p role="status">Nothing is written after this line yet.</p> : null}
+        {!node ? <p role="status">{trail.length ? `This answer leads to a ${doc.words.node} that is not written.` : `No ${doc.words.node} is written here.`}</p> : null}
+        {node && !ways.length && node.role !== 'end' ? <p role="status">Nothing is written after this line yet.</p> : null}
         {ways.length > 1 ? <p>{choice ? 'You answer' : 'The game checks. Pick the case to follow:'}</p> : null}
         {ways.map((e) => {
           const to = doc.nodes.find((n) => n.id === e.to);
           const single = ways.length === 1;
           return (
             <button key={e.id} type="button" className={s.answer} onClick={() => go([...trail, e.id])}>
-              <b>{single && e.kind !== 'choice' ? 'Continue' : to?.player ? (to.title.startsWith('(') ? to.title : `\u201C${to.title}\u201D`) : e.label ?? to?.title}</b>
+              <b>{single && e.kind !== 'choice' ? 'Continue' : to?.player ? (to.title.startsWith('(') ? to.title : `\u201C${to.title}\u201D`) : e.label ?? to?.title ?? `An answer to a missing ${doc.words.node}`}</b>
               {e.kind === 'choice' && e.condition && !/^Always selectable$/.test(e.condition) ? <span>{e.condition}</span> : null}
             </button>
           );

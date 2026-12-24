@@ -51,6 +51,7 @@ export function audioFigures(item: AudioItem): { label: string; value: string | 
   const lineOf = (state: string) => item.script?.filter((l) => (l.voice ?? 'none') === state).length ?? 0;
   return [
     ...(lines ? [{ label: 'Lines written', value: lines }, { label: 'Final voice', value: `${lineOf('final')} / ${lines}` },
+      ...(lineOf('approved') ? [{ label: 'Approved, not final', value: lineOf('approved') }] : []), ...(lineOf('outdated') ? [{ label: 'Approval no longer counts', value: lineOf('outdated') }] : []),
       ...(lineOf('temporary') ? [{ label: 'Temporary voice', value: lineOf('temporary') }] : []), ...(lineOf('recorded') ? [{ label: 'Recorded, not approved', value: lineOf('recorded') }] : [])]
       : own.length ? [{ label: own.length === 1 ? 'Sound file' : 'Sound files', value: own.length }] : []),
     ...(borrowed ? [{ label: own.length ? 'Borrowed from other sounds' : 'Shared files it plays', value: borrowed }] : []),
@@ -73,6 +74,7 @@ export function silence(item: AudioItem): { title: string; text: string } {
   if (item.notSearched) return { title: 'The game folder was not searched', text: `${item.notSearched} So nobody can say here whether a sound file exists.` };
   if (item.unread) return { title: 'No sound file found', text: item.unread };
   if (item.code?.length) return { title: 'Made in code, so there is no file to play', text: 'The game builds this sound while it runs. The parts it is built from are listed below.' };
+  if (item.script?.some((l) => l.voice && l.voice !== 'none')) return { title: 'No sound file to play', text: 'Some lines are recorded, but no sound file of the game is named after them.' };
   if (lines) return { title: 'Written, not recorded', text: `${lines} ${lines === 1 ? 'line is' : 'lines are'} written. No recording is in the game yet.` };
   if (item.design) {
     const d = item.design;

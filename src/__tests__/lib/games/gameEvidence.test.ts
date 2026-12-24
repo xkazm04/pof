@@ -12,8 +12,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 vi.hoisted(() => {
+  const started = Date.now(); // process ids are reused: a pid alone can open an older run's files
   const d = process.env.TEMP || process.env.TMPDIR || '/tmp';
-  process.env.POF_DB_PATH = `${d}/pof-test-game-evidence-${process.pid}.db`;
+  process.env.POF_DB_PATH = `${d}/pof-test-game-evidence-${process.pid}-${started}.db`;
 });
 
 import { readGameEvidence, parseGameEvidence, gameEvidencePath, commitNamesHead } from '@/lib/games/evidence/readEvidence';

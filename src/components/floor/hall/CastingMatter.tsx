@@ -7,6 +7,10 @@
 import { useId, useState } from 'react';
 import { Tooltip } from '@/components/ui/Tooltip';
 import AudioPlayer from '../media/AudioPlayer';
+import { AskForVoices } from '@/components/voice/castingParts';
+import { voiceApiFor } from '@/components/voice/voiceApi';
+import { useGateToken } from '@/components/workroom/gate';
+import { invalidateFloor } from '../data/floorSource';
 import type { Take } from './docket';
 import { Icon } from './Icon';
 import { RoundBar } from './StudioMatter';
@@ -64,6 +68,17 @@ function TakeRow({ t, i, p }: { t: Take; i: number; p: MatterProps }) {
   );
 }
 
+/** "Ask for voices" in the Hall: the Voice page's own control and token, under the game the voices are kept in. */
+function HallAsk({ e, gameId }: { e: MatterProps['e']; gameId: string }) {
+  const { base } = voiceApiFor(e.voiceStore ?? gameId);
+  const gate = useGateToken(`${base}/gate`);
+  return (
+    <div className={c.ask}>
+      <AskForVoices base={base} characterId={e.voice?.characterId ?? ''} request={e.voiceAsk} gate={gate.token} onChanged={() => invalidateFloor(gameId)} />
+    </div>
+  );
+}
+
 export function CastingMatter(p: MatterProps) {
   const { e, q, update, media, art, openRoom, play } = p;
   const v = e.voice;
@@ -88,6 +103,10 @@ export function CastingMatter(p: MatterProps) {
             <Icon name="wave" size={16} /> Hear cast · R{castRound}
           </button>
         ) : null} />
+      {cast && openRound(e)?.takes.length ? (
+        <div className={ui.remark} data-testid="hall-cast-meanwhile">Cast now: {atStr(cast, 'label') ?? 'a voice'}. Round {openRound(e)?.n} waits for your verdicts.</div>
+      ) : null}
+      {e.voiceStore && !openRound(e) ? <HallAsk key={e.id} e={e} gameId={p.d.gameId} /> : null}
       <div className={c.bar}>
         {e.voiceRounds.length || e.temp.length ? (
           <RoundBar rounds={chips} current={q.round} onRound={(n) => update({ round: n })}>
@@ -130,8 +149,8 @@ export function CastingMatter(p: MatterProps) {
           {fixed ? <div className={c.fix}><TakeRow t={fixed} i={-1} p={p} /></div> : null}
           {takes.length ? takes.map((t, i) => <TakeRow key={t.id} t={t} i={i} p={p} />) : (
             <div className={`${ui.card} ${c.prompt}`}>
-              <h3>Request a first round</h3>
-              <p>Give the agent a voice direction and a line for every candidate to read.{e.castIn ? ' Casting is requested in the Voice room.' : ''}</p>
+              <h3>No voices yet</h3>
+              <p>{e.voiceAsk ? 'You asked for voices. They appear here when an agent brings them.' : 'Ask for voices, with a direction in your own words if you have one.'}</p>
             </div>
           )}
           {takes.length ? (

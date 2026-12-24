@@ -59,7 +59,7 @@ export function sceneOf(game: FloorGame, q: QuestPackage, b: QuestBeat, store: S
     return [compact({
       id, speaker: store.voices.speaker(q.id, l.speaker).name, text: trunc(l.text, 4000) ?? id,
       bark: l.when?.length ? true : undefined, when: l.when?.length ? l.when.map(whenWords) : undefined,
-      voice: v.unsearched ? 'unknown' : v.state, takes: v.takes, sound: lineSound(game, v.file),
+      voice: v.unsearched ? 'unknown' : v.state, voiceNote: v.note, voiceFix: v.fix, takes: v.takes, sound: lineSound(game, v.file),
     }) as StoryLine];
   });
   return compact({
@@ -129,7 +129,7 @@ function questPage(ctx: L2Ctx, id: string): L2Entry | null {
   // The quest's own lines, not the beats': a line may stand in no beat or in two.
   const counted = countVoices(q.lines.map((l) => store.voices.line(q.id, l.id)));
   const production = questProduction(row, counted);
-  const voice = { lines: counted.lines, final: counted.final, recorded: counted.recorded, temporary: counted.temporary, none: counted.none };
+  const voice = { lines: counted.lines, final: counted.final, approved: counted.approved, outdated: counted.outdated, recorded: counted.recorded, temporary: counted.temporary, none: counted.none };
   const open = production.find((s) => s.state !== 'done' && s.state !== 'n/a');
   const blockers = (row?.verdict?.guards ?? []).filter((g) => row?.verdict?.blockedBy.includes(g.guard))
     .map((g) => compact({ title: `Did not pass: ${STORY_CHECK[g.guard] ?? g.guard}`, detail: trunc(g.findings.filter((f) => f.severity === 'error').map((f) => f.message).join(' '), 600) }));
