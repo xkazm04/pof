@@ -39,12 +39,15 @@ const gameQuest = (takes: Record<string, string>, text: Record<string, string> =
   lines: Object.entries(text).map(([id, t]) => ({ id, text: t, ...(takes[id] ? { audioTake: { takeId: takes[id], voiceId: 'p', model: 'm' } } : {}) })),
 });
 const voice = (id: string): VoiceRow => ({ id, gameId: G, characterId: 'rivet', name: id, providerVoiceId: 'p', source: 'stock', designPrompt: null, previews: [], status: 'candidate', createdAt: 0, updatedAt: 0, takeProfile: null });
-function approve(id: string, lineId: string, voiceId = 'v1') {
+function record(id: string, lineId: string, voiceId = 'v1') {
   const t: TakeRow = {
     id, gameId: G, questId: Q, lineId, voiceId, providerVoiceId: 'p', textHash: hashText(TEXT[lineId]), direction: '', sentText: TEXT[lineId], settings: MODEL, file: 'f',
     durationMs: null, loudnessLufs: null, maxSilenceMs: null, readbackText: null, readbackWer: null, readbackStatus: 'off', readbackReason: null, chars: 1, verdict: 'pending', verdictNote: null, verdictAt: null, createdAt: 0,
   };
   insertTake(db, t);
+}
+function approve(id: string, lineId: string, voiceId = 'v1') {
+  record(id, lineId, voiceId);
   setVerdict(db, id, 'approved', null, 1);
 }
 
@@ -105,6 +108,12 @@ describe('an approved take', () => {
     gameQuest({ hello: 't1' });
     castVoice(db, 'v2');
     expect(line()).toMatchObject({ state: 'outdated', note: 'Needs a new recording: another voice was cast. The game still plays the old take' });
+  });
+  it('says that a new recording already waits, not that one is needed', () => {
+    gameQuest({ hello: 't1' });
+    castVoice(db, 'v2');
+    record('t2', 'hello', 'v2');
+    expect(line()).toMatchObject({ state: 'outdated', note: 'A new recording waits for your approval. The game still plays the old take', fix: true });
   });
   it('is outdated when the voice\'s settings changed', () => {
     gameQuest({});

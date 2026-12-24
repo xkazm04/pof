@@ -82,13 +82,14 @@ function build(game: FloorGame): ApprovedReader | null {
   if (!readable(game)) return null;
   return storeRead<ApprovedReader | null>('the voice takes', null, () => {
     const approved = new Map<string, TakeRow[]>();
+    const pending = new Map<string, TakeRow[]>();
     const voices = new Map<string, VoiceCtx['voices'] extends ReadonlyMap<string, infer V> ? V : never>();
     const cast = new Map<string, string>();
     for (const id of game.dataIds) {
       for (const t of listTakes(game.db, id)) {
-        if (t.verdict !== 'approved') continue;
+        const into = t.verdict === 'approved' ? approved : t.verdict === 'pending' ? pending : undefined;
         const k = takeKey(t.questId, t.lineId);
-        approved.set(k, [...(approved.get(k) ?? []), t]);
+        into?.set(k, [...(into.get(k) ?? []), t]);
       }
       const ctx = voiceCtx(game.db, id);
       for (const [k, v] of ctx.voices) voices.set(k, v);
@@ -116,7 +117,8 @@ function build(game: FloorGame): ApprovedReader | null {
       if (!current) {
         const why = staleReason(takes[takes.length - 1], line, ctx) as StaleReason;
         const plays = !inGame?.take ? '' : takes.some((t) => t.id === inGame.take) ? '. The game still plays the old take' : '. The game plays another take';
-        return { state: 'outdated', note: `${STALE[why]}${plays}${differs}`, ...fix };
+        const next = lineState(line, pending.get(k) ?? [], ctx).pending ? `A new recording waits for your approval${plays}` : `${STALE[why]}${plays}`;
+        return { state: 'outdated', note: `${next}${differs}`, ...fix };
       }
       if ('unknown' in record) return { state: 'approved', note: `Approved. Whether it is in the game is not known: ${record.unknown}`, unplaced: true };
       if (inGame?.take === current) return { state: 'final', note: `Final voice, in the game${differs}` };
