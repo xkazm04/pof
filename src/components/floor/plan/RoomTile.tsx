@@ -51,7 +51,7 @@ export function ariaFor(s: RoomSummary, groupLabel: string, flags?: RoomFlags, a
   const say = [`${s.label}, ${groupLabel} wing`];
   if (s.value !== undefined) say.push(`${s.valueText} ${s.unit}`.trim());
   say.push(...startedWords(s));
-  const damage = s.area.damage, fails = failingChecks(s).length;
+  const damage = s.area.damage, fails = failingChecks(s).count;
   say.push(s.state === 'partial' ? (damage ? 'Partial' : `Partial: ${s.isNot}`) : s.honest.short ?? s.honest.word);
   if (damage) say.push(damage);
   if (s.shared) say.push(sharedNote(s.shared));

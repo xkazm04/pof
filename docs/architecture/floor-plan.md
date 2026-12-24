@@ -336,7 +336,9 @@ stop, on the room last visited, or on the Hall when that room is gone. A live re
 What is broken is said by name (`plan/broken.ts`). An area's `damage` stands on its tile before the symbol, and in its
 tooltip and spoken label; a failing check or damage that no line could hold is a corner mark. The tooltip names a room's
 first two problems, how long they are open and who acts. The pill's "Look first" (`plan/attention.ts`) is, in order: a
-problem only the owner can move, a failing check (metric verdicts), damaged data, a missed target.
+problem only the owner can move, a failing check, damaged data, a missed target. A failing check is a metric verdict, or a
+check of one of the room's decisions whose newest result fails and which the owner has not marked reviewed
+(`read/gates.ts`, the rule the Hall's operations use). A decision no room lists has its check in the Hall only.
 
 A game whose plan and Hall were both read and hold nothing says so (`plan/NewGame.tsx`), with the request for its agent
 (`CopyRequest` of the home page, naming the game's folder). It leaves with the first fact, and a failed read never shows it.

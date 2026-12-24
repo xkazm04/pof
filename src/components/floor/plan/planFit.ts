@@ -7,7 +7,7 @@ import { firstFit, wrap, type Face, type Measure } from './text';
 import { fmt, type RoomSummary } from './summary';
 import { figureUnits, nameOptions, startedLine, subWordings } from './words';
 import type { RoomFlags } from './types';
-import { damageSay, failingChecks, unsaid, type Unsaid } from './broken';
+import { damageSay, failingChecks, failsWords, unsaid, type Unsaid } from './broken';
 import { wholeShared } from '@/lib/floor/sharedNote';
 
 export type Shape = 'sq' | 'wide' | 'big';
@@ -78,7 +78,9 @@ function wanted(s: RoomSummary, flags: RoomFlags | undefined, unit?: string): { 
   // A damaged room's partial words and "nothing written yet" are about the loss, which the line above says.
   if (s.state === 'partial') { if (!damage) out.push({ kind: 'partial', say: [s.isNot, s.isNotShort, 'Partial'], lines: 2 }); }
   else if (!measured(s)) out.push({ kind: 'state', say: [s.honest.short ?? s.honest.word], lines: 1 });
-  if (s.state !== 'partial' && s.sub && !(damage && !s.value) && !(s.started && !startedLine(s, unit).length)) out.push({ kind: 'sub', say: subWordings(s), lines: 2 });
+  // A decision's failed check is in no figure of the room, so the line under the name says it first.
+  const failed = s.area.decisions?.failing ? failsWords(failingChecks(s).count) : '';
+  if (s.state !== 'partial' && (s.sub || failed) && !(damage && !s.value) && !(s.started && !startedLine(s, unit).length)) out.push({ kind: 'sub', say: failed ? [[failed, s.sub].filter(Boolean).join(' \u00B7 '), failed] : subWordings(s), lines: 2 });
   return out;
 }
 const noteH = (n: Note) => (n.kind === 'needs' ? PLAN.needs : n.lines.length * PLAN.note + (n.kind === 'partial' ? 4 : 0));
@@ -135,9 +137,9 @@ function square(s: RoomSummary, W: number, H: number, flags: RoomFlags | undefin
   let room = roomFor(name);
   const keep = Math.max(38, H * 0.4);
   // One line under the name when the symbol keeps its size: what needs the owner, the state, how much is started, or the count.
-  const want = wanted(s, flags).flatMap((w) => (w.kind === 'partial' ? [{ ...w, kind: 'state' as const, say: ['Partial'], lines: 1 }] : w.kind === 'needs' || w.kind === 'damage' || w.kind === 'state' || (w.kind === 'sub' && (s.short || (s.started && s.started.n < s.started.of))) ? [w] : []));
+  const want = wanted(s, flags).flatMap((w) => (w.kind === 'partial' ? [{ ...w, kind: 'state' as const, say: ['Partial'], lines: 1 }] : w.kind === 'needs' || w.kind === 'damage' || w.kind === 'state' || (w.kind === 'sub' && (s.short || s.area.decisions?.failing || (s.started && s.started.n < s.started.of))) ? [w] : []));
   // Something broken may take the symbol's room (never the count's), and may stand under what needs the owner.
-  const broken = !!s.area.damage || failingChecks(s).length > 0;
+  const broken = !!s.area.damage || failingChecks(s).count > 0;
   const { notes } = fitNotes(want.slice(0, broken ? 2 : 1), max, broken ? room - (s.value !== undefined ? 14 : 0) : room - keep, m, 1);
   room -= notesH(notes, 1);
   let fig: PlanSpec['fig'] = null;

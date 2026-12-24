@@ -22,6 +22,7 @@ import { imagePath } from '@/lib/floor/read/l0/snapshotAreas';
 import { catalogLabel } from '@/lib/records/vocabulary';
 import type { HallOperation } from '@/lib/floor/types';
 import { decisionId } from './decisions';
+import { gateAnswers, gateState, type GateAnswer } from '@/lib/floor/read/gates';
 
 const action = (json: string | null) => {
   const raw = jsonOf(json);
@@ -100,33 +101,6 @@ function unreadItems(game: FloorGame, thought: string, part: ThoughtPartRow): st
   if (raw.ok && Array.isArray(raw.data)) return undefined;
   logDamaged(game.id, 'items of the thought', `${thought} part ${part.idx}`, part.items_json);
   return 'What this part made can not be read. Send it back to have it made again.';
-}
-
-type GateAnswer = Pick<InboxRow, 'kind' | 'state' | 'created_at'>;
-
-/** The owner's last answer to each failed check (`payload.gate`), the replaced ones left out. */
-function gateAnswers(db: FloorGame['db'], g: string): Map<string, GateAnswer> {
-  const out = new Map<string, GateAnswer>();
-  if (!hasTable(db, 'gs_inbox')) return out;
-  const rows = db.prepare("SELECT * FROM gs_inbox WHERE game_id = ? AND kind IN ('recheck', 'reviewed') ORDER BY created_at, rowid").all(g) as InboxRow[];
-  for (const r of rows) {
-    const gate = str(looseObject(r.payload_json)?.gate);
-    if (gate && r.settled_note !== SUPERSEDED_NOTE) out.set(gate, r);
-  }
-  return out;
-}
-
-/**
- * How an open failed check reads after the owner answered it. The answer holds for the result it was given on: a newer
- * failure waits for the owner again. A review closes it; a recheck is the agent's until the agent settles it.
- */
-function gateState(a: GateAnswer | undefined, resultAt: string): Record<string, unknown> {
-  const t = Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(resultAt) ? resultAt : `${resultAt.replace(' ', 'T')}Z`);
-  if (a && !(Date.parse(a.created_at) < t)) {
-    if (a.kind === 'reviewed') return { needs: 'none', open: false, status: 'reviewed', ownerAnswer: 'Marked reviewed', settledAt: a.created_at };
-    if (a.state === 'pending') return { needs: 'none', open: true, status: 'recheck requested', ownerAnswer: 'Recheck requested', lane: 'agent', waitingOn: 'the agent has not checked it again yet' };
-  }
-  return { needs: 'review', open: true, status: 'failing' };
 }
 
 /** The thought an inbox item of kind `thought` is about. */

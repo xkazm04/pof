@@ -81,7 +81,11 @@ export const FloorL0AreaSchema = z.strictObject({
   roster: z.array(z.strictObject({ id: Id, name: ShortText, role: ShortText.optional(), acts: z.array(Id), image: z.string().max(400).optional() })).optional(),
   perAct: z.array(z.strictObject({ id: Id, label: ShortText, beats: Count, byState: z.record(z.string(), Count) })).optional(),
   byQuest: z.array(z.strictObject({ questId: Id, title: ShortText, questOrder: Count, proven: Count, total: Count })).optional(),
-  decisions: z.strictObject({ area: ShortText, status: z.string().min(1).max(40), counts: DecisionCountsSchema, dimensions: Count }).optional(),
+  decisions: z.strictObject({
+    area: ShortText, status: z.string().min(1).max(40), counts: DecisionCountsSchema, dimensions: Count,
+    /** Failed checks of these decisions the Hall still lists, by name; `total` only when the names are capped. */
+    failing: z.strictObject({ names: z.array(ShortText).min(1).max(8), total: Count.optional() }).optional(),
+  }).optional(),
   stack: z.array(z.strictObject({ label: ShortText, value: ShortText })).optional(),
   allAreas: z.array(DecisionAreaSchema).optional(),
   balanceRows: z.array(z.strictObject({ label: ShortText, value: z.number() })).optional(),

@@ -80,3 +80,16 @@ it('a small Hall shortens the first waiting thing instead of dropping it', () =>
   expect(s.top.first.length).toBeGreaterThan(0);
   expect(s.top.first.join(' ').startsWith('Decide:')).toBe(true);
 });
+
+describe('a decision\u2019s failed check', () => {
+  const decided = () => room({ id: 's', label: 'Saving', state: 'decision-only', metrics: [], decisions: { area: 'Saving', status: 'done', counts: { confirmed: 1 }, dimensions: 1, failing: { names: ['Load after quit'] } } });
+
+  it('is on the tile, in the spoken label and first in line', () => {
+    const spec = planSpec(decided(), { w: 2, h: 1 }, 260, 110, undefined, m);
+    expect(spec.notes.flatMap((n) => n.lines).join(' ')).toContain('1 check fails');
+    const small = planSpec(decided(), { w: 1, h: 1 }, 74, 60, undefined, m);
+    expect(small.notes.some((n) => /fails/.test(n.lines.join(' '))) || small.marks?.includes('fails')).toBe(true);
+    expect(ariaFor(decided(), 'Core')).toContain('1 check fails');
+    expect(firstAttention([decided()], [])).toMatchObject({ kind: 'fails', id: 's', why: 'Load after quit fails' });
+  });
+});

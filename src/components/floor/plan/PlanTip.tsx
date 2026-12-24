@@ -57,8 +57,8 @@ export function PlanTip({ s, groupLabel, flags, problems = [], agent, level, art
       {change && <div className={t.news}>{change.words}</div>}
       {s.shared && <div className={t.shared}>{sharedNote(s.shared)}</div>}
       {damage && <div className={`${t.bad} ${t.clamp}`}>{'\u25B3'} {damage}</div>}
-      {fails.slice(0, 2).map((x) => <div key={x} className={t.bad}>{'\u00D7'} {x} fails</div>)}
-      {fails.length > 2 && <div className={t.bad}>and {fails.length - 2} more failing</div>}
+      {fails.names.slice(0, 2).map((x, i) => <div key={`${i}:${x}`} className={t.bad}>{'\u00D7'} {x} fails</div>)}
+      {fails.count > 2 && <div className={t.bad}>and {fails.count - 2} more failing</div>}
       {s.state === 'partial' && !damage && <div>{'\u25D0'} {s.isNot}</div>}
       {s.state !== 'partial' && s.sub && !(damage && !s.value) && !startedWords(s).includes(s.sub) && <div>{s.sub}{s.early ? '. One entry only: the count is not coverage' : ''}</div>}
       {problems.slice(0, 2).map((x) => (

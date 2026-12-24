@@ -151,6 +151,7 @@ export function buildSnapshot(gameId: string, now: Date = new Date(), opts: { db
     // What claims proof: a decision stored as proven, and a locked one that has a passing check.
     const claimed = row?.state === 'evidenced' || (row?.state === 'locked' && mine.some((e) => e.passed === 1));
     const unproven = state === 'na' ? [] : unprovenReasons(mine, claimed, file);
+    const failing = state === 'na' ? [] : mine.filter((e) => e.passed !== 1).map((e) => e.name);
     if (state === 'evidenced' && (onDim.length > 0 || unproven.length > 0)) state = 'confirmed';
     const ev = latestEvidence.get(d.id);
     const provenance = compact<Provenance>({
@@ -164,6 +165,7 @@ export function buildSnapshot(gameId: string, now: Date = new Date(), opts: { db
       answer: row?.answer ?? undefined, proposal: row?.proposal ?? undefined, reason: row?.reason ?? undefined,
       provenance: Object.keys(provenance).length ? provenance : undefined,
       unproven: unproven.length ? unproven : undefined,
+      failing: failing.length ? failing : undefined,
     });
   }
 

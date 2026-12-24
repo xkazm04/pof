@@ -21,6 +21,8 @@ import type { StatusSnapshot } from '@pof-std/contracts';
 import type { FloorL0Area } from '@/lib/floor/types';
 import { compact, tally, trunc } from '../derive';
 import type { FloorGame } from '../game';
+import { reviewedChecks } from '../gates';
+import { checkKey } from '@/lib/game-status/proof';
 import { combatTables, LORE_BROKEN, loreBroken, questLedger, questLedgerId, storedLore, voiceLines } from '../sources';
 import { resolveGameFile } from '../places';
 import { achievementsArea } from './productionAreas';
@@ -100,11 +102,13 @@ function inventoryArea(game: FloorGame, inv: Inventory): Area {
 }
 
 /** The decisions a room lists, by state. The room shows one card for each of them, so the plan and the room agree. */
-function decisionsOf(snap: StatusSnapshot, room: string, label: string): Area['decisions'] {
-  const states = dimensionsOf(room, Object.keys(snap.dimensions)).map((k) => snap.dimensions[k].state);
+function decisionsOf(snap: StatusSnapshot, room: string, label: string, reviewed: ReadonlySet<string>): Area['decisions'] {
+  const ids = dimensionsOf(room, Object.keys(snap.dimensions)), states = ids.map((k) => snap.dimensions[k].state);
   if (!states.length) return undefined;
   const counts = tally(states, (s) => s), settled = states.filter(isSettled).length;
-  return { area: label, status: settled === states.length ? 'done' : settled ? 'partial' : 'open', counts, dimensions: states.length };
+  const names = ids.flatMap((k) => (snap.dimensions[k].failing ?? []).filter((name) => !reviewed.has(checkKey(k, name))).map((name) => name.slice(0, 600)));
+  const failing = names.length ? { failing: { names: names.slice(0, 8), ...(names.length > 8 ? { total: names.length } : {}) } } : {};
+  return { area: label, status: settled === states.length ? 'done' : settled ? 'partial' : 'open', counts, dimensions: states.length, ...failing };
 }
 
 /** Decision-only areas: id, group, label, the dimensions that decide it (first is the home), why it has no number (`designNote` says how far the design is). */
@@ -125,13 +129,13 @@ function designNote(d: Area['decisions'], why: string): string {
   return `${lead}; ${why}`;
 }
 
-function decisionArea(snap: StatusSnapshot, d: (typeof DECISION_AREAS)[number]): Area | undefined {
+function decisionArea(snap: StatusSnapshot, d: (typeof DECISION_AREAS)[number], reviewed: ReadonlySet<string>): Area | undefined {
   const states = d.dims.map((k) => snap.dimensions[k]?.state).filter((s): s is NonNullable<typeof s> => !!s);
   if (!states.length) return undefined;
   if (states.every((s) => s === 'na')) {
     return { id: d.id, group: d.group, label: d.label, state: 'not-in-genre', metrics: [], note: 'Decided: this game does not have it', source: `status dimensions ${d.dims.join(', ')} (not applicable)` };
   }
-  const decisions = decisionsOf(snap, d.id, d.label);
+  const decisions = decisionsOf(snap, d.id, d.label, reviewed);
   return { id: d.id, group: d.group, label: d.label, state: 'decision-only', metrics: [], ...(decisions ? { decisions } : {}), note: designNote(decisions, d.note), source: `status dimensions ${d.dims.join(', ')}` };
 }
 
@@ -232,9 +236,10 @@ export function snapshotAreas(game: FloorGame): Area[] {
   }
 
   if (!snap) return out;
+  const reviewed = reviewedChecks(game);
   for (const d of DECISION_AREAS) {
     if (out.some((a) => a.id === d.id)) continue;
-    const a = decisionArea(snap, d);
+    const a = decisionArea(snap, d, reviewed);
     const eco = d.id === 'economy' ? prod?.economy ?? [] : [];
     if (a && eco.length && a.state === 'decision-only') {
       const valued = eco.filter((e) => e.value !== undefined).length;
@@ -255,7 +260,7 @@ export function snapshotAreas(game: FloorGame): Area[] {
     });
   }
 
-  const vision = decisionsOf(snap, 'vision', 'Vision');
+  const vision = decisionsOf(snap, 'vision', 'Vision', reviewed);
   out.push({
     id: 'vision', group: 'core', label: 'Vision', state: 'measured', metrics: [],
     ...(vision ? { decisions: vision } : {}),

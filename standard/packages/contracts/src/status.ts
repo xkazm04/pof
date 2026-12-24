@@ -131,6 +131,8 @@ export const DecisionViewSchema = z.strictObject({
   provenance: ProvenanceSchema.optional(),
   /** Why the checks do not let it read as proven, one plain sentence each (a failing check). Absent: nothing stands against it. */
   unproven: z.array(z.string().min(1)).min(1).optional(),
+  /** The names of its checks whose newest result fails. Absent: none, or the decision is not needed. */
+  failing: z.array(z.string().min(1)).min(1).optional(),
 });
 export type DecisionView = z.infer<typeof DecisionViewSchema>;
 
