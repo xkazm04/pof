@@ -6,9 +6,10 @@ import { firstAttention } from '@/components/floor/plan/attention';
 import { placeBlockers, type Problem } from '@/components/floor/plan/blockers';
 import { hallSpec } from '@/components/floor/plan/hallFit';
 import { planSpec } from '@/components/floor/plan/planFit';
+import { detailSpec } from '@/components/floor/plan/detailFit';
 import { PlanTip } from '@/components/floor/plan/PlanTip';
 import { ariaFor } from '@/components/floor/plan/RoomTile';
-import { summarize } from '@/components/floor/plan/summary';
+import { summarize, type RoomSummary } from '@/components/floor/plan/summary';
 import { approxMeasure as m } from '@/components/floor/plan/text';
 import { floorFixture } from '@/lib/floor/fixtures';
 import type { FloorL0, FloorL0Area } from '@/lib/floor/types';
@@ -82,6 +83,12 @@ it('a small Hall shortens the first waiting thing instead of dropping it', () =>
 });
 
 describe('a decision\u2019s failed check', () => {
+  it('at Detail a failed check and what is lost are said by name', () => {
+    const lines = (s: RoomSummary) => detailSpec(s, 300, 240, undefined, m).notes.map((n) => n.lines.join(' '));
+    expect(lines(decided())).toContain('Load after quit fails');
+    const lost = room({ id: 'c', label: 'Characters', metrics: [{ label: 'characters', value: 2 }], damage: '1 of 2 picture files are gone from the game folder' });
+    expect(lines(lost)).toContain('1 of 2 picture files are gone from the game folder');
+  });
   const decided = () => room({ id: 's', label: 'Saving', state: 'decision-only', metrics: [], decisions: { area: 'Saving', status: 'done', counts: { confirmed: 1 }, dimensions: 1, failing: { names: ['Load after quit'] } } });
 
   it('is on the tile, in the spoken label and first in line', () => {

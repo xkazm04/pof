@@ -16,7 +16,7 @@ export function NoteView({ n, glyph }: { n: Note; glyph: string }) {
   if (n.kind === 'needs') return <span className={r.you}><i aria-hidden="true">!</i>{NEEDS}</span>;
   if (n.kind === 'partial') return <span className={r.isnot}><i aria-hidden="true">{glyph}</i><span><Lines t={n.lines} /></span></span>;
   if (n.kind === 'state') return <span className={r.word}><i aria-hidden="true">{glyph}</i>{n.lines[0]}</span>;
-  return <span className={r.sub}><Lines t={n.lines} /></span>;
+  return <span className={r.sub} data-bad={n.kind === 'damage' || undefined}><Lines t={n.lines} /></span>;
 }
 
 export function Figure({ f }: { f: NonNullable<PlanSpec['fig']> }) {

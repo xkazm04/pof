@@ -73,7 +73,7 @@ function RoomTileImpl(p: RoomTileProps) {
   return (
     <button type="button" className={r.room} style={style} data-id={s.id} data-wing={s.group} data-role={shape === 'big' ? 'l0-room-large' : 'l0-room-tile'}
       data-state={s.state} data-shape={detail ? 'detail' : plan?.shape} data-solo={(plan?.shape === 'big' && !plan.body) || undefined}
-      data-bar={plan?.bar || undefined} data-side={plan?.side?.at} data-lens-on={p.lensOn || undefined} data-wing-on={p.wingOn || undefined} data-lit={p.lit || undefined} data-needs={flags?.needs || undefined} data-damaged={plan?.notes.some((n) => n.kind === 'damage') || undefined}
+      data-bar={plan?.bar || undefined} data-side={plan?.side?.at} data-lens-on={p.lensOn || undefined} data-wing-on={p.wingOn || undefined} data-lit={p.lit || undefined} data-needs={flags?.needs || undefined}
       data-busy={agent ? true : undefined} data-ping={p.ping || undefined} tabIndex={p.tabbable ? 0 : -1} aria-label={ariaFor(s, p.groupLabel, flags, agent, change)}
       onClick={() => p.onOpen(s.id)} onPointerEnter={() => p.onHover(s.id)} onPointerLeave={() => p.onHover(null)}
       onFocus={(e) => p.onFocusRoom(s.id, e.currentTarget.matches(':focus-visible'))} onBlur={() => p.onHover(null)}>

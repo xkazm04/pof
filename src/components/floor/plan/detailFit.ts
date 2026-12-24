@@ -14,6 +14,7 @@ import { decisionWords, fmt, STATE_KEYS, type RoomSummary } from './summary';
 import { CHIP, NEEDS, NOTE_FACE, actLabels, nameFace, nameLh, targetRows, type Note } from './planFit';
 import { figureUnits, nameOptions, startedLine, subWordings } from './words';
 import type { RoomFlags } from './types';
+import { damageSay, failingChecks, failsWords } from './broken';
 
 export interface DetailSpec {
   name: { lines: string[]; px: number; lh: number };
@@ -102,6 +103,10 @@ export function detailSpec(s: RoomSummary, W: number, H: number, flags: RoomFlag
     }
   };
   if (flags?.needs) note('needs', [NEEDS], 1, 30, 9);
+  // A decision's failed check stands in no section below, and only a list of the game's own (or a room with no count) words its loss there.
+  const fails = failingChecks(s);
+  if (s.area.decisions?.failing) note('damage', [fails.count === 1 ? `${fails.names[0]} fails` : `${failsWords(fails.count)}: ${fails.names.slice(0, 2).join(', ')}${fails.count > 2 ? ` and ${fails.count - 2} more` : ''}`, failsWords(fails.count)], 2, 0, 5);
+  if (s.area.damage && on && !s.area.contents) note('damage', damageSay(s.area.damage), 2, 0, 5);
   if (s.state === 'partial') note('partial', [s.isNot, s.isNotShort, 'Partial'], 2, CHIP + 14, 9);
   else if (!on) note('state', [s.honest.short ?? s.honest.word], 1, 18, 5);
   else if (!s.started || startedLine(s, fig?.unit).length) note('sub', subWordings(s), 2, 0, 5);

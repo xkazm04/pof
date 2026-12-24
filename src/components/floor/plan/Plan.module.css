@@ -89,6 +89,7 @@
 .first:hover { border-color: var(--accent-2); }
 .first > * { flex: none; }
 .first b, .first .why { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.first[data-kind="needs"] .why { flex-shrink: 0; }
 .first b { font-weight: 650; color: var(--ink); }
 .first i { width: 18px; height: 18px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font: 800 12px/1 var(--font-ui); color: var(--signal-bad-ink); background: color-mix(in srgb, var(--signal-bad) 14%, var(--paper)); }
 .first[data-kind="needs"] { background: var(--signal-attn); border-color: var(--signal-attn-edge); color: var(--signal-attn-ink); }
