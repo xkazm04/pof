@@ -8,6 +8,7 @@
     "build": "next typegen && npm run typecheck && cross-env POF_TYPES_CHECKED=1 next build",
     "start": "next start",
     "try": "node scripts/try.mjs",
+    "brief": "node scripts/brief.mjs",
     "look": "node scripts/look.mjs",
     "lint": "eslint --max-warnings 0 --cache --cache-strategy content",
     "lint:prune": "eslint --prune-suppressions",

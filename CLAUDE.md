@@ -5,7 +5,36 @@
 > of this file is for sessions developing Poof.
 
 <!-- personas:context-map:start -->
+## Before you change something
+
+Run `npm run brief -- <the files or folders you will touch>`. It prints, in about 2k tokens: the context they belong to, who uses them, their
+tests, the sections of the documents that speak of them (open those by line number), and the lines of shared memory about that area. Follow its
+CONVENTION lines; do not silently contradict a DECISION. It replaces reading `context-map.json` and `.claude/fleet-memory.md` whole (75k
+tokens). `npm run brief -- --area <area>` prints every line of an area.
+
+What holds for every task (the rest of shared memory is found by area):
+
+- **Models.** Text goes through the `claude` CLI only. No other model or paid service, local or cloud; the one exception is GTAI: concept
+  art may be generated and design contests may seat the other CLI providers. Production assets are Blender and code. (owner, 2026-10-09, 2026-11-01)
+- **Never remove a worktree by hand.** No `node_modules` junction in one, no `rm -rf` on one: the shell follows the link and empties the main
+  checkout's packages. `git worktree remove` only.
+- **Finished means used.** After a module works, look for who calls it outside the tests; four "done" modules had no caller.
+- **See a check fail before you trust it.** Put the original fault back and watch it turn red; give a new judge one good input first.
+- **"Nobody uses this input"** is shown by following every consumer, never by reading what the consumer is for.
+- **A rebuild of a table** copies by a named column list, compares the row counts and throws inside the transaction before the old one is dropped.
+- **SQLite's `datetime('now')`** is UTC without a zone: normalise it before `new Date()`.
+- **A route** answers 400 to a body that is no object, refuses unknown enum values and path-like ids, and asks `requireOperator` before it
+  starts a process or spends money.
+- **JSON another program writes** is read through `src/lib/games/laneJson.ts`, never a bare `JSON.parse`; damaged is not the same as missing.
+- **No raw NUL byte in a source file**: git then treats it as binary. Write the escape.
+- **Loading, empty and failed** are three states in words a screen reader hears (`aria-live="polite"`), with a visible focus ring on
+  everything one can press. A job of minutes shows its elapsed time and a stop.
+- **Guidance only some tasks need** goes to `.claude/rules/*.md` with `paths:`, not here.
+
 ## Project Context Map
+
+`npm run brief` reads this map for you; open it yourself only for a question about the whole.
+
 
 This project is organized into **36 contexts** across **5 groups**, rebuilt around the Floor Plan on 2026-12-23. The full machine-readable map lives in `context-map.json` at the project root — read it at task start to scope your edits to the relevant context's files.
 
@@ -30,8 +59,8 @@ orchestration, plus the user's own sessions). The coordination surface is
 deliveries, and reusable conventions, one line each.
 
 Rules for every session:
-1. **At task start:** read `.claude/fleet-memory.md`. Follow its CONVENTION
-   lines; do not silently contradict a DECISION line.
+1. **At task start:** `npm run brief -- <paths>` (above) prints the lines that
+   concern your files. Read the whole file only for a question about all of them.
 2. **At task end:** append **at most 2 one-line entries**
    (`- [YYYY-MM-DD] [area] KIND: one sentence`) — a DECISION and/or DELIVERED,
    plus a CONVENTION only if you established a genuinely reusable pattern.
