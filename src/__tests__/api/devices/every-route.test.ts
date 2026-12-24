@@ -30,7 +30,7 @@ const WRITES: Record<string, 'owner' | 'operator' | 'desk' | 'question'> = {
   'POST games': 'operator',
   'PATCH games': 'owner',
   'POST games/[gameId]/art': 'operator',
-  'POST games/[gameId]/files/stamps': 'operator',
+  'POST games/[gameId]/files/stamps': 'question',
   'POST games/[gameId]/quests/sync': 'operator',
   'POST games/[gameId]/status/actions': 'owner',
   'POST games/[gameId]/status/inbox/ack': 'operator',
@@ -96,7 +96,7 @@ const forged = () => ({ ...PHONE, origin: AT, 'sec-fetch-site': 'same-origin', '
 describe('every route, from another machine that was not approved', () => {
   it('names every writing route and its rule', () => {
     expect(each(true).map((r) => r.key).filter((k) => !WRITES[k])).toEqual([]);
-    expect(Object.keys(WRITES).filter((k) => !k.includes('copies') && !each(true).some((r) => r.key === k))).toEqual([]);
+    expect(Object.keys(WRITES).filter((k) => !each(true).some((r) => r.key === k))).toEqual([]);
   });
 
   /** A guard answers before anything is read, stored or started; the body is no object, so nothing could be anyway. */

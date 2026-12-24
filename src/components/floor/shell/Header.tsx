@@ -2,7 +2,7 @@
 
 /**
  * The page header (owner: "C/1's page header"), and the only header on the Floor Plan: the brand and the breadcrumb
- * down to the open record, the game switcher, Find, the game theme switch, This Poof (devices) and Add (send a thought,
+ * down to the open record, the game switcher, Find, the game theme switch, This Poof (devices, safe copies) and Add (send a thought,
  * or propose an area).
  */
 import { useRef, type ReactNode } from 'react';
@@ -104,7 +104,7 @@ export function Header(p: HeaderProps) {
           </button>
           </Tooltip>
         )}
-        <Tooltip content="This Poof: the devices that may answer">
+        <Tooltip content="This Poof: devices that may answer, copies of your decisions">
         <button type="button" className={`${h.quiet} ${h.plus}`} data-role="app-this-poof" aria-haspopup="dialog" aria-label="This Poof" onClick={p.onThisPoof}>
           <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true"><rect x="2" y="3.5" width="12" height="9" rx="1.5" /><path d="M5 16.5h6" /><rect x="12" y="8" width="6" height="10" rx="1.5" fill="var(--surface)" /></svg>
         </button>

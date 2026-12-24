@@ -26,6 +26,9 @@ const nextConfig: NextConfig = {
     // is imported across many client components — without this they bloat the
     // shared client chunk.
     optimizePackageImports: ['lucide-react', 'framer-motion'],
+    // `src/proxy.ts` runs before every API route, and Next then hands the route only this much of a body, cut without an
+    // error. The default of 10 MB would cut a large story graph or report.
+    proxyClientMaxBodySize: '100mb',
   },
 };
 

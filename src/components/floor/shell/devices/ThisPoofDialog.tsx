@@ -4,12 +4,13 @@
 import { useEffect, useRef, type ComponentType } from 'react';
 import k from '../../keys/Keys.module.css';
 import { useFloorKeys } from '../../keys';
+import { CopiesSection } from '../copies/CopiesSection';
 import { useFocusBack } from '../focusBack';
 import { DevicesSection } from './DevicesSection';
 import s from './Devices.module.css';
 
 /** A new section is one entry here. */
-const SECTIONS: readonly ComponentType<{ gameId: string }>[] = [DevicesSection];
+const SECTIONS: readonly ComponentType<{ gameId: string }>[] = [DevicesSection, CopiesSection];
 
 export function ThisPoofDialog({ gameId, onClose }: { gameId: string; onClose: () => void }) {
   const dlg = useRef<HTMLDialogElement>(null);

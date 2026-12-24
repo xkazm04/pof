@@ -53,7 +53,8 @@ a dialog of sections; Devices lists the approved ones with Remove. A new section
   removed. Serving Poof over https is the remedy; Poof does not do that by itself.
 - A program on this computer can forge a browser's headers, take a page token and answer as the owner. It could also read
   the database file.
-- A tunnel or port forward that adds no forwarding header makes a remote caller look like this computer.
+- A tunnel, port forward or web server in front that adds no forwarding header makes a remote caller look like this
+  computer, also when `POF_OPERATOR_TOKEN` is set. Have it send `X-Forwarded-For`.
 - Anyone on the network can ask. Five waiting questions can hold the slots for three minutes; refusing frees one.
 - The six-digit code is compared by the owner's eyes; Allow waits a moment before it accepts a press.
 
