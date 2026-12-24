@@ -4,6 +4,7 @@
  * string, inside a block the reader is told is data.
  */
 import type { ThoughtRecords } from '@pof-std/contracts';
+import { loreSection } from '@/lib/dispatch/loreBrief';
 import { DAMAGED_OPEN, recordCount, recordPageHref } from '@/lib/dispatch/recordOpen';
 import { PART_WORD } from '@/lib/floor/parts';
 
@@ -34,6 +35,8 @@ function howToReport(r: ThoughtRecords, gameId: string): string[] {
       return [
         'Poof has no tool that writes the state of these records: this room reads them from the game\'s own files and Poof\'s own stores. Make the change in the game, then name each record id in what you hand in. Do not use a status write to restate this room.',
       ];
+    case 'lore':
+      return []; // `loreSection` writes its own
     default:
       return whole(r.report);
   }
@@ -63,6 +66,7 @@ function whatTheyAre(r: ThoughtRecords, gameId: string): string[] {
 
 export function recordsSection(r: ThoughtRecords | undefined, gameId: string): string[] {
   if (!r) return [];
+  if (r.report === 'lore') return loreSection(r, gameId);
   const one = r.items.length === 1;
   return [
     ...whatTheyAre(r, gameId),

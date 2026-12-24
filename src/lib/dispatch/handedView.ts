@@ -2,12 +2,15 @@
  * Server-only: the handed-over records as the Hall shows them (`docs/architecture/dispatch.md`, "Records handed over"):
  * each as it was named then, with the address of its page now; one that is no longer in the room is named and `gone`.
  */
-import { ThoughtRecordsSchema } from '@pof-std/contracts';
+import { ThoughtRecordsSchema, type ThoughtRecords } from '@pof-std/contracts';
+import { loreEntries } from '@/lib/dispatch/loreEntries';
+import { parseLoreKey } from '@/lib/floor/loreEntry';
 import { looseObject } from '@/lib/floor/door';
 import { drawnIn } from '@/lib/floor/mergedRooms';
 import { perRead, type FloorGame } from '@/lib/floor/read/game';
 import { buildL1 } from '@/lib/floor/read/l1';
 import { buildL2Index } from '@/lib/floor/read/l2';
+import { storedLore } from '@/lib/floor/read/sources';
 
 export interface HandedItem {
   id: string; name: string; open: string[]; gone?: true; at?: { room: string; kind: string; key: string };
@@ -16,11 +19,30 @@ export interface HandedItem {
   /** And about one part of it. */
   part?: { type: string; id: string; name: string };
 }
-export interface HandedView { roomName: string; filter?: string; items: HandedItem[] }
+export interface HandedView {
+  roomName: string; filter?: string; items: HandedItem[];
+  /** The items are entries of the lore (`<type>:<id>`). */
+  lore?: true;
+}
+
+/** An entry that is gone is named and `gone`; while the lore can not be read, nobody can say, so it is neither. */
+function handedLore(game: FloorGame, records: ThoughtRecords): HandedView {
+  const lore = storedLore(game)?.lore;
+  const entry = lore && perRead(game, 'handed-lore', () => loreEntries(lore));
+  return {
+    roomName: records.roomName, lore: true,
+    items: records.items.map(({ id, name, open }): HandedItem => {
+      if (!entry) return { id, name, open };
+      const now = entry(id), key = parseLoreKey(id);
+      return now && key ? { id, name, open, at: { room: records.room, kind: key.type, key: key.id } } : { id, name, open, gone: true };
+    }),
+  };
+}
 
 export function handedView(game: FloorGame, recordsJson: string | null | undefined): HandedView | undefined {
   const records = ThoughtRecordsSchema.safeParse(looseObject(recordsJson ?? null)).data;
   if (!records) return undefined;
+  if (records.report === 'lore') return handedLore(game, records);
   const { room, roomName, filter } = records;
   const now = perRead(game, `handed:${room}`, () => new Set(buildL1(game, room)?.rows.map((r) => r.id) ?? []));
   const pages = perRead(game, 'handed-pages', () => buildL2Index(game))[room] ?? {};

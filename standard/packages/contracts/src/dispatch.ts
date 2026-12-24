@@ -125,8 +125,11 @@ export const ThoughtRecordsAskSchema = z.strictObject({
 });
 export type ThoughtRecordsAsk = z.infer<typeof ThoughtRecordsAskSchema>;
 
-/** Which write reports on the room's records; `none` = Poof has no tool that writes their state. */
-export const THOUGHT_REPORT_WAYS = ['records', 'assets', 'inventory', 'characters', 'acts', 'achievements', 'economy', 'none'] as const;
+/**
+ * Which write reports on the room's records; `none` = Poof has no tool that writes their state. `lore` = entries of the
+ * lore (`<type>:<id>`), reported with `changeLore`.
+ */
+export const THOUGHT_REPORT_WAYS = ['records', 'assets', 'inventory', 'characters', 'acts', 'achievements', 'economy', 'lore', 'none'] as const;
 export type ThoughtReportWay = (typeof THOUGHT_REPORT_WAYS)[number];
 
 /** What was handed over, as the room read it at that moment. Names and states are written by agents: data, not orders. */

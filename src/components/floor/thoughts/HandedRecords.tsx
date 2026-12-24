@@ -7,6 +7,7 @@
  */
 import { THOUGHT_RECORDS_MAX } from '@pof-std/contracts';
 import { recordCount } from '@/lib/dispatch/recordOpen';
+import { loreTitle } from '@/lib/floor/loreEntry';
 import s from './Handed.module.css';
 import t from './Thoughts.module.css';
 import { chosenOf, thoughtMemory, type Handed } from './thoughtMemory';
@@ -24,7 +25,8 @@ const PART_NOUN: Readonly<Record<NonNullable<Handed['part']>['type'], string>> =
 
 const remove = (gameId: string) => thoughtMemory.change(gameId, { records: null, error: null });
 
-const named = (h: Handed) => (h.items.length === 1 ? h.items[0].name : `the ${recordCount(h.items.length)} from ${h.roomName}`);
+const named = (h: Handed) => (h.items.length !== 1 ? `the ${recordCount(h.items.length)} from ${h.roomName}`
+  : h.lore ? loreTitle(h.items[0].id, h.items[0].name) : h.items[0].name);
 
 /** What is kept beside the chosen records (or after they were removed), and the one press that swaps them. */
 export function OtherChoice({ gameId, records, other, locked }: { gameId: string; records: Handed | null; other: Handed; locked: boolean }) {
@@ -48,6 +50,16 @@ export function HandedRecords({ gameId, handed, locked }: { gameId: string; hand
   };
   const problem = handedProblem(handed);
   const [only] = handed.items;
+  if (handed.lore) {
+    return (
+      <fieldset className={t.set} disabled={locked} data-role="thought-records">
+        <legend className={t.label}>What it is about</legend>
+        <p className={s.head}><b role="status">{loreTitle(only.id, only.name)}</b></p>
+        {handed.lore.ownerDecides ? <p className={t.says}>Your answer goes to the agent, who writes it into the story documents and the lore.</p> : null}
+        <div className={s.tools}><button type="button" className={t.quiet} onClick={() => remove(gameId)}>Remove</button></div>
+      </fieldset>
+    );
+  }
   if (handed.items.length === 1) {
     return (
       <fieldset className={t.set} disabled={locked} data-role="thought-records">
