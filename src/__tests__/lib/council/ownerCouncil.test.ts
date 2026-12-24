@@ -1,68 +1,22 @@
 /**
- * The council as the owner sees it, with FAKE seats and a fake CLI probe (no model and no real CLI is ever started):
- * what is refused before a start, an error with a file on disk, a restart, a blind run's words, the Hall's list, the
- * facts read before a start, and that stopping one run leaves another's process alone.
+ * The council as the owner sees it, with FAKE seats (no model and no real CLI is ever started): what is refused before
+ * a start, an error with a file on disk, a restart, a blind run's words and the Hall's list.
  */
-import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { runChild } from '@pof-std/bridge';
-import { cancelRun, configureCouncilRunner, getRun, runPids, startRun, tryStartRun, waitForRun } from '@/lib/council/runner';
-import { getCouncilDb, insertRun } from '@/lib/council/councilDb';
-import { configureCliProbe, readStatus } from '@/lib/council/cliStatus';
-import { councilFacts } from '@/lib/council/facts';
+import { configureCouncilRunner, getRun, startRun, tryStartRun, waitForRun } from '@/lib/council/runner';
+import { getCouncilDb } from '@/lib/council/councilDb';
 import { claudeSeat } from '@/lib/council/seats/claude';
 import { codexSeat } from '@/lib/council/seats/codex';
-import { COUNCIL_PRESETS, seatsFrom } from '@/lib/council/presets';
 import { gameFolderOf } from '@/lib/council/runGame';
 import { buildCouncil, COUNCIL_ENDED_SHOWN } from '@/lib/floor/read/hall/council';
-import type { FloorGame } from '@/lib/floor/read/game';
 import { subscribeStatus } from '@/lib/game-status/events';
-import { fileAreaRoot } from '@/lib/council/area';
-import type { SeatAdapter, SeatContext } from '@/lib/council/seats/types';
-import type { CouncilRun, CouncilRunInput, Seat } from '@/lib/council/types';
-
-const AREA = fileAreaRoot();
-const BASE = fs.mkdtempSync(path.join(os.tmpdir(), 'council-owner-'));
-const TAG = `own${process.pid}${Date.now().toString(36)}`;
-const SEATS: Seat[] = seatsFrom([
-  { cli: 'claude', model: 'fake-claude-1', effort: 'high', label: 'Fake Claude high' },
-  { cli: 'codex', model: 'fake-codex-2', effort: 'xhigh', label: 'Fake Codex xhigh' },
-]);
-const made: string[] = [];
-let n = 0;
-const game = () => { const g = `${TAG}-${++n}`; made.push(path.join(AREA, g)); return g; };
-const dirOf = (g: string) => path.join(AREA, g, 'explore', `x${++n}`);
-const input = (g: string, over: Partial<CouncilRunInput> = {}): CouncilRunInput =>
-  ({ mode: 'attempts', brief: { prompt: 'Name the hero.', kind: 'text' }, seats: SEATS, origin: 'mcp', outDir: dirOf(g), ...over });
-const configure = (run: SeatAdapter['run']) => configureCouncilRunner({ adapters: { claude: { run }, codex: { run } }, areaRoot: AREA, refRoots: () => [], slotDir: path.join(BASE, 'slots') });
-
-/** A run row as a finished or orphaned run leaves it, without starting anything. */
-function stored(g: string, over: Partial<CouncilRun> & { usage?: ({ inputTokens?: number; outputTokens?: number } | undefined)[] } = {}): CouncilRun {
-  const id = `cr-${TAG}-${++n}`;
-  const { usage, ...rest } = over;
-  const run: CouncilRun = {
-    id, mode: 'attempts', brief: { prompt: 'Draw it.', kind: 'text' }, seats: SEATS, blind: false, origin: 'mcp', outDir: dirOf(g), state: 'done',
-    createdAt: new Date(Date.now() - 60_000 + n).toISOString(),
-    outputs: SEATS.map((s, i) => ({ id: `${id}-${s.id}`, runId: id, seatId: s.id, label: 'AB'[i], state: 'done' as const, kind: 'text' as const })),
-    ...rest,
-  };
-  insertRun(run);
-  usage?.forEach((u, i) => { if (u) getCouncilDb().prepare('UPDATE council_outputs SET usage = ?, started_at = ? WHERE id = ?').run(JSON.stringify(u), run.createdAt, run.outputs[i].id); });
-  return run;
-}
-
-const floorOf = (g: string): FloorGame => ({ id: g, dataIds: [g], db: getCouncilDb(), now: new Date(), root: null, snapshot: null } as unknown as FloorGame);
-const listed = (g: string) => buildCouncil(floorOf(g)).operations.filter((o) => (o as unknown as { council: { noGame?: boolean } }).council.noGame !== true);
-const viewOf = (o: unknown) => (o as { council: Record<string, unknown> & { seats: Record<string, unknown>[] } }).council;
+import type { CouncilRun } from '@/lib/council/types';
+import { AREA, BASE, TAG, cleanUp, configure, dirOf, floorOf, game, input, listed, stored, viewOf } from './ownerCouncilFixtures';
 
 beforeEach(() => configure(async (seat) => ({ ok: true, text: `${seat.id} answers` })));
-afterEach(() => configureCliProbe());
-afterAll(() => {
-  configureCouncilRunner({});
-  for (const d of [...made, BASE]) fs.rmSync(d, { recursive: true, force: true });
-});
+afterAll(cleanUp);
 
 describe('what is refused before anything starts', () => {
   it('an image brief with a claude seat, which can not make images', () => {
@@ -180,50 +134,3 @@ describe('the Hall\'s list of runs', () => {
   });
 });
 
-describe('what the owner reads before a start', () => {
-  it('each preset: what it can make here, why not, and what earlier runs used', async () => {
-    const preset = COUNCIL_PRESETS[0];
-    stored(game(), { seats: seatsFrom(preset.seats), usage: [{ inputTokens: 10, outputTokens: 2 }, { inputTokens: 5, outputTokens: 1 }] });
-    configureCliProbe(async (cli) => ({ state: cli === 'codex' ? 'not-signed-in' : 'ready' }));
-    const facts = await councilFacts();
-    const first = facts.presets[0];
-    expect(first.kinds.text).toEqual({ ok: false, why: expect.stringContaining('codex login') });
-    expect(first.kinds.image).toEqual({ ok: false, why: expect.stringContaining('Claude can not make images') });
-    expect(first.past[0]).toMatchObject({ inputTokens: 15, outputTokens: 3, reported: 2 });
-    expect(facts.limits).toEqual({ runMinutes: 60, atOnce: 3, seatMinutes: { text: 10, image: 10, spike: 40 } });
-    configureCliProbe(async () => ({ state: 'not-installed' }));
-    expect((await councilFacts()).presets[0].kinds.text.why).toMatch(/not installed/);
-    configureCliProbe(async () => { throw new Error('no'); });
-    expect((await councilFacts()).presets[0].kinds.text).toEqual({ ok: true });
-  });
-
-  it('reads a status command without guessing', () => {
-    const said = (stdout: string, code = 0, stderr = '') => ({ stdout, stderr, code });
-    expect(readStatus('claude', said('{"loggedIn": true, "authMethod": "claude.ai"}'))).toEqual({ state: 'ready' });
-    expect(readStatus('claude', said('{"loggedIn": false}', 1))).toEqual({ state: 'not-signed-in' });
-    expect(readStatus('claude', said('unknown command', 1))).toEqual({ state: 'unknown' });
-    expect(readStatus('codex', said('', 0, 'Logged in using ChatGPT'))).toEqual({ state: 'ready' });
-    expect(readStatus('codex', said('Logged in using an API key'))).toEqual({ state: 'ready', apiKey: true });
-    expect(readStatus('codex', said('', 1, 'Not logged in'))).toEqual({ state: 'not-signed-in' });
-    expect(readStatus('codex', said('', 1, 'boom'))).toEqual({ state: 'unknown' });
-  });
-});
-
-describe('stop', () => {
-  it('ends only that run\'s processes', async () => {
-    configure(async (_seat, _job, ctx: SeatContext) => {
-      const r = await runChild({ command: 'node', args: ['-e', 'setInterval(function(){},1000)'], cwd: ctx.seatDir, env: process.env, signal: ctx.signal, onSpawn: ctx.onSpawn });
-      return r.aborted ? { ok: false, error: 'aborted' } : { ok: true, text: 'x' };
-    });
-    const g = game();
-    const one = startRun(input(g, { seats: [SEATS[0]] }));
-    const two = startRun(input(g, { seats: [SEATS[1]] }));
-    for (let i = 0; i < 100 && !(runPids(one.id).length && runPids(two.id).length); i++) await new Promise((r) => setTimeout(r, 50));
-    const [a, b] = [runPids(one.id)[0], runPids(two.id)[0]];
-    const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
-    await cancelRun(one.id);
-    expect([alive(a), alive(b)]).toEqual([false, true]);
-    await cancelRun(two.id);
-    expect(alive(b)).toBe(false);
-  });
-});
