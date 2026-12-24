@@ -94,7 +94,7 @@ All of these move with `POF_DB_PATH`:
 | `~/.pof/dispatch/logs/`, `~/.pof/studio/` | logs of a thought's runs, and the MCP config they start with (`POF_STUDIO_DIR`) |
 
 Outside that folder Poof writes only on an owner's or an agent's explicit request: a fitted recipe and the merge of an approved
-thought ([dispatch.md](dispatch.md)), art verdicts beside their round, and the Voice export and casting log
+thought ([dispatch.md](dispatch.md)), and the Voice export and casting log
 ([game-workspaces.md](game-workspaces.md)). It reads the rest of a game's folder and never changes it.
 
 ## In the browser
@@ -105,7 +105,7 @@ later read fails. The Floor Plan's models live in an in-memory cache ([floor-pla
 | Kept in | What | Code |
 |---|---|---|
 | `localStorage` | the game opened last, each game's theme for the first paint, the theme switch, what was seen in each room, how a room is shown | `floor/shell/paint.ts`, `floor/plan/seen.ts`, `floor/rooms/model/preference.ts` |
-| `sessionStorage` | answers that were typed and not sent: the Hall, Voice and Art, casting | `floor/hall/hallMemory.ts`, `workroom/unsentDraft.ts`, `voice/castingDraft.ts` |
+| `sessionStorage` | answers that were typed and not sent: the Hall, casting; `/art` only shows and dismisses old ones | `floor/hall/hallMemory.ts`, `voice/castingDraft.ts`, `art/oldDraft.ts` |
 | `sessionStorage` | the Voice page's unsent notes and directions and its open line (`pof:kept-text`, at most 60 entries of 4,000 characters) | `workroom/keptText.ts` |
 | `localStorage` | casts not yet saved at the voice provider (`pof:voice-cast-unsaved:<api base>`) | `voice/castUnsaved.tsx` |
 | `history.state` | scroll and focus of a place | `floor/rooms/model/listUrl.ts` |

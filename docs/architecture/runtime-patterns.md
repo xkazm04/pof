@@ -16,7 +16,7 @@ by the credential the owner approved for it ([devices.md](devices.md)). There ar
   (pages have no operator token). From another machine otherwise: an approved device on this app's own origin, else 403.
 - **The owner's page token**: only the owner's click may do it. The page asks for a token (`GET .../status/gate`, `.../decisions/gate`,
   `.../voice/gate`) and sends it back in a header: `x-poof-gate` for decisions, the Studio and thoughts
-  (`statusGateRefusal`, `src/lib/game-status/gate.ts`), `x-voice-gate` for takes, casting and art verdicts (`gateRefusal`,
+  (`statusGateRefusal`, `src/lib/game-status/gate.ts`), `x-voice-gate` for takes and casting (`gateRefusal`,
   `src/lib/voice/gate.ts`). On this computer the request must also carry the metadata a browser adds to its own fetch; from
   another machine that metadata proves nothing, and the device's cookie takes its place (`isBrowserFetch`). A token lives
   ten minutes and dies with the server process. Honest limit: a program on this computer that forges those headers and holds a

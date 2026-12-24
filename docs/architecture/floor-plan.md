@@ -34,14 +34,14 @@ A room's rail ends in doors: Graphics, and **Combat lab** for a room the combat 
 table, arena stations and sessions. The page renders with its first read already in it (`serveCombatLab`), and the
 client re-reads through `GET /api/games/<g>/combat-lab`, which answers from the same function. Its way back returns to
 the room. The other doors (`rooms/model/doors.ts`) are **Story map** (`/story`, from Story acts), **Voice** (from Quests,
-Dialogue, Voice lines, Characters) and **Art rounds** (from the rooms whose records are pictures); the last two show only
+Dialogue, Voice lines, Characters) and **Old picture rounds** (from the rooms whose records are pictures); the last two show only
 for a game whose plan lists them (`FloorL0.workRooms`, from `src/lib/workroom/workrooms.ts`).
 
-The two rooms where only the owner may write have pages of their own: `/voice?g=<game>&from=<place>` (takes to approve,
-parts to cast; `cast=<character>` opens the Casting page, an empty `cast=` its picker) and `/art?g=<game>&from=<place>`
-(keep or drop for each picture of a round). `from` is any place an `at=` can name, so the Hall's casting matter links to
+Two rooms have pages of their own. `/voice?g=<game>&from=<place>` (takes to approve, parts to cast; `cast=<character>`
+opens the Casting page, an empty `cast=` its picker) is where only the owner may write. `/art?g=<game>&from=<place>` only
+shows the old picture rounds; pictures are judged in the Hall. `from` is any place an `at=` can name, so the Hall's casting matter links to
 `/voice?...&cast=...` and the way back returns to that matter. `src/components/workroom/` holds what they share: the frame
-in the Floor Plan's tokens and the game's own theme, the page token of the human gate, and the unsent draft. The rooms are
+in the Floor Plan's tokens and the game's own theme. The page token of the human gate and the unsent text there are Voice's. The rooms are
 `src/components/voice/` and `src/components/art/`. Their stores and routes are kept under a built-in game's id, so the page
 resolves it on the server (`openWorkroom`: a registered `rtai` in the folder of `gtai` reads `gtai`) and says why when a
 game has no such room.
@@ -331,8 +331,10 @@ The Hall writes the owner's decisions (through the status, Studio and thought do
 - **One press, one write.** A held Enter is ignored, Confirm waits `UI_TIMEOUTS.arrivalGuard` after the Hall moved on by
   itself, and a write that lands after the owner moved leaves them where they are.
 - **A decision is answered through its open Studio question.** It can have several. A set-aside one takes no pick; a
-  picked one takes only a moved pick; an own answer then goes to the decision itself (`reply.ts`,
+  picked one takes only a moved pick or another kept set; an own answer then goes to the decision itself (`reply.ts`,
   [decision-studio.md](decision-studio.md)).
+- **A question with options can end with several kept.** With two or more marked keep and none chosen, "Finish with N kept"
+  (`F`) turns the reply to it and Confirm sends it; `Y` and `X` keep and drop the option in focus (`hall/finish.ts`).
 - **Confirm draft names the draft that was read.** An agent can draft again on an answered decision, so the page shows the
   draft and the recorded answer apart, and the door refuses a draft that was replaced since (`reply.ts`, `draftOf`).
 - **An item leaves the queue when it is answered, and comes back when the game moves past the answer**: a newer round or

@@ -322,7 +322,7 @@ facts themselves. An agent has no reason to write one today.
 | GET | `/api/games/[gameId]/status/gate` | browser fetch | `{ token, expiresAt }` (10 min) |
 | POST | `/api/games/[gameId]/status/actions` | browser fetch + `x-poof-gate` | `recordOwnerAction`; `{ inboxId, snapshotAt, supersededId? }` |
 | POST | `/api/games/[gameId]/status/write` | `requireOperator`; the game resolves (`resolveGame`) | `{ op, ... }` as above |
-| GET | `/api/games/[gameId]/status/inbox?state=pending` | `requireOperator` | `{ items, studio, hasStatus }`, oldest first: `items` the clicks and thoughts (a Studio pick carries `payload.pick`), `studio` the requests and notices ([decision-studio.md](decision-studio.md)). Without `state=pending`, the stored items only. An id Poof does not know is refused |
+| GET | `/api/games/[gameId]/status/inbox?state=pending` | `requireOperator` | `{ items, studio, hasStatus }`, oldest first: `items` the clicks and thoughts (a Studio pick carries `payload.pick`; a question ended with several kept is one item whose `payload.pick.kept` lists every option with its files), `studio` the requests and notices ([decision-studio.md](decision-studio.md)). Without `state=pending`, the stored items only. An id Poof does not know is refused |
 | POST | `/api/games/[gameId]/status/inbox/ack` | `requireOperator` | `{ id, state, note?, by? }`; also settles the `rq-` and `nt-` ids of `studio` |
 | GET | `/api/games/[gameId]/thoughts/[id]` | `requireOperator` | `{ thought, brief? }` ([dispatch.md](dispatch.md)) |
 | GET | `/api/games/[gameId]/records` | - | the game's collections with their parts and counts; `?collection=<id>&from=<n>` a page of 200 records with the state of each part, and `next`; `&id=<record>` one record in full |

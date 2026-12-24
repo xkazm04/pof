@@ -15,7 +15,7 @@ type HeaderBearing = { headers: { get(name: string): string | null } };
 type Refusal = ReturnType<typeof apiError> | null;
 
 /**
- * Guard of every route that writes: decisions, reports, casting and takes, art verdicts, rounds, thoughts. They write
+ * Guard of every route that writes: decisions, reports, casting and takes, rounds, thoughts. They write
  * the source-of-record SQLite, spend money at a voice provider or start an agent. The network is open, so who calls is
  * told by the connection and by approval (`docs/architecture/devices.md`), never by what the caller says it is.
  *
