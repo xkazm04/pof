@@ -46,7 +46,7 @@ function resultOf(game: FloorGame, p: Pointer, raw: RawCombat, inGame: boolean, 
   const ran = ranAtOf(game, raw, p.file, inGame);
   const { weapons, enemies, used, lost } = sidesOf(game, raw.weapons, raw.enemies);
   for (const l of lost) notes.push(`\u201C${p.title}\u201D names the record ${l}, which the game does not have.`);
-  const older = ran ? changesSince(game, { iso: ran.iso, dayOnly: ran.from === 'file' && raw.ranAt?.length === 10 }, used)
+  const older = ran ? changesSince(game, { iso: ran.iso, dayOnly: ran.from === 'file' && raw.ranAt?.length === 10 })
     .map((c) => `The ${c.what} changed on ${dayWords(c.iso)}, after this test.`) : [];
   const note = [p.note, ...raw.notes].filter(Boolean).join(' ');
   return {

@@ -37,6 +37,13 @@ function jsonIn(dir: string): string[] {
 
 const where = (s: SourceDir): string => (s.id === 'main' ? '' : ` (${s.telemetryDirs ? 'played on this computer' : s.label})`);
 
+/** The session files whose date may have to come from a history. */
+export function sessionFiles(game: FloorGame): { root: string; rel: string }[] {
+  const from = sourcesOf(game);
+  if (!from) return [];
+  return from.sources.filter((s) => !s.telemetryDirs).flatMap((s) => from.cfg.telemetryDirs.flatMap((rel) => jsonIn(path.join(s.root, rel)).map((name) => ({ root: s.root, rel: `${rel}/${name}` }))));
+}
+
 export function combatSessions(game: FloorGame, notes: string[]): CombatSession[] {
   const from = sourcesOf(game);
   if (!from) return [];

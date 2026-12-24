@@ -5,6 +5,7 @@
 import type { NextRequest } from 'next/server';
 import { FloorCombatSchema } from '@/lib/floor/model/combat';
 import { buildCombat } from '@/lib/floor/read/combat';
+import { primeCombat } from '@/lib/floor/read/combat/prime';
 import { createFloorMemo } from '@/lib/floor/read/memo';
 import { found, serveFloor } from '@/lib/floor/read/serve';
 
@@ -13,5 +14,7 @@ const memo = createFloorMemo();
 
 export async function GET(req: NextRequest, ctx: Ctx) {
   const { gameId } = await ctx.params;
+  // Git is asked before the read, not inside it: the read records what it depended on only while it does not wait.
+  await primeCombat(gameId);
   return serveFloor(gameId, 'combat', FloorCombatSchema, (game) => found(buildCombat(game)), { nullable: true, memo, req });
 }

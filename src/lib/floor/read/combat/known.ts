@@ -28,7 +28,6 @@ export interface Known {
   page?: CombatSide['page'];
   tell?: CombatSide['tell'];
   ref?: string;
-  written?: { createdAt: string; updatedAt: string };
 }
 
 /** "Gloria (nail gun)" -> `gloria`: the rule the weapon pages match their table row by. */
@@ -86,7 +85,7 @@ function tableEnemies(game: FloorGame): Known[] {
 function recorded(game: FloorGame, only?: (c: { id: string; label: string; one?: string }) => boolean): Known[] {
   return ownRooms(game).filter(({ collection: c }) => !only || only(c)).flatMap(({ room, collection: c }) => ownRecords(game, c.id).map((r): Known => ({
     key: `${c.id}/${r.id}`, match: [plainKey(r.id), plainKey(r.name)], name: r.name, tier: 2, now: true, ref: `${c.id}/${r.id}`,
-    page: { room, kind: 'pipeline', key: ownKey(c.id, r.id) }, ...tellOf(room, r.id, r.name), written: { createdAt: r.createdAt, updatedAt: r.updatedAt },
+    page: { room, kind: 'pipeline', key: ownKey(c.id, r.id) }, ...tellOf(room, r.id, r.name),
   })));
 }
 

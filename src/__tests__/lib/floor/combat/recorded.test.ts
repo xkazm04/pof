@@ -81,15 +81,14 @@ describe('recordCombat', () => {
     expect(c).toMatchObject({ title: 'Matrix', by: 'Claude Code', ranAt: null, older: [] });
   });
 
-  it('a record changed after the test makes it older; the file is read live', async () => {
+  it('a change of a record claims nothing, as it may only be proof or a note; the file is read live', async () => {
     put(ROOT, 'reports/matrix.json', { ...FILE, ranAt: new Date().toISOString(), cells: [{ weapon: 'bow', enemy: 'rat', seconds: 7 }] });
     await new Promise((r) => setTimeout(r, 20));
     expect((await get())!.results[0].views[0].rows[0][0]).toBe(7);
     setRecords(G, { collection: 'weapons', records: [{ id: 'bow', data: { damage: 9 } }] });
     const c = (await get())!.results[0];
     expect(c.ranAt?.from).toBe('file');
-    expect(c.older).toHaveLength(1);
-    expect(c.older[0]).toMatch(/^The record of a tested weapon changed on /);
+    expect(c.older).toEqual([]);
   });
 
   it('says when the file is gone, and is taken away with a reason', async () => {

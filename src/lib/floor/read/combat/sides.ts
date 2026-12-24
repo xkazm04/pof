@@ -38,6 +38,9 @@ export function unmeasuredOf(game: FloorGame, used: Used): { weapons: string[]; 
   return { weapons: [...new Set(of('weapons'))], enemies: [...new Set(of('enemies'))] };
 }
 
+/** The tables of both sides, whose dates say what changed. */
+export const tableFiles = (game: FloorGame) => (['weapons', 'enemies'] as const).flatMap((kind) => tablesOf(game, kind).map((rel) => ({ root: game.root, rel })));
+
 export interface Ran { iso: string; dayOnly: boolean }
 export interface Change { what: string; iso: string }
 
@@ -53,15 +56,15 @@ function tablesOf(game: FloorGame, kind: SideKind): string[] {
   return [cfg.tables.weapons, cfg.tables.melee, held].filter((f): f is string => !!f);
 }
 
-/** What changed after the test ran, as far as the game's history and the records can say; nothing is claimed where they can not. */
-export function changesSince(game: FloorGame, ran: Ran, used: Used): Change[] {
+/**
+ * What changed after the test ran, as far as the game's history can say; nothing is claimed where it can not. Records are not
+ * judged: a record says when it last changed, not whether that change (proof, a note, a picture) could move a number.
+ */
+export function changesSince(game: FloorGame, ran: Ran): Change[] {
   const out: Change[] = [];
   for (const [kind, one] of [['weapons', 'weapon'], ['enemies', 'enemy']] as const) {
     const table = latest(tablesOf(game, kind).map((rel) => changedAt(game.root, rel)));
     if (table && after(table, ran)) out.push({ what: `${one} table`, iso: table });
-    // A record first written after the test says nothing about a change; one that was there and moved since does.
-    const record = latest(used[kind].map((k) => (k.written && !after(k.written.createdAt, ran) && after(k.written.updatedAt, ran) ? k.written.updatedAt : null)));
-    if (record) out.push({ what: `record of a tested ${one}`, iso: record });
   }
   return out;
 }

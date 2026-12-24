@@ -168,9 +168,11 @@ typed into a call: an agent hands over a result file (`recordCombat`), Poof keep
 - **Names and pages**: `record: "<collection>/<id>"`; without it, the one weapon or enemy whose id or name fits (the game's tables and
   inventory first, then collections about weapons or enemies). Two that fit: the name only.
 - **Dates**: `ranAt` from the file, else the commit that last changed the file, else `null`. Never the time of the copy on this disk. A file
-  that differs from its commit, an untracked one and a shallow clone are not dated (`read/combat/history.ts`, read-only git).
-- **Older**: the weapon or enemy tables, or a record of something tested, changed after the test ran. Where that can not be judged, nothing
-  is claimed. `unmeasured` names what the game has now and the test did not include.
+  that differs from its commit, an untracked one and a shallow clone are not dated (`read/combat/history.ts`, read-only git). The route
+  asks git for all its files before the read, without holding the server (`read/combat/prime.ts`, `gitAsk.ts`), and keeps each answer
+  while the file and the history are as they were.
+- **Older**: the weapon or enemy tables changed after the test ran. Where that can not be judged, nothing is claimed; a changed record
+  claims nothing, since a record does not say whether its change could move a number. `unmeasured` names what the game has now and the test did not include.
 
 - **What agents are told.** `poof_status_guide { topic: "combat" }` is the format with an example the writer takes
   (`tools/pof-mcp/src/tools/combatGuide.ts`); `poof_status_get { part: "combat" }` answers each test's counts, date, what may be old and
