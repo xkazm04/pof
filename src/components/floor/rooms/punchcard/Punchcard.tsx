@@ -115,13 +115,13 @@ export function Punchcard(p: PunchcardProps) {
     ...(view.q ? [`search \u201C${view.q}\u201D`] : []), ...(view.show === 'all' ? [] : [SHOW_WORD[view.show]]),
     ...filters.map((f) => f.words), ...(view.pattern ? ['Same pattern'] : []), ...(act ? [act.name] : []),
   ].join(' \u00B7 ');
-  const hand = <HandOverButton collection={p.collection} entries={overview ? idx.storyEntries : derived.visible} filter={listed} />;
+  const hand = (short: boolean) => <HandOverButton collection={p.collection} entries={overview ? idx.storyEntries : derived.visible} filter={listed} short={short} />;
 
   // A handful of records needs no search, sort or pages: the cards are the whole room.
   if (view.mode === 'cards' && !punch.narrowed && total > 0) {
     return (
       <div className={s.content}>
-        <div className={c.controls}>{p.tabs && <Tabs tabs={p.tabs} />}{hand}</div>
+        <div className={c.controls}>{p.tabs && <Tabs tabs={p.tabs} />}{hand(p.tabs !== null)}</div>
         <Cards rows={rows} ctx={ctx} attrs={attrs} sel={view.sel} onRow={open} onHover={p.onHover} />
         {planned}
         {notes.length > 0 && <p className={s.cardNotes}>{notes.map((n) => <span key={n.text} data-hint={n.hint}>{n.text}</span>)}</p>}
@@ -166,7 +166,7 @@ export function Punchcard(p: PunchcardProps) {
         show={view.show} counts={derived.counts} onShow={punch.setShow}
         filterCount={Object.keys(view.filter).length} onFilters={p.onFilters}
         order={view.order} columnOrder={columnOrder(view.order, idx, ctx)} onOrder={punch.setOrder}
-        modes={modes} mode={overview ? 'acts' : view.mode} story={idx.hasActs} onMode={punch.setMode} hand={hand}
+        modes={modes} mode={overview ? 'acts' : view.mode} story={idx.hasActs} onMode={punch.setMode} hand={hand(true)}
       />
       {tags.length > 0 && (
         <div className={c.aux}>

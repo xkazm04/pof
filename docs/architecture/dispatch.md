@@ -124,7 +124,7 @@ drawn on staged data or in a room with no records.
 
   The inbox item of a session thought carries the same data (`records`), also on every later item, and `poof_inbox`
   passes it on. With a `brief`, `GET .../thoughts/[id]` leaves `records` out of `thought`: the brief has them.
-- **The Hall** shows "about 40 records in Props" and the list with a link to each record's page; one no longer in the
+- **The Hall** shows "40 records from Props" and the list with a link to each record's page; one no longer in the
   room is named and not linked (`handedView.ts`, drawn by `floor/thoughts/HandedList.tsx`).
 
 ## A session thought

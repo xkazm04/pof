@@ -6,12 +6,13 @@
  * Content rules are data-driven, not game-id branches (Q0 risk 5): a dialogue collection merges into the quests room
  * of the same game; an achievements collection whose rows carry `block`/`trigger`/`lifecycle` gets those columns.
  */
+import { MERGED_ROOMS } from '@/lib/floor/mergedRooms';
 import type { EconomyItem, FloorL1, Row } from '@/lib/floor/types';
 import { DECISION_STATE } from '@/lib/floor/states';
 import { label, plural, shortSource } from './text';
 
 /** Rooms that are a second view of another room: the lines of a dialogue collection live inside Quests. */
-export const MERGED_ROOMS: Readonly<Record<string, string>> = { dialogue: 'quests' };
+export { MERGED_ROOMS };
 
 /** The room a merged room opens as, or the room itself. */
 export function hostRoom(room: string, available: (r: string) => boolean): string {

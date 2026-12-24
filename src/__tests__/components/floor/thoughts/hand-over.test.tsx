@@ -150,7 +150,7 @@ describe('the list on the thought\u2019s page', () => {
       { id: 'lamp', name: 'Lamp', open: [], at: { room: 'props', kind: 'record', key: 'props.lamp' } },
       { id: 'crate', name: 'Crate', open: [], gone: true },
     ] }} />);
-    expect(c.textContent).toContain('about 2 records in Props');
+    expect(c.textContent).toContain('2 records from Props');
     expect(c.textContent).toContain('no longer in Props');
     const links = c.querySelectorAll('a');
     expect(links).toHaveLength(1);

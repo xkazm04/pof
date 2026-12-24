@@ -4,6 +4,7 @@
  */
 import { ThoughtRecordsSchema } from '@pof-std/contracts';
 import { looseObject } from '@/lib/floor/door';
+import { drawnIn } from '@/lib/floor/mergedRooms';
 import { perRead, type FloorGame } from '@/lib/floor/read/game';
 import { buildL1 } from '@/lib/floor/read/l1';
 import { buildL2Index } from '@/lib/floor/read/l2';
@@ -17,8 +18,7 @@ export function handedView(game: FloorGame, recordsJson: string | null | undefin
   const { room, roomName, filter } = records;
   const now = perRead(game, `handed:${room}`, () => new Set(buildL1(game, room)?.rows.map((r) => r.id) ?? []));
   const pages = perRead(game, 'handed-pages', () => buildL2Index(game))[room] ?? {};
-  // The dialogue lines are drawn inside Quests, so their pages are addressed there (`rooms/model/story`, `MERGED_ROOMS`).
-  const host = room === 'dialogue' ? 'quests' : room;
+  const host = drawnIn(room);
   return {
     roomName, ...(filter ? { filter } : {}),
     items: records.items.map(({ id, name, open }): HandedItem => {

@@ -12,5 +12,7 @@
 .band :focus-visible { outline: 2.5px solid var(--focus); outline-offset: 2px; }
 @media (max-width: 720px) {
   .band { padding: 6px 10px; }
+  .band li { position: relative; padding-left: 22px; }
+  .band li i { position: absolute; left: 0; }
   .go { min-height: 24px; }
 }

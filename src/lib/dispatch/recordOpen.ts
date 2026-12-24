@@ -22,5 +22,5 @@ export function openOn(row: Pick<Row, 'coverage'> & { unreadable?: unknown }, fa
 
 export const recordCount = (n: number): string => `${n} ${n === 1 ? 'record' : 'records'}`;
 
-/** "about 40 records in Props". */
-export const aboutRecords = (n: number, roomName: string): string => `about ${recordCount(n)} in ${roomName}`;
+/** "40 records from Props". */
+export const aboutRecords = (n: number, roomName: string): string => `${recordCount(n)} from ${roomName}`;

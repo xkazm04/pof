@@ -11,7 +11,8 @@ import type { Entry } from '../model/catalog';
 import { fmt } from '../model/text';
 import c from './controls.module.css';
 
-export function HandOverButton({ collection, entries, filter }: { collection: FloorL1; entries: readonly Entry[]; filter: string }) {
+/** `short`: it stands beside other controls, where a phone has room for fewer words. */
+export function HandOverButton({ collection, entries, filter, short }: { collection: FloorL1; entries: readonly Entry[]; filter: string; short?: boolean }) {
   const { canHand } = useThoughtMemory(collection.gameId);
   if (!canHand || collection.synthetic || !entries.length) return null;
   const hand = () => thoughtMemory.handOver(collection.gameId, {
@@ -20,8 +21,8 @@ export function HandOverButton({ collection, entries, filter }: { collection: Fl
     items: entries.map((d) => ({ id: d.id, name: d.name, open: openOn(d.row, collection.facets) })),
   });
   return (
-    <button type="button" className={`${c.quiet} ${c.hand}`} data-role="l1-hand" aria-label={`Hand ${recordCount(entries.length)} to an agent`} onClick={hand}>
-      {`Hand ${fmt(entries.length)}`}<span className={c.handTail}> to an agent</span>
+    <button type="button" className={`${c.quiet} ${c.hand}`} data-role="l1-hand" data-short={short || undefined} aria-label={`Hand ${recordCount(entries.length)} to an agent`} onClick={hand}>
+      {`Hand ${fmt(entries.length)}`}<span className={short ? c.handTail : undefined}> to an agent</span>
     </button>
   );
 }

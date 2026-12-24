@@ -126,4 +126,5 @@
   .aux .ref { white-space: normal; }
   /* beside Filters and the sort on a phone: the button's label still says the whole sentence */
   .handTail { display: none; }
+  .hand[data-short]::after { content: ' over'; }
 }

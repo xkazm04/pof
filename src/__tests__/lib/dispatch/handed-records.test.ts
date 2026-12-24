@@ -102,7 +102,7 @@ describe('records handed to a thought', () => {
     expect(t.data!.thought).not.toHaveProperty('records');
     const inbox = (await (await inboxGET(req('/status/inbox'), ctx())).json()) as Env;
     const item = (inbox.data!.items as InboxItem[]).find((i) => i.kind === 'thought' && i.payload.thoughtId === id)!;
-    expect(String(item.payload.applied)).toContain('(about 2 records in Props)');
+    expect(String(item.payload.applied)).toContain('(2 records from Props)');
     expect((item.payload.records as ThoughtRecords).items.map((i) => i.id)).toEqual(['lamp', 'crate']);
   });
 
