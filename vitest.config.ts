@@ -12,11 +12,11 @@ const gameEnv: Record<string, string> = game && !process.env.POF_GAME_ROOT_GTAI 
 export default defineConfig({
   resolve: {
     alias: [
-      // The Standard (`standard/`): `@pof-std/story-engine/<module>` -> its `src/<module>.ts` (deep imports),
+      // The Standard (`standard/`): `@pof-std/<story-engine or contracts>/<module>` -> its `src/<module>.ts` (deep imports),
       // and `@pof-std/<name>` -> `standard/packages/<name>/src/index.ts`.
       {
-        find: /^@pof-std\/story-engine\/(.+)$/,
-        replacement: `${path.resolve(__dirname, 'standard/packages').replace(/\\/g, '/')}/story-engine/src/$1.ts`,
+        find: /^@pof-std\/(story-engine|contracts)\/(.+)$/,
+        replacement: `${path.resolve(__dirname, 'standard/packages').replace(/\\/g, '/')}/$1/src/$2.ts`,
       },
       {
         find: /^@pof-std\/([a-z0-9-]+)$/,

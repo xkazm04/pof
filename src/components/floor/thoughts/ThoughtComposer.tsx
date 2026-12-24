@@ -5,7 +5,8 @@
  * line above the buttons says what Send will do. What is typed and chosen lives in `thoughtMemory`.
  */
 import { useEffect, useId, useRef } from 'react';
-import { THOUGHT_KINDS, THOUGHT_KIND_LABEL, THOUGHT_WORKERS, type ThoughtWorker } from '@pof-std/contracts';
+import type { ThoughtWorker } from '@pof-std/contracts';
+import { THOUGHT_KINDS, THOUGHT_KIND_LABEL, THOUGHT_WORKERS } from '@pof-std/contracts/plain';
 import s from './Thoughts.module.css';
 import { HandedRecords, handedProblem, OtherChoice } from './HandedRecords';
 import { kindOfRoom, thoughtMemory, useThoughtMemory } from './thoughtMemory';

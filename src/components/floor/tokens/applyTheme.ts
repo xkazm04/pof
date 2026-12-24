@@ -6,7 +6,8 @@
  * Values were validated by the contract (`PofThemeSchema`): one CSS value each, no remote `url()`. A value that fails
  * `themeValueProblem` here anyway (a hand-built object) is skipped, never applied.
  */
-import { FLOOR_THEME_TOKEN_NAMES, themeValueProblem, type PofTheme } from '@pof-std/contracts';
+import type { PofTheme } from '@pof-std/contracts';
+import { FLOOR_THEME_TOKEN_NAMES, themeValueProblem } from '@pof-std/contracts/plain';
 import { FLOOR_THEME_ATTR } from './tokens';
 
 const KNOWN: ReadonlySet<string> = new Set(FLOOR_THEME_TOKEN_NAMES);

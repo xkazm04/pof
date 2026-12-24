@@ -20,6 +20,7 @@ import { PipelineSchema } from './l2/pipeline';
 import { QuestSchema } from './l2/quest';
 import { BeatSchema } from './l2/beat';
 import { DimensionSchema } from './l2/dimension';
+import { L2_KINDS } from './l2Kinds';
 
 export { StageSchema, type Stage } from './l2Base';
 
@@ -136,9 +137,8 @@ const GraphicsSchema = Open({
   alternatives: JsonObjectSchema,
 });
 
-export const L2_KINDS = ['questmap', 'character', 'zone', 'weapon', 'ability', 'spell', 'economy', 'achievement', 'graphics',
-  'asset', 'audio', 'enemy', 'encounter', 'graph', 'item', 'table', 'pipeline', 'quest', 'beat', 'dimension'] as const;
-export type L2Kind = (typeof L2_KINDS)[number];
+export { L2_KINDS };
+export type { L2Kind } from './l2Kinds';
 
 export const FloorL2ItemSchema = z.discriminatedUnion('kind', [
   QuestmapSchema, CharacterSchema, ZoneSchema, WeaponSchema, AbilitySchema, SpellSchema, EconomySchema, AchievementSchema, GraphicsSchema,

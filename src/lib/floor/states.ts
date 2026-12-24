@@ -18,7 +18,8 @@
  * (`reportedCount`) and its own piece of a bar. A whole is finished when each part is done or reported (`finished`),
  * and reads reported when any of them is.
  */
-import { AREA_STATES, type AreaState } from '@pof-std/contracts';
+import type { AreaState } from '@pof-std/contracts';
+import { AREA_STATES } from '@pof-std/contracts/plain';
 
 /** A token name (layer 1 or layer 2) that colours the state's text or mark; see `components/floor/tokens`. */
 export type TokenRole = string;

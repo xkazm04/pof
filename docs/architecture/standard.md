@@ -20,7 +20,7 @@ standard/
   package.json            pof-standard (private, ESM, workspaces: packages/*)
   tsconfig.base.json      strict, noEmit, bundler resolution, .ts-extension imports, erasable syntax only
   tsconfig.json           paths: @pof-std/* -> ./packages/*/src/index.ts (+ the story-engine deep alias)
-  vitest.config.ts        regex aliases for @pof-std/<name> and @pof-std/story-engine/<module>; environment node
+  vitest.config.ts        regex aliases for @pof-std/<name>, @pof-std/story-engine/<module> and @pof-std/contracts/<module>; environment node
   test/boundaries.test.ts the import-boundary gate
   PROVENANCE.md           where the story engine and player were copied from, and every deliberate change
   knowhow/

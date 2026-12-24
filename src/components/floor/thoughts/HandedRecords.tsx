@@ -5,7 +5,7 @@
  * tick the owner can take out and put back. "All" and "None" let them pick a few; "Remove" sends a thought about none.
  * One record reads as one line, with its step and the chosen part, which can be taken off. Whatever was chosen before stays visible as the other choice.
  */
-import { THOUGHT_RECORDS_MAX } from '@pof-std/contracts';
+import { THOUGHT_RECORDS_MAX } from '@pof-std/contracts/plain';
 import { recordCount } from '@/lib/dispatch/recordOpen';
 import s from './Handed.module.css';
 import t from './Thoughts.module.css';

@@ -3,7 +3,8 @@
  * first frame. The same rule as `applyTheme` (`@/components/floor/tokens/applyTheme`): known tokens only, and a value
  * the contract refuses is left out.
  */
-import { FLOOR_THEME_TOKEN_NAMES, themeValueProblem, type PofTheme } from '@pof-std/contracts';
+import type { PofTheme } from '@pof-std/contracts';
+import { FLOOR_THEME_TOKEN_NAMES, themeValueProblem } from '@pof-std/contracts/plain';
 
 export type ThemeStyle = Readonly<Record<`--${string}`, string>>;
 

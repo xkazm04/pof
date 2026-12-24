@@ -3,7 +3,7 @@
  * picked the answer, whether a check still speaks for the decision as it reads now, and the order of the decision
  * ladder for its legend. Pure: no database, no React, so the Hall and the decision page share one reading.
  */
-import { DECISION_STATE_LABELS } from '@pof-std/contracts';
+import { DECISION_STATE_LABELS } from '@pof-std/contracts/plain';
 import type { DecisionState } from './states';
 
 /* ------------------------------------------------------------ who picked */

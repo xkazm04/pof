@@ -4,7 +4,7 @@
  * play.loop)" for a kept set): the page shows the ruling, the owner's note and the pick as three things. Decision ids inside free text read as the decision's name. Pure; shared
  * by the read model and the rooms, so a card and its page cannot word one ruling two ways.
  */
-import { DEFAULT_DIMENSIONS } from '@pof-std/contracts';
+import { DEFAULT_DIMENSIONS } from '@pof-std/contracts/dimensionSet';
 
 export interface Ruling {
   text: string;

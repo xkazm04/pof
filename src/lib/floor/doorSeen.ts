@@ -4,7 +4,7 @@
  * out, so a damaged one only loses its own room.
  */
 import { z } from 'zod';
-import { AREA_STATES } from '@pof-std/contracts';
+import { AREA_STATES } from '@pof-std/contracts/plain';
 
 const figures = { n: z.number().nullable(), done: z.number(), reported: z.number(), partial: z.number(), todo: z.number(), state: z.enum(AREA_STATES) };
 const Head = z.object({ seen: z.literal(2), counting: z.number().catch(1), since: z.string().catch(''), notice: z.literal(true).optional().catch(undefined) });

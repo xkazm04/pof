@@ -17,8 +17,10 @@
 import { z } from 'zod';
 import { IsoTime, RelPath, addDuplicateIssues, runParse, type ParseResult } from './common.ts';
 import { LoreSchema } from './floorLore.ts';
+import { AREA_STATES, FLOOR_THEME_TOKEN_NAMES, themeValueProblem } from './plain.ts';
 
 export * from './floorLore.ts';
+export { AREA_STATES, FLOOR_THEME_TOKEN_NAMES, themeValueProblem };
 
 export const FLOOR_STRUCTURE_FORMAT = 'pof.floor-structure/1' as const;
 export const LORE_FORMAT = 'pof.lore/1' as const;
@@ -41,12 +43,6 @@ const By = Text(80);
 
 /* ------------------------------------------------------------ structure */
 
-/**
- * The honesty of an area, which the page must show (prototype `data/SCHEMA.md`): `measured` a real count exists;
- * `partial` something real, not what the name promises; `decision-only` decided, nothing counted; `no-source`
- * nothing measures it; `not-in-genre` deliberately absent; `proposed` an area nobody has started (no number).
- */
-export const AREA_STATES = ['measured', 'partial', 'decision-only', 'no-source', 'not-in-genre', 'proposed'] as const;
 export const AreaStateSchema = z.enum(AREA_STATES);
 export type AreaState = z.infer<typeof AreaStateSchema>;
 
@@ -160,76 +156,8 @@ export function parseSurvey(input: unknown): ParseResult<Survey> {
 
 /* ------------------------------------------------------------ theme */
 
-/** The layer-1 token names of the prototype's universal theme (`app/themes.js`), in its order. */
-export const FLOOR_THEME_TOKEN_NAMES = [
-  'paper', 'ground', 'ground-2', 'ink', 'ink-2', 'ink-3', 'line', 'line-2',
-  'accent', 'accent-2', 'accent-3', 'action', 'action-ink', 'action-hover', 'screen', 'screen-label', 'on-accent',
-  'signal-ok', 'signal-bad', 'signal-bad-ink', 'signal-wait', 'signal-partial', 'signal-attn', 'signal-attn-edge',
-  'signal-attn-ink', 'signal-demo', 'signal-demo-ink', 'signal-demo-edge', 'signal-live',
-  'highlight', 'highlight-edge',
-  'wing-equipment', 'wing-story', 'wing-assets', 'wing-gameplay', 'wing-core', 'on-wing',
-  'font-display', 'font-ui', 'font-label', 'label-case',
-  'radius-s', 'radius-m', 'radius-l', 'edge-w', 'shadow-ink', 'depth', 'shadow-x',
-  'grain', 'halftone', 'misregister',
-  'art-filter', 'art-blend',
-] as const;
 export type FloorThemeTokenName = (typeof FLOOR_THEME_TOKEN_NAMES)[number];
 const TOKEN_NAMES: ReadonlySet<string> = new Set(FLOOR_THEME_TOKEN_NAMES);
-
-/** Functions that take a picture's address as a plain string, with no `url(...)` around it. */
-const LOADERS = /^(?:-webkit-)?(?:image-set|image|cross-fade|src)$/i;
-
-/**
- * Whether a value names something to load other than an inline `data:` image, outside `url(...)`: a string argument
- * of a loader function (`image-set("https://...")`).
- */
-function loadsByString(v: string): boolean {
-  const open: string[] = [];
-  for (const m of v.matchAll(/url\(\s*(?:"[^"]*"|'[^']*'|[^)]*)\s*\)|"([^"]*)"|'([^']*)'|([\w-]*)\(|\)/gi)) {
-    if (m[3] !== undefined) open.push(m[3]);
-    else if (m[0] === ')') open.pop();
-    else {
-      const text = m[1] ?? m[2];
-      if (text !== undefined && open.some((f) => LOADERS.test(f)) && !/^type$/i.test(open.at(-1) ?? '') && !/^\s*data:image\//i.test(text)) return true;
-    }
-  }
-  return false;
-}
-
-/** What a value leaves open at its end, or null: joined to the next declaration it would swallow it. */
-function leftOpen(v: string): string | null {
-  // Whole strings and url(...) arguments are gone; a quote or a comment mark still here was never closed.
-  const bare = v.replace(/url\(\s*(?:"[^"\n\r\f]*"|'[^'\n\r\f]*'|[^)"']*)\s*\)/gi, '').replace(/"[^"\n\r\f]*"|'[^'\n\r\f]*'/g, '');
-  if (/["']/.test(bare)) return 'must close its quotes';
-  if (/\/\*|\*\//.test(bare)) return 'must not hold a comment';
-  const open: string[] = [];
-  for (const c of bare.replace(/[^()[\]]/g, '')) {
-    if (c === '(' || c === '[') open.push(c);
-    else if (open.pop() !== (c === ')' ? '(' : '[')) return 'must close its brackets';
-  }
-  return open.length > 0 ? 'must close its brackets' : null;
-}
-
-/**
- * Why a token value is refused, or null. A value is one CSS value: no declaration or block breaks, no markup, and
- * the only picture allowed is an inline `data:` image (a theme never makes the page fetch from elsewhere), whether
- * it is named by `url(...)` or as a string (`image-set("...")`). An escape is refused: `\75rl(` is `url(` to a browser.
- */
-export function themeValueProblem(v: string): string | null {
-  if (v.length === 0 || v.length > 1200) return 'must be 1-1200 characters';
-  // Outside quoted strings and url(...) arguments (a data: URL carries `;base64`); markup is refused everywhere.
-  const bare = v.replace(/url\(\s*(?:"[^"]*"|'[^']*'|[^)]*)\s*\)/gi, 'url()').replace(/"[^"]*"|'[^']*'/g, '""');
-  if (/[;{}<>]/.test(bare) || /[<>]/.test(v)) return 'must be one CSS value (no ; { } < >)';
-  if (v.includes('\\')) return 'must not use a backslash';
-  // A quoted argument is consumed whole, so a `url(#id)` inside an inline SVG is not read as a second url().
-  for (const m of v.matchAll(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\s*\)/gi)) {
-    const target = (m[1] ?? m[2] ?? m[3] ?? '').trim();
-    if (!/^data:image\//i.test(target)) return 'url() must be an inline data:image';
-  }
-  if (/url\(/i.test(v.replace(/url\(\s*(?:"[^"]*"|'[^']*'|[^)]*)\s*\)/gi, ''))) return 'url() must be closed';
-  if (loadsByString(v)) return 'image-set(), image(), cross-fade() and src() must name an inline data:image';
-  return leftOpen(v);
-}
 
 const ThemeValue = z.string().superRefine((v, ctx) => {
   const p = themeValueProblem(v);

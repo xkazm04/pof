@@ -18,21 +18,16 @@
  */
 import { z } from 'zod';
 import { IsoTime } from './common.ts';
+import { THOUGHT_KINDS, THOUGHT_KIND_LABEL, THOUGHT_KIND_ROOM, THOUGHT_RECORDS_MAX, THOUGHT_WORKERS } from './plain.ts';
 import { PlanRoomIdSchema, ViewImageRefSchema } from './production.ts';
+
+export { THOUGHT_KINDS, THOUGHT_KIND_LABEL, THOUGHT_KIND_ROOM, THOUGHT_RECORDS_MAX, THOUGHT_WORKERS };
 
 const Short = (max: number) => z.string().min(1).max(max);
 const StepId = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/, 'must be a lowercase id: letters, digits and "-", starting with a letter');
 
-export const THOUGHT_KINDS = ['character', 'quest', 'gameplay', 'device', 'other'] as const;
 export const ThoughtKindSchema = z.enum(THOUGHT_KINDS);
 export type ThoughtKind = z.infer<typeof ThoughtKindSchema>;
-export const THOUGHT_KIND_LABEL: Readonly<Record<ThoughtKind, string>> = {
-  character: 'Character', quest: 'Quest', gameplay: 'Gameplay', device: 'Device', other: 'Other',
-};
-/** The room a kind's thought is drawn in; `other` goes where the agent's recipe says (Vision until it does). */
-export const THOUGHT_KIND_ROOM: Readonly<Record<ThoughtKind, z.infer<typeof PlanRoomIdSchema>>> = {
-  character: 'characters', quest: 'story', gameplay: 'vision', device: 'tech', other: 'vision',
-};
 
 /* ------------------------------------------------------------ recipes */
 
@@ -95,8 +90,6 @@ export type Recipe = z.infer<typeof RecipeSchema>;
 
 /* ------------------------------------------------------------ records handed to a thought */
 
-/** The most records one thought takes. More would not fit the answer an agent reads its brief from (`dispatch.md`). */
-export const THOUGHT_RECORDS_MAX = 200;
 const TOO_MANY = `one thought takes at most ${THOUGHT_RECORDS_MAX} records`;
 
 /** A record's page on the Floor Plan (the `kind:key` of its address). */
@@ -149,8 +142,6 @@ export type ThoughtRecords = z.infer<typeof ThoughtRecordsSchema>;
 
 /* ------------------------------------------------------------ thoughts */
 
-/** Who works a thought: the owner's own Claude Code session, or a run Poof starts in its own worktree. */
-export const THOUGHT_WORKERS = ['session', 'poof'] as const;
 export const ThoughtWorkerSchema = z.enum(THOUGHT_WORKERS);
 export type ThoughtWorker = z.infer<typeof ThoughtWorkerSchema>;
 

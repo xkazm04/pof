@@ -3,7 +3,8 @@
  * closing it, moving to another place or a slow reply loses neither the words nor the answer, and one press is one write.
  */
 import { useSyncExternalStore } from 'react';
-import { THOUGHT_KINDS, THOUGHT_KIND_ROOM, THOUGHT_RECORDS_MAX, type ThoughtKind, type ThoughtWorker } from '@pof-std/contracts';
+import type { ThoughtKind, ThoughtWorker } from '@pof-std/contracts';
+import { THOUGHT_KINDS, THOUGHT_KIND_ROOM, THOUGHT_RECORDS_MAX } from '@pof-std/contracts/plain';
 import { sendNewThought, THOUGHT_UNANSWERED, type ThoughtSent } from '@/lib/floor/hallWrites';
 import { invalidateFloor } from '../data/floorSource';
 import { partIn, type PagePart } from '@/lib/floor/parts';

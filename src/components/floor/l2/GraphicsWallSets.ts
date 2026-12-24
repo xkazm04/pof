@@ -3,7 +3,7 @@
  * and the explored ideas (directions, variants, studies), each with a name and captions in words. Pure.
  */
 import type { FloorL2Item, JsonValue, MediaItem } from '@/lib/floor/types';
-import { MediaItemSchema } from '@/lib/floor/types';
+import { MediaItemSchema } from '@/lib/floor/model/shared';
 import { cap, isGif } from './media';
 import { plain } from './parts';
 

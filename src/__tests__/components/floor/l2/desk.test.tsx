@@ -8,6 +8,8 @@ import { StatStrip, sourceWords } from '@/components/floor/l2/parts';
 import { figure, numbers, partNumbers, ratingsOf } from '@/components/floor/l2/stats';
 import { fixtureSource, type FloorSource } from '@/components/floor/data/floorSource';
 import type { Stage } from '@/lib/floor/types';
+// `fixtureSource` loads the games on first use. Loaded here, so `settle` waits for the page and not for a module.
+import '@/lib/floor/fixtures';
 
 afterEach(cleanup);
 beforeEach(() => { vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} })); });

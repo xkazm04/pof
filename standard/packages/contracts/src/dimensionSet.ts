@@ -1,0 +1,101 @@
+/**
+ * The base set of design decisions (`DEFAULT_DIMENSIONS`), without the schemas that check a set (`dimensions.ts`), so a
+ * page can name a decision without loading them.
+ */
+import type { Dimension, DimensionArea, DimensionSet } from './dimensions.ts';
+
+export const DIMENSIONS_FORMAT = 'pof.dimensions/1' as const;
+
+const DEFAULT_AREAS: DimensionArea[] = [
+  { id: 'vision', label: 'Vision', purpose: 'What the game is and who it is for.' },
+  { id: 'play', label: 'Play', purpose: 'What the player does, minute to minute.' },
+  { id: 'story', label: 'World and story', purpose: 'Where it happens and who is in it.' },
+  { id: 'systems', label: 'Systems', purpose: 'The rules that run underneath.' },
+  { id: 'look', label: 'Look and sound', purpose: 'How it looks, moves and sounds.' },
+  { id: 'tech', label: 'Engine and tech', purpose: 'What it is built with, where it runs, and how we know it works.' },
+  { id: 'ship', label: 'Ship and production', purpose: 'Who builds it, when, at what cost, and how it reaches players.' },
+  { id: 'rights', label: 'Rights', purpose: 'What it is allowed to use and say.' },
+];
+
+const DEFAULT_DIMENSION_ROWS: Dimension[] = [
+  // Vision
+  { id: 'vision.pitch', area: 'vision', label: 'Pitch', question: 'In one or two sentences, what is the game?', who: 'ask', applies: 'all', minComplexity: 1, dependsOn: [] },
+  { id: 'vision.feeling', area: 'vision', label: 'Core feeling', question: 'What should a player feel after ten minutes?', who: 'ask', applies: 'all', minComplexity: 1, dependsOn: [] },
+  { id: 'vision.audience', area: 'vision', label: 'Audience', question: 'Who is it for, and how old are they?', who: 'propose', applies: 'all', minComplexity: 1, dependsOn: [] },
+  { id: 'vision.references', area: 'vision', label: 'References', question: 'Which games, films or books is it close to?', who: 'propose', applies: 'all', minComplexity: 2, dependsOn: [] },
+  { id: 'vision.scope', area: 'vision', label: 'Scope', question: 'A weekend jam, a short game, or a long one?', who: 'ask', applies: 'all', minComplexity: 1, dependsOn: [] },
+  { id: 'vision.goal', area: 'vision', label: 'Goal', question: 'For fun, a portfolio piece, or to sell?', who: 'ask', applies: 'all', minComplexity: 1, dependsOn: [] },
+  // Play
+  { id: 'play.genre', area: 'play', label: 'Genre and type', question: 'Which genre and type fits the pitch?', who: 'propose', applies: 'all', minComplexity: 1, dependsOn: [] },
+  { id: 'play.loop', area: 'play', label: 'Core loop', question: 'What does the player repeat, and what changes each time?', who: 'propose', applies: 'all', minComplexity: 1, dependsOn: ['vision.pitch'] },
+  { id: 'play.verbs', area: 'play', label: 'Player verbs', question: 'What can the player do: talk, jump, build, shoot, choose?', who: 'propose', applies: 'all', minComplexity: 2, dependsOn: ['play.loop'] },
+  { id: 'play.camera', area: 'play', label: 'Perspective', question: 'Side view, top-down, first person, third person, or text?', who: 'propose', applies: 'all', minComplexity: 1, dependsOn: [] },
+  { id: 'play.input', area: 'play', label: 'Controls', question: 'Keyboard and mouse, gamepad, touch, or several?', who: 'propose', applies: 'all', minComplexity: 2, dependsOn: ['tech.platforms'] },
+  { id: 'play.session', area: 'play', label: 'Session length', question: 'How long is one sitting?', who: 'propose', applies: 'all', minComplexity: 2, dependsOn: [] },
+  { id: 'play.difficulty', area: 'play', label: 'Difficulty and failure', question: 'Can the player fail, and what happens when they do?', who: 'ask', applies: ['action', 'strategy', 'puzzle', 'roguelike', 'sim', 'sports', 'racing'], minComplexity: 2, dependsOn: [] },
+  { id: 'play.progression', area: 'play', label: 'Progression', question: 'What grows over a playthrough: skills, story, base, unlocks?', who: 'propose', applies: 'all', minComplexity: 2, dependsOn: [] },
+  { id: 'play.playtest', area: 'play', label: 'Human playtests', question: 'Who plays it before release, and when?', who: 'ask', applies: 'all', minComplexity: 3, dependsOn: [] },
+  // World and story
+  { id: 'story.setting', area: 'story', label: 'Setting', question: 'Where and when does it take place?', who: 'propose', applies: 'all', minComplexity: 1, dependsOn: [] },
+  { id: 'story.structure', area: 'story', label: 'Story structure', question: 'Linear, branching, emergent, or no story?', who: 'ask', applies: ['story', 'rpg', 'adventure', 'visual-novel'], minComplexity: 1, dependsOn: [] },
+  { id: 'story.cast', area: 'story', label: 'Characters', question: 'Who are the main characters, and what do they want?', who: 'propose', applies: ['story', 'rpg', 'adventure', 'visual-novel', 'social'], minComplexity: 1, dependsOn: [] },
+  { id: 'story.world', area: 'story', label: 'World and levels', question: 'How is the world divided: scenes, levels, a map, rooms?', who: 'propose', applies: 'all', minComplexity: 2, dependsOn: [] },
+  { id: 'story.quests', area: 'story', label: 'Content structure', question: 'How is content organised: chapters, quests, missions, runs?', who: 'propose', applies: 'all', minComplexity: 2, dependsOn: ['play.loop'] },
+  { id: 'story.dialogue', area: 'story', label: 'Dialogue and voice', question: 'Written, voiced, or none? In how many languages?', who: 'propose', applies: ['story', 'rpg', 'adventure', 'visual-novel'], minComplexity: 2, dependsOn: [] },
+  { id: 'story.canon', area: 'story', label: 'Canon', question: 'Which facts must never be contradicted?', who: 'derive', applies: ['story', 'rpg', 'adventure', 'visual-novel'], minComplexity: 3, dependsOn: ['story.cast'] },
+  // Systems
+  { id: 'systems.combat', area: 'systems', label: 'Combat', question: 'How do fights work, if there are any?', who: 'propose', applies: ['action', 'rpg', 'shooter', 'strategy', 'roguelike'], minComplexity: 2, dependsOn: [] },
+  { id: 'systems.economy', area: 'systems', label: 'Economy and items', question: 'What can be earned, spent, crafted or found?', who: 'propose', applies: ['rpg', 'sim', 'strategy', 'roguelike', 'management'], minComplexity: 2, dependsOn: [] },
+  { id: 'systems.ai', area: 'systems', label: 'Characters that act', question: 'How do enemies or townsfolk decide what to do?', who: 'propose', applies: ['action', 'rpg', 'shooter', 'strategy', 'sim', 'stealth'], minComplexity: 3, dependsOn: [] },
+  { id: 'systems.save', area: 'systems', label: 'Save and load', question: 'Autosave, save slots, or one run with no saves?', who: 'propose', applies: 'all', minComplexity: 2, dependsOn: [] },
+  { id: 'systems.procgen', area: 'systems', label: 'Generated content', question: 'Is any content generated: levels, loot, quests?', who: 'ask', applies: ['roguelike', 'sim', 'sandbox', 'strategy'], minComplexity: 2, dependsOn: [] },
+  { id: 'systems.multiplayer', area: 'systems', label: 'Multiplayer', question: 'Alone, couch co-op, online co-op, or competitive?', who: 'ask', applies: ['multiplayer', 'co-op', 'party', 'competitive'], minComplexity: 2, dependsOn: [] },
+  { id: 'systems.physics', area: 'systems', label: 'Physics', question: 'Does physics matter to play?', who: 'propose', applies: ['platformer', 'racing', 'puzzle', 'sandbox', 'sports'], minComplexity: 3, dependsOn: [] },
+  { id: 'systems.accessibility', area: 'systems', label: 'Accessibility', question: 'Which options must exist: remapping, text size, colour, difficulty?', who: 'propose', applies: 'all', minComplexity: 2, dependsOn: [] },
+  // Look and sound
+  { id: 'look.art', area: 'look', label: 'Art direction', question: 'What does it look like? Show or describe a style.', who: 'ask', applies: 'all', minComplexity: 1, dependsOn: [] },
+  { id: 'look.theme', area: 'look', label: 'Project theme', question: 'Poof bends its own colours to the game\'s art.', who: 'derive', applies: 'all', minComplexity: 1, dependsOn: ['look.art'] },
+  { id: 'look.sources', area: 'look', label: 'Asset sources', question: 'Where do assets come from: Gravitone, generation, a store, by hand?', who: 'propose', applies: 'all', minComplexity: 2, dependsOn: [] },
+  { id: 'look.animation', area: 'look', label: 'Animation', question: 'Sprites, rigs, motion capture, or very little motion?', who: 'propose', applies: 'all', minComplexity: 3, dependsOn: [] },
+  { id: 'look.ui', area: 'look', label: 'Interface style', question: 'How do menus and the HUD look and read?', who: 'propose', applies: 'all', minComplexity: 2, dependsOn: [] },
+  { id: 'look.music', area: 'look', label: 'Music', question: 'What should it sound like, and does it adapt to play?', who: 'propose', applies: 'all', minComplexity: 2, dependsOn: [] },
+  { id: 'look.sfx', area: 'look', label: 'Sound effects', question: 'Which moments need sound most?', who: 'propose', applies: 'all', minComplexity: 3, dependsOn: [] },
+  // Engine and tech
+  { id: 'tech.engine', area: 'tech', label: 'Engine', question: 'Godot, Unity, Unreal, web, or Poof\'s story engine?', who: 'propose', applies: 'all', minComplexity: 1, dependsOn: [] },
+  { id: 'tech.platforms', area: 'tech', label: 'Platforms', question: 'Browser, Windows, Mac, Linux, mobile, console?', who: 'ask', applies: 'all', minComplexity: 1, dependsOn: [] },
+  { id: 'tech.repo', area: 'tech', label: 'Folder and manifest', question: 'Where does the game live? Poof writes pof.game.json there.', who: 'derive', applies: 'all', minComplexity: 1, dependsOn: ['tech.engine'] },
+  { id: 'tech.build', area: 'tech', label: 'Build and run', question: 'How is it built and started, and does it boot?', who: 'derive', applies: 'all', minComplexity: 1, dependsOn: ['tech.repo'] },
+  { id: 'tech.evidence', area: 'tech', label: 'Evidence', question: 'Which checks write evidence: lint, tests, boot, playthrough?', who: 'propose', applies: 'all', minComplexity: 2, dependsOn: ['tech.build'] },
+  { id: 'tech.tests', area: 'tech', label: 'Tests and simulations', question: 'Which simulations run: playthroughs, art and lore checks, balance?', who: 'propose', applies: 'all', minComplexity: 2, dependsOn: [] },
+  { id: 'tech.performance', area: 'tech', label: 'Performance budget', question: 'Which frame rate and memory on which machine?', who: 'propose', applies: 'all', minComplexity: 3, dependsOn: ['tech.platforms'] },
+  { id: 'tech.playtimeAi', area: 'tech', label: 'AI at play time', question: 'Does the game use a model while it is played? Whose key pays?', who: 'ask', applies: ['ai-native'], minComplexity: 1, dependsOn: [] },
+  { id: 'tech.online', area: 'tech', label: 'Online services', question: 'Accounts, leaderboards, cloud saves, servers?', who: 'ask', applies: ['multiplayer', 'competitive', 'live'], minComplexity: 3, dependsOn: [] },
+  // Ship and production
+  { id: 'ship.agents', area: 'ship', label: 'Agents and models', question: 'Which agents work on it, and which models do they use?', who: 'propose', applies: 'all', minComplexity: 1, dependsOn: [] },
+  { id: 'ship.milestones', area: 'ship', label: 'Milestones', question: 'What are the first three milestones and their dates?', who: 'propose', applies: 'all', minComplexity: 2, dependsOn: [] },
+  { id: 'ship.budget', area: 'ship', label: 'Budget', question: 'How much may agents and generators spend per week?', who: 'ask', applies: 'all', minComplexity: 2, dependsOn: [] },
+  { id: 'ship.team', area: 'ship', label: 'People', question: 'Solo, or with others? Who decides what?', who: 'ask', applies: 'all', minComplexity: 3, dependsOn: [] },
+  { id: 'ship.cadence', area: 'ship', label: 'Working rhythm', question: 'Daytime sessions, nightly agent runs, or both?', who: 'propose', applies: 'all', minComplexity: 3, dependsOn: [] },
+  { id: 'ship.risks', area: 'ship', label: 'Risks', question: 'What is most likely to sink it?', who: 'derive', applies: 'all', minComplexity: 3, dependsOn: [] },
+  { id: 'ship.stores', area: 'ship', label: 'Stores', question: 'Poof marketplace, itch.io, Steam, mobile stores, consoles?', who: 'ask', applies: 'all', minComplexity: 1, dependsOn: [] },
+  { id: 'ship.price', area: 'ship', label: 'Price', question: 'Free, pay what you want, or a price?', who: 'ask', applies: 'all', minComplexity: 1, dependsOn: [] },
+  { id: 'ship.rating', area: 'ship', label: 'Content rating', question: 'Everyone, teen or mature, and why?', who: 'propose', applies: 'all', minComplexity: 1, dependsOn: [] },
+  { id: 'ship.disclosure', area: 'ship', label: 'AI disclosure', question: 'What was made with AI, and how is it disclosed?', who: 'derive', applies: 'all', minComplexity: 1, dependsOn: [] },
+  { id: 'ship.storePage', area: 'ship', label: 'Store page', question: 'Copy, screenshots, trailer, capsule art.', who: 'propose', applies: 'all', minComplexity: 2, dependsOn: [] },
+  { id: 'ship.localization', area: 'ship', label: 'Languages', question: 'Which languages at launch, and later?', who: 'ask', applies: 'all', minComplexity: 2, dependsOn: [] },
+  { id: 'ship.postLaunch', area: 'ship', label: 'After launch', question: 'Updates, community, telemetry with consent?', who: 'propose', applies: 'all', minComplexity: 3, dependsOn: [] },
+  { id: 'ship.certification', area: 'ship', label: 'Certification', question: 'Which grade must it reach before it ships?', who: 'derive', applies: 'all', minComplexity: 2, dependsOn: [] },
+  // Rights
+  { id: 'rights.licenses', area: 'rights', label: 'Licences', question: 'Engine, assets, fonts and music: what do their licences allow?', who: 'derive', applies: 'all', minComplexity: 1, dependsOn: [] },
+  { id: 'rights.provenance', area: 'rights', label: 'Asset provenance', question: 'Which service and model made each asset, under which terms?', who: 'derive', applies: 'all', minComplexity: 2, dependsOn: [] },
+  { id: 'rights.ip', area: 'rights', label: 'Original or fan work', question: 'Is it based on someone else\'s world or characters?', who: 'ask', applies: 'all', minComplexity: 1, dependsOn: [] },
+  { id: 'rights.name', area: 'rights', label: 'Name check', question: 'Is the title free to use in its stores?', who: 'derive', applies: 'all', minComplexity: 2, dependsOn: [] },
+  { id: 'rights.privacy', area: 'rights', label: 'Player data', question: 'What player data is collected, and where does it go?', who: 'ask', applies: ['multiplayer', 'live', 'ai-native', 'competitive'], minComplexity: 2, dependsOn: [] },
+];
+
+/** The base set: 8 areas, 65 decisions. Validated by the contract tests (`dimensions.test.ts`). */
+export const DEFAULT_DIMENSIONS: DimensionSet = {
+  format: DIMENSIONS_FORMAT,
+  areas: DEFAULT_AREAS,
+  dimensions: DEFAULT_DIMENSION_ROWS,
+};

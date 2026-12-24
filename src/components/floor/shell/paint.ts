@@ -6,7 +6,8 @@
  * as plain CSS declarations; the next visit paints with it at once (an inline script does it before React starts), and
  * the real theme replaces it when it arrives. A theme the owner switched off stays off.
  */
-import { FLOOR_THEME_TOKEN_NAMES, themeValueProblem, type PofTheme } from '@pof-std/contracts';
+import type { PofTheme } from '@pof-std/contracts';
+import { FLOOR_THEME_TOKEN_NAMES, themeValueProblem } from '@pof-std/contracts/plain';
 
 const KEY = 'poof.floor.paint.';
 const LINE = 'poof.floor.line.';

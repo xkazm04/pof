@@ -19,7 +19,7 @@
  */
 import { err, ok, type Result } from '@/types/result';
 import { isWellFormedGameId } from '@/lib/games/types';
-import { L2_KINDS } from './model/l2';
+import { L2_KINDS } from './model/l2Kinds';
 
 export const FLOOR_PATH = '/';
 /** The parameter that names the game. */
