@@ -1,0 +1,30 @@
+/**
+ * Which addresses a request may be sent to. A web page can point its own DNS name at this machine and then read it as
+ * its own origin, so the `Host` must be a name this machine is known by. Kept free of the database: `src/proxy.ts`
+ * asks it for every API request.
+ */
+import { isIP } from 'node:net';
+import { hostname } from 'node:os';
+
+type HeaderBearing = { headers: { get(name: string): string | null } };
+
+/**
+ * Why the address this request was sent to is refused, or null when it is a name of this machine:
+ * localhost and names under it, an IP address, the machine's own name (with or without `.local`), or a
+ * name listed in `POF_ALLOWED_HOSTS` (comma separated). A request without a `Host` was sent by no browser.
+ */
+export function unknownHostReason(req: HeaderBearing): string | null {
+  const host = req.headers.get('host');
+  if (host === null) return null;
+  const url = `http://${host}`;
+  const name = URL.canParse(url) ? plainName(new URL(url).hostname) : '';
+  if (name && (name === 'localhost' || name.endsWith('.localhost') || isIP(name.replace(/^\[|\]$/g, '')) !== 0)) return null;
+  const own = plainName(hostname()).replace(/\.local$/, '');
+  const listed = (process.env.POF_ALLOWED_HOSTS ?? '').split(',').map(plainName).filter(Boolean);
+  if (name && [own, `${own}.local`, ...listed].includes(name)) return null;
+  return `Forbidden: "${name || host}" is not a known name of this machine. Open the app at localhost, or add the name to POF_ALLOWED_HOSTS and restart it.`;
+}
+
+function plainName(name: string): string {
+  return name.trim().toLowerCase().replace(/\.$/, '');
+}

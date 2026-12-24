@@ -5,25 +5,34 @@ What every route handler and every file in `src/` follows. How data is stored is
 
 ## Who may call a writing route
 
-A page on any website can POST `text/plain` to this machine with no CORS preflight. So every handler that writes checks
-first where the request came from. There are two checks:
+The network is open: anything that reaches the port can read, and can write any header it likes. A page on any website can
+also POST `text/plain` to this machine with no CORS preflight. So every handler that writes checks first who calls. "This
+computer" is told by the socket (`isThisComputer`, `src/lib/devices/peer.ts`, stamped at server start); another device is told
+by the credential the owner approved for it ([devices.md](devices.md)). There are two checks:
 
-- **`requireOperator`** (`src/lib/api-auth.ts`): agents, scripts and Poof's own pages may call. With `POF_OPERATOR_TOKEN` set, a
-  caller must send it (`Authorization: Bearer ...` or `x-operator-token`). Without it, a request from another website is
-  refused, and a caller that sends no `Origin` (a program, such as pof-mcp) passes. Set the token before Poof can be
-  reached from another computer.
+- **`requireOperator`** (`src/lib/api-auth.ts`): agents, scripts and Poof's own pages may call. `POF_OPERATOR_TOKEN`, sent as
+  `Authorization: Bearer ...` or `x-operator-token`, passes from anywhere. From this computer without a token configured, a
+  program passes and another website is refused. With one configured, the token, or the page token the owner's page holds
+  (pages have no operator token). From another machine otherwise: an approved device on this app's own origin, else 403.
 - **The owner's page token**: only the owner's click may do it. The page asks for a token (`GET .../status/gate`, `.../decisions/gate`,
   `.../voice/gate`) and sends it back in a header: `x-poof-gate` for decisions, the Studio and thoughts
   (`statusGateRefusal`, `src/lib/game-status/gate.ts`), `x-voice-gate` for takes, casting and art verdicts (`gateRefusal`,
-  `src/lib/voice/gate.ts`). The request must also carry the metadata a browser adds to its own fetch. A token lives
-  ten minutes and dies with the server process. Honest limit: a local program that forges those headers and holds a token can pass.
+  `src/lib/voice/gate.ts`). On this computer the request must also carry the metadata a browser adds to its own fetch; from
+  another machine that metadata proves nothing, and the device's cookie takes its place (`isBrowserFetch`). A token lives
+  ten minutes and dies with the server process. Honest limit: a program on this computer that forges those headers and holds a
+  token can pass.
 
-Both refuse a request whose `Host` is not a name of this machine, because a page can point its own DNS name here.
-`localhost`, IP addresses and the computer's own name pass (with or without `.local`); list any other in `POF_ALLOWED_HOSTS`, comma separated.
-A caller with the operator token is not asked.
+`refuseCrossSite` refuses another website and nothing else; it alone guards only what anybody may do (asking to be let in).
+
+All of them refuse a request whose `Host` is not a name of this machine, because a page can point its own DNS name here.
+`localhost`, IP addresses and the computer's own name pass (with or without `.local`); list any other in `POF_ALLOWED_HOSTS`,
+comma separated. A caller with the operator token is not asked by the guard. `src/proxy.ts` asks the same before **every**
+route under `/api`, reads included, with or without a token. A proxy makes Next buffer a request body up to 10 MB and cut it
+there, so no route may take a larger one.
 
 `src/__tests__/api/cross-site-writes.test.ts` reads every `route.ts`: a writing verb without a check fails there, and each is
-called with a foreign `Origin`. Reads are not guarded.
+called with a foreign `Origin`. `src/__tests__/api/devices/every-route.test.ts` lists what another machine may do with each
+route: a new writing route has no row and fails, and so does a new read that refuses such a device.
 
 A path that comes from a request is checked twice: as text (relative, no `..`, inside its folder) and on disk, after links are followed
 (`src/lib/floor/read/places.ts`, `src/lib/decision-studio/fileArea.ts`). Use those, do not write another.

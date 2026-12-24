@@ -1,55 +1,57 @@
 import { timingSafeEqual } from 'node:crypto';
-import { isIP } from 'node:net';
-import { hostname } from 'node:os';
 import { apiError } from '@/lib/api-utils';
+import { awayButApproved } from '@/lib/devices/access';
+import { unknownHostReason } from '@/lib/devices/hostName';
+import { isThisComputer } from '@/lib/devices/peer';
+import { DEVICE_LOOK_ONLY } from '@/lib/devices/wire';
+import { STATUS_GATE_HEADER } from '@/lib/game-status/gateHeader';
+import { verifyGateToken } from '@/lib/voice/gate';
+import { VOICE_GATE_HEADER } from '@/lib/voice/gateHeader';
+
+export { unknownHostReason };
 
 /** Minimal shape this guard needs — satisfied by both NextRequest and the Web `Request`. */
 type HeaderBearing = { headers: { get(name: string): string | null } };
+type Refusal = ReturnType<typeof apiError> | null;
 
 /**
  * Guard of every route that writes: decisions, reports, casting and takes, art verdicts, rounds, thoughts. They write
- * the source-of-record SQLite, spend money at a voice provider or start an agent, so they must not be reachable by a
- * drive-by cross-site request or an exposed (non-loopback) deployment.
+ * the source-of-record SQLite, spend money at a voice provider or start an agent. The network is open, so who calls is
+ * told by the connection and by approval (`docs/architecture/devices.md`), never by what the caller says it is.
  *
- * Two layers, in order:
- *  1. Explicit operator token — if `POF_OPERATOR_TOKEN` is set, every call MUST
- *     present it as `Authorization: Bearer <token>` or `x-operator-token: <token>`.
- *     This is the required defence for any deployment reachable off-loopback.
- *  2. CSRF / same-origin — when no token is configured (the local-dev default),
- *     reject any request whose `Origin` is cross-site (the classic browser CSRF
- *     vector). Same-origin browser calls and calls from another program (which
- *     carry no `Origin` header, e.g. the pof-mcp tools) are allowed.
+ *  - `POF_OPERATOR_TOKEN`, presented as `Authorization: Bearer <token>` or `x-operator-token`, passes from anywhere.
+ *  - From this computer without a token configured: any program, unless it is another website (`refuseCrossSite`).
+ *  - From this computer with a token configured: the token, or the page token the owner's own page holds (the pages
+ *    have no operator token to send).
+ *  - From anywhere else: the browser of a device the owner approved, on this app's own origin.
  *
- * WHY LAYER 2 IS NOT ENOUGH ON ITS OWN, and why layer 1 is the real defence:
- * the same-origin check compares `Origin` against the `Host` header, which is
- * honest only because a *browser* sets both. A non-browser client sets whatever
- * it likes, and a header-less request is deliberately allowed through. Layer 2
- * therefore stops the cross-site-browser vector and nothing else; anything
- * reachable beyond loopback needs `POF_OPERATOR_TOKEN`.
- *
- * The same-origin check also passes a page that points its OWN DNS name at this machine: its
- * `Origin` and its `Host` are both that name. So the `Host` must be a name this machine is known by
- * (`unknownHostReason`); `refuseCrossSite` and the page-token gates ask the same.
- *
- * Read handlers (`GET`) are intentionally NOT guarded — they neither mutate the
- * database nor start a process.
+ * Read handlers are not guarded here: the network reads everything, and `src/proxy.ts` refuses a foreign host name.
  *
  * Usage:
  *   const denied = requireOperator(req);
  *   if (denied) return denied;
  */
-export function requireOperator(req: HeaderBearing): ReturnType<typeof apiError> | null {
+export function requireOperator(req: HeaderBearing): Refusal {
+  const h = req.headers;
   const token = process.env.POF_OPERATOR_TOKEN;
-  if (token) {
-    const presented = readBearer(req) ?? req.headers.get('x-operator-token');
-    if (presented === null || !tokensEqual(presented, token)) {
-      return apiError('Unauthorized: a valid operator token is required for this endpoint', 401);
-    }
-    return null;
+  const presented = token ? readBearer(req) ?? h.get('x-operator-token') : null;
+  if (token && presented !== null && tokensEqual(presented, token)) return null;
+  if (!isThisComputer(h)) {
+    if (awayButApproved(h)) return null;
+    return apiError(`${DEVICE_LOOK_ONLY} A tool on another machine needs POF_OPERATOR_TOKEN.`, token && presented !== null ? 401 : 403);
   }
+  if (!token) return refuseCrossSite(req);
+  const page = verifyGateToken(h.get(STATUS_GATE_HEADER)) || verifyGateToken(h.get(VOICE_GATE_HEADER));
+  if (page && !refuseCrossSite(req)) return null;
+  return apiError('Unauthorized: a valid operator token is required for this endpoint', 401);
+}
 
-  // No token configured → local-dev mode. Block only cross-site browser requests;
-  // allow same-origin and header-less server-to-server calls.
+/**
+ * Not another website: refused is a request sent to a name this machine is not known by (a page that points its own DNS
+ * name here has a matching `Origin` and `Host`), or one whose `Origin` is not that `Host`. It says nothing about who
+ * calls: a program writes what headers it likes. Alone it guards only what anybody on the network may do.
+ */
+export function refuseCrossSite(req: HeaderBearing): Refusal {
   const unknownHost = unknownHostReason(req);
   if (unknownHost) return apiError(unknownHost, 403);
   const origin = req.headers.get('origin');
@@ -57,27 +59,6 @@ export function requireOperator(req: HeaderBearing): ReturnType<typeof apiError>
     return apiError('Forbidden: cross-origin request to a privileged endpoint', 403);
   }
   return null;
-}
-
-/**
- * Why the address this request was sent to is refused, or null when it is a name of this machine:
- * localhost and names under it, an IP address, the machine's own name (with or without `.local`), or a
- * name listed in `POF_ALLOWED_HOSTS` (comma separated). A request without a `Host` was sent by no browser.
- */
-export function unknownHostReason(req: HeaderBearing): string | null {
-  const host = req.headers.get('host');
-  if (host === null) return null;
-  const url = `http://${host}`;
-  const name = URL.canParse(url) ? plainName(new URL(url).hostname) : '';
-  if (name && (name === 'localhost' || name.endsWith('.localhost') || isIP(name.replace(/^\[|\]$/g, '')) !== 0)) return null;
-  const own = plainName(hostname()).replace(/\.local$/, '');
-  const listed = (process.env.POF_ALLOWED_HOSTS ?? '').split(',').map(plainName).filter(Boolean);
-  if (name && [own, `${own}.local`, ...listed].includes(name)) return null;
-  return `Forbidden: "${name || host}" is not a known name of this machine. Open the app at localhost, or add the name to POF_ALLOWED_HOSTS and restart it.`;
-}
-
-function plainName(name: string): string {
-  return name.trim().toLowerCase().replace(/\.$/, '');
 }
 
 /** Constant-time token compare: a length mismatch is rejected up front (lengths are not secret). */

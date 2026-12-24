@@ -70,6 +70,22 @@ export const UI_TIMEOUTS = {
   floorOtherGameCount: 30_000,
   /** Longest a CLI's sign-in status may take before the Hall says it could not be checked. */
   councilCliCheck: 10_000,
+  /** How long a device's request to be let in stands before it is forgotten. */
+  deviceRequestLife: 3 * 60 * 1000,
+  /** After the owner allows a device, how long it has to fetch its credential at the least. */
+  deviceClaimWindow: 60_000,
+  /** How often a page looks for a device that asks, and a device that asked looks for the answer. */
+  devicePoll: 3000,
+  /** An approved device that was not used for this long has to ask again. */
+  deviceIdleExpiry: 90 * 24 * 60 * 60 * 1000,
+  /** The last use of an approved device is written at most this often. */
+  deviceSeenEvery: 60_000,
   /** How often the Hall recounts how long a council seat has been working. */
   councilClockTick: 30_000,
+  /** How long after a server start the first safe copy of the database is made, so the start does not wait for it. */
+  copyStartDelay: 5000,
+  /** How often a running Poof looks whether a day has passed since the last safe copy. */
+  copyCheckInterval: 60 * 60 * 1000,
+  /** The age of the newest safe copy at which a running Poof makes another. */
+  copyMaxAge: 24 * 60 * 60 * 1000,
 } as const;

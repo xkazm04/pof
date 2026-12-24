@@ -17,7 +17,7 @@ vi.hoisted(() => {
 
 const API = join(process.cwd(), 'src', 'app', 'api');
 const VERB = /export (?:const|async function|function) (POST|PUT|PATCH|DELETE)\b/g;
-const GUARD = /\b(?:requireOperator|refuseCrossSite|statusGateRefusal|gateRefusal|localOrigin)\(/;
+const GUARD = /\b(?:requireOperator|refuseCrossSite|statusGateRefusal|gateRefusal|localOrigin|ownerHereRefusal)\(/;
 
 function routes(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>

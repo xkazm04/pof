@@ -13,6 +13,14 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import type { StoreApi } from 'zustand';
 
+// ─── This computer ──────────────────────────────────────────────────────────
+// A request built in a test passes no server, so it carries no stamp. Here, and only here, that counts as this
+// computer; a test of another machine stamps `x-poof-peer: away`, and one of the real rule unmocks the module.
+vi.mock('@/lib/devices/peer', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/lib/devices/peer')>();
+  return { ...real, isThisComputer: (h: { get(name: string): string | null }) => h.get(real.PEER_HEADER) !== 'away' };
+});
+
 // ─── localStorage mock ───────────────────────────────────────────────────────
 
 const storage: Record<string, string> = {};

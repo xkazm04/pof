@@ -2,8 +2,11 @@
 /** The stamp on a request says where the connection comes from, whatever the caller writes in its headers. */
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PEER_HEADER, isThisComputer, peerOf, stampPeers } from '@/lib/devices/peer';
+
+// The test setup counts an unstamped request as this computer; here the real rule is the subject.
+vi.unmock('@/lib/devices/peer');
 
 const req = (remoteAddress: string | undefined, localAddress: string, headers: Record<string, string> = {}) => peerOf({ headers, socket: { remoteAddress, localAddress } });
 

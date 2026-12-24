@@ -12,12 +12,18 @@
  *  3. **The click.** The room sends the verdict only from the Approve/Reject (or Cast) button handler, with the
  *     note the owner typed; the route also checks the browser fetch metadata on the write itself.
  *
+ * From another machine layer 2 is the credential of a device the owner approved (`@/lib/devices/access`) on this app's
+ * own origin: fetch metadata proves nothing there, and a phone on plain http sends none.
+ *
  * Honest limit: a local process that deliberately forges browser headers can pass layer 2. The gate stops the
  * CLI, the agent's tools and any accidental scripted path (tested: they are refused 403); it is not a defence
  * against an adversarial process on the owner's machine, and the `/gta --voice` skill forbids that path.
  */
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { unknownHostReason } from '@/lib/api-auth';
+import { awayButApproved, lookOnly } from '@/lib/devices/access';
+import { unknownHostReason } from '@/lib/devices/hostName';
+import { isThisComputer } from '@/lib/devices/peer';
+import { DEVICE_LOOK_ONLY } from '@/lib/devices/wire';
 import { VOICE_GATE_HEADER, VOICE_GATE_TTL_MS } from '@/lib/voice/gateHeader';
 
 export const GATE_HEADER = VOICE_GATE_HEADER;
@@ -33,12 +39,19 @@ type Headers = { get(name: string): string | null };
 
 const sign = (payload: string): string => createHmac('sha256', SECRET).update(payload).digest('base64url');
 
-/** True only for a request a browser page made with fetch() on this origin, at a name of this machine. */
+/**
+ * True only for the owner's own page, at a name of this machine: on this computer one a browser fetched with on this
+ * origin, elsewhere one on a device the owner approved.
+ */
 export function isBrowserFetch(h: Headers): boolean {
-  const site = h.get('sec-fetch-site');
+  if (unknownHostReason({ headers: h })) return false;
   const mode = h.get('sec-fetch-mode');
-  return site === 'same-origin' && (mode === 'cors' || mode === 'same-origin') && unknownHostReason({ headers: h }) === null;
+  const fetched = h.get('sec-fetch-site') === 'same-origin' && (mode === 'cors' || mode === 'same-origin');
+  return (fetched && isThisComputer(h)) || awayButApproved(h);
 }
+
+/** What a caller that is not the owner's page is told: another device how to get in, anything here `local`. */
+export const notThePage = (h: Headers, local: string): string => (lookOnly(h) ? DEVICE_LOOK_ONLY : local);
 
 export function mintGateToken(now = Date.now()): { token: string; expiresAt: number } {
   const expiresAt = now + GATE_TTL_MS;
@@ -61,8 +74,8 @@ export function verifyGateToken(token: string | null, now = Date.now()): boolean
 /** `null` = the request may set a verdict/cast; otherwise the refusal reason (sent as a 403). */
 export function gateRefusal(h: Headers, now = Date.now()): string | null {
   if (!isBrowserFetch(h)) {
-    return 'Human gate: verdicts and casting are set only by a click in the PoF Voice room. '
-      + 'This request did not come from the room page (no browser fetch metadata), so nothing was changed.';
+    return notThePage(h, 'Human gate: verdicts and casting are set only by a click in the PoF Voice room. '
+      + 'This request did not come from the room page (no browser fetch metadata), so nothing was changed.');
   }
   if (!verifyGateToken(h.get(GATE_HEADER), now)) {
     return 'Human gate: the Voice room token is missing or expired. Reload the Voice room and click again.';
