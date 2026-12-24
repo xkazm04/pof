@@ -67,9 +67,13 @@ export function useHallController(hall: FloorHall, l0: FloorL0 | null, item: Hal
   /* The deep link opens its matter (adjusting state during render, the React pattern for "props changed"). */
   const itemKey = item ? `${item.kind}:${item.id}` : '';
   const [seen, setSeen] = useState<string | null>(null);
+  /** The view of an address that names no item, kept while a link from outside (Find) shows another: Back restores it. */
+  const [bare, setBare] = useState<HallView | null>(null);
   if (seen !== itemKey) {
     setSeen(itemKey);
-    if (item?.kind === 'section' && item.id === 'agents') {
+    if (seen === '' && itemKey) setBare(view);
+    if (!itemKey && seen && bare) { setView(bare); setBare(null); }
+    else if (item?.kind === 'section' && item.id === 'agents') {
       // The plan's "working agents" figure opens the Hall with its agent activity.
       setDialog({ kind: 'agents' });
     } else if (item?.kind === 'section') {

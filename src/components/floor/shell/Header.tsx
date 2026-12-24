@@ -57,7 +57,7 @@ const Sep = () => <span className={h.sep} aria-hidden="true">/</span>;
 
 function Crumbs({ at, crumb, onPlan, onRoom }: Pick<HeaderProps, 'at' | 'crumb' | 'onPlan' | 'onRoom'>) {
   if (at.layer === 'plan') return <><Sep /><span className={h.here} aria-current="page">Floor Plan</span></>;
-  const parts: ReactNode[] = [<Sep key="s0" />, <Tooltip key="fp" content="Back to the floor plan (Esc)"><button type="button" className={`${h.link} ${h.root}`} onClick={onPlan}>Floor Plan</button></Tooltip>];
+  const parts: ReactNode[] = [<Sep key="s0" />, <Tooltip key="fp" content={at.layer === 'item' ? 'Back to the floor plan' : 'Back to the floor plan (Esc)'}><button type="button" className={`${h.link} ${h.root}`} onClick={onPlan}>Floor Plan</button></Tooltip>];
   if (at.layer === 'hall') parts.push(<Sep key="s1" />, <span key="h" className={h.here} aria-current="page">The Hall</span>);
   else {
     if (crumb.wing) parts.push(<span key="w" className={h.cw}><Sep /><span className={h.wing} data-wing={crumb.wing.id}><i />{crumb.wing.label}</span></span>);

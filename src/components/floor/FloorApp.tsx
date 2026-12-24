@@ -32,9 +32,9 @@ import { placeTitle, usePageTitle } from './shell/pageTitle';
 import { isLoreRecord, useOpenRecord } from './shell/recordName';
 import { useStable } from './shell/useStable';
 import { hostRoom } from './rooms/model/story';
-import { chooseGame } from './shell/currentGame';
+import { chooseGame, openIn } from './shell/currentGame';
 import { useGameTabs } from './shell/games';
-import { navigate, navigateBack, navigateUp, parentOf, useFloorAt } from './shell/route';
+import { backTarget, navigate, navigateBack, navigateUp, parentOf, useFloorAt, useUnreadPlace } from './shell/route';
 import { useFloorData } from './shell/sources';
 import { useTrouble } from './shell/useTrouble';
 import { prefetchRoom } from './data/prefetch';
@@ -56,6 +56,7 @@ import HallSurface from './hall/HallApp';
 import { isMatter, onePaneNow } from './hall/onePane';
 import type { FloorAt, HallKind } from '@/lib/floor/url';
 import { wholeShared } from '@/lib/floor/sharedNote';
+import { decodeAt } from '@/lib/floor/url';
 import { LORE_ROOM, useLoreRoom } from './shell/useLoreRoom';
 
 export interface FloorAppProps {
@@ -82,6 +83,7 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
   const plan = useRef<PlanHandle>(null);
   const find = useRef<FindHandle>(null);
   const at = useFloorAt();
+  const unread = useUnreadPlace();
   const picked = useFloorData(gameId);
   const games = useGameTabs();
   const [themeOn, setThemeOn] = useState(() => !themeSwitchedOff());
@@ -128,6 +130,11 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
   const [kept, setKept] = useState<string | null>(null);
   const roomId = at.layer === 'room' && !inLore ? at.room : null;
   if (roomId && kept !== roomId) setKept(roomId);
+  // Another game, however it was reached (the switcher, Find, Back): nothing chosen in the last one carries over.
+  const [shownGame, setShownGame] = useState(gameId);
+  if (shownGame !== gameId) {
+    setShownGame(gameId); setLens(null); setWingFocus(null); setDemo(false); setKeysOpen(false); setPropose(null); setAdding(null); setReveal(null); setKept(null);
+  }
 
   // Coming back to the plan from a room or the Hall: focus and ping what was open (Esc and Back alike).
   const lastAt = useRef<FloorAt>(at);
@@ -179,7 +186,7 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
   });
   const switchGame = useStable((id: string) => {
     if (id === gameId) return;
-    setLens(null); setWingFocus(null); setDemo(false); setKeysOpen(false); setPropose(null); setAdding(null); setKept(null); opener.current = null;
+    opener.current = null;
     if (at.layer !== 'hall' && at.layer !== 'plan') navigate({ layer: 'plan' }, 'replace');
     else if (at.layer === 'hall' && at.item) navigate({ layer: 'hall' }, 'replace');
     chooseGame(id);
@@ -214,8 +221,7 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
   const onFound = useStable((d: FindDoc) => {
     setFindOpen(false);
     setReveal(null);
-    if (d.g !== gameId) { navigate(d.at, 'replace'); chooseGame(d.g); return; }
-    navigate(d.at, at.layer === 'plan' ? 'push' : 'replace');
+    openIn(d.g, d.at);
   });
   const sendThought = useCallback(() => { setKeysOpen(false); setPropose(null); setAdding(null); thoughts.current?.open(); }, []);
   const onAdd = useCallback((rect: DOMRect) => {
@@ -276,7 +282,10 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
   const { name: itemName, steps } = useOpenRecord(ok?.source ?? null, gameId, at, inLore);
   // A lore row that is only selected is a state of the board: the place is still the room, and Esc clears the selection.
   const loreSelected = inLore && at.layer === 'item' && !isLoreRecord(at);
-  const esc = loreSelected ? 'Clear selection' : inLore && at.layer === 'item' ? 'Stripboard' : 'Floor Plan';
+  // A lore record opened from elsewhere goes back there, so the key does not promise the board.
+  const target = loreRecord ? backTarget() : null, from = target === null ? null : decodeAt(target);
+  const toBoard = !from || (from.ok && (from.data.layer === 'room' || from.data.layer === 'item') && from.data.room === LORE_ROOM && !isLoreRecord(from.data));
+  const esc = loreSelected ? 'Clear selection' : inLore && at.layer === 'item' ? (toBoard ? 'Stripboard' : 'Back') : 'Floor Plan';
   const onEsc = useStable(() => { if (loreSelected) onLoreSelect(null); else back(); });
   usePageTitle(placeTitle(loreSelected ? { layer: 'room', room: LORE_ROOM } : at, ok?.l0.meta.title ?? title, crumbRoom?.label, itemName));
   const selection = useMemo(() => (at.layer === 'item' ? { kind: at.kind as LoreSelection['kind'], key: at.key } : null), [at]);
@@ -320,7 +329,7 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
       <div className={styles.body}>
         <Thoughts key={gameId} handle={thoughts} gameId={gameId} title={ok?.l0.meta.title ?? title} demo={ok?.mode === 'fixture'}
           room={at.layer === 'room' || at.layer === 'item' ? at.room : undefined} />
-        <PageNotice sample={ok?.mode === 'fixture'} stale={ok ? trouble.stale : null} theme={ok ? themeProblem : null} onRetry={trouble.retry} />
+        <PageNotice unread={unread} sample={ok?.mode === 'fixture'} stale={ok ? trouble.stale : null} theme={ok ? themeProblem : null} onRetry={trouble.retry} />
         <DeviceBand gameId={gameId} />
         <div className={styles.main}>
           {!picked && <LayerSkeleton layer={at.layer} word={title ? `Opening ${title}\u2026` : 'Opening the game\u2026'} />}

@@ -207,8 +207,17 @@ room's default is written. Scroll and focus live in `history.state.floorPlace`, 
 decision, tech, spend and economy rooms write the same grammar through `rooms/report/useInfoList.ts`, and
 `shell/listMemory.ts` keeps each room's list until the page is reloaded.
 
-History: opening a room or a record pushes an entry; `[` and `]` replace it; Esc always goes one layer up (record, room,
-plan), whatever was visited before.
+History (`shell/route.ts`): opening a room or a record pushes an entry; `[` and `]` replace it. A result of Find pushes one
+entry from every place, also into another game (one write carries the game and the place, `currentGame.openIn`); the place
+already open adds none. Choosing a game in the switcher replaces. Browser Back returns to the exact place left: game, room,
+list, Hall item.
+
+A way back of the page's own (Esc, the header, a button that names a place) never changes the game: it pops only onto an
+entry of the open game, else it rewrites this one. From a room or the Hall it leads to the plan. From a record it is one step
+back, to what the record was opened from. An entry without `g` belongs to whichever game is open.
+
+An `at=` that can not be read is rewritten to the plan and the page band says so until the owner moves. A well-formed room
+or record the game does not have is said by the room or the record page.
 
 ## L1: a room
 
