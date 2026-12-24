@@ -16,6 +16,7 @@
 import { decodeAt, type FloorAt } from '@/lib/floor/url';
 import { floorRoutes } from '@/lib/floor/routes';
 import { STORY_ROOM } from '@/lib/floor/story/room';
+import { COMBAT_ROOM } from '@/lib/floor/combat/room';
 import type { FloorSource } from './floorSource';
 
 /** Hover this long is intent; less is the pointer passing by. */
@@ -31,12 +32,13 @@ export function prefetchRoom(source: FloorSource, gameId: string, room: string):
   if (!source.peek) return;
   if (room === LORE_ROOM) quiet(source.lore(gameId), source.l2Index(gameId));
   else if (room === STORY_ROOM) quiet(source.story(gameId));
+  else if (room === COMBAT_ROOM) quiet(source.combat(gameId));
   else quiet(source.l1(gameId, room), source.l2Index(gameId), ...(GUESTS[room] ?? []).map((g) => source.l1(gameId, g)));
 }
 
 export function prefetchRecord(source: FloorSource, gameId: string, room: string, kind: string, key: string): void {
   if (!source.peek) return;
-  if (room === LORE_ROOM || room === STORY_ROOM) { prefetchRoom(source, gameId, room); return; }
+  if (room === LORE_ROOM || room === STORY_ROOM || room === COMBAT_ROOM) { prefetchRoom(source, gameId, room); return; }
   quiet(source.l2(gameId, kind, key), source.directory?.(gameId));
 }
 
@@ -55,6 +57,7 @@ export function modelsOf(gameId: string, at: FloorAt): string[] {
   if (at.layer === 'plan' || at.layer === 'hall') return plan;
   if (at.room === LORE_ROOM) return [...plan, floorRoutes.lore(gameId)];
   if (at.room === STORY_ROOM) return [...plan, floorRoutes.story(gameId)];
+  if (at.room === COMBAT_ROOM) return [...plan, floorRoutes.combat(gameId)];
   const room = [floorRoutes.directory(gameId), ...[at.room, ...(GUESTS[at.room] ?? [])].map((r) => floorRoutes.l1(gameId, r))];
   return [...plan, ...room, ...(at.layer === 'item' ? [floorRoutes.l2(gameId, at.kind, at.key)] : [])];
 }

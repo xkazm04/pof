@@ -43,6 +43,8 @@ export const floorRoutes = {
   lore: (gameId: string): string => `${g(gameId)}/floor/lore`,
   /** FloorStory: every quest of the game on one board, or null when nobody has recorded a quest. */
   story: (gameId: string): string => `${g(gameId)}/floor/story`,
+  /** FloorCombat: what a game's own test runs measured, or null when the game has none of it. */
+  combat: (gameId: string): string => `${g(gameId)}/floor/combat`,
   /** A finished walk of the imported story, as leads on the board. */
   storyPlay: (gameId: string, jobId: string): string => `${g(gameId)}/floor/story/play/${encodeURIComponent(jobId)}`,
   storyFile: (gameId: string, project: string): string => `${g(gameId)}/floor/story/file?project=${encodeURIComponent(project)}`,

@@ -247,7 +247,7 @@ describe('LoreBoard (the Stripboard)', () => {
 
   it('paints on its first render from what the session holds, with no loading state', () => {
     const lore = base();
-    const peek = { l0: () => undefined, l1: () => undefined, l2Index: () => undefined, l2: () => undefined, lore: () => lore, story: () => undefined, hall: () => undefined, theme: () => undefined, directory: () => undefined };
+    const peek = { l0: () => undefined, l1: () => undefined, l2Index: () => undefined, l2: () => undefined, lore: () => lore, story: () => undefined, combat: () => undefined, hall: () => undefined, theme: () => undefined, directory: () => undefined };
     const { container } = render(<LoreBoard source={{ ...fixtureSource, lore: () => new Promise(() => {}), peek }} gameId="rtai" room="codex" onOpen={vi.fn()} />);
     expect(rows(container).length).toBe(buildBoard(lore).rows.length);
     expect(container.textContent).not.toContain('Reading the lore');
