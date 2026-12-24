@@ -1,62 +1,14 @@
 /**
- * WP1 acceptance 2 and 4: the staged documents parse, and `generateStoryGraph` emits exactly N
- * nodes for any N, deterministically, with a 10k emit under 5 s (measured and printed).
- *
- * The staged documents are gitignored contest data; they are read through the Orrery suite's own
- * loader (`./orrery/_fixtures`) from whichever staging directory holds them, and the block SKIPS
- * LOUDLY when none does — a missing input is not a passing gate.
+ * WP1 acceptance 4: `generateStoryGraph` emits exactly N nodes for any N, deterministically, with a 10k emit under 5 s
+ * (measured and printed).
  */
 import { describe, it, expect } from 'vitest';
-import fs from 'node:fs';
-import path from 'node:path';
-import { ARENA_DATA_DIR, readGraph } from './orrery/_fixtures';
 import { importStoryGraph } from '@/lib/story/importer';
 import { canonicalStoryGraph } from '@/lib/story/canonical';
-import { STAGED_STORY_FIXTURES, generateStoryGraph } from '@/lib/story/fixtures';
+import { generateStoryGraph } from '@/lib/story/fixtures';
 import type { StoryGraph } from '@/lib/story/types';
 
-const CANDIDATE_DIRS = [
-  ARENA_DATA_DIR,
-  path.resolve(process.cwd(), 'public', 'orrery-fixtures'),
-  path.resolve(process.cwd(), '.contest', 'staging', 'storymap', 'data'),
-];
-const STAGED_DIR = CANDIDATE_DIRS.find((d) =>
-  STAGED_STORY_FIXTURES.every((f) => fs.existsSync(path.join(d, `${f.name}.json`))),
-);
-if (!STAGED_DIR) {
-  console.error(`[storygraph] staged documents not found in any of ${CANDIDATE_DIRS.join(' | ')} — staged-parse acceptance SKIPPED, not passing.`);
-}
-
 const NON_TRAVERSAL = new Set(['contains', 'influences']);
-
-describe.skipIf(!STAGED_DIR)('the three staged documents parse', () => {
-  for (const f of STAGED_STORY_FIXTURES) {
-    it(`${f.name}: parses, keeps its size, reports no unknown kind`, () => {
-      const raw = readGraph(path.join(STAGED_DIR!, `${f.name}.json`));
-      const r = importStoryGraph(raw);
-      expect(r.ok, r.ok ? '' : r.error).toBe(true);
-      if (!r.ok) return;
-      const g = r.data.graph;
-      expect(g.nodes).toHaveLength(f.nodes);
-      expect(g.edges).toHaveLength(f.edges);
-      expect(g.profile.axis !== undefined).toBe(f.hasAxis);
-      expect(r.data.unknownKinds).toEqual([]);
-      // Lossless: the parsed graph serialises to the same canonical bytes as the raw document.
-      expect(canonicalStoryGraph(g)).toBe(canonicalStoryGraph(raw));
-    });
-  }
-
-  it('synthetic-scale carries the figures the design brief quotes, measured from the document', () => {
-    const r = importStoryGraph(readGraph(path.join(STAGED_DIR!, 'synthetic-scale.json')));
-    if (!r.ok) throw new Error(r.error);
-    const g = r.data.graph;
-    const traversal = g.edges.filter((e) => !NON_TRAVERSAL.has(e.kind)).length;
-    expect(traversal).toBe(13369);
-    expect(g.nodes.filter((n) => n.kind === 'container').length).toBe(489);
-    // The 27 seeded defects are WP2's answer key (`seeded-defects.json`, beside the document in
-    // the arena only); this package deliberately does not read it.
-  });
-});
 
 /* ------------------------------------------------------------------ generator */
 

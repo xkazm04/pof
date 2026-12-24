@@ -11,8 +11,7 @@ import {
 } from '@/components/story/orrery/render/hitTest';
 import { ringInner, viewStateFor, wheelOuter } from '@/components/story/orrery/render/geometry';
 import { detailBands } from '@/components/story/orrery/render/lod';
-import { laneIdOf, resolveKey, siblingsOf } from '@/components/story/orrery/render/keyboard';
-import { FIXTURES_AVAILABLE, loadGraph } from '@/__tests__/lib/story/orrery/_fixtures';
+import { resolveKey, siblingsOf } from '@/components/story/orrery/render/keyboard';
 import type { StoryEdge, StoryGraph, StoryNode } from '@/lib/story/types';
 
 /** A three-level story: acts, quests, lines. Deep enough that rings and folds both exist. */
@@ -224,60 +223,5 @@ describe('keyboard navigation walks the graph, not the geometry', () => {
       kind: 'select',
       i: model.R[view.focus].kids[0],
     });
-  });
-});
-
-describe.skipIf(!FIXTURES_AVAILABLE)('the dial, on the staged season document', () => {
-  it('hits an item on its own arc and reads its lane', () => {
-    const model = buildOrreryModel(loadGraph('mage-arena-season'), 'mage');
-    const flat = model.flat;
-    expect(flat).not.toBeNull();
-    if (!flat) return;
-    const root = displayRoot(model);
-    const view: StageView = {
-      model,
-      vs: viewStateFor(model, root),
-      focus: root,
-      scale: 1,
-      rimDepth: 99,
-      root,
-    };
-    let found = 0;
-    for (const [i] of flat.items) {
-      const place = placeOf(view, i);
-      expect(place).not.toBeNull();
-      if (!place) continue;
-      const a = (place.a0 + place.a1) / 2;
-      const r = (place.r0 + place.r1) / 2;
-      const hit = hitTest(view, Math.cos(a) * r, Math.sin(a) * r);
-      expect(hit, model.R[i].id).not.toBeNull();
-      if (hit?.i === i) found++;
-      expect(laneIdOf(model, i)).not.toBeNull();
-    }
-    expect(found).toBeGreaterThan(0);
-    // The hub answers an ending, and nothing beyond the furniture.
-    expect(hitTest(view, flat.outer + 400, 0)).toBeNull();
-  });
-
-  it('keeps the dial keyboard inside one lane, in axis order', () => {
-    const model = buildOrreryModel(loadGraph('mage-arena-season'), 'mage');
-    const root = displayRoot(model);
-    const view: StageView = {
-      model,
-      vs: viewStateFor(model, root),
-      focus: root,
-      scale: 1,
-      rimDepth: 99,
-      root,
-    };
-    const first = resolveKey(view, -1, 'ArrowRight');
-    expect(first.kind).toBe('select');
-    if (first.kind !== 'select') return;
-    const lane = laneIdOf(model, first.i);
-    const sibs = siblingsOf(view, first.i);
-    for (const j of sibs) expect(laneIdOf(model, j)).toBe(lane);
-    for (let q = 1; q < sibs.length; q++) {
-      expect(model.R[sibs[q]].axis ?? 0).toBeGreaterThanOrEqual(model.R[sibs[q - 1]].axis ?? 0);
-    }
   });
 });

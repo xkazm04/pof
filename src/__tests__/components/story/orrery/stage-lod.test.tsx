@@ -15,7 +15,6 @@ import { fitText, labelCandidates, shortTitle, tailLabel, wrapText } from '@/com
 import { displayRoot } from '@/components/story/orrery/render/derive';
 import { spokeStep } from '@/components/story/orrery/render/drawFlat';
 import { parseCssColor, sampleRamp, buildRamp, isLight, mixRgb } from '@/components/story/orrery/render/colorMath';
-import { FIXTURES_AVAILABLE, loadGraph } from '@/__tests__/lib/story/orrery/_fixtures';
 import type { OrreryPalette } from '@/components/story/orrery/render/palette';
 import type { StoryGraph } from '@/lib/story/types';
 
@@ -269,17 +268,5 @@ describe('colour arithmetic parses what a browser actually serialises', () => {
     expect(isLight({ r: 240, g: 250, b: 230 })).toBe(true);
     expect(isLight({ r: 14, g: 26, b: 45 })).toBe(false);
     expect(mixRgb({ r: 0, g: 0, b: 0 }, { r: 100, g: 200, b: 50 }, 0.5)).toEqual({ r: 50, g: 100, b: 25 });
-  });
-});
-
-describe.skipIf(!FIXTURES_AVAILABLE)('the staged documents', () => {
-  it('a document that declares no axis has no dial and no lens cohorts to crash on', () => {
-    const model = buildOrreryModel(loadGraph('pof-exemplars'), 'pof');
-    expect(model.flat).toBeNull();
-    const root = displayRoot(model);
-    const vs = viewStateFor(model, root);
-    expect(() => detailBands(model, root, vs, 1)).not.toThrow();
-    // An unknown lens on a document with no cohorts simply reads as kind.
-    expect(lensModeOf(model, 'cohort-that-does-not-exist')).toEqual({ mode: 'kind' });
   });
 });

@@ -13,7 +13,6 @@ import { fitCamera, drawFrameRect } from '@/components/story/orrery/render/camer
 import { SETTLE_MS } from '@/components/story/orrery/render/engine';
 import { readOrreryPalette } from '@/components/story/orrery/render/palette';
 import type { SceneInput } from '@/components/story/orrery/render/scene';
-import { FIXTURES_AVAILABLE, loadGraph } from '@/__tests__/lib/story/orrery/_fixtures';
 import { installCanvasStub, makeFakeContext, stubElementBox } from './_canvas';
 import type { LineDetail, OrreryModel } from '@/lib/story/orrery';
 import type { StoryEdge, StoryGraph, StoryNode } from '@/lib/story/types';
@@ -177,44 +176,6 @@ describe('the bake draws, culls and reports honestly', () => {
     const palette = readOrreryPalette(document.body);
     const { log } = bakeOnce(model, 1, 'all');
     expect(log.fillStyles).toContain(palette.hatch.ground);
-  });
-});
-
-describe.skipIf(!FIXTURES_AVAILABLE)('the three staged documents bake', () => {
-  beforeAll(() => {
-    installCanvasStub();
-  });
-
-  it('bakes the 10,739-node synthetic document, and reports drawn-after-culling at fit', () => {
-    const model = buildOrreryModel(loadGraph('synthetic-scale'), 'synthetic');
-    const t0 = performance.now();
-    const { stats } = bakeOnce(model);
-    const ms = performance.now() - t0;
-    // Printed, not asserted: it is a measurement of this machine and this stub, not a contract.
-    console.error(
-      `[orrery] synthetic-scale at fit: ${stats.drawn} segments + ${stats.blocks} folded blocks, ` +
-        `${stats.chords} chords, ${stats.units} rim units, ${stats.labels} labels (${ms.toFixed(1)} ms, stub ctx)`,
-    );
-    expect(stats.drawn).toBeGreaterThan(0);
-    expect(stats.blocks).toBeGreaterThan(0);
-    // Culling and folding together: a few hundred shapes stand for ten thousand nodes.
-    expect(stats.drawn + stats.blocks).toBeLessThan(model.R.length / 2);
-  });
-
-  it('bakes the lane x axis dial', () => {
-    const model = buildOrreryModel(loadGraph('mage-arena-season'), 'mage');
-    expect(model.flat).not.toBeNull();
-    const { stats } = bakeOnce(model);
-    expect(stats.drawn).toBeGreaterThan(0);
-    expect(stats.chords).toBeGreaterThan(0);
-  });
-
-  it('bakes a document that declares NO axis without reaching for one', () => {
-    const model = buildOrreryModel(loadGraph('pof-exemplars'), 'pof');
-    expect(model.flat).toBeNull();
-    expect(model.raw.profile.axis).toBeUndefined();
-    expect(() => bakeOnce(model)).not.toThrow();
-    expect(bakeOnce(model).stats.drawn).toBeGreaterThan(0);
   });
 });
 

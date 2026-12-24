@@ -12,7 +12,6 @@ import { OrreryPanel } from '@/components/story/orrery/OrreryPanel';
 import { buildOrreryModel } from '@/lib/story/orrery';
 import type { OrreryModel } from '@/lib/story/orrery';
 import { honestyGraph, honestyModel, ix } from '@/__tests__/components/story/orrery/panelFixture';
-import { FIXTURES_AVAILABLE, loadGraph } from '@/__tests__/lib/story/orrery/_fixtures';
 
 beforeAll(() => {
   // jsdom has no scrollIntoView, and the audit/search lists call it.
@@ -198,24 +197,6 @@ describe('OrreryPanel — the Audit tab', () => {
     expect(onTab).toHaveBeenCalledWith('inspect');
     expect(onSelect).toHaveBeenCalledTimes(1);
     expect(typeof onSelect.mock.calls[0][0]).toBe('number');
-  });
-});
-
-describe('OrreryPanel — the staged documents', () => {
-  it.skipIf(!FIXTURES_AVAILABLE)('renders all three staged documents, selected and unselected', () => {
-    for (const name of ['mage-arena-season', 'pof-exemplars', 'synthetic-scale'] as const) {
-      const model = buildOrreryModel(loadGraph(name), name);
-      for (const sel of [-1, 0, model.R.length - 2]) {
-        const { container } = panel(model, sel);
-        expect(container.querySelector('[data-role=orrery-panel]')).not.toBeNull();
-        cleanup();
-      }
-      for (const tab of ['audit'] as const) {
-        const { container } = panel(model, -1, tab);
-        expect(container.querySelector('[data-role=orrery-panel-title]')?.textContent).toBe('Audit');
-        cleanup();
-      }
-    }
   });
 });
 

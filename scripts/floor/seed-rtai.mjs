@@ -324,6 +324,10 @@ async function liveDimensions(base) {
 
 async function main() {
   const a = args(process.argv.slice(2));
+  const fromProto = a.only.filter((step) => ['lore', 'survey', 'media', 'economy'].includes(step));
+  if (fromProto.length && !fs.existsSync(path.join(a.proto, 'data'))) {
+    throw new Error(`no prototype data at ${a.proto} (it was never in git), so ${fromProto.join(', ')} can not be seeded. Name a copy with --proto, or run --only structure,achievements.`);
+  }
   const needsLive = a.only.includes('economy') || a.only.includes('achievements');
   const dimensions = needsLive ? await liveDimensions(a.base) : {};
   const plan = buildSeed(a.proto, { gameRoot: a.gameRoot, dimensions, only: a.only });

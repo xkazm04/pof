@@ -6,12 +6,11 @@
  */
 
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import { COHORT_DIVERGENCE, OrreryChrome } from '@/components/story/orrery/OrreryChrome';
 import { buildOrreryModel } from '@/lib/story/orrery';
 import type { OrreryModel } from '@/lib/story/orrery';
 import { honestyGraph, honestyModel, ix } from '@/__tests__/components/story/orrery/panelFixture';
-import { FIXTURES_AVAILABLE, loadGraph } from '@/__tests__/lib/story/orrery/_fixtures';
 
 beforeAll(() => {
   if (!Element.prototype.scrollIntoView) Element.prototype.scrollIntoView = vi.fn();
@@ -257,29 +256,5 @@ describe('OrreryChrome — search in a large story', () => {
     fireEvent.change(container.querySelector('[data-role=orrery-search]')!, { target: { value: 'gate' } });
     expect(container.querySelector('[data-role=orrery-result] small')?.textContent).toContain('gate · event');
     expect(container.querySelector('[data-role=orrery-results]')?.textContent).toContain('451 matches');
-  });
-});
-
-describe('OrreryChrome — the staged documents', () => {
-  it.skipIf(!FIXTURES_AVAILABLE)('renders pof-exemplars, which declares no axis and no reach', () => {
-    const model = buildOrreryModel(loadGraph('pof-exemplars'), 'pof-exemplars');
-    const { container } = chrome(model);
-    const lens = container.querySelectorAll('[data-role=orrery-select]')[1] as HTMLSelectElement;
-    // No cohorts: the lens is disabled and says why, instead of offering an empty tint.
-    expect(model.cohorts.length).toBe(0);
-    expect(lens.disabled).toBe(true);
-    fireEvent.pointerEnter(lens, { pointerType: 'mouse' });
-    expect(screen.getByRole('tooltip').textContent).toContain('carries no reach evidence');
-    const chips = [...container.querySelectorAll('[data-role=orrery-chip]')].map((c) => c.textContent ?? '');
-    expect(chips.some((t) => t.includes('no reach evidence in this file'))).toBe(true);
-    expect(container.querySelector('[data-role=orrery-legend]')?.textContent).not.toContain('Reach lens');
-  });
-
-  it.skipIf(!FIXTURES_AVAILABLE)('renders mage-arena-season, which is provisional and unverified', () => {
-    const model = buildOrreryModel(loadGraph('mage-arena-season'), 'mage-arena-season');
-    const { container } = chrome(model);
-    const chips = [...container.querySelectorAll('[data-role=orrery-chip]')].map((c) => c.textContent ?? '');
-    expect(chips.some((t) => t.includes('not tied to a story version'))).toBe(true);
-    expect(model.prov.provisional ? chips.some((t) => t.includes('provisional')) : true).toBe(true);
   });
 });

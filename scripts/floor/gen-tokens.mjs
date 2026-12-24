@@ -66,6 +66,10 @@ const css = renderTokensCss();
 if (args.includes('--verify-prototype')) {
   const i = args.indexOf('--verify-prototype');
   const appDir = args[i + 1] && !args[i + 1].startsWith('--') ? path.resolve(args[i + 1]) : path.join(ROOT, '.contest', 'prototypes', 'floorplan-v2-baseline', 'app');
+  if (!fs.existsSync(appDir)) {
+    process.stderr.write(`no prototype at ${appDir}: it was never in git. Name a copy after --verify-prototype.\n`);
+    process.exit(1);
+  }
   const { diffs, count } = verifyPrototype(appDir);
   if (diffs.length) { process.stderr.write(diffs.join('\n') + '\n'); process.exit(1); }
   process.stdout.write(`tokens.ts matches the prototype byte for byte (${count} values)\n`);

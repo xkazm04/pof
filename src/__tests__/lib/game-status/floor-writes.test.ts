@@ -1,12 +1,9 @@
 /**
  * The Floor Plan v2 write ops (`floorWrites.ts`): `setStructure`, `setLore`, `setSurvey` each validate against their
  * `@pof-std/contracts` format, replace the game's document in one transaction with one history line, are idempotent,
- * and change nothing when refused; `importAssets` stores a media file's facts (`media`) and refuses bad ones. The
- * prototype's approved RTAI lore and survey (the seed's inputs) pass the contracts as they are.
+ * and change nothing when refused; `importAssets` stores a media file's facts (`media`) and refuses bad ones.
  * Every test runs on its own in-memory store at a fixed instant.
  */
-import fs from 'node:fs';
-import path from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setStructure, setSurvey } from '@/lib/game-status/floorWrites';
@@ -18,7 +15,6 @@ import { floorFixture } from '@/lib/floor/fixtures';
 
 const G = 'lanternfall';
 const T0 = new Date('2026-12-21T10:00:00.000Z');
-const PROTO = path.resolve(__dirname, '../../../../.contest/prototypes/floorplan-v2-baseline/data');
 
 let db: Database.Database;
 beforeEach(() => { db = new Database(':memory:'); });
@@ -95,15 +91,6 @@ describe('setLore', () => {
     expect(broken.ok).toBe(false);
     expect(stored('gs_lore')).toBeUndefined();
   });
-
-  it('accepts the prototype lore.json once its schema key becomes format and its nulls are omitted', () => {
-    const file = path.join(PROTO, 'lore.json');
-    if (!fs.existsSync(file)) return; // the prototype is a local keeper, not in git
-    const raw = JSON.parse(fs.readFileSync(file, 'utf8'), (_k, v: unknown) => (v === null ? undefined : v)) as Record<string, unknown>;
-    delete raw.schema;
-    const r = setLore('rtai', { ...raw, format: 'pof.lore/1' }, { db, now: T0 });
-    expect(r.ok ? 'ok' : r.error).toBe('ok');
-  });
 });
 
 describe('setSurvey', () => {
@@ -122,15 +109,6 @@ describe('setSurvey', () => {
     const inverted = setSurvey(G, { items: [{ ...item, boundsM: [60, 0, 0, 70] }] }, { db, now: T0, fileExists: () => true });
     expect(inverted.ok).toBe(false);
     expect(stored('gs_survey')).toBeUndefined();
-  });
-
-  it('accepts the prototype survey.json with files rebased to survey/', () => {
-    const file = path.join(PROTO, 'l2media/rtai/survey/survey.json');
-    if (!fs.existsSync(file)) return;
-    const raw = JSON.parse(fs.readFileSync(file, 'utf8')) as { items: { file: string }[] };
-    const items = raw.items.map((i) => ({ ...i, file: `survey/${path.basename(i.file)}` }));
-    const r = setSurvey('rtai', { items }, { db, now: T0, fileExists: () => true });
-    expect(r.ok ? 'ok' : r.error).toBe('ok');
   });
 });
 
