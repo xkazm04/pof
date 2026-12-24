@@ -24,6 +24,17 @@ describe('filters of a story room', () => {
     expect(screen.getByText('All states').closest('button')?.textContent).toBe(`All states${idx.storyEntries.length}`);
   });
 
+
+  it('a column offers Reported done where a row is, and its states add up to the whole list', () => {
+    const real = indexRoom(story[0]);
+    const idx = { ...real, storyEntries: real.storyEntries.map((d, i) => (i < 2 ? { ...d, row: { ...d.row, coverage: { ...d.row.coverage, [real.fs[0].key]: 'reported' as const } } } : d)) };
+    render(<LensSheet idx={idx} facet={0} active={{}} onPick={vi.fn()} onClose={vi.fn()} />);
+    const count = (b: Element) => Number(b.querySelector('b')?.textContent);
+    const [all, gap, ...states] = [...screen.getByText('All states').closest('button')!.parentElement!.children];
+    expect(states.find((b) => b.textContent?.startsWith('Reported done') || b.textContent?.includes('Reported done'))).toBeDefined();
+    expect(count(gap)).toBeLessThanOrEqual(count(all));
+    expect(states.reduce((n, b) => n + count(b), 0)).toBe(count(all));
+  });
 });
 
 describe('filters of every room', () => {

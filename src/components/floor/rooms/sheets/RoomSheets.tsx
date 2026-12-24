@@ -17,7 +17,7 @@ import { StateWord } from '../parts/StateMark';
 import c from '../punchcard/controls.module.css';
 import s from './sheets.module.css';
 
-const LENS_VALUES = ['', 'gap', 'done', 'partial', 'missing', 'unknown', 'n/a'] as const;
+const LENS_VALUES = ['', 'gap', 'done', 'reported', 'partial', 'missing', 'unknown', 'n/a'] as const;
 const STATE_VALUES = ['gap', 'missing', 'partial', 'reported', 'done', 'unknown', 'n/a'] as const;
 
 export function LensSheet({ idx, facet, active, onPick, onClose }: {
@@ -30,7 +30,7 @@ export function LensSheet({ idx, facet, active, onPick, onClose }: {
     <Sheet title={f.label} onClose={onClose}>
       {f.derivedFrom && f.derivedFrom.length > 0 && <p>{`From the ${f.derivedFrom.length === 1 ? 'step' : 'steps'} ${f.derivedFrom.join(', ')}`}</p>}
       <div className={s.lens}>
-        {LENS_VALUES.map((v, j) => {
+        {LENS_VALUES.filter((v) => v !== 'reported' || idx.storyEntries.some((d) => passes(d, { [k]: v }))).map((v, j) => {
           const n = idx.storyEntries.filter((d) => !v || passes(d, { [k]: v })).length;
           return (
             <button key={v || 'all'} type="button" disabled={!n} className={(active[k] ?? '') === v ? s.chosen : undefined} onClick={() => onPick(v)}>
