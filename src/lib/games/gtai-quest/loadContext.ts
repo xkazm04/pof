@@ -5,7 +5,8 @@ import { GTAI_CAST } from '@/lib/games/gtai-quest/campaignBaseline';
 import { parseQuestRules } from '@/lib/games/gtai-quest/questRules';
 import { parseQuestPlaces } from '@/lib/games/gtai-quest/questPlaces';
 import { gameRootFor } from '@/lib/games/gameRoot';
-import { readLaneJsonFile } from '@/lib/games/laneJson';
+import { decodeLaneJson } from '@/lib/games/laneJson';
+import { readJsonOnce } from '@/lib/games/quests/fileCache';
 import { parseQuestPackage } from '@/lib/games/quests/questParse';
 import { QUEST_ECONOMY_SCHEMA } from '@/lib/games/gtai-quest/types';
 import type {
@@ -31,9 +32,10 @@ import type {
 
 const gtai = (root: string, ...parts: string[]): string => path.join(root, 'games', 'gtai', ...parts);
 
+/** Read once while the file is unchanged (`fileCache`): the parsed values are shared, so no reader changes them. */
 function readJson(file: string): { ok: true; value: unknown } | { ok: false; error: string } {
   try {
-    return { ok: true, value: readLaneJsonFile(file) };
+    return readJsonOnce(file, 'lane', decodeLaneJson);
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }

@@ -1,7 +1,7 @@
 /**
  * SERVER-ONLY (fs). Reads one quest package folder into a `ContractSnapshot` — the derivation every quest
  * step's check reads. Nothing here grades; it measures what is on disk and runs the wire contract's
- * `assessQuest` over `loadQuestContext()` (WP1). `root` is the repo root (`resolveGamesRoot()`; tests
+ * `assessQuest` (WP1) through the pass's shared context (`questPass.ts`). `root` is the repo root (`resolveGamesRoot()`; tests
  * point `POF_GAMES_ROOT` at a temp dir).
  *
  * Layout read (all under `games/gtai/quests/<id>/`): `quest.json`, `verdicts/lines.judge.json`,
@@ -9,9 +9,9 @@
  */
 import fs from 'fs';
 import path from 'path';
-import { assessQuest } from '@/lib/games/gtai-quest/assess';
-import { loadQuestContext } from '@/lib/games/gtai-quest/loadContext';
 import type { LineJudgeReport, QuestPackage } from '@/lib/games/gtai-quest/types';
+import { readJsonOnce, readOnce } from '@/lib/games/quests/fileCache';
+import { questPass, type QuestPass } from '@/lib/games/quests/questPass';
 import { declaredRunId, parseLineJudge, parseQuestPackage, parseSelftest } from '@/lib/games/quests/questParse';
 import { readCouncilFacts } from '@/lib/games/quests/questReadCouncil';
 import {
@@ -26,7 +26,8 @@ const str = (v: unknown) => (typeof v === 'string' ? v : '');
 function readJsonFile(file: string): { present: boolean; value: unknown; error?: string } {
   if (!fs.existsSync(file)) return { present: false, value: null };
   try {
-    return { present: true, value: JSON.parse(fs.readFileSync(file, 'utf8')) };
+    const read = readJsonOnce(file, 'plain', (buf) => JSON.parse(buf.toString('utf8')) as unknown);
+    return read.ok ? { present: true, value: read.value } : { present: true, value: null, error: `unreadable JSON: ${read.error}` };
   } catch (e) {
     return { present: true, value: null, error: `unreadable JSON: ${errText(e)}` };
   }
@@ -41,13 +42,15 @@ function dirEntries(dir: string): fs.Dirent[] {
 function isPngFile(file: string): boolean {
   try {
     if (!fs.statSync(file).isFile()) return false;
-    const fd = fs.openSync(file, 'r');
-    try {
-      const head = Buffer.alloc(8);
-      return fs.readSync(fd, head, 0, 8, 0) === 8 && head.equals(PNG_SIGNATURE);
-    } finally {
-      fs.closeSync(fd);
-    }
+    return readOnce(file, 'png', () => {
+      const fd = fs.openSync(file, 'r');
+      try {
+        const head = Buffer.alloc(8);
+        return fs.readSync(fd, head, 0, 8, 0) === 8 && head.equals(PNG_SIGNATURE);
+      } finally {
+        fs.closeSync(fd);
+      }
+    });
   } catch {
     return false;
   }
@@ -93,10 +96,10 @@ function judgeFacts(root: string, questId: string): { facts: JudgeFacts; report:
   };
 }
 
-function guardsFacts(root: string, pkg: QuestPackage | null, judge: { facts: JudgeFacts; report: LineJudgeReport | null }): GuardsFacts {
+function guardsFacts(pass: QuestPass, pkg: QuestPackage | null, judge: { facts: JudgeFacts; report: LineJudgeReport | null }): GuardsFacts {
   if (!pkg) return { verdict: null, overrides: [], judge: judge.facts };
   try {
-    const verdict = assessQuest(pkg.id, pkg, loadQuestContext(root, judge.report), pkg.overrides, pkg.id, pkg.provenance.fusedAt);
+    const verdict = pass.assess(pkg, judge.report);
     return { verdict, overrides: pkg.overrides, judge: judge.facts };
   } catch (e) {
     return { verdict: null, overrides: pkg.overrides, judge: judge.facts, error: `assessQuest threw: ${errText(e)}` };
@@ -157,7 +160,7 @@ function inGameFacts(root: string, questId: string): InGameFacts {
 }
 
 /** Measure one quest folder. Never throws for a malformed package: the parse error is part of the snapshot. */
-export function readQuestSnapshot(root: string, questId: string, now: Date = new Date()): ContractSnapshot {
+export function readQuestSnapshot(root: string, questId: string, now: Date = new Date(), pass: QuestPass = questPass(root)): ContractSnapshot {
   const questDir = questDirRel(questId);
   const read = readJsonFile(path.join(root, questDir, 'quest.json'));
   const parsed = !read.present
@@ -178,7 +181,7 @@ export function readQuestSnapshot(root: string, questId: string, now: Date = new
     origin: { from: 'poof', file: `${questDir}/quest.json` },
     council: readCouncilFacts(root, sources, declaredRunId(read.value)),
     plan: planFacts(read.value, pkg, parsed.ok ? undefined : parsed.error),
-    guards: guardsFacts(root, pkg, judge),
+    guards: guardsFacts(pass, pkg, judge),
     package: packageFacts(root, pkg),
     inGame: inGameFacts(root, questId),
   };

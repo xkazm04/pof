@@ -91,6 +91,7 @@ describe('quest folders: what each step reads', () => {
     writeQuest(ROOT, 'fax-jam');
     inject.verdict = verdict('fax-jam', { vocabulary: 'red' });
     expect(stepOf('fax-jam', 'Guards')).toMatchObject({ status: 'fail', detail: 'blocked by vocabulary', reason: expect.stringMatching(/vocabulary:FIXTURE_RED/) });
+    writeQuest(ROOT, 'fax-jam'); // the injected verdict is no file: a kept one is dropped only when a file changes
     inject.verdict = verdict('fax-jam', { vocabulary: 'unmeasured' });
     expect(stepOf('fax-jam', 'Guards')).toMatchObject({ status: 'pending', reason: expect.stringContaining('vocabulary (no table)') });
   });

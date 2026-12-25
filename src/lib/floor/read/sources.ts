@@ -27,9 +27,9 @@ import { floorDocRow, type FloorDoc } from '@/lib/game-status/floorWrites';
 import { countLore } from '@/lib/game-status/loreCounts';
 import { parseJsonWith } from '@/lib/floor/door';
 import fs from 'node:fs';
-import { QUESTS_REL } from '@/lib/games/quests/questSnapshot';
+import { questStamp } from '@/lib/games/quests/questStamp';
 import { resolveGamesRoot } from '@/lib/games/gamesRoot';
-import { fileStamp, dependOn, dependOnFile } from './deps';
+import { fileStamp, dependOn } from './deps';
 import { hasTable, marks, perRead, type FloorGame } from './game';
 import { storeRead } from './storeRead';
 
@@ -74,7 +74,7 @@ export function dependOnGameFiles(game: FloorGame): void {
       return names.map((n) => `${n}=${fileStamp(path.join(d, n))}`).join(',');
     }).join(';'));
   }
-  if (game.dataIds.some((d) => QUEST_LEDGER_IDS.includes(d))) dependOnFile(path.join(resolveGamesRoot(), QUESTS_REL));
+  if (game.dataIds.some((d) => QUEST_LEDGER_IDS.includes(d))) dependOn('quest-ledger', ledgerStamp);
 }
 
 /**
@@ -105,9 +105,12 @@ export const QUEST_LEDGER_IDS: readonly string[] = ['gtai'];
 
 export type LedgerQuest = ReturnType<typeof contractsLedger>[number];
 
-/** The ledger's whole content as text, derived from the quest folders now (its own derivation instant held still). */
+/** Failed reads of the ledger: a read that failed is tried again, though no file of it changed. */
+let ledgerFailures = 0;
+
+/** The stamps of every file the ledger reads: nothing is read or checked to ask whether it changed. */
 function ledgerStamp(): string {
-  try { return JSON.stringify(contractsLedger(undefined, new Date(0))); } catch (e) { return e instanceof Error ? e.message : 'unreadable'; }
+  try { return `${ledgerFailures}\n${questStamp(resolveGamesRoot())}`; } catch (e) { return e instanceof Error ? e.message : 'unreadable'; }
 }
 
 /** The game id whose quest ledger this game reads, or undefined when it has none. */
@@ -118,7 +121,9 @@ export function questLedger(game: FloorGame): { gameId: string; quests: LedgerQu
   const id = questLedgerId(game);
   if (!id) return undefined;
   dependOn('quest-ledger', ledgerStamp);
-  return perRead(game, 'quest-ledger', () => storeRead('the quest ledger', undefined, () => ({ gameId: id, quests: contractsLedger() })));
+  return perRead(game, 'quest-ledger', () => storeRead('the quest ledger', undefined, () => {
+    try { return { gameId: id, quests: contractsLedger() }; } catch (e) { ledgerFailures++; throw e; }
+  }));
 }
 
 export interface VoiceLineRow {

@@ -141,6 +141,12 @@ The contract is `src/lib/games/gtai-quest/types.ts`; read its absent-value heade
 `GET /api/games/gtai/quests` reads the folders on every call, and so does the Floor Plan. Nothing copies a quest or its
 checks into the database (records an earlier sync left in the catalog `contracts` are not read by the quest pages and are not touched).
 
+**What a pass costs.** Each input file is read once while it is unchanged (`fileCache.ts`), and what the checks compare a
+quest with is built once for all of them; a verdict is kept until the quest or something it was compared with changes
+(`questPass.ts` says which change makes which check run again). Whether a kept page is still current is asked by file
+stamps (`questStamp.ts`). The story check and the line check each compare one quest with all the others, so a first
+read grows with the square of the number of quests: about 6 s at 240, then about 0.1 s while nothing changes.
+
 - **Flow.** A council of two seats (Claude, Grok) writes 2 variants each (`gtai.questProposal/1`): A in the
   act's expected tone, B a deliberate swerve. The guards pre-score all 4 paths. The owner fuses them in an
   HTML artifact. The Director writes the package (`games/gtai/quests/<id>/quest.json`, `gtai.quest/1`), the

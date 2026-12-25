@@ -10,6 +10,7 @@
 import fs from 'fs';
 import path from 'path';
 import { loadProposals } from '@/lib/games/gtai-quest/loadContext';
+import { readJsonOnce } from '@/lib/games/quests/fileCache';
 import { COUNCIL_REL, type CouncilFacts } from '@/lib/games/quests/questSnapshot';
 import { parseSeats } from '@/lib/games/quests/questParse';
 import { logger } from '@/lib/logger';
@@ -20,7 +21,8 @@ const seatOf = (pathId: string) => pathId.split('-')[0];
 function readSeatsFile(file: string): { value: unknown; error?: string } {
   if (!fs.existsSync(file)) return { value: null };
   try {
-    return { value: JSON.parse(fs.readFileSync(file, 'utf8')) };
+    const read = readJsonOnce(file, 'plain', (buf) => JSON.parse(buf.toString('utf8')) as unknown);
+    return read.ok ? { value: read.value } : { value: null, error: read.error };
   } catch (e) {
     return { value: null, error: e instanceof Error ? e.message : String(e) };
   }

@@ -5,6 +5,7 @@
 import { resolveGamesRoot } from '@/lib/games/gamesRoot';
 import type { QuestVerdict } from '@/lib/games/gtai-quest/types';
 import { checkQuestStep, type QuestCheck } from '@/lib/games/quests/questChecks';
+import { questPass } from '@/lib/games/quests/questPass';
 import { listQuestIds, readQuestSnapshot } from '@/lib/games/quests/questRead';
 import {
   CONTRACT_STEPS, contractEntityId, stepData, type ContractSnapshot, type ContractStepKey,
@@ -49,7 +50,8 @@ export function ledgerRow(snapshot: ContractSnapshot): ContractLedgerRow {
   };
 }
 
-/** Every quest folder, derived from disk now. */
+/** Every quest folder, derived from disk now: each file is read once however many quests there are. */
 export function contractsLedger(root: string = resolveGamesRoot(), now: Date = new Date()): ContractLedgerRow[] {
-  return listQuestIds(root).map((id) => ledgerRow(readQuestSnapshot(root, id, now)));
+  const pass = questPass(root);
+  return listQuestIds(root).map((id) => ledgerRow(readQuestSnapshot(root, id, now, pass)));
 }
