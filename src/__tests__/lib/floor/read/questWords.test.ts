@@ -6,7 +6,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildL1 } from '@/lib/floor/read/l1';
 import { buildL2Page } from '@/lib/floor/read/l2';
 import { floorGame, type FloorGame } from '@/lib/floor/read/game';
-import { copyWords, STORY_CHECK, warningsOf, whyUnreadable } from '@/lib/floor/read/l2/questVerdictWords';
+import { copyWords, STORY_CHECK, warningsOf } from '@/lib/floor/read/l2/questVerdictWords';
+import { whyUnreadable } from '@/lib/games/quests/whyUnreadable';
 import { assessQuest } from '@/lib/games/gtai-quest';
 import type { QuestItem } from '@/lib/floor/model/l2/quest';
 import { setProduction } from '@/lib/game-status/productionWrites';
@@ -53,14 +54,14 @@ describe('the names of the checks', () => {
   });
 });
 
-describe('a check the owner let through', () => {
+describe('a check let through', () => {
   it('is counted as not passed, with the written reason', () => {
     const item = page('let-through');
     const checks = item.production.find((s) => s.key === 'guards');
-    expect(item.allowed).toEqual([{ title: STORY_CHECK.lines, detail: `Your reason: ${WHY}` }]);
+    expect(item.allowed).toEqual([{ title: STORY_CHECK.lines, detail: `Let through with a written reason: ${WHY}` }]);
     expect(checks?.detail).toMatch(/\d of 6 checks passed\./);
     expect(checks?.detail).not.toMatch(/All 6|6 of 6/);
-    expect(checks?.detail).toContain(`Let through by you: ${STORY_CHECK.lines}. Your reason: The owner wants this newcomer.`);
+    expect(checks?.detail).toContain(`Let through with a written reason: ${STORY_CHECK.lines}. Reason: The owner wants this newcomer.`);
   });
   it('claims no approval of the council run', () => {
     expect(page('let-through').production.find((s) => s.key === 'council')?.detail).toBe('Written by the story council.');
@@ -73,7 +74,7 @@ describe('a quest that can not be read', () => {
     expect(item.unreadable).toBe('The file is not finished: it stops in the middle. Look in games/gtai/quests/half-written/quest.json in Poof\u2019s folder.');
     expect(item.beats).toEqual([]);
     expect(item.state).toBe('unknown');
-    expect(item.production.every((s) => s.state === 'unknown')).toBe(true);
+    expect(item.production.map((s) => s.state)).toEqual(item.production.map(() => 'unknown'));
     expect(page('no-title').unreadable).toContain('Something is missing or written wrongly in the title.');
   });
   it('stands in the room as a record that can not be read', () => {

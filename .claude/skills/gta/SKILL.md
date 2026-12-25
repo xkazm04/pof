@@ -207,6 +207,9 @@ filler.** Every voice line must be funny or move a character or the game forward
      point names a real beat, `at` is `start`/`end`, ids are unique, each has a `why`.
    - `verdicts/lines.judge.json` is present.
    - A headless Godot run of the quest reaches completion, with a frame as evidence.
+   - **Record that run:** `poof_status_write { gameId: "rtai", op: "addEvidence", quest: "<id>", name, passed, runRef }`,
+     where `runRef` is the report the run wrote in the game repo. "Played in the game" is done only with that file;
+     without it the run is reported. Record a failed run too: the newest result is what the quest shows.
    - Nothing has to be sent to PoF: it reads the quest from its files (`GET /api/games/gtai/quests` shows what
      it reads).
 7. **Wrap.** The normal `/gta` wrap below, plus the quest in the session record (quest id, act, title, fingerprint).

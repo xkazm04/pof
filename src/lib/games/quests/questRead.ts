@@ -5,23 +5,22 @@
  * point `POF_GAMES_ROOT` at a temp dir).
  *
  * The package is the copy `questCopies.ts` shows. Read beside it (all under Poof's `games/gtai/quests/<id>/`): `verdicts/lines.judge.json`,
- * `art/<characterId>*` (a file, or a non-empty folder), `evidence/selftest.json` + `evidence/*.png`.
+ * `art/<characterId>*` (a file, or a non-empty folder).
  */
 import fs from 'fs';
 import path from 'path';
 import type { LineJudgeReport, QuestPackage } from '@/lib/games/gtai-quest/types';
 import { readShownQuest } from '@/lib/games/quests/questCopies';
-import { readJsonOnce, readOnce } from '@/lib/games/quests/fileCache';
+import { readJsonOnce } from '@/lib/games/quests/fileCache';
 import { decodeLaneJson } from '@/lib/games/laneJson';
 import { questPass, type QuestPass } from '@/lib/games/quests/questPass';
-import { declaredRunId, parseLineJudge, parseSelftest } from '@/lib/games/quests/questParse';
+import { declaredRunId, parseLineJudge } from '@/lib/games/quests/questParse';
 import { readCouncilFacts } from '@/lib/games/quests/questReadCouncil';
 import {
   CONTRACT_SNAPSHOT_SCHEMA, questDirRel,
-  type ContractSnapshot, type GuardsFacts, type InGameFacts, type JudgeFacts, type PackageFacts, type PlanFacts,
+  type ContractSnapshot, type GuardsFacts, type JudgeFacts, type PackageFacts, type PlanFacts,
 } from '@/lib/games/quests/questSnapshot';
 
-const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 
@@ -38,24 +37,6 @@ function readJsonFile(file: string): { present: boolean; value: unknown; error?:
 /** Entries of a DIRECTORY, `[]` when the path is absent or not a directory (a plain file named `art`). */
 function dirEntries(dir: string): fs.Dirent[] {
   return fs.existsSync(dir) && fs.statSync(dir).isDirectory() ? fs.readdirSync(dir, { withFileTypes: true }) : [];
-}
-
-/** A regular file whose first 8 bytes are the PNG signature. Anything unreadable is not a frame. */
-function isPngFile(file: string): boolean {
-  try {
-    if (!fs.statSync(file).isFile()) return false;
-    return readOnce(file, 'png', () => {
-      const fd = fs.openSync(file, 'r');
-      try {
-        const head = Buffer.alloc(8);
-        return fs.readSync(fd, head, 0, 8, 0) === 8 && head.equals(PNG_SIGNATURE);
-      } finally {
-        fs.closeSync(fd);
-      }
-    });
-  } catch {
-    return false;
-  }
 }
 
 function planFacts(raw: unknown, parsed: QuestPackage | null, error?: string): PlanFacts {
@@ -127,32 +108,7 @@ function packageFacts(root: string, pkg: QuestPackage | null): PackageFacts {
   };
 }
 
-function inGameFacts(root: string, questId: string): InGameFacts {
-  const evRel = `${questDirRel(questId)}/evidence`;
-  const evAbs = path.join(root, evRel);
-  const selftestRel = `${evRel}/selftest.json`;
-  const read = readJsonFile(path.join(root, selftestRel));
-  const parsed = read.present && !read.error ? parseSelftest(read.value) : null;
-  const frames = dirEntries(evAbs)
-    .map((d) => d.name)
-    .filter((n) => n.toLowerCase().endsWith('.png') && isPngFile(path.join(evAbs, n)))
-    .sort()
-    .map((n) => `${evRel}/${n}`);
-  const error = read.error ?? (parsed && !parsed.ok ? parsed.error : undefined);
-  return {
-    engine: 'godot',
-    selftest: {
-      present: read.present,
-      path: selftestRel,
-      state: parsed?.ok ? parsed.data.state : null,
-      ...(parsed?.ok && parsed.data.frame ? { frame: `${evRel}/${parsed.data.frame}` } : {}),
-      ...(error ? { error } : {}),
-    },
-    frames,
-  };
-}
-
-/** Measure one quest: the shown copy (`questCopies`) with the art, judge report and evidence of Poof's folder. Never
+/** Measure one quest: the shown copy (`questCopies`) with the art and judge report of Poof's folder. Never
  *  throws for a malformed package: why it does not read is part of the snapshot. */
 export function readQuestSnapshot(root: string, questId: string, now: Date = new Date(), pass: QuestPass = questPass(root)): ContractSnapshot {
   const shown = readShownQuest(root, questId, pass.gameRoot);
@@ -174,7 +130,6 @@ export function readQuestSnapshot(root: string, questId: string, now: Date = new
     plan: planFacts(raw, pkg, shown.error),
     guards: guardsFacts(pass, pkg, otherWords ? { ...judge, facts: { ...judge.facts, otherWords } } : judge),
     package: packageFacts(root, pkg),
-    inGame: inGameFacts(root, questId),
   };
 }
 

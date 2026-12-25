@@ -41,7 +41,7 @@ afterAll(() => { fs.rmSync(ROOT, { recursive: true, force: true }); });
 
 describe('GET /api/games/[gameId]/quests', () => {
   it('returns the ledger with each quest\'s verdict and step acceptance, and writes nothing', async () => {
-    writeQuest(ROOT, 'fax-jam', { selftest: 'succeeded', frame: true });
+    writeQuest(ROOT, 'fax-jam');
     writeQuest(ROOT, 'red-tape', { judge: false, runId: null }); // one council run on disk: fax-jam's is inferable
     inject.verdict = verdict('x', { economy: 'red' });
     const res = await get();
@@ -54,7 +54,7 @@ describe('GET /api/games/[gameId]/quests', () => {
     expect(fax.entityId).toBe('gtai-fax-jam');
     expect(fax.verdict.blockedBy).toEqual(['economy']);
     expect(fax.steps.map((s: { label: string; acceptance: { status: string } }) => [s.label, s.acceptance.status])).toEqual([
-      ['Council', 'pass'], ['Plan', 'pass'], ['Guards', 'fail'], ['Package', 'pass'], ['In-game', 'pass'],
+      ['Council', 'pass'], ['Plan', 'pass'], ['Guards', 'fail'], ['Package', 'pass'],
     ]);
     expect(fs.existsSync(path.join(ROOT, 'pof.db'))).toBe(false);
   });

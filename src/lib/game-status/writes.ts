@@ -221,7 +221,7 @@ const NESTED = 'writeDecision takes the check inside evidence: { op: "writeDecis
 const FLAT = 'addEvidence takes the check\'s fields beside dimension, not inside evidence: { op: "addEvidence", dimension, name, passed, runRef? }';
 
 /** `at` is where the fields were looked for: `evidence.` (writeDecision) or nothing (addEvidence). */
-function evidenceOf(v: unknown, at: 'evidence.' | ''): EvidenceInput {
+export function evidenceOf(v: unknown, at: 'evidence.' | ''): EvidenceInput {
   if (!v || typeof v !== 'object') return refuse(NESTED);
   const e = v as Record<string, unknown>;
   if (at === '' && e.passed === undefined && e.evidence) refuse(FLAT);
@@ -421,7 +421,8 @@ export function fixProblem(gameId: string, input: { id: string; by?: string; not
 export function addEvidence(gameId: string, input: { dimension: string; name: string; runRef?: string; checked?: string; passed: boolean; by?: string }, opts: WriteOpts = {}): WriteResult<{ historyId: number; notProven?: string }> {
   const stamp = stampRef(gameId, input?.runRef, opts.places);
   return run(gameId, opts, (db, at) => {
-    const dimension = dimensionOf(input?.dimension);
+    if (input?.dimension === undefined) refuse('addEvidence takes exactly one of dimension and quest');
+    const dimension = dimensionOf(input.dimension);
     const ev = evidenceOf(input, '');
     const who = byOf(input.by);
     touchMeta(db, gameId, at);

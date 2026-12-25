@@ -32,8 +32,11 @@ function recordRefs(game: FloorGame): (string | undefined)[] {
   ]));
 }
 
-const checkRows = (game: FloorGame): EvidenceRow[] => storeRead<EvidenceRow[]>('the checks of the game', [], () => (hasTable(game.db, 'gs_evidence')
-  ? game.db.prepare('SELECT * FROM gs_evidence WHERE game_id = ? ORDER BY rowid').all(game.id) as EvidenceRow[] : []));
+/** The stored checks of decisions and tests of quests: each names a file. */
+const checkRows = (game: FloorGame): EvidenceRow[] => storeRead<EvidenceRow[]>('the checks of the game', [], () => [
+  ...(hasTable(game.db, 'gs_evidence') ? game.db.prepare('SELECT * FROM gs_evidence WHERE game_id = ? ORDER BY rowid').all(game.id) as EvidenceRow[] : []),
+  ...(hasTable(game.db, 'gs_quest_evidence') ? game.db.prepare('SELECT *, quest AS dimension FROM gs_quest_evidence WHERE game_id = ? ORDER BY rowid').all(game.id) as EvidenceRow[] : []),
+]);
 
 export function namedRefs(game: FloorGame): NamedRef[] {
   const plain = [...claimRefs(game), ...recordRefs(game)].flatMap((ref) => (ref ? [{ ref }] : []));

@@ -13,8 +13,9 @@ import type { FloorL1, L1Coverage, Row } from '@/lib/floor/types';
 import { compact, roll, rowId, trunc } from '../derive';
 import type { FloorGame } from '../game';
 import { actBeats, questDocs, twinsOf } from '../l2/quest';
-import { questProduction } from '../l2/questProduction';
-import { whyUnreadable } from '../l2/questVerdictWords';
+import { playedStep } from '../l2/questPlayed';
+import { questProduction, type QuestStep } from '../l2/questProduction';
+import { whyUnreadable } from '@/lib/games/quests/whyUnreadable';
 import { countVoices, questVoices, voiceProgress, type VoiceState } from '../l2/questVoice';
 import type { Twin } from '@/lib/floor/model/l2/beat';
 import { questLedger, type LedgerQuest } from '../sources';
@@ -41,15 +42,15 @@ export function questRows(game: FloorGame): Row[] {
     const doc = docs.find((d) => d.id === q.questId);
     const beatsOf = (line: string) => (doc?.beats ?? []).filter((b) => b.lineIds.includes(line)).map((b) => b.id);
     const said = (doc?.lines ?? []).map((l) => ({ beats: beatsOf(l.id), ...pickVoice(voices.line(q.questId, l.id)) }));
-    return rowsOfQuest(q, said, written, (beat) => twinsOf(game, docs, acts, q.questId, beat)[0]);
+    return rowsOfQuest(q, said, written, playedStep(game, q.questId, docs, acts), (beat) => twinsOf(game, docs, acts, q.questId, beat)[0]);
   });
 }
 
-function rowsOfQuest(q: LedgerQuest, said: readonly ({ beats: readonly string[] } & SaidVoice)[], hasLines: boolean, twin: (beat: string) => Twin | undefined): Row[] {
+function rowsOfQuest(q: LedgerQuest, said: readonly ({ beats: readonly string[] } & SaidVoice)[], hasLines: boolean, played: QuestStep, twin: (beat: string) => Twin | undefined): Row[] {
   const plan = q.snapshot.plan;
   const count = countVoices(said);
   const voice = voiceProgress(count);
-  const steps = questProduction(q, count).map((s) => compact({ key: s.key, label: s.label, status: s.state, detail: trunc(s.detail, 600) }));
+  const steps = questProduction(q, count, played).map((s) => compact({ key: s.key, label: s.label, status: s.state, detail: trunc(s.detail, 600) }));
   // Nothing is known of a quest that can not be read, so it is filed neither as done nor as a gap.
   if (!plan.parsed) {
     return [compact({

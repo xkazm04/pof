@@ -52,6 +52,7 @@ shown, and it is logged once for each content it had (`src/lib/game-status/damag
 | `gs_decisions` | `game_id, dimension` | state, answer, proposal, reason, source, decided_by, decided_at. A decision with no row is `open`. |
 | `gs_problems` | `game_id, id` | kind, dimension, severity, title, detail, cause, owner, action_json (`ProblemAction`), opened_at, status, fixed_at |
 | `gs_evidence` | (rows) | dimension, name, run_ref, checked, passed, at, file_path, file_home, file_size, file_mtime, file_hash, file_commit |
+| `gs_quest_evidence` | (rows) | quest, name, run_ref, checked, passed, at and the file columns of `gs_evidence`: tests of quests, never a decision's check |
 | `gs_assets` | `game_id, id` | name, category, stage, licence, source, tool, model, path, media_json (a media file's facts), home (`game`, `poof`, or null when the file was in neither folder: "Two homes for files"), file_at, file_size, file_mtime, file_hash, file_commit |
 | `gs_collections` | `game_id, id` | label, one (the word for one record), plan_group, about, parts_json (the parts every record goes through, in order) |
 | `gs_records` | `game_id, collection, id` | seq, name, body_json (`RecordBody`), by, created_at, updated_at, removed_at, removed_why. **Removing marks a record, it does not erase it** |
@@ -109,6 +110,7 @@ refused with the reason it left.
 | `openProblem` | `{ id?, kind, dimension, severity, title, detail?, cause?, owner?, action?, by? }` | a new open problem (`id` defaults to `p-<8 hex>`; an existing id is 409) |
 | `fixProblem` | `{ id, note?, by? }` | open -> fixed |
 | `addEvidence` | `{ dimension, name, passed, runRef?, checked?, by? }` | records a check result without moving the decision |
+| `addEvidence` | `{ quest, name, passed, runRef?, checked?, by? }` | records a test of a quest the game has, in `gs_quest_evidence` ([floor-plan.md](floor-plan.md)); exactly one of `dimension` and `quest` |
 | `setRecords` | `{ collection, label?, one?, group?, about?, parts?, records: [...], by? }` | declares a collection and adds or updates records in it ("The game's own records"). `label` is required the first time. The answer: `{ added, updated, unchanged, total, notFound? }`. History kind `records-set`, only when something changed |
 | `removeRecords` | `{ collection, ids \| all: true, reason, by? }` | takes records out, with the reason; history kind `records-removed` |
 | `recordCombat` | `{ id, title, file, note?, by? }` | points the Combat lab at a test's result file ("Combat tests"); the file is read once and refused when missing, in no known format or naming something twice. The answer counts `weapons, enemies, views, measured, stillAlive, notMeasured` and names `recordsNotFound`. History kind `records-set`, only when something changed |

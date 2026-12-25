@@ -37,9 +37,9 @@ export const write = (root: string, rel: string, body: string | Buffer | object)
   fs.writeFileSync(file, Buffer.isBuffer(body) || typeof body === 'string' ? body : JSON.stringify(body));
 };
 
-/** A complete quest folder: package, its council run, judge report, art and evidence (each switchable). */
+/** A complete quest folder: package, its council run, judge report and art (each switchable). */
 export function writeQuest(root: string, id: string, opts: {
-  pkg?: object; runId?: string | null; judge?: boolean; art?: boolean; selftest?: string | null; frame?: boolean;
+  pkg?: object; runId?: string | null; judge?: boolean; art?: boolean;
 } = {}) {
   const q = `games/gtai/quests/${id}`;
   write(root, `${q}/quest.json`, opts.pkg ?? questPackage(id));
@@ -55,8 +55,6 @@ export function writeQuest(root: string, id: string, opts: {
     });
   }
   if (opts.art !== false) write(root, `${q}/art/clerk-7-parts.png`, PNG);
-  if (opts.selftest !== null && opts.selftest !== undefined) write(root, `${q}/evidence/selftest.json`, { state: opts.selftest });
-  if (opts.frame) write(root, `${q}/evidence/frame-000.png`, PNG);
 }
 
 const green = (guard: GuardId): GuardVerdict => ({ guard, state: 'green', basis: 'fixture', findings: [] });

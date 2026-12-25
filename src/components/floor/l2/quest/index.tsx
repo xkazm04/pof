@@ -61,9 +61,8 @@ export default function QuestPage({ ctx, item }: { ctx: DeskContext; item: Quest
         <ScrollBox name="Production and cast">
           <div className={s.side}>
             {item.blockers.map((b) => <div key={b.title} className={s.next}><h3>What stops it</h3><b>{b.title}</b>{b.detail ? <p>{b.detail}</p> : null}</div>)}
-            {item.allowed?.map((b) => <div key={b.title} className={s.next}><h3>Did not pass, let through by you</h3><b>{b.title}</b>{b.detail ? <p>{b.detail}</p> : null}</div>)}
+            {item.allowed?.map((b) => <div key={b.title} className={s.next}><h3>Did not pass, let through</h3><b>{b.title}</b>{b.detail ? <p>{b.detail}</p> : null}</div>)}
             {item.warnings?.length ? <Section title="Worth a look, stops nothing" count={item.warnings.length}><ul className={s.bullets}>{item.warnings.map((w) => <li key={w.title}><b>{w.title}</b><span>{w.detail}</span></li>)}</ul></Section> : null}
-            {item.conflict ? <div className={s.next}><h3>Sources disagree</h3><p>{item.conflict}</p></div> : null}
             <Production steps={steps} />
             <Section title="Cast" count={item.cast.length || undefined}>{item.cast.length ? <CastList ctx={ctx} cast={item.cast} /> : <p className={s.gaps}>Nobody is cast yet.</p>}</Section>
             {item.reward && (item.reward.cash !== undefined || item.reward.unlocks.length) ? (

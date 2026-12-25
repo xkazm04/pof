@@ -125,23 +125,25 @@ When none of the named roots is on disk, the newest three night folders stand in
 ## Quest packages (gtai)
 
 `/gta --quest` takes one quest from brief to playable. A quest is a folder in Poof's repo, `games/gtai/quests/<id>/`: `quest.json` (`gtai.quest/1`),
-`verdicts/lines.judge.json`, `art/<characterId>*` and `evidence/` (`selftest.json` and frames); council runs are in `quests/_council/<runId>/`.
+`verdicts/lines.judge.json` and `art/<characterId>*`; council runs are in `quests/_council/<runId>/`.
 The contract is `src/lib/games/gtai-quest/types.ts`; read its absent-value header first.
 
-**Five steps, each read from the folder** (`src/lib/games/quests/questChecks.ts`; never a switch somebody sets):
+**Four checks, each read from the folder** (`src/lib/games/quests/questChecks.ts`; never a switch somebody sets):
 
 | Step | Passes when |
 |---|---|
 | Council | `provenance.sources` names a path and the run's folder exists; more than one run that could be it is pending |
 | Plan | the package parses, and `whyNotFiller` and `provenance.ownerNotes` are filled |
-| Guards | no guard is blocked or unmeasured, and there is a judge report; a red guard with the owner's written reason passes with that reason |
+| Guards | no guard is blocked or unmeasured, and there is a judge report; a red guard with a written reason is let through and said to be, never counted as passed |
 | Package | every line reserves `audio` and every new character has art |
-| In-game | `selftest.json` says it succeeded and a frame is there; without evidence it is deferred |
+
+Whether a quest ran in the game is not read from its folder. An agent records the test (`addEvidence` with `quest`), and
+[floor-plan.md](floor-plan.md) says how the page reads it.
 
 **Which copy is the quest** (`questCopies.ts`, the one reader). A quest is written in Poof's
 `games/gtai/quests/<id>/quest.json` and copied into the game's `project/quests/<id>/`. The game's copy is the quest when it
 exists and reads, else Poof's; the list is the union of both folders, and the game's folder is only read. Every page, the
-ledger and its checks, the voices and the Story map take that copy. Art, council runs, judge reports and evidence stay in
+ledger and its checks, the voices and the Story map take that copy. Art, council runs and judge reports stay in
 Poof's folder, and the council's command line tools keep judging Poof's copy. Each snapshot carries `origin`: which copy,
 what differs in plain words, and why a copy does not read. The judge report records no words, so it can only be said how
 many shown lines differ from Poof's copy, which the judge reads (`guards.judge.otherWords`).
@@ -150,10 +152,12 @@ many shown lines differ from Poof's copy, which the judge reads (`guards.judge.o
 checks into the database (records an earlier sync left in the catalog `contracts` are not read by the quest pages and are not touched).
 
 **What a pass costs.** Each input file is read once while it is unchanged (`fileCache.ts`), and what the checks compare a
-quest with is built once for all of them; a verdict is kept until the quest or something it was compared with changes
-(`questPass.ts` says which change makes which check run again). Whether a kept page is still current is asked by file
-stamps (`questStamp.ts`). The story check and the line check each compare one quest with all the others, so a first
-read grows with the square of the number of quests: about 6 s at 240, then about 0.1 s while nothing changes.
+quest with is built once for all of them: the line index of the ledger and the story graph with every quest in it. Each
+check keeps its verdict until something it reads changes (`questPass.ts` says which), so a changed title runs only the
+uniqueness check again for the others. Whether a kept page is still current is asked by file stamps (`questStamp.ts`).
+At 240 quests a first read takes about 0.6 s and a read after a change under 0.2 s. While a quest makes the campaign
+graph itself wrong, the story check must also prove the graph without each other quest: then a first read takes about
+3 s and a change to any quest's story about 2 s.
 
 - **Flow.** A council of two seats (Claude, Grok) writes 2 variants each (`gtai.questProposal/1`): A in the
   act's expected tone, B a deliberate swerve. The guards pre-score all 4 paths. The owner fuses them in an

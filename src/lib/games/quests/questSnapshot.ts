@@ -15,13 +15,12 @@ export const CONTRACT_SNAPSHOT_SCHEMA = 'pof.contractSnapshot/1' as const;
 export const QUESTS_REL = 'games/gtai/quests';
 export const COUNCIL_REL = `${QUESTS_REL}/_council`;
 
-/** The five step labels, in order. NEVER rename one: `pipeline_artifacts` is keyed on the label. */
+/** The four step labels, in order. NEVER rename one: stored rows of `pipeline_artifacts` are keyed on the label. */
 export const CONTRACT_STEPS = [
   { key: 'council', label: 'Council' },
   { key: 'plan', label: 'Plan' },
   { key: 'guards', label: 'Guards' },
   { key: 'package', label: 'Package' },
-  { key: 'inGame', label: 'In-game' },
 ] as const;
 export type ContractStepKey = (typeof CONTRACT_STEPS)[number]['key'];
 
@@ -96,13 +95,6 @@ export interface PackageFacts {
   lines: { total: number; reserved: number; recorded: number; unreserved: readonly string[] };
 }
 
-export interface InGameFacts {
-  engine: string;
-  selftest: { present: boolean; path: string; state: string | null; frame?: string; error?: string };
-  /** Repo-relative PNG frames under `<questDir>/evidence/` that carry a real PNG signature. */
-  frames: readonly string[];
-}
-
 /** Which copy of a quest is shown. The game's own copy is the quest once it exists; Poof's is the working copy. */
 export interface QuestOrigin {
   from: 'game' | 'poof';
@@ -125,7 +117,6 @@ export interface ContractSnapshot {
   plan: PlanFacts;
   guards: GuardsFacts;
   package: PackageFacts;
-  inGame: InGameFacts;
 }
 
 

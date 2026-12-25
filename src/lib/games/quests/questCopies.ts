@@ -6,7 +6,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { whyUnreadable } from '@/lib/floor/read/l2/questVerdictWords';
+import { whyUnreadable } from '@/lib/games/quests/whyUnreadable';
 import { gameRootFor } from '@/lib/games/gameRoot';
 import type { QuestPackage } from '@/lib/games/gtai-quest/types';
 import { decodeLaneJson } from '@/lib/games/laneJson';

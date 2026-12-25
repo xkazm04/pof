@@ -13,7 +13,7 @@ Each module creates its own tables on first use:
 
 | Tables | Owner |
 |---|---|
-| `gs_meta`, `gs_decisions`, `gs_problems`, `gs_evidence`, `gs_assets`, `gs_history`, `gs_inbox`, `gs_views`, `gs_production`, `gs_work`, `gs_thoughts`, `gs_thought_parts`, `gs_floor_structure`, `gs_lore`, `gs_survey`, `gs_collections`, `gs_records`, `gs_combat` (one pointer per combat test: title, result file, note, who recorded it; the numbers are read from the file by `src/lib/floor/read/combat/`) | the status of a game ([project-status.md](project-status.md), [dispatch.md](dispatch.md)): `src/lib/game-status/statusDb.ts` |
+| `gs_meta`, `gs_decisions`, `gs_problems`, `gs_evidence`, `gs_quest_evidence`, `gs_assets`, `gs_history`, `gs_inbox`, `gs_views`, `gs_production`, `gs_work`, `gs_thoughts`, `gs_thought_parts`, `gs_floor_structure`, `gs_lore`, `gs_survey`, `gs_collections`, `gs_records`, `gs_combat` (one pointer per combat test: title, result file, note, who recorded it; the numbers are read from the file by `src/lib/floor/read/combat/`) | the status of a game ([project-status.md](project-status.md), [dispatch.md](dispatch.md)): `src/lib/game-status/statusDb.ts` |
 | `studio_*`, `council_*` | [decision-studio.md](decision-studio.md): `src/lib/decision-studio/studioDb.ts`, `src/lib/council/councilDb.ts` |
 | `voice_*` | the Voice page: `src/lib/voice/voice-db.ts`, `castingDb.ts` (`voice_cast_requests`: the owner's standing request for voices, one per character, answered when a newer round exists) |
 | `story_graphs` | the story map: `src/lib/story/story-db-conn.ts` |

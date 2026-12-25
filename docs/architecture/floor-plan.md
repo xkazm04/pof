@@ -96,7 +96,14 @@ proven says why (`unproven`: a failing check, no readable file, a changed file).
   are one file, `lib/games/gtai-quest/checkNames.json`, which the council's choosing page reads too. A quest that can not be
   read keeps its row (`unreadable`, "Can not be read", state unknown) and a page that says why and which file to open.
   The page names the copy it shows only when it is not simply the game's: not in the game yet, the copies differ, or one
-  can not be read. A council run is not an approval: nothing records one, so no page claims it.
+  can not be read. A council run is not an approval: nothing records one, so no page claims it. Lines changed after the
+  line judge read them are said wherever the checks are.
+- **Played in the game** (`read/l2/questPlayed.ts`) is read from what agents record, never from the quest's folder. The
+  newest test of the quest (`addEvidence` with `quest`, table `gs_quest_evidence`, `game-status/questEvidence.ts`) speaks
+  alone: Done when it passed and its file stands, Reported done when nothing shows it, Partial when it did not pass. Its
+  own table keeps it out of decisions, their counts and the Hall; a failed quest test is not asked about there. With no
+  test, act beats that cite the quest and are all done are a report, some are Partial. An act beat cites a quest beat
+  by naming its id in the note (`questCite.ts`), and only when one quest can be meant.
 - **Reported done is a state of its own** (`reported`, `states.ts`): finished by its writer's word, and not proven. A claim
   never looks like proof, and finished work never looks half done, so it has neither the check of Done nor the half disc of
   Partial: its mark is a speech bubble with a quote, its piece of a bar is a double line. A record's part, a story beat, an

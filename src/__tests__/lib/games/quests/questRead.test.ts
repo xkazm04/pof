@@ -117,23 +117,10 @@ describe('quest folders: what each step reads', () => {
     expect(stepOf('fax-jam', 'Package')).toMatchObject({ status: 'fail', reason: expect.stringMatching(/l1/) });
   });
 
-  it('In-game: no evidence defers and says Poof starts no engine; selftest + PNG passes; failed fails; no frame defers', () => {
-    writeQuest(ROOT, 'fax-jam');
-    expect(stepOf('fax-jam', 'In-game')).toMatchObject({ status: 'deferred', tier: 'L3', reason: expect.stringMatching(/Godot .*starts no engine/) });
-    writeQuest(ROOT, 'fax-jam', { selftest: 'succeeded' });
-    expect(stepOf('fax-jam', 'In-game')).toMatchObject({ status: 'deferred', reason: expect.stringMatching(/PNG frame is missing/) });
-    write(ROOT, 'games/gtai/quests/fax-jam/evidence/fake.png', 'not a png');
-    expect(stepOf('fax-jam', 'In-game').status).toBe('deferred');
-    writeQuest(ROOT, 'fax-jam', { selftest: 'succeeded', frame: true });
-    expect(stepOf('fax-jam', 'In-game')).toMatchObject({ status: 'pass', tier: 'L3' });
-    writeQuest(ROOT, 'fax-jam', { selftest: 'failed', frame: true });
-    expect(stepOf('fax-jam', 'In-game')).toMatchObject({ status: 'fail' });
-  });
-
   it('an unparseable package is still a ledger row, with the parse error and nothing passing downstream', () => {
     write(ROOT, 'games/gtai/quests/broken/quest.json', '{ nope');
     const row = ledgerRow(readQuestSnapshot(ROOT, 'broken'));
     expect(row.verdict).toBeNull();
-    expect(row.steps.map((s) => s.acceptance.status)).toEqual(['fail', 'fail', 'pending', 'pending', 'deferred']);
+    expect(row.steps.map((s) => s.acceptance.status)).toEqual(['fail', 'fail', 'pending', 'pending']);
   });
 });

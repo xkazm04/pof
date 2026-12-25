@@ -78,6 +78,12 @@ export function ensureStatusTables(db: Database.Database): void {
       at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_gs_evidence_dim ON gs_evidence(game_id, dimension, at);
+    -- A test of a quest (questEvidence.ts). Its own table: no reader of decision checks can meet one.
+    CREATE TABLE IF NOT EXISTS gs_quest_evidence (
+      game_id TEXT NOT NULL, quest TEXT NOT NULL, name TEXT NOT NULL, run_ref TEXT, checked TEXT, passed INTEGER NOT NULL, at TEXT NOT NULL,
+      file_path TEXT, file_home TEXT, file_size INTEGER, file_mtime INTEGER, file_hash TEXT, file_commit TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_gs_quest_evidence ON gs_quest_evidence(game_id, quest, at);
     CREATE TABLE IF NOT EXISTS gs_assets (
       game_id TEXT NOT NULL,
       id TEXT NOT NULL,

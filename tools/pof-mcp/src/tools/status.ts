@@ -439,6 +439,7 @@ const PROBLEM_ACTION = obj({
 
 const WRITE_FIELDS: Record<string, unknown> = {
   dimension: DIMENSION,
+  quest: { type: 'string', description: 'addEvidence, in place of dimension: the id of the quest the test ran (guide topic story). A pass whose runRef Poof can read shows the quest as played in the game; without the file it is only reported. The newest result speaks.' },
   action: {
     description: `writeDecision: one of ${DECISION_ACTIONS.join(' | ')}. openProblem: the problem's action { who, what, needsHuman, choices[{ label, then }] }.`,
     anyOf: [{ type: 'string', enum: [...DECISION_ACTIONS] }, PROBLEM_ACTION],
@@ -666,7 +667,7 @@ export const STATUS_TOOLS: ToolDef[] = [
       'One write to a game\'s project status (passes through to the app\'s write door; every write is recorded in the game\'s history). '
       + '`op` and its fields: writeDecision { dimension, action, value?, proposal?, reason?, source?, by?, evidence? } '
       + `(action: ${DECISION_ACTIONS.join(', ')}); openProblem { id?, kind, dimension, severity, title, detail?, cause?, owner?, action? }; `
-      + 'fixProblem { id, note? }; addEvidence { dimension, name, passed, runRef?, checked? }; importAssets { assets }; '
+      + 'fixProblem { id, note? }; addEvidence { dimension or quest, name, passed, runRef?, checked? }; importAssets { assets }; '
       + 'setMeta { pitch?, genre?, engine?, phase?, launchAt?, launchLabel?, milestones? }; setView { target, room?, hall?, clear? } (stored, but no page draws it); '
       + 'setProduction { acts?, characters?, inventory?, metrics?, economy?, achievements?, basedOn? } (each part replaces that part: read it first with poof_status_get { part }); logWork { id?, title?, state, room?, note? } (no id plans or starts a run and returns its id); '
       + 'recordCombat { id, title, file, note? } and removeCombat { id, reason } (a measured combat test, by its result file: guide topic combat); '
