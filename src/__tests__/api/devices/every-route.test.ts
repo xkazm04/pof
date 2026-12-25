@@ -30,7 +30,6 @@ const WRITES: Record<string, 'owner' | 'operator' | 'desk' | 'question'> = {
   'POST games': 'operator',
   'PATCH games': 'owner',
   'POST games/[gameId]/files/stamps': 'question',
-  'POST games/[gameId]/quests/sync': 'operator',
   'POST games/[gameId]/status/actions': 'owner',
   'POST games/[gameId]/status/inbox/ack': 'operator',
   'POST games/[gameId]/status/write': 'operator',

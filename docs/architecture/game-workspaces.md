@@ -138,9 +138,8 @@ The contract is `src/lib/games/gtai-quest/types.ts`; read its absent-value heade
 | Package | every line reserves `audio` and every new character has art |
 | In-game | `selftest.json` says it succeeded and a frame is there; without evidence it is deferred |
 
-`GET /api/games/gtai/quests` reads the folders on every call. `POST /api/games/gtai/quests/sync { questId? }` copies the result into the stored
-records the Floor Plan reads: the record `gtai-<id>` in the catalog `contracts` and one row per step, with the newest 20 older versions. A record whose folder is gone is reported
-under `orphans`, never deleted, and nothing is written under `games/`.
+`GET /api/games/gtai/quests` reads the folders on every call, and so does the Floor Plan. Nothing copies a quest or its
+checks into the database (records an earlier sync left in the catalog `contracts` are not read by the quest pages and are not touched).
 
 - **Flow.** A council of two seats (Claude, Grok) writes 2 variants each (`gtai.questProposal/1`): A in the
   act's expected tone, B a deliberate swerve. The guards pre-score all 4 paths. The owner fuses them in an

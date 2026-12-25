@@ -1,6 +1,6 @@
 /**
  * SERVER-ONLY (fs). The quest ledger: every quest folder under `games/gtai/quests/`, read and checked on this call.
- * It writes nothing, so a page that shows it is always current; `questMirror.ts` is what stores rows.
+ * It writes nothing, so a page that shows it is always current.
  */
 import { resolveGamesRoot } from '@/lib/games/gamesRoot';
 import type { QuestVerdict } from '@/lib/games/gtai-quest/types';
@@ -13,7 +13,7 @@ import {
 export interface ContractStepRow {
   key: ContractStepKey;
   label: string;
-  /** Exactly the `data` the sync stores for this step. */
+  /** The folder read for this step. */
   data: Record<string, unknown>;
   acceptance: QuestCheck;
 }

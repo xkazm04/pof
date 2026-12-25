@@ -18,7 +18,7 @@ Each module creates its own tables on first use:
 | `voice_*` | the Voice page: `src/lib/voice/voice-db.ts`, `castingDb.ts` (`voice_cast_requests`: the owner's standing request for voices, one per character, answered when a newer round exists) |
 | `story_graphs` | the story map: `src/lib/story/story-db-conn.ts` |
 | `registered_games` | [game-workspaces.md](game-workspaces.md): `src/lib/games/registered/registeredDb.ts` |
-| `catalog_entities`, `pipeline_artifacts`, `pipeline_artifact_revisions`, `catalog_lifecycle` | the older records of the two built-in games; a registered game keeps its own in `gs_records`. The Floor Plan reads them (`src/lib/records/store.ts`, with `judge_verdicts`); the quest ledger writes its mirror there (`src/lib/games/quests/questMirrorDb.ts`) |
+| `catalog_entities`, `pipeline_artifacts`, `pipeline_artifact_revisions`, `catalog_lifecycle` | the older records of the two built-in games; a registered game keeps its own in `gs_records`. The Floor Plan reads them (`src/lib/records/store.ts`, with `judge_verdicts`). Nothing writes them now |
 | `reference_wrappers`, `reference_ingest_runs` | rows read from a reference game's sources by loops that are gone. Nothing reads or writes them |
 | `cli_spend`, `cli_spend_budget` | what hidden Claude runs cost: `src/lib/cli-spend-db.ts` |
 | `model_policy` | read only: the model of a thought's run ([prompts-and-cli.md](prompts-and-cli.md)) |

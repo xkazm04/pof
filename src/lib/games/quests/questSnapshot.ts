@@ -1,17 +1,15 @@
 /**
  * What Poof reads from a quest folder (spark `gta-quest-loop`, WP2). PURE — client-safe, no fs.
  *
- * A GTAI quest's source of truth is its package folder, `games/gtai/quests/<id>/` (`quest.json`,
- * `gtai.quest/1`). The stored entity `gtai-<id>` is a MIRROR: the server reads the folder
- * (`questRead.ts`), writes one `ContractSnapshot` into the entity's `data.snapshot`, and each step's
- * row carries that step's slice of it (`questMirror.ts`). `questChecks.ts` grades the slice; nothing here is a toggle.
+ * A GTAI quest's source of truth is its package folder (`quest.json`, `gtai.quest/1`). The server reads it on
+ * every request (`questRead.ts`) into one `ContractSnapshot` and stores nothing; `questChecks.ts` grades each
+ * step's slice of it. Nothing here is a toggle.
  *
  * Absent-value convention (the wire contract's): OMIT a key for "not applicable"; `null` is a claim
  * (`runId: null` = no council run could be named).
  */
 import type { GuardOverride, QuestVerdict } from '@/lib/games/gtai-quest/types';
 
-export const CONTRACTS_CATALOG = 'contracts';
 export const CONTRACT_SNAPSHOT_SCHEMA = 'pof.contractSnapshot/1' as const;
 /** Repo-relative folder of the quest packages. Folders starting with `_` (e.g. `_council`) are not quests. */
 export const QUESTS_REL = 'games/gtai/quests';
@@ -128,8 +126,7 @@ export interface ContractSnapshot {
 
 /** One step's row `data` from a snapshot: the folder read for that step, stamped with its quest. Pure. */
 export function stepData(snapshot: ContractSnapshot, key: ContractStepKey): Record<string, unknown> {
-  // No `derivedAt` in the slice: an unchanged folder re-synced must write byte-identical step content,
-  // or every sync would archive a revision (the mirror archives on content change).
+  // No `derivedAt` in the slice: an unchanged folder reads the same.
   const { questId, questDir } = snapshot;
   return { [key]: { source: 'quest-folder', questId, questDir, ...snapshot[key] } };
 }

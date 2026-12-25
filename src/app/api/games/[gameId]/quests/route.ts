@@ -3,8 +3,8 @@
  *
  * Every quest folder under `games/gtai/quests/` (not `_council`), derived from disk on THIS read: the
  * snapshot, the guard verdict (`assessQuest` over `loadQuestContext()`) and each step's check
- * (`lib/games/quests/questChecks.ts`). Read-only: it never writes the
- * mirror — `./sync` does. A package that does not parse is listed with its parse error, not hidden.
+ * (`lib/games/quests/questChecks.ts`). Read-only: it writes nothing. A package that does not parse is
+ * listed with its parse error, not hidden.
  */
 import type { NextRequest } from 'next/server';
 import { apiError, apiSuccess } from '@/lib/api-utils';
