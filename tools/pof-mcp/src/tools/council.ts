@@ -7,7 +7,8 @@ import { type ToolDef, reqStr, optStr, optNum, qs, obj, STR, BOOL, readOnly, wri
  * back as a tool error with the route's own message.
  *
  * Runs are asynchronous: `pof_council_run` answers at once with the run id; poll `pof_council_get` until the run's
- * `state` is `done`, `failed` or `cancelled`. Every seat is a real CLI call on the owner's subscription.
+ * `state` is `done`, `failed` or `cancelled`. Every seat is a real CLI call on the owner's subscription, so a run
+ * starts only with `confirmed: true`, the owner's yes: without it the tool answers what it would run and starts nothing.
  */
 
 export const councilPaths = {
@@ -36,6 +37,40 @@ const SEAT = obj({
   effort: { type: 'string', enum: ['low', 'medium', 'high', 'xhigh', 'max'] },
   label: { type: 'string', description: 'Display name, e.g. "Fable 5.2 high".' },
 }, ['id', 'cli', 'model', 'label']);
+
+interface Offered {
+  presets?: { id: string; seats: Rec[] }[];
+  limits?: { runMinutes: number; seatMinutes: Record<(typeof KINDS)[number], number> };
+}
+
+/** What a run would do, for the owner to say yes or no to. Reads only; nothing is started. */
+async function wouldRun(args: Rec, pof: Parameters<ToolDef['handler']>[1], mode: (typeof MODES)[number], kind: (typeof KINDS)[number]): Promise<Rec> {
+  const offered = await pof.get<Offered>(councilPaths.presets());
+  const preset = optStr(args, 'preset');
+  const found = preset === undefined ? undefined : offered.presets?.find((p) => p.id === preset);
+  if (preset !== undefined && !found) throw new Error(`unknown council preset "${preset}" (see pof_council_presets)`);
+  const given: unknown = found ? found.seats : args.seats;
+  const seats = Array.isArray(given) ? given.filter(isObj) : [];
+  // A synthesis is one seat's work.
+  const working = mode === 'synthesis' ? seats.slice(0, 1) : seats;
+  const asked = (key: string) => { const ms = optNum(args, key); return ms === undefined ? undefined : Math.round(ms / 6_000) / 10; };
+  return {
+    started: false,
+    why: 'A council run spends model calls on the owner\'s subscriptions and needs the owner\'s yes. Nothing was started.',
+    wouldRun: {
+      mode,
+      kind,
+      seats: working.map((s) => ({ label: s.label, cli: s.cli, model: s.model, effort: s.effort })),
+      modelCalls: working.length,
+      timeLimitMinutes: {
+        wholeRun: asked('timeoutMs') ?? offered.limits?.runMinutes,
+        eachSeat: asked('seatTimeoutMs') ?? offered.limits?.seatMinutes[mode === 'judge' ? 'text' : kind],
+      },
+    },
+    ...(seats.length ? {} : { missing: 'Neither "preset" nor "seats" was given.' }),
+    next: 'Tell the owner this and ask. Only after their yes, call pof_council_run again with the same arguments and confirmed: true.',
+  };
+}
 
 /** One run without its outputs (a text output can be pages) and without its seats (a blind run hides them). */
 function runLine(r: Rec): Rec {
@@ -70,7 +105,8 @@ export const COUNCIL_TOOLS: ToolDef[] = [
       + '`mode`: attempts (every seat answers), judge (every seat scores the OTHER seats\' outputs of `ofRunId`; never its own), synthesis (the first seat fuses `ofOutputIds` of `ofRunId` into one new output; put the owner\'s notes in `prompt`). '
       + '`kind`: text (an answer; `schema` asks for JSON), image (codex seats only: one PNG per seat), spike (a self-contained index.html per seat). '
       + 'Give `preset` (see pof_council_presets) or `seats`. `outDir` must be an absolute folder inside the Poof file area (`~/.pof/games/<gameId>/...`). '
-      + 'Answers at once with the run (state "running", outputs "pending"); poll pof_council_get with its id. Costs one model call per seat.',
+      + 'Costs one model call per seat, so it needs the owner\'s yes: without `confirmed: true` nothing starts and the answer says what would run (seats, models, calls, time limit). '
+      + 'With it, answers at once with the run (state "running", outputs "pending"); poll pof_council_get with its id.',
     inputSchema: obj({
       mode: { type: 'string', enum: [...MODES] },
       kind: { type: 'string', enum: [...KINDS] },
@@ -86,6 +122,7 @@ export const COUNCIL_TOOLS: ToolDef[] = [
       ofOutputIds: { type: 'array', items: STR, description: 'judge / synthesis: which outputs of ofRunId (default: every finished one).' },
       timeoutMs: { type: 'number', description: 'Wall-clock cap for the whole run, ms (default 60 min).' },
       seatTimeoutMs: { type: 'number', description: 'Per-seat wall clock for this run, ms (default: spike 40 min, others 10 min); may not exceed the run timeout.' },
+      confirmed: { ...BOOL, description: 'true only after the owner said yes to this run. Without it nothing starts and the answer says what would run.' },
     }, ['mode', 'kind', 'prompt', 'outDir']),
     handler: async (args, pof) => {
       const mode = oneOf(args, 'mode', MODES);
@@ -100,12 +137,15 @@ export const COUNCIL_TOOLS: ToolDef[] = [
         ...(isObj(args.schema) ? { schema: args.schema } : {}),
         ...(ofRunId ? { of: { runId: ofRunId, ...(Array.isArray(args.ofOutputIds) ? { outputIds: args.ofOutputIds } : {}) } } : {}),
       };
+      const outDir = reqStr(args, 'outDir');
+      if (args.confirmed !== true) return wouldRun(args, pof, mode, kind);
       const body: Rec = {
+        confirmed: true,
         mode,
         brief,
         ...(preset !== undefined ? { preset } : { seats: args.seats }),
         origin: optStr(args, 'origin') ?? 'mcp',
-        outDir: reqStr(args, 'outDir'),
+        outDir,
         ...(typeof args.blind === 'boolean' ? { blind: args.blind } : {}),
         ...(typeof args.timeoutMs === 'number' ? { timeoutMs: args.timeoutMs } : {}),
         ...(typeof args.seatTimeoutMs === 'number' ? { seatTimeoutMs: args.seatTimeoutMs } : {}),

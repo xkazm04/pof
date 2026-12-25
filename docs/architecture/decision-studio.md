@@ -133,6 +133,9 @@ Studio always agree.
   unfinished.
 - **A blind run tells no seat from another**: the order of a preset's seats is drawn (Studio and `POST /api/council/runs`;
   explicitly listed seats keep the caller's order), and errors lose model and maker names.
+- **A run waits for a yes**: `POST /api/council/runs` starts only with `confirmed: true` (400 otherwise), and
+  `pof_council_run` without it answers what would run (seats, models, model calls, time limit) and posts nothing. The
+  Hall's start is its own door (`studio/submit`), where the owner's click is the yes.
 - `/api/council/presets`, `/api/council/runs` (POST start, GET list), `/api/council/runs/[runId]`
   (GET, DELETE cancel), `/api/council/runs/[runId]/reveal`; pof-mcp `council` group
   (`pof_council_presets`, `_run`, `_runs`, `_get`, `_cancel_seat`). Stop (both DELETE/POST cancel routes) takes the

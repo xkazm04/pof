@@ -6,6 +6,8 @@
  *    `preset: "<preset id>"` in place of `seats` (a blind run draws the preset's seats in a random order). Starts the run in the background and answers 201 with the run
  *    (`running`, outputs `pending`); poll `GET /api/council/runs/<id>`. `outDir` must be an absolute folder inside
  *    the Poof file area (`<db dir>/games/`); anything else is refused 400. Operator-guarded (it spawns CLIs).
+ *    It spends model calls, so it also takes `confirmed: true`, the owner's yes: without it the answer is 400 and
+ *    nothing starts. (The owner's own start in the Hall goes through `studio/submit`, where the click is the yes.)
  *  - `GET ?origin=&limit=` lists runs newest first (blind runs without seat identity).
  */
 import type { NextRequest } from 'next/server';
@@ -37,6 +39,11 @@ export const POST = withRoute(async (req: NextRequest) => {
     input.seats = seatsFrom(input.blind === true ? drawn(preset.seats) : preset.seats);
     delete input.preset;
   }
+  if (input.confirmed !== true) {
+    return apiError('A council run spends model calls on the owner\'s subscriptions, so it needs the owner\'s yes. Nothing was started. '
+      + 'Tell the owner the seats, the models and how long it may take; after their yes, send the same request with "confirmed": true.', 400);
+  }
+  delete input.confirmed;
   const r = tryStartRun(input);
   if (!r.ok) return apiError(r.error, 400);
   return apiSuccess(r.data, 201);

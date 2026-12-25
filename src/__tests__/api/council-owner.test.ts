@@ -38,11 +38,24 @@ describe('the owner\'s council', () => {
     expect(started.inputs).toEqual([]);
   });
 
+  it('an agent\'s run waits for the owner\'s yes: without "confirmed" nothing is started', async () => {
+    started.inputs.length = 0;
+    for (const extra of [{}, { confirmed: false }, { confirmed: 'true' }]) {
+      const r = await runsPOST(req('/api/council/runs', 'POST', { preset: 'opus-vs-sol', ...extra }));
+      expect(r.status).toBe(400);
+      expect(((await r.json()) as { error: string }).error).toContain('Nothing was started');
+    }
+    expect(started.inputs).toEqual([]);
+    expect((await runsPOST(req('/api/council/runs', 'POST', { preset: 'opus-vs-sol', confirmed: true }))).status).toBe(201);
+    expect(started.inputs).toHaveLength(1);
+    expect(started.inputs[0]).not.toHaveProperty('confirmed');
+  });
+
   it('a blind preset run draws the seat order; an open one keeps the preset\'s', async () => {
     const [preset] = listPresets();
     const firsts = async (blind: boolean) => {
       started.inputs.length = 0;
-      for (let i = 0; i < 60; i++) await runsPOST(req('/api/council/runs', 'POST', { preset: preset.id, blind }));
+      for (let i = 0; i < 60; i++) await runsPOST(req('/api/council/runs', 'POST', { preset: preset.id, blind, confirmed: true }));
       return new Set(started.inputs.map((x) => x.seats[0].model));
     };
     expect((await firsts(true)).size).toBe(preset.seats.length);

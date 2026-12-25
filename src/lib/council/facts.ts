@@ -57,12 +57,20 @@ function pastRuns(): Map<string, PastUse[]> {
   return by;
 }
 
+/** How long a run may take, and how many seats work at once. */
+export function councilLimits(): CouncilFacts['limits'] {
+  const minutes = (ms: number) => Math.round(ms / 60_000);
+  return {
+    runMinutes: minutes(DEFAULT_RUN_TIMEOUT_MS), atOnce: COUNCIL_SLOTS,
+    seatMinutes: { text: minutes(SEAT_TIMEOUT_MS.text), image: minutes(SEAT_TIMEOUT_MS.image), spike: minutes(SEAT_TIMEOUT_MS.spike) },
+  };
+}
+
 export async function councilFacts(): Promise<CouncilFacts> {
   const presets = listPresets();
   const names = [...new Set(presets.flatMap((p) => p.seats.map((s) => s.cli)))];
   const clis = Object.fromEntries(await Promise.all(names.map(async (c) => [c, await cliStatus(c)] as const))) as CouncilFacts['clis'];
   const past = pastRuns();
-  const minutes = (ms: number) => Math.round(ms / 60_000);
   return {
     presets: presets.map((p): PresetFacts => {
       const mine = past.get(signature(p.seats)) ?? [];
@@ -76,9 +84,6 @@ export async function councilFacts(): Promise<CouncilFacts> {
       };
     }),
     clis,
-    limits: {
-      runMinutes: minutes(DEFAULT_RUN_TIMEOUT_MS), atOnce: COUNCIL_SLOTS,
-      seatMinutes: { text: minutes(SEAT_TIMEOUT_MS.text), image: minutes(SEAT_TIMEOUT_MS.image), spike: minutes(SEAT_TIMEOUT_MS.spike) },
-    },
+    limits: councilLimits(),
   };
 }
