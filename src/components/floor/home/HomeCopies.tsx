@@ -7,10 +7,11 @@
 import { useCopies } from '../shell/copies/client';
 import { CopiesSection } from '../shell/copies/CopiesSection';
 import { DamagedNotice } from '../shell/copies/DamagedNotice';
+import { StartPoof } from '../shared/StartPoof';
 
 export function HomeCopies({ unread }: { unread: boolean }) {
   const copies = useCopies();
   if (copies.status?.database.state === 'damaged') return <DamagedNotice copies={copies} />;
-  if (unread) return <p>Check that the Poof server is running, then try again.</p>;
+  if (unread) return <StartPoof />;
   return copies.status?.lastGood ? <CopiesSection /> : null;
 }

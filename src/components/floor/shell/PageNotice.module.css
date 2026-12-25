@@ -3,3 +3,6 @@
 .band:empty { display: none; }
 .line { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .action { background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; font-weight: 600; }
+.how { flex-basis: 100%; }
+.how summary { cursor: pointer; font-weight: 600; }
+.how > div { justify-items: start; margin: 6px 0 2px; }

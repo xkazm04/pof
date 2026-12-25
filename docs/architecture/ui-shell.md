@@ -22,6 +22,14 @@ yet, a game this Poof does not know, a folder that cannot be read, or a list tha
 the owner's agent (it points at [bring-a-game-into-poof.md](../agents/bring-a-game-into-poof.md)) and a form that adds a
 folder by hand (`POST /api/games`). Choosing another game rewrites the address in place, so Back does not undo it.
 
+## When Poof does not answer
+
+Where no answer came (the plan did not open, the list of games did not load, the Hall could not be read, and folded in the line
+about old facts), `floor/shared/StartPoof` gives the command to copy, `npm run dev -- -p <the port of this page>`, run in
+Poof's own folder, and the sentence for an agent ("Start Poof"). The page comes back with its Try again button. The first paint
+("Opening the Floor Plan") carries a line with a reload link that CSS alone brings out after `UI_TIMEOUTS.floorReadSlow`, so it
+works where no script has run and never shows on a normal start.
+
 ## The way back
 
 `from` is a place as the Floor Plan's own address spells it. `src/lib/floor/pageBack.ts` reads it and gives the link its words:

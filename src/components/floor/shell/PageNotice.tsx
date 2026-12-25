@@ -7,6 +7,7 @@
  */
 import s from './PageNotice.module.css';
 import { withoutSample } from './sample';
+import { StartPoof, notAnswering } from '../shared/StartPoof';
 import type { Trouble } from './useTrouble';
 
 /** The time of day, with the date when it was not today. */
@@ -39,6 +40,7 @@ export function PageNotice({ sample, unread, stale, theme, onRetry }: PageNotice
         <>
           <p className={s.line} data-role="stale-line">These facts may be old, not refreshed since {sinceWords(stale.since)}: {stale.why}.</p>
           <button type="button" className={s.action} onClick={onRetry}>Try again</button>
+          {notAnswering(stale.why) && <details className={s.how}><summary>How to start Poof</summary><StartPoof /></details>}
         </>
       )}
       {theme && <p className={s.line} data-role="theme-line">The game{'\u2019'}s own look is off, Poof shows its normal one. {theme}</p>}

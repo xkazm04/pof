@@ -144,7 +144,7 @@ describe('nothing to open', () => {
     kept = { ...kept, database: { state: 'damaged', said: 'malformed' }, copies: [copy], lastGood: copy };
     render(<FloorHome />);
     expect(await screen.findByText('Restore that copy')).toBeTruthy();
-    expect(screen.queryByText(/Check that the Poof server is running/)).toBeNull();
+    expect(screen.queryByText(/If Poof is not running/)).toBeNull();
   });
 
   it('no game although copies are kept: they are offered; without copies nothing is said of them', async () => {

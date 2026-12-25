@@ -35,6 +35,7 @@ import { HoleLine, holesSaid } from './HoleLine';
 import { SlowRead } from '../shell/SlowRead';
 import { useFloorKeys } from '../keys';
 import { ClosingBoundary } from '../shell/held';
+import { StartPoof, notAnswering } from '../shared/StartPoof';
 import { paneOf, usePane } from './onePane';
 import css from './HallApp.module.css';
 import ui from './ui.module.css';
@@ -72,6 +73,7 @@ function HallUnread({ message, onRetry, onExit }: { message: string; onRetry: ()
   return (
     <div className={css.status}>
       <p role="alert">The Hall could not be read: {message}</p>
+      {notAnswering(message) && <StartPoof />}
       <button type="button" className={`${ui.btn} ${ui.bordered}`} onClick={onRetry}>Try again</button>
     </div>
   );
