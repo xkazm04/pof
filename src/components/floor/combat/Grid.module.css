@@ -1,11 +1,11 @@
 /* The Combat lab's grid. Tokens only. The page never scrolls sideways; this box does. */
-.board { flex: 1; min-height: 0; min-width: 0; overflow: auto; position: relative; background: var(--surface); border: var(--edge); border-radius: var(--radius-l); box-shadow: var(--shadow-1); --names: 148px; --cell: 46px; }
-.row { display: grid; grid-template-columns: var(--names) repeat(var(--n), minmax(var(--cell), 1fr)); min-width: calc(var(--names) + var(--n) * var(--cell)); content-visibility: auto; contain-intrinsic-block-size: auto 30px; }
+.board { flex: 1; min-height: 0; min-width: 0; overflow: auto; position: relative; background: var(--surface); border: var(--edge); border-radius: var(--radius-l); box-shadow: var(--shadow-1); --names: 148px; }
+.row { display: grid; grid-template-columns: var(--names) var(--cols); min-width: calc(var(--names) + var(--sum)); content-visibility: auto; contain-intrinsic-block-size: auto 30px; }
 .heads { position: sticky; top: 0; z-index: 3; background: var(--surface); content-visibility: visible; }
 .corner, .name { position: sticky; left: 0; z-index: 2; background: var(--surface); border-right: 1px solid var(--line-2); }
 .corner { display: flex; flex-direction: column; justify-content: end; padding: 5px 8px; border-bottom: 1px solid var(--line-2); font: 600 12px/1.3 var(--font-label); color: var(--ink-3); }
 .corner small { font-size: 12px; font-weight: 500; }
-.head { display: flex; align-items: end; justify-content: center; min-height: 46px; padding: 4px 3px; border: 0; border-bottom: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font: 600 12px/1.2 var(--font-label); text-align: center; overflow-wrap: anywhere; cursor: pointer; scroll-margin: 0 8px 0 var(--names); }
+.head { display: flex; align-items: end; justify-content: center; min-height: 46px; padding: 4px 3px; border: 0; border-bottom: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font: 600 12px/1.2 var(--font-label); text-align: center; overflow-wrap: break-word; hyphens: auto; cursor: pointer; scroll-margin: 0 8px 0 var(--names); }
 .name { display: flex; align-items: center; min-height: 30px; padding: 2px 8px; border-top: 0; border-left: 0; border-bottom: 1px solid var(--line); color: var(--ink); font: 650 13px/1.2 var(--font-ui); text-align: left; overflow-wrap: anywhere; cursor: pointer; scroll-margin-top: 56px; }
 .cell { min-height: 30px; padding: 0 2px; border: 0; border-bottom: 1px solid var(--line); border-left: 1px solid var(--hairline); background: var(--paper); color: var(--ink); font: 600 13px/1 var(--font-ui); font-variant-numeric: tabular-nums; cursor: pointer; scroll-margin: 56px 8px 8px var(--names); }
 /* The longer it takes, the darker: the number is always there, so the shade is never the only sign. */
