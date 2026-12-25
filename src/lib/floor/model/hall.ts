@@ -206,6 +206,8 @@ export const FloorHallSchema = z.strictObject({
    * the owner, `withAgent` already in a live thought. `only` names the one that waits. Absent: none, or no lore.
    */
   holes: z.strictObject({ waiting: Count, withAgent: Count, only: Id.optional() }).optional(),
+  /** Lore is stored and can not be read, so nobody knows about holes. Absent: nothing of the kind. */
+  loreUnread: z.literal(true).optional(),
   operations: z.array(HallOperationSchema),
   agents: z.strictObject({
     measured: z.strictObject({ value: Count, state: z.literal('measured'), at: At.optional(), source: Text }),

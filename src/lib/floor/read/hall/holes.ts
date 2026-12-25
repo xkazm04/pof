@@ -1,6 +1,7 @@
 /**
  * Server-only: the story holes only the owner can close, counted for one line of the Hall. A hole a live thought is
- * about is with an agent and does not wait. No lore, or lore that can not be read: no number, never a 0.
+ * about is with an agent and does not wait. No lore, or lore that can not be read: no number, never a 0 (lore that can
+ * not be read is said by the Hall's `loreUnread`).
  */
 import { THOUGHT_ENDED, ThoughtRecordsSchema, type ThoughtState } from '@pof-std/contracts';
 import { looseObject } from '@/lib/floor/door';

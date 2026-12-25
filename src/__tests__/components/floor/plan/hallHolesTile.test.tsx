@@ -28,6 +28,11 @@ describe('holes and an empty queue', () => {
     expect(waitingWords({ count: 2, holes: 3, top: { kind: 'decision', id: 'd', name: 'Camera' } }, []).first).toBe('Camera');
   });
 
+  it('are not known where lore can not be read, and the tile says that', () => {
+    expect(needsYou({ ...hall, loreUnread: true }, fx.l0)).toEqual({ count: 0, loreUnread: true });
+    expect(waitingWords({ count: 0, loreUnread: true }, [])).toMatchObject({ n: 0, first: 'The lore could not be read' });
+  });
+
   it('are shortened to fit the tile, never back to nothing', () => {
     expect(spec(320, 260).top.first.join(' ')).toBe('3 story holes need you');
     const narrow = spec(150, 150).top.first.join(' ');

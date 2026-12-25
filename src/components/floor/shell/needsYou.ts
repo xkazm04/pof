@@ -29,9 +29,9 @@ export function needsYou(hall: FloorHall, l0: FloorL0): HallWaiting {
   const q = queueOf(buildDocket(hall, l0), new Set());
   const e = q[0];
   const holes = hall.holes?.waiting;
-  return { count: q.length, ...(e ? { top: { kind: e.urlKind, id: e.id, name: askOf(e) } } : {}), ...(holes ? { holes } : {}) };
+  return { count: q.length, ...(e ? { top: { kind: e.urlKind, id: e.id, name: askOf(e) } } : {}), ...(holes ? { holes } : {}), ...(hall.loreUnread ? { loreUnread: true } : {}) };
 }
-const same = (a: HallWaiting | undefined, b: HallWaiting) => !!a && a.count === b.count && a.holes === b.holes && a.top?.kind === b.top?.kind && a.top?.id === b.top?.id && a.top?.name === b.top?.name;
+const same = (a: HallWaiting | undefined, b: HallWaiting) => !!a && a.count === b.count && a.holes === b.holes && a.loreUnread === b.loreUnread && a.top?.kind === b.top?.kind && a.top?.id === b.top?.id && a.top?.name === b.top?.name;
 
 /** `reading`: the count is on its way. `unread`: the Hall could not be read, so there is none. */
 export type HallRead = 'reading' | 'unread';

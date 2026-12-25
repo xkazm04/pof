@@ -416,6 +416,10 @@ Story holes only the owner can close are no Hall item and are in no count (`read
 one line. With nothing queued and holes waiting, the plan's Hall tile does not say "Nothing needs you now": it reads
 "0 in your queue" and "3 story holes need you", shortened by measured fit (`plan/hallFit.ts`), and a click opens the Hall.
 
+Lore that is stored and can not be read gives no holes, so the Hall says that instead (`loreUnread` on `FloorHall`): the
+same line reads "The lore could not be read" and leads to the Lore room, which explains it, and the plan's tile says the
+same with nothing queued.
+
 ## What the page writes
 
 The Hall is the only part of the Floor Plan that writes, and only through three doors, each with a fresh page token under `x-poof-gate`

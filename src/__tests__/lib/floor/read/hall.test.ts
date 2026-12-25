@@ -55,6 +55,14 @@ describe('Hall read model', () => {
     expect(h.agents.demo).toEqual([]);
   });
 
+  it('lore that can not be read is said, with no number of holes', () => {
+    expect(hall('pof').loreUnread).toBeUndefined();
+    db.prepare("INSERT INTO gs_lore (game_id, body_json, by, updated_at) VALUES ('pof', '{\"old\":true}', 'agent', ?)").run(NOW.toISOString());
+    const h = hall('pof');
+    expect(h.loreUnread).toBe(true);
+    expect(h.holes).toBeUndefined();
+  });
+
   it('demo agents appear only when allowed, each labelled demo', () => {
     const h = hall('pof', { demo: true });
     expect(h.agents.demo.length).toBeGreaterThan(0);

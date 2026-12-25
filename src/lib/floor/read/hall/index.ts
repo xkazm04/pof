@@ -7,6 +7,7 @@
  * an answer is shown only as recorded; only `agents.demo` is invented, every row says `demo: true`, never in production.
  */
 import type { FloorGame } from '@/lib/floor/read/game';
+import { loreBroken } from '@/lib/floor/read/sources';
 import { storedStructure } from '@/lib/floor/read/l0/structure';
 import type { FloorHall } from '@/lib/floor/types';
 import { buildDecisions, hallAreas, hallDecisionStates } from './decisions';
@@ -93,6 +94,7 @@ export function buildHall(game: FloorGame, opts: HallOpts = {}): FloorHall {
     explorations: ex.explorations,
     voice: voice.voice,
     ...(holes ? { holes } : {}),
+    ...(loreBroken(game) ? { loreUnread: true as const } : {}),
     operations: [...ops.operations, ...council.operations],
     agents: agents.agents,
     sources,

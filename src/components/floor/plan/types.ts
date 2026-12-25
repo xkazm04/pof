@@ -13,6 +13,8 @@ export interface HallWaiting {
   top?: { kind: HallKind; id: string; name: string };
   /** Story holes only the owner can close. They are no Hall items and are not in `count` (`hall/HoleLine.tsx`). */
   holes?: number;
+  /** Lore is stored and can not be read, so nobody knows about holes. */
+  loreUnread?: boolean;
 }
 
 /** What a footer honesty chip filters the plan to. */

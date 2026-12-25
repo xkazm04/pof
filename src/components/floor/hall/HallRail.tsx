@@ -28,7 +28,7 @@ export interface RailProps {
   onSession: () => void;
   /** The stale checks a recheck can still be asked for, and the way to ask for all of them. */
   rechecks: number;
-  /** Story holes wait outside the queue (`HoleLine`). */
+  /** Story holes wait outside the queue, or the lore could not be read (`HoleLine`). */
   holesWait?: boolean;
   sending: boolean;
   onRechecks: () => void;

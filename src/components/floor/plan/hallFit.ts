@@ -22,12 +22,15 @@ function holeWords(n: number): Omit<WaitingWords, 'n' | 'item'> {
   return { label: ['in your queue', 'queued'], first: `${holes} ${n === 1 ? 'needs' : 'need'} you`, shorter: [holes, `${n} ${n === 1 ? 'hole' : 'holes'}`] };
 }
 
+const LORE_WORDS = { label: ['in your queue', 'queued'], first: 'The lore could not be read', shorter: ['Lore not read'] };
+
 /** `shorter`: other wordings of `first`, for a tile too small for it. */
 export interface WaitingWords { n: number | null; label: string[]; first: string; shorter?: string[]; item: HallWaiting['top'] }
 
 /** The queue when it is read; until then the recorded problems only the owner can move, under their own name. */
 export function waitingWords(w: HallWaiting | undefined, asks: readonly Problem[], read?: HallRead): WaitingWords {
   if (w && !w.count && w.holes) return { n: 0, item: undefined, ...holeWords(w.holes) };
+  if (w && !w.count && w.loreUnread) return { n: 0, item: undefined, ...LORE_WORDS };
   if (w) return { n: w.count, label: [w.count === 1 ? 'waits for you' : 'wait for you', 'for you'], first: w.top?.name ?? (w.count ? '' : 'Nothing needs you now'), item: w.top };
   if (asks.length) return { n: asks.length, label: [asks.length === 1 ? 'problem waits for you' : 'problems wait for you', 'for you'], first: asks[0].name, item: { kind: 'operation', id: asks[0].id, name: asks[0].name } };
   if (read === 'reading') return { n: null, label: ['Counting what waits', 'Counting\u2026'], first: '', item: undefined };

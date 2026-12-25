@@ -20,6 +20,16 @@ const show = (source: FloorSource) => {
 };
 
 describe('story holes in the Hall', () => {
+  it('says that lore could not be read, and does not look finished', async () => {
+    const source = emptied();
+    const onOpen = show({ ...source, hall: async () => ({ ok: true, data: { ...fx.hall, decisions: [], explorations: [], voice: [], operations: [], loreUnread: true } }) });
+    expect(await screen.findByText('The lore could not be read, so story holes are not known')).toBeTruthy();
+    expect(screen.queryByText('Your queue is clear')).toBeNull();
+    expect(screen.queryByText('All caught up')).toBeNull();
+    fireEvent.click(screen.getByRole('link', { name: 'See why in the Lore room' }));
+    expect(onOpen).toHaveBeenCalledWith('codex');
+  });
+
   it('says how many need you, apart from those with an agent, and leads to the Lore room', async () => {
     const onOpen = show(emptied({ waiting: 3, withAgent: 1 }));
     expect(await screen.findByText('3 story holes need you. 1 more is with your agent')).toBeTruthy();
