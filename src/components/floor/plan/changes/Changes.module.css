@@ -17,7 +17,16 @@ button.pill:hover { border-color: var(--accent-2); color: var(--ink); }
 .quiet:hover { background: var(--sky-2); }
 .pill .quiet { min-height: 24px; padding: 0 8px; text-decoration: underline; }
 .solid { border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); }
-.list { min-height: 0; overflow: auto; margin: 0; padding: 4px 8px 8px; list-style: none; }
+.scroll { min-height: 0; overflow: auto; }
+.list { margin: 0; padding: 4px 8px 8px; list-style: none; }
+.written { border-top: var(--edge); padding: 4px 14px 8px; }
+.written summary { min-height: 32px; display: list-item; align-content: center; cursor: pointer; font: 650 13px var(--font-label); }
+.written summary:focus-visible { outline: 2.5px solid var(--focus); outline-offset: 2px; }
+.written ul { margin: 0; padding: 0; list-style: none; }
+.written li { padding: 6px 0; overflow-wrap: anywhere; font-size: 13px; }
+.written li + li { border-top: 1px solid var(--hairline); }
+.written small { display: block; font-size: 12px; color: var(--ink-3); }
+.written p { margin: 6px 0 0; font-size: 12px; color: var(--ink-3); }
 .list li + li { border-top: 1px solid var(--hairline); }
 .room { display: block; width: 100%; padding: 8px 6px; border: 0; border-radius: var(--radius-s); background: none; color: var(--ink); font: inherit; text-align: left; overflow-wrap: anywhere; }
 button.room { cursor: pointer; }

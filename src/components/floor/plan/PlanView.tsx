@@ -341,7 +341,7 @@ function Stage(props: PlanViewProps) {
       <div className={p.toast} data-on={props.toast ? true : undefined} role="status" aria-live="polite">{props.toast?.text}</div>
       <div className={p.sr} aria-live="polite">{level === 'overview' ? `Overview: the rooms fold into their ${groups.length} groups.` : level === 'detail' ? 'Detail: rooms show their content instead of the symbol.' : 'Plan: every room with its symbol.'}</div>
     </main>
-    <ChangesList seen={seen} onOpen={openChanged} />
+    <ChangesList seen={seen} game={props.fixture ? undefined : gameId} written={l0.written} onOpen={openChanged} />
     </>
   );
 }

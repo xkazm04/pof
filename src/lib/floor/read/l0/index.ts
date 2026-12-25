@@ -25,6 +25,7 @@ import { catalogAreas } from './catalogAreas';
 import { ownAreas } from './ownAreas';
 import { snapshotAreas } from './snapshotAreas';
 import { applyStructure, storedStructure } from './structure';
+import { writtenByAgents } from './written';
 
 /** Model spend: the studio's total, and the known share of runs that name this game (partial says what it is not). */
 export function llmCostArea(game: FloorGame): FloorL0Area {
@@ -124,6 +125,7 @@ function maturityOf(game: FloorGame): string | undefined {
 export function buildL0(game: FloorGame): FloorL0 {
   const snap = game.snapshot;
   const { groups, areas, structure } = applyStructure(derivedAreas(game), storedStructure(game));
+  const written = writtenByAgents(game);
   const meta = {
     title: game.def.title,
     ...(snap?.meta.genre ? { genre: snap.meta.genre.slice(0, 600) } : {}),
@@ -140,6 +142,7 @@ export function buildL0(game: FloorGame): FloorL0 {
     hall: hallFigures(game, new Set(areas.map((a) => a.id))),
     structure,
     ...workRoomsOf(game),
+    ...(written ? { written } : {}),
     ...(snap ? {
       readiness: snap.readiness,
       // `FloorL0Schema` requires an action; a problem stored without one says so instead of inventing a move.

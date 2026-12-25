@@ -420,6 +420,15 @@ Lore that is stored and can not be read gives no holes, so the Hall says that in
 same line reads "The lore could not be read" and leads to the Lore room, which explains it, and the plan's tile says the
 same with nothing queued.
 
+## Written by agents, on the plan
+
+The Hall and a decision's page show the history lines of a decision (`dimension` set). The rest (lore, records, assets,
+the production and the structure, work logged, a quest's test) is in `FloorL0.written` (`read/l0/written.ts`): no line of
+the owner or of Poof, the same words by the same writer once with how often, the newest 50 and the count of the older
+ones. The plan's changes window holds it as one closed part, "Written by agents" (`plan/changes/written.tsx`). The
+browser keeps the number of the newest line that window has shown (`poof.floor.written.1:<game>`), so a new line puts
+the quiet line on the plan even when no room changed; a first visit marks nothing.
+
 ## Casting a voice, in the Hall and on the Voice page
 
 One rule for both (`components/voice/castingRule.ts`). Cast saves the voice at the provider, so its button and key are

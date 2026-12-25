@@ -156,5 +156,11 @@ export const FloorL0Schema = z.strictObject({
   images: z.record(z.string(), z.string().max(400)).optional(),
   /** The game's work rooms with a page of their own (`/voice`, `/art`); absent = none. */
   workRooms: z.array(z.enum(['voice', 'art'])).min(1).optional(),
+  /** What agents wrote that belongs to no decision, newest first; `newest`: the history id of the first line. */
+  written: z.strictObject({
+    newest: Count,
+    more: Count,
+    lines: z.array(z.strictObject({ at: z.string().max(40), who: ShortText, what: Text, times: Count })),
+  }).optional(),
 });
 export type FloorL0 = z.infer<typeof FloorL0Schema>;
