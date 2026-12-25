@@ -584,6 +584,8 @@ export interface ThoughtPatch {
   /** The session's process; null once it ended. */
   process?: RunProcess | null;
   partState?: PartState;
+  /** What the Daily run entry says now, when the state does not change. */
+  note?: string;
 }
 
 const RUNNER = 'Poof';
@@ -618,6 +620,7 @@ export function patchThought(gameId: string, id: string, patch: ThoughtPatch, op
     setRow(db, row, rowPatch, at);
     if (p.partState !== undefined) setPart(db, gameId, row.id, row.part_index, { state: p.partState }, at);
     const thought = assemble(db, gameId, row.id);
+    if (p.note && (p.state === undefined || p.state === row.state)) mirror(db, gameId, row, row.state as ThoughtState, p.note, at);
     if (p.state !== undefined && p.state !== row.state) {
       const reason = rowPatch.reason ?? undefined;
       const line = patchLine(p.state, row.title, reason);

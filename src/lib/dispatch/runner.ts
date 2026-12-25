@@ -26,7 +26,7 @@ import { getRunState, getThought, listLiveThoughts, patchThought, problemStatus,
 import { beatThought, claimThought, heldElsewhere, heldWords, releaseThought, type Holder } from '@/lib/dispatch/thoughtDbOwner';
 import { UI_TIMEOUTS } from '@/lib/constants';
 import { defaultRecipe as recipeDefault } from '@/lib/dispatch/recipes';
-import { applyThought, boundedReason, runGateCommand, type GateRun } from '@/lib/dispatch/apply';
+import { applyThought, boundedReason, MERGE_WAIT_REASON, runGateCommand, type GateRun } from '@/lib/dispatch/apply';
 import {
   buildThoughtFirstPrompt, buildThoughtLaterPrompt, recipePartFor, type BriefContext, type LaterTurn,
 } from '@/lib/dispatch/thoughtBrief';
@@ -519,7 +519,13 @@ async function runApply(ctx: RunCtx): Promise<void> {
   if (!wt.ok) return hold(boundedReason('could not open the worktree', wt.error, again));
   const out = await applyThought(
     { paths: paths.data, thoughtId: t.id, thoughtTitle: t.title, worktree: wt.data.worktree, gates: rs.recipe.apply.gates },
-    { git: deps.git, runGate: deps.runGate, signal: ctx.stop.signal, onMerge: () => { ctx.merging = true; } },
+    {
+      git: deps.git, runGate: deps.runGate, signal: ctx.stop.signal, onMerge: () => { ctx.merging = true; },
+      onWait: (waiting) => {
+        const note = waiting ? `It ${MERGE_WAIT_REASON}` : 'Its turn: merging';
+        deps.patchThought(ctx.gameId, t.id, { reason: waiting ? MERGE_WAIT_REASON : null, note });
+      },
+    },
   );
   if (ctx.stopping && !out.merged) return; // cancelled: the caller moves the thought
   if (!out.merged) return hold(out.reason);

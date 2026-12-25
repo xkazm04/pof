@@ -4,7 +4,7 @@
  *  1. Each `recipe.apply.gates` command runs in the thought's worktree through the shell (15 minutes each). The first
  *     non-zero exit stops: `red`, naming the command and the tail of its output.
  *  2. All green: any uncommitted change in the worktree is committed on `thought/<id>`.
- *  3. The merge runs FROM THE GAME'S MAIN CHECKOUT, and only when it is on the main branch with no tracked change
+ *  3. The merge runs FROM THE GAME'S MAIN CHECKOUT, one at a time per checkout (`mergeLock.ts`), and only when it is on the main branch with no tracked change
  *     (untracked files do not block: git itself refuses a merge that would overwrite one). Fast-forward when possible,
  *     else a merge commit; a conflict is aborted and reported. The branch is always kept.
  * A red check, a commit error and a failed merge say what the owner can do next; `applyStopOf` reads that stage back
@@ -16,6 +16,7 @@ import { exec } from 'node:child_process';
 import { childEnv } from '@pof-std/bridge';
 import { killProcessTree } from '@/lib/process-tree-kill';
 import { runGit, type GitRun } from '@/lib/dispatch/git';
+import { takeMergeLock } from '@/lib/dispatch/mergeLock';
 import { thoughtBranch, type ThoughtPaths } from '@/lib/dispatch/thoughtWorktree';
 import { ok, err, type Result } from '@/types/result';
 
@@ -92,6 +93,9 @@ export type ApplyOutcome =
   | { merged: true; mode: 'fast-forward' | 'merge'; head: string }
   | { merged: false; stage: 'gate' | 'commit' | 'main-checkout' | 'merge' | 'stopped'; reason: string };
 
+/** What a thought says while another merge into the same game has the turn. */
+export const MERGE_WAIT_REASON = 'waits for another change to be merged first';
+
 export interface ApplyInput {
   paths: ThoughtPaths;
   thoughtId: string;
@@ -108,6 +112,8 @@ export interface ApplyDeps {
   signal?: AbortSignal;
   /** Called in the same step as the last look at `signal`, right before the merge: from here on it can not be stopped. */
   onMerge?: () => void;
+  /** True while another merge into the same checkout is waited for. */
+  onWait?: (waiting: boolean) => void;
 }
 
 async function commitPending(worktree: string, message: string, git: GitRun): Promise<Result<boolean, string>> {
@@ -146,6 +152,24 @@ export async function applyThought(input: ApplyInput, deps: ApplyDeps = {}): Pro
   const committed = await commitPending(worktree, `thought ${thoughtId}: ${input.thoughtTitle}`.slice(0, 200), git);
   if (!committed.ok) return { merged: false, stage: 'commit', reason: boundedReason(STOP_HEAD.commit, committed.error, NEXT_STEP.commit) };
 
+  // The look at the main checkout and the merge into it are one step: no other apply's merge comes between them.
+  const top = await git(paths.gameRoot, ['rev-parse', '--show-toplevel']);
+  const turn = await takeMergeLock(top.ok && top.data.trim() ? top.data.trim() : paths.gameRoot, { signal, onWait: deps.onWait });
+  if (!turn.ok) {
+    return { merged: false, stage: 'main-checkout', reason: boundedReason('could not take the turn to merge', turn.error, `Branch ${branch} is ready; resume to try again`) };
+  }
+  if (!turn.data) return stopped;
+  try {
+    return await mergeIntoMain(input, git, deps, stopped);
+  } finally {
+    turn.data();
+  }
+}
+
+async function mergeIntoMain(input: ApplyInput, git: GitRun, deps: ApplyDeps, stopped: ApplyOutcome): Promise<ApplyOutcome> {
+  const { paths, thoughtId } = input;
+  const branch = thoughtBranch(thoughtId);
+  const { signal } = deps;
   const notReady = `the game's main checkout is not clean; branch ${branch} is ready to merge. Clean it, then resume`;
   const notMain = `the game's main checkout is not on ${paths.mainBranch}; branch ${branch} is ready to merge. Switch it back, then resume`;
   const cur = await git(paths.gameRoot, ['branch', '--show-current']);

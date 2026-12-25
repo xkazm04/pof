@@ -300,6 +300,14 @@ For `poof` thoughts only. `src/lib/dispatch/runner.ts` runs them; `thoughtWorktr
   (fast-forward when possible, else a merge commit; a conflict is aborted, leaving the checkout as it was) only when that
   checkout is on the main branch with no tracked change. Merged -> `done`, the worktree is removed (top-level junctions
   unlinked first, then `git worktree remove --force`, which submodules need), the branch is kept.
+- **One merge at a time per game** (`mergeLock.ts`). The look at the main checkout, the merge and a failed merge's
+  `merge --abort` run under one lock per real checkout folder, so two thoughts, two game ids of one folder or a second
+  Poof on another port or database never merge into it at once. The lock is SQLite's exclusive lock on a file in
+  `<temp dir>/poof-merge-locks/`: the system drops it when the holding process ends, so a holder is judged by its
+  process, never by age, and no lock is ever taken over or deleted. A thought that waits says "waits for another change
+  to be merged first" (its `reason` and its Daily run entry); Stop works while it waits. The checks run side by side and
+  are not run again after the wait: a branch behind a moved main branch gets a merge commit, or a conflict that is
+  aborted.
 - **The commands are read before they run.** `apply.gates` is shell an agent wrote. Where the owner's click leads to it
   (approving the last part or a fitted recipe; resuming, or telling a session again, once the last part is approved:
   `gateClick` in `gateCommands.ts`), the Hall shows every command in full, hidden and direction-changing characters
