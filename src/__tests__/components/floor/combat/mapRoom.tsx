@@ -20,6 +20,8 @@ export const settle = () => act(async () => { await new Promise((r) => setTimeou
 export async function mountLab(combat: FloorCombat, onBack?: () => void) {
   const r = render(<Room source={sourceOf(combat)} onBack={onBack} />);
   await waitFor(() => expect(r.container.querySelector('[data-role="combat-head"]')).not.toBeNull(), { timeout: 30000 });
+  // Drawn is not yet listening: the keys are attached in an effect that runs after the drawing.
+  await settle();
   await settle();
   return r.container;
 }
