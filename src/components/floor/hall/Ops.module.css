@@ -10,6 +10,8 @@
 .evidhead .label, .hero .label { color: var(--signal-bad-ink); }
 .evidart > img { width: 87%; height: clamp(140px, 19vh, 255px); margin: auto; object-fit: contain; filter: var(--art-shadow-lg); mix-blend-mode: var(--art-blend); }
 .evidart > span { font: 600 12px var(--lab); align-self: flex-end; margin: 6px 16px 12px; color: var(--muted); }
+.report { margin-top: 12px; }
+.evidart > .report { margin: 12px 16px; }
 .code { padding: 16px 22px; font: 500 clamp(15px, 1.12vw, 18px)/1.5 var(--lab); background: var(--t); color: var(--base); border-top: 5px solid var(--signal-bad); }
 .context, .paper { padding: clamp(22px, 2.1vw, 38px); display: flex; flex-direction: column; gap: 14px; }
 .context p, .judgebody p { font-size: clamp(17px, 1.32vw, 23px); line-height: 1.55; color: var(--sub); }

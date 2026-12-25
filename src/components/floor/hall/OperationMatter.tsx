@@ -86,7 +86,7 @@ function Judge({ e, q, pick, art }: MatterProps) {
 function Report({ e, d, media }: Pick<MatterProps, 'e' | 'd' | 'media'>) {
   const { ctx, node } = useProofDesk(d.gameId, (path, size) => media(path, size?.w));
   const report = at(e.op, 'report') as OpenFile | undefined;
-  return report ? <div><ProofButton ctx={ctx} open={report} label="Open the report" />{node}</div> : null;
+  return report ? <div className={o.report}><ProofButton ctx={ctx} open={report} label="Open the report" />{node}</div> : null;
 }
 
 function Evidence({ e, d, q, pick, art, jump, media }: MatterProps) {
