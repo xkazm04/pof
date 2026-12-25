@@ -112,7 +112,7 @@ Never mark your own work proven: point at a file PoF can read, from a commit it 
 | A design fork with no agreed shape | `/contest` (all CLI providers with remaining usage may be seated for GTAI; fleet DECISION 2026-11-01) |
 | A PoF feature | `/spark` |
 | Unattended builder lanes (a night, or a day run while the owner is away) | the runner `games/gtai/night/night.mjs` in PoF (`init`, `run`, `status`, `report`, `stop`, `schedule`; its header has every flag), and `tools/night/night.mjs` in the game repo (`setup`, `close`, `verdict`, `clean`; `AGENTS.md` lists them) |
-| Concept art | `node scripts/visual-gen/pof_leonardo.mjs --prompt "..." --output <file>` (needs `LEONARDO_API_KEY`; its header has the flags), or the owner pastes `games/gtai/art-direction/LEONARDO-PROMPTS.md` into Leonardo. Pictures the owner must judge go to the Hall as a round of a question (`pof_decide_open`, `pof_decide_add_round` with `copyFrom`), no longer to a folder for the Art page |
+| Concept art | `node scripts/visual-gen/pof_leonardo.mjs --prompt "..." --output <file> --yes` (needs `LEONARDO_API_KEY`; it costs money, so add `--yes` only after the owner agreed; without it the script only says what it would order; its header has the flags), or the owner pastes `games/gtai/art-direction/LEONARDO-PROMPTS.md` into Leonardo. Pictures the owner must judge go to the Hall as a round of a question (`pof_decide_open`, `pof_decide_add_round` with `copyFrom`), no longer to a folder for the Art page |
 
 The concept-art row is for concept art only. **Production assets are Blender + code** (fleet DECISION 2026-11-01).
 

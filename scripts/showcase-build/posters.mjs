@@ -2,7 +2,7 @@
 /**
  * Three game-case cover variants per showcase game, drawn by codex-draw with frames of the RUNNING game as references,
  * so the posters sell what the game really is: node scripts/showcase-build/posters.mjs  -> poof-showcase/covers/queue.json
- * then: node scripts/showcase-concepts/codex-draw.mjs --queue <that> --out <poof-showcase>/covers --workers 4
+ * then: node scripts/showcase-concepts/codex-draw.mjs --queue <that> --out <poof-showcase>/covers --workers 4 --yes
  */
 import fs from 'node:fs';
 import { LANES } from './lanes.mjs';

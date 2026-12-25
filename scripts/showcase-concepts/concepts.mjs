@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 /**
  * showcase-concepts step 1: ask Codex (default model, gpt-6.3-astra) for 5 distinct game concepts per genre.
- *   node scripts/showcase-concepts/concepts.mjs --out <dir> [--only id,id] [--workers 3]
+ *   node scripts/showcase-concepts/concepts.mjs --out <dir> [--only id,id] [--workers 3] --yes
+ * It starts agents: without --yes it only says what it would start (scripts/consent.mjs).
  * Writes <out>/concepts/<genre>.json (validated against concept.schema.json by codex --output-schema).
  * Resumable: an existing, parseable file is skipped.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import { needYes } from '../consent.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i + 1] : d; };
@@ -17,6 +19,13 @@ const workers = Number(opt('workers', 3));
 const here = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
 const genres = JSON.parse(fs.readFileSync(path.join(here, 'genres.json'), 'utf8')).filter((g) => !only || only.includes(g.id));
 const schema = path.join(here, 'concept.schema.json');
+const written = (g) => { try { return JSON.parse(fs.readFileSync(path.join(out, 'concepts', `${g.id}.json`), 'utf8')).concepts?.length === 5; } catch { return false; } };
+const todo = genres.filter((g) => !written(g));
+if (todo.length) needYes('scripts/showcase-concepts/concepts.mjs', [
+  `start ${todo.length} Codex agents (its default model), ${Math.min(workers, todo.length)} at a time, one for each genre without concepts`,
+  'give each at most 12 minutes',
+  'use the weekly allowance of the Codex login',
+]);
 fs.mkdirSync(path.join(out, 'concepts'), { recursive: true });
 
 const prompt = (g) => `You are a senior game designer pitching to the owner of Poof, an AI game-development studio tool that builds playable games (story graphs, economy/balance sims, combat sims, catalogs of items/enemies, art pipelines) and wants showcase games to promote it.
@@ -38,7 +47,6 @@ Return ONLY the JSON object with genre="${g.id}".`;
 
 function run(g) {
   const file = path.join(out, 'concepts', `${g.id}.json`);
-  try { if (JSON.parse(fs.readFileSync(file, 'utf8')).concepts?.length === 5) return Promise.resolve('skip'); } catch {}
   return new Promise((resolve) => {
     const argv = ['exec', '--skip-git-repo-check', '-s', 'read-only', '--output-schema', `"${schema}"`, '-o', `"${file}"`, '--', '-'];
     const log = fs.openSync(path.join(out, 'concepts', `${g.id}.log`), 'w');
@@ -48,7 +56,7 @@ function run(g) {
     p.on('close', (c) => { clearTimeout(t); fs.closeSync(log); resolve(c === 0 ? 'ok' : `exit ${c}`); });
   });
 }
-const todo = [...genres];
+for (const g of genres) if (!todo.includes(g)) console.log(g.id, 'skip');
 await Promise.all(Array.from({ length: workers }, async () => {
   for (let g; (g = todo.shift());) console.log(g.id, await run(g));
 }));

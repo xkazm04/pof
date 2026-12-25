@@ -7,7 +7,9 @@ arguments.
 **Where the result goes.** A finished asset that the game uses goes into the game's own folder. A concept, a reference or a capture goes to
 `~/.pof/games/<id>/`. Report both to Poof ([project-status.md](../architecture/project-status.md), "Two homes for files").
 
-**Money and licences.** A script marked "paid" spends the owner's credits: ask first. Hunyuan3D may not be used in a shipped game.
+**Money and licences.** A script marked "paid" spends the owner's credits, and one marked "starts agents" uses the owner's agent
+allowance: ask first. Those do nothing without `--yes`: they print what they would do and end with code 4
+(`scripts/consent.mjs`). Add `--yes` only after the owner's yes. Hunyuan3D may not be used in a shipped game.
 
 ## Pictures
 
@@ -15,7 +17,7 @@ arguments.
 |---|---|---|
 | `scripts/visual-gen/pof_leonardo.mjs` | text to picture with Leonardo, then deletes the copy in the cloud | paid, `LEONARDO_API_KEY` |
 | `scripts/visual-gen/pof_txt2img.py` | text to picture on this machine | a GPU |
-| `scripts/showcase-concepts/codex-draw.mjs` | a queue of pictures drawn by the Codex CLI, resumable | a Codex login |
+| `scripts/showcase-concepts/codex-draw.mjs` | a queue of pictures drawn by the Codex CLI, resumable | starts agents, a Codex login |
 | `scripts/visual-gen/pof_vlm_batch.py` | a local vision model scores many pictures from a list | a GPU |
 
 ## Meshes
@@ -43,7 +45,7 @@ Blender scripts run as `blender --background --factory-startup --python <script>
 |---|---|
 | `scripts/visual-gen/pof_anim_filmstrip.py` | renders frames of an animated glb |
 | `scripts/visual-gen/ardy/` | ARDY motion files (`.npz`) to BVH and FBX, filmstrips, and `pof_loop_closure.py`, which measures in millimetres whether a clip loops |
-| `shots/` | video to motion on Unreal's Manny: [video-to-animation.md](../knowledge/ue5/video-to-animation.md). `leo_video_gen.mjs` and `veo_gen.mjs` are paid |
+| `shots/` | video to motion on Unreal's Manny: [video-to-animation.md](../knowledge/ue5/video-to-animation.md). `leo_video_gen.mjs` and `veo_gen.mjs` are paid and need `--yes` |
 
 ## Sound, lists, other agents
 

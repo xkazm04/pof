@@ -10,13 +10,16 @@
  *   - i2v:           image-to-video via `hailuo-2_3-fast`  (~128 credits / 6s, more control)
  *                    seeds from a start frame (generated here, or --image <id>).
  *
+ * It costs money: without --yes it only says what it would order (scripts/consent.mjs).
+ *
  * Usage:
- *   node shots/leo_video_gen.mjs --prompt "..." --out shots/leo.mp4
- *   node shots/leo_video_gen.mjs --mode i2v --prompt "..." --out shots/leo.mp4 \
+ *   node shots/leo_video_gen.mjs --prompt "..." --out shots/leo.mp4 --yes
+ *   node shots/leo_video_gen.mjs --mode i2v --prompt "..." --out shots/leo.mp4 --yes \
  *        [--image <leonardoImageId> --image-type GENERATED|UPLOADED] \
  *        [--frame-prompt "ready stance ..."] [--duration 6] [--width 1376 --height 768]
  */
 import { readFileSync, writeFileSync } from 'node:fs';
+import { needYes } from '../scripts/consent.mjs';
 
 const argv = process.argv;
 const arg = (n, d) => { const i = argv.indexOf(`--${n}`); return i >= 0 && argv[i + 1] ? argv[i + 1] : d; };
@@ -31,8 +34,6 @@ function loadKey(name) {
   return null;
 }
 
-const KEY = loadKey('LEONARDO_API_KEY');
-if (!KEY) { console.error('LEONARDO_API_KEY not set'); process.exit(1); }
 const B = 'https://cloud.leonardo.ai/api/rest';
 const H = (json) => ({ Authorization: `Bearer ${KEY}`, Accept: 'application/json', ...(json ? { 'Content-Type': 'application/json' } : {}) });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -45,6 +46,16 @@ const width = Number(arg('width', '1376'));
 const height = Number(arg('height', '768'));
 const startImageModel = arg('frame-model', 'gpt-image-2'); // GPT Image 2 (v2 /generations)
 if (!prompt) { console.error('--prompt is required'); process.exit(2); }
+
+const seedsOwnFrame = mode === 'i2v' && !arg('image');
+needYes('shots/leo_video_gen.mjs', [
+  `order 1 video of ${duration} s from Leonardo (${mode === 'i2v' ? 'hailuo-2_3-fast, image to video' : 'hailuo-2_3, text to video'})`,
+  ...(seedsOwnFrame ? [`order 1 start picture first (${startImageModel})`] : []),
+  'take up to about 8 minutes',
+  `spend the owner's Leonardo credits: about ${mode === 'i2v' ? 128 : 180} for a 6 s video${seedsOwnFrame ? ', plus the start picture' : ''}`,
+]);
+const KEY = loadKey('LEONARDO_API_KEY');
+if (!KEY) { console.error('LEONARDO_API_KEY not set'); process.exit(1); }
 
 async function del(id) { if (!id) return; const d = await fetch(`${B}/v1/generations/${id}`, { method: 'DELETE', headers: H() }); console.log(`  delete ${id} -> ${d.status}`); }
 

@@ -2,7 +2,8 @@
 /**
  * Build the 16 Poof genre starters with Codex lanes (spark marketplace-agent-bridge, WP-D).
  *   node scripts/showcase-build/starters.mjs [--root <poof-showcase>/starters] [--hours 2] [--parallel 8]
- *        [--only racing,horror] [--prep-only]
+ *        [--only racing,horror] [--prep-only] [--yes]
+ * It starts agents: without --yes it only says what it would start (scripts/consent.mjs). --prep-only starts none.
  * Prep per genre (idempotent): <root>/<genre>/ with poof/ (a light copy of THIS repo's HEAD: sparse standard +
  * docs/knowledge, npm install in standard/), game/ (empty git repo the lane fills), tools/ (shot, check, slots),
  * BRIEF.md and AGENTS.md (the filled brief). Then lane.mjs runs each genre for --hours, --parallel at a time.
@@ -15,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { cloneFolders } from './clone.mjs';
 import { SHOWCASE, writeKitHome } from './roots.mjs';
 import { writeMarker } from '../storage/scratch.mjs';
+import { needYes } from '../consent.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..', '..');
@@ -79,13 +81,19 @@ function run(s, dir) {
   return new Promise((resolve) => {
     const log = fs.openSync(path.join(dir, 'lane-runner.log'), 'a');
     const p = spawn(process.execPath, [path.join(HERE, 'lane.mjs'), '--cwd', dir, '--brief', path.join(dir, 'BRIEF.md'), '--hours', String(hours),
-      '--tag', 'starter', '--deliver', 'game/README.md', '--continue', path.join(KIT, 'continue.md'), '--finish', path.join(KIT, 'finish.md')],
+      '--yes', '--tag', 'starter', '--deliver', 'game/README.md', '--continue', path.join(KIT, 'continue.md'), '--finish', path.join(KIT, 'finish.md')],
     { cwd: dir, stdio: ['ignore', log, log], windowsHide: true });
     status[s.genre] = { state: 'running', pid: p.pid, started: new Date().toISOString() }; save();
     p.on('close', (code) => { status[s.genre] = { ...status[s.genre], state: code === 0 ? 'done' : 'failed', code, ended: new Date().toISOString() }; save(); resolve(); });
   });
 }
 
+if (!a.includes('--prep-only') && starters.length) needYes('scripts/showcase-build/starters.mjs', [
+  `start ${starters.length} Codex agents (gpt-6.3-astra, xhigh), ${Math.min(parallel, starters.length)} at a time, one for each genre`,
+  `keep each working for ${hours} hours, about ${Math.ceil(starters.length / Math.max(1, parallel)) * hours} hours in all`,
+  'use the weekly allowance of the Codex login',
+  'first copy this repository and install packages for each genre (--prep-only does only that)',
+]);
 fs.mkdirSync(root, { recursive: true });
 // Storage rule: lane workspaces are scratch; the shipped starters live in standard/starters/. sweep.mjs ages this out.
 writeMarker(root, { owner: 'poof', purpose: 'starter build lanes (shipped copies in standard/starters)', ttlDays: 14, createdBy: 'scripts/showcase-build/starters.mjs' });

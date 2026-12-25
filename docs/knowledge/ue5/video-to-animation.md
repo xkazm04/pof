@@ -1,7 +1,8 @@
 # From a text prompt to a motion on the Manny skeleton
 
 A chain that turns a generated video into an `AnimSequence` on the UE5 mannequin, headless. Run end to end on UE 5.8, June 2026, with an
-RTX 4090. The scripts are in `shots/`. The generation step costs money; ask the game's owner before you run it.
+RTX 4090. The scripts are in `shots/`. The generation step costs money; ask the game's owner before you run it. Without `--yes` the two
+video scripts only say what they would order.
 
 | Step | Tool | Script | Result |
 |---|---|---|---|
