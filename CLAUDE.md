@@ -7,7 +7,7 @@
 <!-- personas:context-map:start -->
 ## Project Context Map
 
-This project is organized into **36 contexts** across **5 groups**, rebuilt around the Floor Plan on 2026-12-23. The full machine-readable map lives in `context-map.json` at the project root — read it at task start to scope your edits to the relevant context's files.
+This project is organized into **35 contexts** across **5 groups**, rebuilt around the Floor Plan on 2026-12-23. The full machine-readable map lives in `context-map.json` at the project root — read it at task start to scope your edits to the relevant context's files.
 
 Taxonomy: each context has a `category` (ui · api · lib · data · test · config); each group has a `domain` (feature · infrastructure · shared · integration · data).
 
@@ -15,7 +15,7 @@ Taxonomy: each context has a `category` (ui · api · lib · data · test · con
 
 - **Floor Plan** _(domain: feature · 9 contexts)_
 - **Game Facts & Agents** _(domain: integration · 6 contexts)_
-- **Owner Pages** _(domain: feature · 5 contexts)_
+- **Owner Pages** _(domain: feature · 4 contexts)_
 - **Foundation** _(domain: infrastructure · 4 contexts)_
 - **Separate Subprojects** _(domain: shared · 12 contexts)_
 
