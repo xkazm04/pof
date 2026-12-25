@@ -112,13 +112,14 @@ function buildGraph(rawItems: readonly MergeItem[]): StoryGraph {
   const edges: StoryEdge[] = [];
   const edge = (e: Omit<StoryEdge, 'id' | 'kind'>) => edges.push({ id: `e${edges.length}`, kind: 'then', ...e });
 
-  let prevAct = 'start';
+  // An act is left from its close, never from its container: a container's own edge is open from anywhere inside it,
+  // also before its first beat, and then nothing an earlier act writes would be certain in a later one.
+  let left = 'start';
   for (const arc of GTAI_ARC) {
     const ax = actIndex(arc.act);
     const lanes = [arc.act];
     nodes.push({ id: arc.act, kind: 'container', class: 'act', title: arc.title, axis: ax, lanes });
-    edge({ from: prevAct, to: arc.act });
-    prevAct = arc.act;
+    edge({ from: left, to: arc.act });
     // Chain: owner beats -> this act's ledger quests -> the act's close (or the ending in the finale).
     let prev: { id: string; writes?: StoryEdge['writes'] } | null = null;
     const step = (id: string, when?: Cond) => {
@@ -151,6 +152,7 @@ function buildGraph(rawItems: readonly MergeItem[]): StoryGraph {
       ? { id: closeId, kind: 'ending', class: 'finale', title: 'Ending (punchline [open])', axis: ax, lanes, parent: arc.act, status: '[owner]', authoring: 'authored' }
       : { id: closeId, kind: 'event', class: 'act-close', title: `${arc.title} closes`, axis: ax, lanes, parent: arc.act });
     step(closeId);
+    left = closeId;
   }
 
   return {

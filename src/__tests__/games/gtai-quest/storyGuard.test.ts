@@ -86,6 +86,17 @@ describe('assessStory', () => {
     expect(assessStory('x', reader, ctx({ ledger: [later] })).findings.map((f) => f.code)).toEqual(['READS_FUTURE_STATE']);
   });
 
+  it('what an earlier act wrote is there in every later act, and what nobody wrote before is still an error', () => {
+    const reads = (act: QuestDesign['act'], r = 'q_crumbs_swept') => ({ ...mutate((d) => { d.story.reads.push(r); }), act });
+    for (const act of ['act1', 'act2', 'act3', 'act4', 'finale'] as const) {
+      expect(assessStory('x', reads(act), ctx()).findings, act).toEqual([]);
+      expect(assessStory('x', reads(act, 'q_nobody_writes_this'), ctx()).findings.map((f) => f.code), act).toEqual(['GRAPH_VAR_NO_REACHING_WRITE']);
+    }
+    // Also with quests of the acts between, which do not write it.
+    const between = { ...LEDGER_QUEST, id: 'between', act: 'act2' as const, characters: [], story: { reads: [], writes: [] } };
+    expect(assessStory('x', reads('act3'), ctx({ ledger: [LEDGER_QUEST, between] })).findings).toEqual([]);
+  });
+
   it('re-scoring a package already in the ledger does not collide with itself', () => {
     const v = assessStory(LEDGER_QUEST.id, LEDGER_QUEST, ctx());
     expect(v.findings).toEqual([]);

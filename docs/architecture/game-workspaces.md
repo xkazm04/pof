@@ -173,7 +173,8 @@ gives another quest's state its type, or one whose absence moves a write in fron
   graph `gtai-campaign`): an entry, one `container` per act, the owner beats, then each ledger quest as a
   `contract` container (realises `contracts/<id>`), ordered by act, then id, with a same-act reader placed
   after the quest whose `q_` variable it reads. A quest's writes ride its outgoing edge; its reads guard its
-  own entry edge. The empty-ledger baseline validates with zero errors (7 `VAR_SINGLETON` warns: each arc
+  own entry edge. An act leads to the next one from its close, so what an earlier act wrote is there in every later one.
+  The empty-ledger baseline validates with zero errors (7 `VAR_SINGLETON` warns: each arc
   flag is written once and read by no baseline node). `assessStory` codes: `PROTECTED_VAR_WRITE`,
   `ARC_VAR_NOT_OWNED`, `UNKNOWN_VAR` (quests may only add `q_*` variables), `READS_FUTURE_STATE`,
   `UNKNOWN_EXISTING_CHARACTER`, `NEW_CHARACTER_COLLIDES`, `NEW_CHARACTER_NO_DESIGN` (warn), plus
