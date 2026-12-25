@@ -71,7 +71,8 @@ The second column includes what followed the owner's answers of the same day (de
 - **`GlbViewer` went in wave 1**, although the plan kept it. B1 did not take it back: its viewer is new (`src/components/floor/media/model/`) and uses `three` alone, so `@react-three/fiber` and `drei` left with it (45 packages).
 - **The Night room went.** No page takes the owner's verdict on a night's results. The `/gta` skill asks in the chat and writes `verdicts.json`
   itself. These answers belong in the Hall: part of B2.
-- **`build-health`, `evidence/readEvidence.ts` and `whereItStands.ts` stay** without a page. They are the readers B3 starts from.
+- **`evidence/readEvidence.ts` and `whereItStands.ts` stay** without a page. They are the readers B3 starts from. The `build-health` route and
+  `godot/buildHealth.ts` stayed with them until 2026-12-25, when they went as unused code.
 - **No table was dropped.** About 15 tables that `db.ts` creates have no reader and no writer now. They are wave 5.
 
 **Measured on two games** with `node scripts/floor/walk.mjs <game>`, which opens every page at 1440 and 390 px and writes nothing:
@@ -125,7 +126,7 @@ so Track C waits for something nobody can do.
 |---|---|---|---|
 | **B1** (done) | **See 3D and video.** `.glb` and `.mp4` on a record, with turntable and compare | A `.glb` had no media type and a video was dropped. `.blend` and `.uasset` cannot be drawn, so the agent keeps a preview in Poof's folder ([project-status.md](project-status.md), "What Poof can show of a file"). Not done: a 3D model among the variants of a Studio question in the Hall | M |
 | **B2** | **Direct and review from the Hall.** Send a thought, see its parts, approve, send back, resume | routes and store exist, no component calls them; the Hall says "This cannot be answered from the Hall yet" (`hall/reply.ts:105`). Port from `f0c1cc1ad`. First step, a bug: the Hall reads `recipe.parts`, the server sends `parts` beside it | XL, in four parts |
-| **B3** | **Poof reads the game itself.** Engine and version, new and changed files, commits, test reports, build size; a drafted `pof.game.json` | all seven kinds of facts are typed in by an agent. Three readers exist and never reach the Floor Plan (`whereItStands.ts`, `evidence/readEvidence.ts`, `godot/buildHealth.ts`, which refuses registered games) | L |
+| **B3** | **Poof reads the game itself.** Engine and version, new and changed files, commits, test reports, build size; a drafted `pof.game.json` | all seven kinds of facts are typed in by an agent. Two readers exist and never reach the Floor Plan (`whereItStands.ts`, `evidence/readEvidence.ts`) | L |
 | **B4** | **Is it still true?** Keep hash and commit with each asset and check; mark what changed since | first slice landed: see "B4, the first slice" below | M |
 | **B5** | **Time and trend.** Launch date, milestones, earlier values of a metric, licences | stored, and no page reads them | M |
 | **B6** | **A small agent surface.** One brief (what is decided, what is next, what waits for the owner) and one report (what I made, with its files), beside the calls that exist | an agent assembles this from several reads and writes today | M |

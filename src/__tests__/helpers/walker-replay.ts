@@ -1,4 +1,5 @@
 /**
+ * Test helper for the walker's tests (no part of the app replays a lead).
  * Replay a state-altitude lead — the falsifiability half of §8 ("a softlock report is a lead to
  * reproduce ... it must carry the state it got stuck in so the claim stays falsifiable").
  *

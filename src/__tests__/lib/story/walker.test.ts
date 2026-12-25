@@ -13,7 +13,7 @@ import { parseStoryGraph } from '@/lib/story/importer';
 import { canonicalize } from '@/lib/story/canonical';
 import { generateStoryGraph } from '@/lib/story/fixtures';
 import { createWalker, sampleGraph, WALKER_ENGINE } from '@/lib/story/walker';
-import { replayLead } from '@/lib/story/walker-replay';
+import { replayLead } from '@/__tests__/helpers/walker-replay';
 import { offerGraph, OFFER_STEPS, softlockGraph } from '@/lib/story/walker-fixtures';
 import { storyGraphSchema } from '@/lib/story/schema';
 import type { StoryFinding, StoryGraph } from '@/lib/story/types';

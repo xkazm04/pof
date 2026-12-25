@@ -9,7 +9,7 @@
  *     a template, an island behind an unknown edge kind) stays ABSENT (unmeasured, never 0);
  *   - outcomes per cohort (endings, stalls, structural dead ends, truncations, livelocks);
  *   - state-altitude LEADS (`walker-findings.ts`) — each carrying `{seed, engine, samples, state,
- *     path}` so it stays falsifiable (`replayLead` in `walker-replay.ts` reproduces a stall).
+ *     path}` so it stays falsifiable (the walker's tests reproduce it: `__tests__/helpers/walker-replay.ts`).
  *
  * Seeded and reproducible: every walk draws from its own `mulberry32` stream keyed by
  * `(seed, cohort, sample)`, so the same `(graph, seed, samples, cohorts)` yields byte-identical

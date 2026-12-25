@@ -448,8 +448,8 @@ pairs — not the authored one, and everything it reports is a **lead**, never a
 report), `walker-walk.ts` (one walk: threads, scheduling, merging), `walker-sink.ts` (run state),
 `walker-model.ts` (sites, `walkable()`), `walker-resolve.ts` (which way on, forks),
 `walker-state.ts` (domains and writes), `walker-livelock.ts` (the closed-loop decision),
-`walker-findings.ts` (leads), `walker-replay.ts` (`replayLead`, `replayFinding`), `cond-eval.ts` /
-`satisfiability.ts` (guards), `evidence.ts` (merge), `walk-jobs.ts` + `/api/story/walk` (background job).
+`walker-findings.ts` (leads), `cond-eval.ts` /
+`satisfiability.ts` (guards), `walk-jobs.ts` + `/api/story/walk` (background job).
 
 ### What a walk is
 
@@ -559,8 +559,8 @@ wrapper.
 | `ENDING_BELOW_FLOOR` | an ending's arrivals in a cohort (its reach, so a walk that arrives and goes on counts) are under its floor for that cohort: the `floors` option (by ending id) overrides `endings[].floor`; a numeric floor applies to every cohort, a record only to the cohorts it names (an omitted cohort has no floor); arrivals exactly at the floor are not under it | `{}` / a structural witness |
 | `LIVELOCK_LEAD` | walks were still moving at the step cap inside a closed loop from which no ending is reachable (the livelock decision above); one lead per loop, `nodes` = the loop's nodes | the first walk's state on first entering the loop / its route there |
 
-**Falsifiable.** `replayLead(graph, lead, budget, claim)` (or `replayFinding(graph, finding)`, which
-picks the claim from the code) re-executes `lead.path` from the declared start (externals from
+**Falsifiable.** The walker's tests replay each lead: `replayLead(graph, lead, budget, claim)` (or `replayFinding(graph, finding)`,
+which picks the claim from the code; `src/__tests__/helpers/walker-replay.ts`) re-executes `lead.path` from the declared start (externals from
 `lead.state`), searching every move the walker could have taken that matches the path. With
 `lead.threads`, step j is a move of thread `threads[j]`; a thread number seen for the first time is
 spawned from the fork the previous move left, and merges and dead-end completions follow the walk
@@ -573,11 +573,8 @@ same way.
 
 ### Evidence merge
 
-`mergeEvidence({currentHash, imported, sampled})`: per (node, cohort), **imported outranks
-sampled** (the sampled value — a measured 0 included — is kept as `shadowed`). A cell's status is
-its run's — `verified` (hash matches), `stale` (hash differs), `unverified` (`graphHash: null`, or
-no run declares the cohort); only `verified` passes. An explicit 0 is a value like any other: a
-sampled 0 alone is a verified measured zero. Unmeasured stays absent.
+PoF has no merger of imported and sampled evidence: no page or route shows the two together. A reader that does must follow §8 and §9
+(imported outranks sampled, only evidence pinned to the current graph hash passes, unmeasured stays absent).
 
 ### Running it
 

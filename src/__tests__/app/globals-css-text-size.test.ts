@@ -7,9 +7,11 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { compile } from '@tailwindcss/node';
 import { describe, expect, it } from 'vitest';
-import { TEXT_SCALE } from '@/lib/typography-scale';
 
 const APP = join(process.cwd(), 'src', 'app');
+
+/** The two sizes under the small text: descriptive copy stops at the 12px floor, dense metadata may be 10px. */
+const TEXT_SCALE = { body: 'text-xs', meta: 'text-2xs' } as const;
 
 async function cssFor(classes: string[]): Promise<string> {
   const compiler = await compile(readFileSync(join(APP, 'globals.css'), 'utf8'), { base: APP, onDependency: () => {} });
@@ -18,7 +20,7 @@ async function cssFor(classes: string[]): Promise<string> {
 const rule = (css: string, cls: string) => new RegExp(`\\.${cls} \\{([^}]*)\\}`).exec(css)?.[1] ?? '';
 
 describe('the type scale in the built CSS', () => {
-  it('both sizes of TEXT_SCALE make a rule, and the small one is 10px', async () => {
+  it('both sizes make a rule, and the small one is 10px', async () => {
     const css = await cssFor(Object.values(TEXT_SCALE));
     expect(rule(css, TEXT_SCALE.body)).toContain('font-size: var(--text-xs)');
     expect(rule(css, TEXT_SCALE.meta)).toContain('font-size: var(--text-2xs)');

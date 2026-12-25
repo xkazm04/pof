@@ -109,9 +109,7 @@ A game's own tools run its checks and write one JSON file per check; Poof dates 
 | `status: 'fail'`, or a pass that counts failures | `fail` |
 | otherwise | `pass` |
 
-`GET /api/games/gtai/build-health` gives the same for every kind of a Godot game at once (`src/lib/games/godot/`: lint, unit and scenario tests, parity, selftest, bench, export
-audit, achievements), with a total and the bench limits (`p99CpuMs`, `low1Fps`, `worstSwapMs`). `?lane=<id>` reads a lane's worktree.
-It answers for built-in games only. **No page shows either reader yet**; they are feature B3 of [floor-first-scope.md](floor-first-scope.md).
+**No page shows this reader yet**; it is feature B3 of [floor-first-scope.md](floor-first-scope.md).
 
 ## Where a game stands, and its lanes
 

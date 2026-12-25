@@ -6,7 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import { canonicalize } from '@/lib/story/canonical';
 import { createWalker, sampleGraph, WALKER_ENGINE } from '@/lib/story/walker';
-import { replayFinding, replayLead } from '@/lib/story/walker-replay';
+import { replayFinding, replayLead } from '@/__tests__/helpers/walker-replay';
 import { forkGraph, livelockGraph, softlockGraph } from '@/lib/story/walker-fixtures';
 import { storyGraphSchema } from '@/lib/story/schema';
 import type { StoryGraph } from '@/lib/story/types';

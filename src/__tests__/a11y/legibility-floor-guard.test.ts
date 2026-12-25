@@ -3,6 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /**
+ * The two-tier size rule: descriptive copy (subtitles, help, notes, captions) is `text-xs` (12px) or larger;
+ * `text-2xs` (10px) is for dense metadata only (counts, units, identifiers, badges, axis labels, timestamps).
+ *
  * Guard: the two legibility rules this repo already believes in are enforced, not
  * merely asserted.
  *
@@ -19,9 +22,8 @@ import path from 'node:path';
  *    (muted text dimmed to /70 or /60 drops below WCAG AA 1.4.3 on the dark
  *    surface ladder) and then applied to nothing: 161 dimmed call sites shipped.
  *
- * Scope, deliberately: `TEXT_SCALE.meta` (10px, `text-2xs`) is *sanctioned* by
- * `src/lib/typography-scale.ts` for dense metadata, and that file explicitly says
- * existing `text-2xs` uses need no churn — so the ~1,960 of them are not in scope
+ * Scope, deliberately: `text-2xs` (10px) is *sanctioned* for dense metadata (above),
+ * and existing `text-2xs` uses need no churn — so the ~1,960 of them are not in scope
  * and never will be. Decorative empty-state *icons* dimmed to /30 are non-text
  * (WCAG 1.4.11 applies at 3:1, not 1.4.3 at 4.5:1) and are likewise out of scope —
  * but they are enumerated below and the claim is re-derived from source, not
@@ -130,8 +132,8 @@ describe('legibility floor: text size', () => {
     const shown = sizeHits.map((h) => `${h.file}:${h.line} — ${h.text.slice(0, 110)}`);
     expect(
       shown,
-      'text-[6px] / text-[7px] is below TEXT_SCALE.meta (10px), which is itself the floor\'s only '
-      + 'sanctioned exception. Promote to TEXT_SCALE.meta or ui/MicroLabel.\n' + shown.join('\n'),
+      'text-[6px] / text-[7px] is below text-2xs (10px), which is itself the floor\'s only '
+      + 'sanctioned exception. Promote to text-2xs or ui/MicroLabel.\n' + shown.join('\n'),
     ).toEqual([]);
   });
 });
