@@ -254,6 +254,21 @@ export function listLiveThoughts(gameId?: string, opts: WriteOpts = {}): Thought
   return rows.flatMap((r) => { const t = toThought(r, partRows(db, r.game_id, r.id)); return t ? [t] : []; });
 }
 
+export interface EndedThought {
+  id: string;
+  endedAt: string;
+  /** Where its turns ran, when one did. */
+  worktree?: string;
+  /** Its session is still on record, so it may still run. */
+  process?: boolean;
+}
+
+export function listEndedThoughts(gameId: string, opts: WriteOpts = {}): EndedThought[] {
+  const rows = dbOf(opts).prepare("SELECT id, ended_at, worktree, pid FROM gs_thoughts WHERE game_id = ? AND state IN ('done', 'failed', 'cancelled') AND ended_at IS NOT NULL")
+    .all(gameId) as { id: string; ended_at: string; worktree: string | null; pid: number | null }[];
+  return rows.map((r) => ({ id: r.id, endedAt: r.ended_at, ...(r.worktree ? { worktree: r.worktree } : {}), ...(r.pid ? { process: true } : {}) }));
+}
+
 /** The snapshot's list: live thoughts plus those changed within `THOUGHT_WINDOW_MS`, newest first, at most `THOUGHT_MAX`. */
 export function readThoughts(gameId: string, now: Date, opts: WriteOpts = {}): Thought[] | undefined {
   const db = dbOf(opts);

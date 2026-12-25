@@ -92,6 +92,8 @@ export const UI_TIMEOUTS = {
   thoughtOwnerStale: 5 * 60_000,
   /** How often a thought that waits for another one's merge into the same game looks again. */
   mergeLockPoll: 500,
+  /** How long after a thought ended its work folder (when nothing in it is unsaved) and its logs are cleared. */
+  thoughtKeepEnded: 14 * 24 * 60 * 60 * 1000,
   /** The age at which a restore's lock no longer counts, whatever program has its process id now. */
   restoreLockStale: 2 * 60_000,
   /** Floor Plan: after this long a layer that is still being read says it is slow and offers to ask again. */

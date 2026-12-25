@@ -35,6 +35,12 @@ but unusable (the ignore list is in it). All marked
 folders (keepers included: an art lab that only grows is what the budget is for) plus unclaimed above `budgetGb` (`scripts/storage/config.json`, 50 GB) prints `WARN OVER BUDGET`; `--strict` exits 1.
 A full pass over the workspace takes about 4 minutes.
 
+## What a running Poof clears
+
+At each server start Poof removes, for thoughts ended at least 14 days ago, the worktree with nothing unsaved in it (the
+branch stays) and its terminal logs in `~/.pof/dispatch/logs`: see [dispatch.md](dispatch.md), "Old leftovers". The
+Decision Studio's `games/<id>/explore/` folders are not cleared by anything.
+
 ## Test runs and the OS temp dir
 
 A test run has one folder of its own, `%TEMP%/pof-run-<pid>`, marked `.poof-scratch.json`, and moves `TEMP`, `TMP`
