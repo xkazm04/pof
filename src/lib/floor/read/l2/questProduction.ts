@@ -6,16 +6,14 @@
 import type { LedgerQuest } from '../sources';
 import { trunc } from '../derive';
 import { voiceProgress, type VoiceCount } from './questVoice';
+import { letThrough, STORY_CHECK, whyUnreadable } from './questVerdictWords';
 
 export interface QuestStep { key: string; label: string; state: string; detail?: string }
 
 const LABEL: Readonly<Record<string, string>> = {
   council: 'Story council', plan: 'Plan', guards: 'Story checks', package: 'New characters and written lines', inGame: 'Played in the game',
 };
-/** The story checks by what each one asks, for every page that names one. */
-export const STORY_CHECK: Readonly<Record<string, string>> = {
-  story: 'Fits the story so far', economy: 'Pays a fair amount', lines: 'The lines read well', uniqueness: 'Repeats no other quest', vocabulary: 'Uses only what the game can play',
-};
+export { STORY_CHECK };
 const NOT_PLAYED = 'No recording or test of this quest running in the game has been handed in yet.';
 
 function stateOf(key: string, status: string, detail: string): string {
@@ -38,8 +36,7 @@ function checksDetail(d: string, reason: string): string {
 /** A check's words without run ids, seat names and the tool's own shorthand. */
 function plainDetail(key: string, d: string, reason: string): string | undefined {
   if (!d) return undefined;
-  if (key === 'council' && /delivered/.test(d)) return 'Written by the story council, then approved.';
-  if (key === 'plan') return trunc(d.replace(/^"[^"]*" \u00B7 \w+ \u00B7 /, '').replace('point(s)', 'points').replace(/ \u00B7 /g, ', '), 600);
+  if (key === 'plan') return trunc(d.replace(/^"[^"]*" \u00B7 [\w-]+ \u00B7 /, '').replace('point(s)', 'points').replace(/ \u00B7 /g, ', '), 600);
   if (key === 'guards') return trunc(checksDetail(d, reason), 600);
   if (key === 'inGame' && /no runtime evidence/.test(d)) return NOT_PLAYED;
   const m = key === 'package' ? /^(\d+) new character\(s\) with art \u00B7 (\d+) lines/.exec(d) : null;
@@ -47,12 +44,32 @@ function plainDetail(key: string, d: string, reason: string): string | undefined
   return trunc(d.replace('character(s)', 'characters'), 600);
 }
 
+/** The story checks, with what did not pass and was let through: that never reads as passed. */
+function checksWords(q: LedgerQuest, detail: string | undefined): string | undefined {
+  const verdict = q.snapshot.guards.verdict;
+  const through = letThrough(verdict, q.snapshot.guards.overrides);
+  if (!verdict || !through.length) return detail;
+  const passed = verdict.guards.filter((g) => g.state === 'green').length;
+  const counted = `${passed} of ${verdict.guards.length} checks passed.`;
+  const rest = detail && !/checks passed\.|guards (clear|passed)/.test(detail) ? ` ${detail}` : '';
+  return trunc(`${counted}${rest} ${through.map((t) => `Let through by you: ${t.title}. Your reason: ${t.reason.replace(/\.$/, '')}.`).join(' ')}`, 600);
+}
+
+function stepOf(q: LedgerQuest, s: LedgerQuest['steps'][number]): QuestStep {
+  const label = LABEL[s.key] ?? s.label;
+  // Nothing of an unreadable quest was checked: no step of it is done, started or missing.
+  if (!q.snapshot.plan.parsed) {
+    const detail = s.key === 'plan' ? `This quest can not be read. ${whyUnreadable(q.snapshot.plan.error)}` : 'Not checked: the quest can not be read.';
+    return { key: s.key, label, state: 'unknown', detail };
+  }
+  const raw = s.acceptance.detail || s.acceptance.reason || '';
+  const words = s.key === 'council' && s.acceptance.status === 'pass' ? 'Written by the story council.' : plainDetail(s.key, raw, s.acceptance.reason ?? '');
+  const detail = s.key === 'guards' ? checksWords(q, words) : words;
+  return { key: s.key, label, state: stateOf(s.key, s.acceptance.status, raw), ...(detail ? { detail } : {}) };
+}
+
 export function questProduction(q: LedgerQuest | undefined, voice: VoiceCount): QuestStep[] {
-  const steps = (q?.steps ?? []).map((s): QuestStep => {
-    const raw = s.acceptance.detail || s.acceptance.reason || '';
-    const detail = plainDetail(s.key, raw, s.acceptance.reason ?? '');
-    return { key: s.key, label: LABEL[s.key] ?? s.label, state: stateOf(s.key, s.acceptance.status, raw), ...(detail ? { detail } : {}) };
-  });
+  const steps = q ? q.steps.map((s) => stepOf(q, s)) : [];
   if (!voice.lines) return steps;
   const v = voiceProgress(voice);
   const at = steps.findIndex((s) => s.key === 'inGame');

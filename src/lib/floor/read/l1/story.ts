@@ -14,6 +14,7 @@ import { compact, roll, rowId, trunc } from '../derive';
 import type { FloorGame } from '../game';
 import { actBeats, questDocs, twinsOf } from '../l2/quest';
 import { questProduction } from '../l2/questProduction';
+import { whyUnreadable } from '../l2/questVerdictWords';
 import { countVoices, questVoices, voiceProgress, type VoiceState } from '../l2/questVoice';
 import type { Twin } from '@/lib/floor/model/l2/beat';
 import { questLedger, type LedgerQuest } from '../sources';
@@ -49,6 +50,13 @@ function rowsOfQuest(q: LedgerQuest, said: readonly ({ beats: readonly string[] 
   const count = countVoices(said);
   const voice = voiceProgress(count);
   const steps = questProduction(q, count).map((s) => compact({ key: s.key, label: s.label, status: s.state, detail: trunc(s.detail, 600) }));
+  // Nothing is known of a quest that can not be read, so it is filed neither as done nor as a gap.
+  if (!plan.parsed) {
+    return [compact({
+      id: rowId.quest(q.questId), kind: 'quest', name: q.title, subtitle: 'Can not be read', act: q.act || undefined, steps, unreadable: true,
+      coverage: { quest: 'unknown' }, detail: { quest: `This quest can not be read. ${whyUnreadable(plan.error)}` },
+    }) as Row];
+  }
   const quest = compact({
     id: rowId.quest(q.questId), kind: 'quest', name: q.title, subtitle: trunc(plan.logline, 4000), act: q.act || undefined, state: q.status || undefined,
     beats: plan.beats.length || undefined, steps,

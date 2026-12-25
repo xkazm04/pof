@@ -16,6 +16,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..', '..');
 const SEAT_ORDER = ['claude', 'grok'];
+/** The story checks and their plain names: the list the Floor Plan's pages use. */
+const CHECK_NAMES = path.join(ROOT, 'src', 'lib', 'games', 'gtai-quest', 'checkNames.json');
 const readJson = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
 const readIf = (f) => (fs.existsSync(f) ? readJson(f) : null);
 
@@ -85,7 +87,7 @@ const SECTIONS = [
   ['triage', 'Cast triage', 'New faces need an agreed look and name before the quest is built. Approve, regenerate with a note, or drop.'],
   ['story', 'Story goal', 'What each path does for the campaign, and the laugh or turn that earns it.'],
   ['numbers', 'Reward and difficulty', 'Each path against the act band. A highlighted cell is outside the band.'],
-  ['guards', 'Guards', 'PoF verdicts. A red guard blocks the quest unless you override it with a reason.'],
+  ['guards', 'Checks', 'What Poof checked. A check that does not pass stops the quest. You can let one through with a written reason, except what the game can play and where it saves.'],
   ['cast', 'Cast', 'Tick the characters to keep. New characters need art before the quest can ship.'],
   ['beats', 'Beats', 'The quest structure, in play order.'],
   ['lines', 'Lines', 'Every line carries its purpose. Tick the ones worth keeping.'],
@@ -126,7 +128,7 @@ export function renderHtml(data) {
 <div class="brief">
 <div><span class="sub">Owner goal</span><p>${esc(data.goal) || '<i>(none recorded)</i>'}</p>${data.constraints ? `<span class="sub" style="display:block;margin-top:12px">Constraints</span><p>${esc(data.constraints)}</p>` : ''}</div>
 <div><span class="sub">How to fuse</span><p>Pick one path as the spine, tick what to keep from any path, write notes, then save. Claude paths use warm keys, Grok paths cool ones; variant B has an outlined key.</p>
-<div class="legend" style="margin-top:8px"><span class="g green">✓ pass</span><span class="g red">✕ block</span><span class="g unmeasured">– unmeasured</span></div></div>
+<div class="legend" style="margin-top:8px"><span class="g green">✓ passed</span><span class="g red">✕ did not pass</span><span class="g unmeasured">– not checked</span></div></div>
 </div>
 </header>
 <section aria-label="The paths"><div class="overview" id="overview"></div></section>
@@ -141,7 +143,7 @@ ${sections}
 </section>
 <footer>Paths are never invented: a seat that delivered nothing shows as an empty card. Unmeasured is never a pass.</footer>
 </main>
-<script type="application/json" id="council-data">${embed(data)}</script>
+<script type="application/json" id="council-data">${embed({ ...data, checks: readJson(CHECK_NAMES) })}</script>
 <script>${ASSET('fuse.client.js')}</script>
 `;
 }

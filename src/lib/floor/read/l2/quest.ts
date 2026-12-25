@@ -5,6 +5,7 @@
  * moment because the act beat's own note names the quest beat's id; a speaker is a character of the Characters room
  * when the ids or the full names are equal.
  */
+import { existsSync } from 'node:fs';
 import type { QuestBeat, QuestPackage } from '@/lib/games/gtai-quest/types';
 import type { Scene, StoryCast, StoryLine, StoryStep, Twin } from '@/lib/floor/model/l2/beat';
 import { claimState, claimWords, proofReader } from '../claims';
@@ -17,7 +18,9 @@ import { asItem, type L2Ctx, type L2Entry } from './entry';
 import type { L2Family } from './family';
 import { noteWords } from './recordNote';
 import { characterRow, questDocs, questSource, type Prod } from './questDocs';
-import { questProduction, STORY_CHECK, type QuestStep } from './questProduction';
+import { questProduction, type QuestStep } from './questProduction';
+import { unreadablePage } from './questUnreadable';
+import { copyWords, fileWords, letThrough, STORY_CHECK, warningsOf } from './questVerdictWords';
 import { countVoices, lineSound, questVoices, type QuestVoices } from './questVoice';
 
 export type ActBeat = { act: Prod['acts'][number]; index: number; id: string; beat: NonNullable<Prod['acts'][number]['beats']>[number] };
@@ -120,10 +123,10 @@ function questPage(ctx: L2Ctx, id: string): L2Entry | null {
   const { game } = ctx;
   const docs = questDocs(game);
   const q = docs.find((x) => x.id === id);
-  if (!q) return null;
+  const row = questLedger(game)?.quests.find((x) => x.questId === id);
+  if (!q) return row && !row.snapshot.plan.parsed ? unreadablePage(row) : null;
   const store = storyStore(game);
   const acts = actBeats(game);
-  const row = questLedger(game)?.quests.find((x) => x.questId === id);
   const beats = questSteps(game, q, docs, acts, store);
   const act = game.snapshot?.production?.acts.find((a) => a.id.replace(/-/g, '') === q.act.replace(/-/g, ''));
   // The quest's own lines, not the beats': a line may stand in no beat or in two.
@@ -135,7 +138,8 @@ function questPage(ctx: L2Ctx, id: string): L2Entry | null {
     .map((g) => compact({ title: `Did not pass: ${STORY_CHECK[g.guard] ?? g.guard}`, detail: trunc(g.findings.filter((f) => f.severity === 'error').map((f) => f.message).join(' '), 600) }));
   const zones = [...new Set(beats.map((b) => b.step.place).filter(Boolean))];
   const item = asItem(`quest ${id}`, compact({
-    kind: 'quest', l1: { node: 'quests', id: rowId.quest(id), name: q.title }, title: q.title, state: rollupCoverage(production.map((x) => normalizeState(x.state))),
+    kind: 'quest', l1: { node: 'quests', id: rowId.quest(id), name: q.title }, title: q.title,
+    copy: row ? copyWords(row.snapshot.origin, !!game.root && existsSync(game.root)) : undefined, state: rollupCoverage(production.map((x) => normalizeState(x.state))),
     act: { id: q.act, title: act?.label ?? q.act.replace(/^act-?(\d+)$/, 'Act $1'), ...(act ? { key: rowId.act(act.id) } : {}) },
     logline: trunc(q.logline, 4000), goal: trunc(q.goal, 4000), why: trunc(q.whyNotFiller, 4000), approval: trunc(q.provenance.ownerNotes, 4000),
     beats, cast: castOf(game, q, store), production, places: zones,
@@ -143,9 +147,11 @@ function questPage(ctx: L2Ctx, id: string): L2Entry | null {
     reward: { cash: q.reward.cash, unlocks: q.reward.unlocks.map((u) => { const [type, ...rest] = u.split(':'); return { type: rest.length ? type : 'unlock', name: (rest.join(':') || u).replace(/-/g, ' ') }; }) },
     challenge: { minutes: q.difficulty.minutes, enemies: q.difficulty.enemyCount, waves: q.difficulty.enemyWaves, heatPeak: q.difficulty.heatPeak, fails: q.difficulty.failStates.map(String) },
     systems: q.mechanics.map((m) => ({ name: m.name, isNew: m.status === 'new', summary: m.summary })),
-    blockers, next: open ? compact({ label: open.label, detail: open.detail }) : undefined,
+    blockers, warnings: warningsOf(row?.verdict),
+    allowed: letThrough(row?.verdict, row?.snapshot.guards.overrides ?? []).map((t) => compact({ title: t.title, detail: trunc(`Your reason: ${t.reason}`, 600) })),
+    next: open ? compact({ label: open.label, detail: open.detail }) : undefined,
     links: act ? [{ kind: 'questmap', key: rowId.act(act.id), desc: 'The act it belongs to' }] : undefined,
-    sources: [questSource(id), 'quest step acceptance (the quest ledger)', 'voice_lines, voice_takes, voice_voices'],
+    sources: [row?.snapshot.origin.from === 'game' ? fileWords(row.snapshot.origin) : questSource(id), 'quest step acceptance (the quest ledger)', 'voice_lines, voice_takes, voice_voices'],
   }));
   return { kind: 'quest', key: id, from: { node: 'quests', id: rowId.quest(id) }, item };
 }
@@ -153,9 +159,10 @@ function questPage(ctx: L2Ctx, id: string): L2Entry | null {
 export const questFamily: L2Family = {
   kinds: ['quest'],
   // The quest's row stands in the Quests room and, in a game with acts, in its act: both open the page.
-  index: ({ game }) => questDocs(game).flatMap((q) => [
-    { kind: 'quest' as const, key: q.id, from: { node: 'quests', id: rowId.quest(q.id) } },
-    ...(game.snapshot?.production?.acts.length ? [{ kind: 'quest' as const, key: q.id, from: { node: 'acts', id: rowId.quest(q.id) } }] : []),
+  // Every quest of the ledger, so the row of one that can not be read opens too.
+  index: ({ game }) => (questLedger(game)?.quests ?? []).flatMap(({ questId: id }) => [
+    { kind: 'quest' as const, key: id, from: { node: 'quests', id: rowId.quest(id) } },
+    ...(game.snapshot?.production?.acts.length ? [{ kind: 'quest' as const, key: id, from: { node: 'acts', id: rowId.quest(id) } }] : []),
   ]),
   page: (ctx, _kind, key) => questPage(ctx, key),
 };

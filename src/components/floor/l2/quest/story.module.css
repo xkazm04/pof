@@ -5,6 +5,13 @@
 .columns > * { min-height: 0; }
 .columns > * + * { border-left: var(--rim); }
 
+/* which copy is shown */
+.copy { padding: 8px var(--pad); border-top: var(--rim); background: var(--softer); font-size: 14px; color: var(--ink-2); }
+
+/* a quest that can not be read */
+.broken { display: grid; gap: 8px; max-width: 72ch; padding: 24px var(--pad); font-size: 16px; }
+.broken h2 { font: 700 17px/1.35 var(--font-label); color: var(--sign); }
+
 /* the sequence */
 .rail { display: flex; flex-direction: column; background: var(--softer); }
 .railHead { padding: 13px var(--pad) 10px; flex: none; }

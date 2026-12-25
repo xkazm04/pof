@@ -37,10 +37,11 @@ export default function QuestPage({ ctx, item }: { ctx: DeskContext; item: Quest
     <div className={s.page} data-role="l2-quest">
       <RecordHead stamp="Quest" meta={[act?.title]} title={item.title}
         status={stepsStatus(steps)}
-        figures={[{ label: 'Beats', value: item.beats.length }, { label: 'Lines', value: item.voice.lines }, ...(c ? [{ label: 'Minutes, estimated', value: c.minutes, note: 'The designer\u2019s estimate for a first attempt. Nobody has timed it.' }] : [])]}>
+        figures={item.unreadable ? [] : [{ label: 'Beats', value: item.beats.length }, { label: 'Lines', value: item.voice.lines }, ...(c ? [{ label: 'Minutes, estimated', value: c.minutes, note: 'The designer\u2019s estimate for a first attempt. Nobody has timed it.' }] : [])]}>
         {item.logline ? <div><p>{item.logline}</p></div> : null}
       </RecordHead>
-      <div className={s.columns}>
+      {item.copy ? <p className={s.copy} role="note">{item.copy}</p> : null}
+      {item.unreadable ? <div className={s.broken} role="note"><h2>This quest can not be read</h2><p>{item.unreadable}</p></div> : <div className={s.columns}>
         <StoryRail heading="Beats" name={item.title} note={!item.beats.length ? 'None is written yet.' : marked ? 'In play order. Each state is what the act plan marks.' : 'In play order. No act plan marks how far each one is.'} steps={item.beats.map((b) => b.step)} current={at} onStep={go} />
         <ScrollBox name="The script">
           <div className={s.main} ref={script}>
@@ -60,6 +61,8 @@ export default function QuestPage({ ctx, item }: { ctx: DeskContext; item: Quest
         <ScrollBox name="Production and cast">
           <div className={s.side}>
             {item.blockers.map((b) => <div key={b.title} className={s.next}><h3>What stops it</h3><b>{b.title}</b>{b.detail ? <p>{b.detail}</p> : null}</div>)}
+            {item.allowed?.map((b) => <div key={b.title} className={s.next}><h3>Did not pass, let through by you</h3><b>{b.title}</b>{b.detail ? <p>{b.detail}</p> : null}</div>)}
+            {item.warnings?.length ? <Section title="Worth a look, stops nothing" count={item.warnings.length}><ul className={s.bullets}>{item.warnings.map((w) => <li key={w.title}><b>{w.title}</b><span>{w.detail}</span></li>)}</ul></Section> : null}
             {item.conflict ? <div className={s.next}><h3>Sources disagree</h3><p>{item.conflict}</p></div> : null}
             <Production steps={steps} />
             <Section title="Cast" count={item.cast.length || undefined}>{item.cast.length ? <CastList ctx={ctx} cast={item.cast} /> : <p className={s.gaps}>Nobody is cast yet.</p>}</Section>
@@ -79,7 +82,7 @@ export default function QuestPage({ ctx, item }: { ctx: DeskContext; item: Quest
             </div>
           </div>
         </ScrollBox>
-      </div>
+      </div>}
     </div>
   );
 }

@@ -65,9 +65,11 @@ function guardsFacts(g: GuardsFacts): Res {
   }
   if (!g.judge.present) return notYet('no line judge report', `${g.judge.path} is missing — run council.mjs judge`);
   if (g.judge.error) return bad('line judge report invalid', `${g.judge.path}: ${g.judge.error}`);
+  // A guard that did not pass and was overridden is never counted among the passed ones.
   const overridden = v.guards.filter((x) => x.state === 'red')
     .map((x) => `${x.guard} overridden: ${g.overrides.find((o) => o.guard === x.guard)?.reason ?? '(reason missing)'}`);
-  return ok(`${v.guards.length} guards clear · judge ${g.judge.judgeSeat} on ${g.judge.authorSeat}'s lines${overridden.length ? ` · ${overridden.join(' · ')}` : ''}`);
+  const count = overridden.length ? `${v.guards.length - overridden.length} of ${v.guards.length} guards passed` : `${v.guards.length} guards clear`;
+  return ok(`${count} · judge ${g.judge.judgeSeat} on ${g.judge.authorSeat}'s lines${overridden.length ? ` · ${overridden.join(' · ')}` : ''}`);
 }
 
 function packageFacts(p: PackageFacts): Res {
