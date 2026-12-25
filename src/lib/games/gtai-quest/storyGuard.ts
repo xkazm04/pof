@@ -223,7 +223,33 @@ export function buildCampaignGraph(ledger: QuestGuardContext['ledger']): StoryGr
 
 const findingKey = (f: StoryFinding): string => `${f.code}|${[...f.nodes].sort().join(',')}|${[...(f.variables ?? [])].sort().join(',')}`;
 
-export function assessStory(subject: string, design: QuestDesign, ctx: QuestGuardContext): GuardVerdict {
+const errorsOf = (items: readonly MergeItem[]): StoryFinding[] => validateStoryGraph(buildGraph(items)).filter((f) => f.severity === 'error');
+
+/** What the story check of every quest of one ledger shares: the graph errors with all of them merged in. */
+export interface StoryIndex { ledger: QuestGuardContext['ledger']; errors?: StoryFinding[] }
+
+/**
+ * The graph errors with the design merged in that the ledger without it does not have. A quest of the ledger judged
+ * against itself merges to the whole ledger, the same graph for every quest, so `index` keeps its errors. The ledger
+ * without the subject is built only when an error is left to look up in it.
+ */
+function addedErrors(subject: string, design: QuestDesign, ctx: QuestGuardContext, flaggedVars: ReadonlySet<string>, index?: StoryIndex): StoryFinding[] {
+  const base = ctx.ledger.filter((p) => p.id !== subject).map((p) => ({ id: p.id, design: p as QuestDesign }));
+  const own = index?.ledger === ctx.ledger && base.length === ctx.ledger.length - 1 && ctx.ledger.some((p) => p === design && p.id === subject);
+  let merged: StoryFinding[];
+  try {
+    merged = own ? (index.errors ??= errorsOf(ctx.ledger.map((p) => ({ id: p.id, design: p })))) : errorsOf([...base, { id: subject, design }]);
+  } catch (e) {
+    errorsOf(base); // a ledger that can not be merged without the subject either is named first, as it always was
+    throw e;
+  }
+  const left = merged.filter((f) => !(f.variables ?? []).some((v) => flaggedVars.has(v)));
+  if (!left.length) return [];
+  const before = new Set(errorsOf(base).map(findingKey));
+  return left.filter((f) => !before.has(findingKey(f)));
+}
+
+export function assessStory(subject: string, design: QuestDesign, ctx: QuestGuardContext, index?: StoryIndex): GuardVerdict {
   const findings: GuardFinding[] = [];
   const flaggedVars = new Set<string>();
   const others = ctx.ledger.filter((p) => p.id !== subject);
@@ -302,11 +328,7 @@ export function assessStory(subject: string, design: QuestDesign, ctx: QuestGuar
     }
   }
 
-  const base = others.map((p) => ({ id: p.id, design: p as QuestDesign }));
-  const before = new Set(validateStoryGraph(buildGraph(base)).filter((f) => f.severity === 'error').map(findingKey));
-  for (const f of validateStoryGraph(buildGraph([...base, { id: subject, design }]))) {
-    if (f.severity !== 'error' || before.has(findingKey(f))) continue;
-    if ((f.variables ?? []).some((v) => flaggedVars.has(v))) continue;
+  for (const f of addedErrors(subject, design, ctx, flaggedVars, index)) {
     findings.push({ code: `GRAPH_${f.code}`, severity: 'error', ref: f.variables?.[0] ?? f.nodes[0], message: f.detail });
   }
 
