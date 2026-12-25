@@ -4,6 +4,8 @@
  * the game's page index names one, whatever its kind; otherwise it opens its room, and says so.
  */
 import type { FloorAt, HallKind } from '@/lib/floor/url';
+import { COMBAT_ROOM } from '@/lib/floor/combat/room';
+import { STORY_ROOM } from '@/lib/floor/story/room';
 import type { Facet, FloorHall, FloorL0, FloorL0Area, FloorL1, FloorL2Index, FloorLore, Row } from '@/lib/floor/types';
 import { AREA_STATE, isSettled } from '@/lib/floor/states';
 import { KIND_LABEL } from '../l2/labels';
@@ -66,6 +68,20 @@ export function areaDocs(h: GameHead, l0: FloorL0, emit: Emit): void {
       note: s.state === 'partial' ? s.isNot : s.sub && s.sub !== s.unit ? cap(s.sub) : undefined, symbol: { key: symbolFor(a), v: variantFor(a.state) },
       ...(s.images.length ? { images: s.images.slice(0, 6).map((i) => i.path) } : {}),
     }, { fields: [wing, AREA_STATE[a.state].word], tail: a.note, path: [h.title, h.gameId, 'room'] });
+  }
+}
+
+/** The places beside the rooms that a game may have, listed by name like a room. */
+export interface Places { combat?: boolean; story?: boolean }
+const PLACES = [
+  { has: 'combat', room: COMBAT_ROOM, name: 'Combat lab', sub: 'How long each weapon takes to kill each enemy' },
+  { has: 'story', room: STORY_ROOM, name: 'Story map', sub: 'Every quest on one board' },
+] as const;
+
+export function placeDocs(h: GameHead, has: Places, emit: Emit): void {
+  for (const p of PLACES) {
+    if (!has[p.has]) continue;
+    emit({ kind: 'area', g: h.gameId, gameTitle: h.title, id: p.room, name: p.name, sub: p.sub, type: 'Place', at: { layer: 'room', room: p.room }, where: p.name }, { path: [h.title, h.gameId] });
   }
 }
 

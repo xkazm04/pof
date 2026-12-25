@@ -11,15 +11,17 @@ const plan = (over: Partial<FloorL0> = {}): FloorL0 => ({ ...floorFixture('rtai'
 const ids = (l0: FloorL0 | null, room: string) => doorsOf(l0, 'rtai', room).map((d) => d.id);
 
 describe('the doors of a room', () => {
-  it('Weapons, Enemies and Abilities open the Combat lab when the game has a combat test', () => {
+  it('a game with a combat test opens the Combat lab from its rooms and from every room the test names', () => {
     const door = expect.objectContaining({ label: 'Combat lab', href: '/?g=rtai&at=combat-lab', at: { layer: 'room', room: 'combat-lab' } });
     const l0 = plan();
-    l0.areas = ['weapons', 'enemies', 'abilities', 'characters'].map((id) => ({ ...l0.areas[0], id }));
-    for (const room of ['weapons', 'enemies', 'abilities']) {
-      expect(doorsOf(l0, 'rtai', room, true)).toEqual([door]);
+    l0.areas = ['weapons', 'enemies', 'abilities', 'blades', 'beasts', 'characters'].map((id) => ({ ...l0.areas[0], id }));
+    const side = (room: string) => ({ id: room, name: room, page: { room, kind: 'record', key: room } });
+    const test = { weapons: [side('blades')], enemies: [side('beasts'), { id: 'x', name: 'x' }] };
+    for (const room of ['weapons', 'enemies', 'abilities', 'blades', 'beasts']) {
+      expect(doorsOf(l0, 'rtai', room, test)).toEqual([door]);
       expect(ids(l0, room)).toEqual([]);
     }
-    expect(doorsOf(l0, 'rtai', 'characters', true)).toEqual([]);
+    expect(doorsOf(l0, 'rtai', 'characters', test)).toEqual([]);
   });
 
   it('Story acts and Quests open the Story map, a place of the Floor Plan', () => {

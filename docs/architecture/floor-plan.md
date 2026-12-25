@@ -30,8 +30,10 @@ shows (`record` on the row): a declared step nobody reported on leaves the recor
 report of that step; the mast still names such a column once. A record that can not be read is incomplete, not unknown:
 it is in view by default, first and marked. A collection the store counts and can not read says so, never "0 records".
 
-A room's rail ends in doors: Graphics, and **Combat lab** in Weapons, Enemies and Abilities when the game has a combat
-test (`floor/combat/useCombatTest.ts`). A weapon's and an enemy's own page links to its row or column of the newest test
+A room's rail ends in doors: Graphics, and **Combat lab**, when the game has a combat test, in Weapons, Enemies,
+Abilities and every room whose records the newest test names; it is read once the room is shown
+(`floor/combat/useCombatTest.ts`). Find also lists the Combat lab and the Story map by name, among the rooms, for a game
+that has them, so a game with other room names still leads there. A weapon's and an enemy's own page links to its row or column of the newest test
 when that test has it (`floor/combat/OnCombatLab.tsx`). `/sim`, where the combat tables once had a page, redirects to the
 Combat lab of the game in `?g=`, else to the plan. The other doors (`rooms/model/doors.ts`) are **Story map** (`at=story-map`, from Quests and Story acts; followed in the app, not a page load), **Voice** (from Quests,
 Dialogue, Voice lines, Characters) and **Old picture rounds** (from the rooms whose records are pictures); the last two show only

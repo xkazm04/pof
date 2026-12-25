@@ -98,7 +98,7 @@ export function completions(q: string, indexes: readonly GameIndex[], gameId: st
     const tables = new Set<object>(); // a room's records share one table of columns
     for (const d of own?.docs ?? []) if (d.cover && !tables.has(d.cover.facets)) { tables.add(d.cover.facets); for (const f of d.cover.facets) values.set(f.label.toLowerCase(), f.label); }
   } else if (open.word === 'type') for (const t of new Set((own?.docs ?? []).map((d) => d.type))) values.set(t.toLowerCase(), t);
-  else for (const d of own?.areas ?? []) values.set(d.name.toLowerCase(), d.name);
+  else for (const d of own?.areas ?? []) if (d.type === 'Room') values.set(d.name.toLowerCase(), d.name);
   const hit = [...values].filter(([v, label]) => norm(v).startsWith(open.value) || norm(label).startsWith(open.value));
   // A value already typed, or the only one it can become, changes nothing: the results are that answer.
   if (hit.length < 2 || hit.some(([v]) => norm(v) === open.value)) return [];

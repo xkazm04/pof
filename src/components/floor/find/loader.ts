@@ -129,7 +129,7 @@ async function build(gameId: string, room: string | undefined, only?: ReadonlySe
   }
   if (!source || !l0) return;
   const reads = quiet ? source.fresh ?? source : source;
-  const k: Kept = was ?? { source, l0, rooms: new Map(), good: new Map(), failed: new Set(), shut: false, gen: 0, checking: false };
+  const k: Kept = was ?? { source, l0, rooms: new Map(), places: {}, good: new Map(), failed: new Set(), shut: false, gen: 0, checking: false };
   Object.assign(k, { source, l0, shut: false });
   k.good.set('l0', Date.now());
   kept.set(gameId, k);
@@ -143,6 +143,7 @@ async function build(gameId: string, room: string | undefined, only?: ReadonlySe
 
   const pages = ask('l2') ? reads.l2Index(gameId) : undefined;
   const lore = ask('lore') ? reads.lore(gameId) : undefined;
+  const story = ask('story') ? reads.story?.(gameId) : undefined, combat = ask('combat') ? reads.combat?.(gameId) : undefined;
   const gen = k.gen, hall = ask('hall') ? reads.hall(gameId) : undefined;
   if (pages) take(k, 'l2', await pages, (v) => { k.l2Index = v; });
   const l2Index = k.l2Index ?? {};
@@ -174,10 +175,12 @@ async function build(gameId: string, room: string | undefined, only?: ReadonlySe
   await Promise.all(Array.from({ length: AT_ONCE }, reader));
   await write();
   if (lore) take(k, 'lore', await lore, (v) => { k.lore = v; });
+  if (story) take(k, 'story', await story, (v) => { k.places.story = Boolean(v); });
+  if (combat) take(k, 'combat', await combat, (v) => { k.places.combat = Boolean(v?.results.length); });
   const hr = await hall;
   // Asked before a write, it says nothing about now: the write's own read does.
   if (hr && k.gen === gen) { take(k, 'hall', hr, (v) => { k.hall = v; }); if (hr.ok) k.checking = false; }
-  await sliced(fill(index, { l0, l2Index, ...(k.lore ? { lore: k.lore } : {}) }));
+  await sliced(fill(index, { l0, l2Index, places: k.places, ...(k.lore ? { lore: k.lore } : {}) }));
   k.index = undefined;
   putHall(gameId, k, index);
   const at = only && before ? before.at : Date.now();
