@@ -2,6 +2,7 @@
  * Every record page a game's rooms open, against the door a thought goes through: the room and row id the directory
  * states are accepted, and the thought names that record. Seeded collections on the per-worker test database.
  */
+import { existsSync } from 'node:fs';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 // A database of its own: what is seeded here must not show up in another file's rooms.
@@ -35,10 +36,13 @@ const GAMES = ['gtai', 'pof'];
 describe('a thought from every record page', () => {
   it('is taken with the row the page opens from, for every kind but a decision', () => {
     const wrong: string[] = [];
+    let enemiesThere = false;
     const kinds = new Set<string>();
     for (const id of GAMES) {
       const game = floorGame(id);
       if (!game.ok) throw new Error(game.error.error);
+      // Enemies are read from the game's own folder, which a worktree or another computer may not have.
+      if (id === 'gtai') enemiesThere = !!game.data.root && existsSync(game.data.root);
       for (const [room, rows] of Object.entries(buildL2Index(game.data))) {
         const listed = new Map((buildL1(game.data, room)?.rows ?? []).map((r) => [r.id, r.name]));
         const perKind = new Map<string, number>();
@@ -56,6 +60,6 @@ describe('a thought from every record page', () => {
     }
     expect(wrong).toEqual([]);
     process.stdout.write(`KINDS ${[...kinds].sort().join(' ')}\n`);
-    expect([...kinds]).toEqual(expect.arrayContaining(['pipeline', 'table', 'quest', 'beat', 'enemy', 'asset']));
+    expect([...kinds]).toEqual(expect.arrayContaining(['pipeline', 'table', 'quest', 'beat', 'asset', ...(enemiesThere ? ['enemy'] : [])]));
   });
 });

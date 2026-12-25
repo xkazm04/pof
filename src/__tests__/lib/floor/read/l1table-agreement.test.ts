@@ -6,9 +6,10 @@
  *  - a page that states one state states its row's roll-up (inventory pictures, act beats, zones, sounds);
  *  - an enemy's checks are the ones on its page;
  *  - no text a row shows is written for a programmer.
+ * On a database of its own: on the worker's, the records an earlier file left there became rooms of these games too.
  */
 import Database from 'better-sqlite3';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { floorGame, type FloorGame } from '@/lib/floor/read/game';
 import { internalWords } from '@/lib/floor/read/internalWords';
 import { buildL1 } from '@/lib/floor/read/l1';
@@ -18,8 +19,14 @@ import { normalizeState, rollupCoverage } from '@/lib/floor/states';
 import type { FloorL1 } from '@/lib/floor/types';
 import { indexRoom } from '@/components/floor/rooms/model/catalog';
 import { setProduction } from '@/lib/game-status/productionWrites';
+import { setRecords } from '@/lib/game-status/records';
 import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { putStep, storeRecords } from './recordRows';
+
+vi.hoisted(() => {
+  const tmp = process.env.TEMP ?? process.env.TMPDIR ?? '/tmp';
+  process.env.POF_DB_PATH = `${tmp}/pof-test-l1table-${process.pid}-${Date.now()}.db`;
+});
 
 storeRecords();
 const T0 = new Date('2026-12-21T10:00:00.000Z');
@@ -45,6 +52,7 @@ function ownGame(): FloorGame {
       { name: 'Lantern', state: 'done' }, { name: 'Pike', state: 'partial' }, { name: 'Net', state: 'todo' }, { name: 'Lost picture', state: 'done', image: { path: 'art/not-there.png' } },
     ] }],
   }, { db, now: T0 }));
+  must(setRecords(id, { collection: 'lamps', label: 'Lamps', parts: ['Model', 'Prefab'], by: 'test', records: [{ id: 'lamp', name: 'Street lamp', parts: { Model: { state: 'done' } } }] }, { db, now: T0 }));
   return { id, def: { id, title: 'Lanternfall', engine: { kind: 'web', root: null } }, root: null, snapshot: buildSnapshot(id, T0, { db }), db, now: T0, dataIds: [id] };
 }
 
@@ -69,7 +77,9 @@ function disagreements(game: FloorGame, l1: FloorL1, links: Record<string, { kin
       compared++;
       // A quest's beat page states the scene; its recordings have a column and a strip of their own.
       const own = l1.node === 'quests' ? normalizeState(d.row.coverage.quest) : rollupCoverage(d.states.filter((_, i) => room.measured[i]).map((x) => normalizeState(x)));
-      if (normalizeState(item.state) !== own) wrong.push(`${l1.node}/${d.id}: row ${own} page ${item.state}`);
+      // A room files a record of the game's own collections by the standing its row states, not by its columns.
+      const filed = d.record ? normalizeState(d.record) : own;
+      if (normalizeState(item.state) !== filed) wrong.push(`${l1.node}/${d.id}: row ${filed} page ${item.state}`);
     }
   }
   return { compared, wrong };
@@ -124,6 +134,12 @@ describe('a game with its own records', () => {
     const wrong = props ? disagreements(game, props, index.props ?? {}) : null;
     expect(wrong).toEqual({ compared: 4, wrong: [] });
     expect(props?.rows.map((r) => r.coverage.art)).toEqual(['reported', 'partial', 'missing', 'partial']);
+  });
+
+  it('a record with a step nobody reported on stands the same in the row and on its page', () => {
+    const game = ownGame();
+    const lamps = buildL1(game, 'lamps');
+    expect(lamps ? disagreements(game, lamps, buildL2Index(game).lamps ?? {}) : null).toEqual({ compared: 1, wrong: [] });
   });
 
   it('an enemy page lists the checks its row is rolled from', () => {
