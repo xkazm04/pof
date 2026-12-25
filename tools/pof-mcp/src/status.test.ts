@@ -12,6 +12,7 @@ import { REPAIR_CALLS } from './tools/repair.js';
 import { nextSteps } from './tools/next.js';
 import { TOOLS, groupOf } from './tools/index.js';
 import type { ToolDef } from './tools/shared.js';
+import { statusPart } from './tools/turn.js';
 import { PofApiError, type PofClient } from './pofClient.js';
 
 /**
@@ -438,6 +439,12 @@ test('poof_status_get with a dimension returns that decision in full, its proble
   assert.ok(out.history.items.every((h: { dimension: string }) => h.dimension === 'vision.item0'));
   assert.equal(out.history.items.length, LIST_CAP);
   await assert.rejects(tool('poof_status_get').handler({ gameId: 'demo', dimension: 'vision.nope' }, pof), /not a decision of this game's set/);
+});
+
+test('the part "rooms" says how many imported files are not there, and nothing when all are', async () => {
+  const of = (assets: unknown) => (statusPart({ ...snapshot(), assets }, 'rooms') as { assets: unknown }).assets;
+  assert.deepEqual(of({ total: 5, gone: 2, notKnown: 1, byStage: {}, byCategory: {} }), { total: 5, gone: 2, notKnown: 1 });
+  assert.deepEqual(of({ total: 3, byStage: {}, byCategory: {} }), { total: 3 });
 });
 
 test('poof_status_get lists live thoughts with their current part, never the items or ended ones', async () => {

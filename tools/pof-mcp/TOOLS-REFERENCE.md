@@ -16,7 +16,7 @@ The procedure for onboarding a game into Poof's project status and keeping it cu
 **Annotations:** read-only · idempotent
 
 **Arguments:**
-- `topic`: `lore` \| `story` \| `combat` \| `assets` — The long part about one subject: lore = the story world (pof.lore/1); story = how a quest gets on the Story map; combat = how a measured combat test gets into the Combat lab; assets = the scripts that make pictures, meshes and motion, what each needs and which cost money.
+- `topic`: `lore` \| `story` \| `combat` \| `assets` \| `new-game` \| `production` — The long part about one subject: lore = the story world (pof.lore/1); story = how a quest gets on the Story map; combat = how a measured combat test gets into the Combat lab; assets = the scripts that make pictures, meshes and motion, what each needs and which cost money; new-game = a game that is only an idea yet; production = the shape of each part setProduction takes.
 
 **Example call:**
 ```json
@@ -31,13 +31,7 @@ The procedure for onboarding a game into Poof's project status and keeping it cu
 You keep a game's project status in Poof: its decisions, problems, evidence and assets. The owner sees it on the Floor Plan and clicks there; every click waits for you in an inbox. Work in this order.
 
 ## (a0) A game that does not exist yet
-With only an idea, the chat is your source. Before (a):
-1. Agree the idea, genre and platforms with the user; the user's Poof checkout has genre playbooks in `docs/knowledge/genres/` and mechanic cards in `docs/knowledge/mechanics/`.
-2. Choose `engine.kind`: `web` (Poof's own browser engine, phones and browsers, marketplace-ready), `godot`, `unity`, `ue5`, `story`, or `other` with its `name`.
-3. Only on Poof's own engine choose `framework`: `web-action` (action, cRPG, jRPG, tactics) or `decision-story`.
-4. Create an empty folder outside the Poof repo, `git init`, and propose `pof.game.json` as in (a). The repo holds the game and everything it uses; what only helps to make it lives in Poof (f).
-5. Register, `setMeta`, write the user's chat answers as `confirm` with `source: "chat"` and your drafts as `propose`.
-6. Send decisions worth comparing (art, animation, combat feel) to the Decision Studio (h). On `web`, the first playable runs with `npm run play -- <game folder>` from Poof (it needs a `game.poof.json`).
+With only an idea and no game folder, read `poof_status_guide { topic: "new-game" }` first: engine choice, the empty folder, what to write.
 
 ## (a) Register the game
 1. Make sure the game's root folder has a `pof.game.json` (format `pof.game/1`): `{ "format": "pof.game/1", "id": "<slug>", "title": "...", "engine": { "kind": "ue5|unity|godot|web|story|other", "name"?: "<for other>", "version"?: "..." }, "framework"?: "<slug>", "designDir"?: "<relative path>", "evidenceDir"?: "<relative path>" }`. If it is missing, propose its full contents to the user and write it only after they agree.
@@ -66,6 +60,12 @@ Rerun a check under the same `name` (no date or run number in it): while any che
 
 ## (f) Import assets
 To make one, read guide topic `assets`. A file has one of two homes; `pof_game_where` names both folders.
+- **The game's own folder**: every asset the game uses. You put it there; Poof only reads it.
+- **Poof's folder** `~/.pof/games/<gameId>/`: what only helps to make the game (concepts, references, captures, derived clips). It never ships, and the game never reads it.
+A concept that becomes an asset is saved in the game's folder. Paths are relative to their folder.
+Pages play videos (mp4, webm) and turn 3D models (glb, gltf, fbx, obj). For a file only a tool opens (.blend, .uasset, .prefab), keep a preview in Poof's folder at `previews/<its whole path>.glb` (or `.mp4`, `.png`), and renew it when the file changes.
+Import both with `{ op: "importAssets", assets: [{ id, name, category?, stage?, licence?, source?, tool?, model?, path?, media? }] }`. One record per file, its `id` the file's repo-relative path (no `..`, at most 256 characters).
+A picture, clip, recording or model a record page shows is registered with `media`, its facts measured at ingest: `{ type: image|gif|audio|video|model, basis: real|derived, from, for?: { node, id, stage? }, kind?, frames?, durationMs?, poster?, peaks?, w?, h?, bytes?, timing?, text?, temp?, concept? }`. `for` names the room (`node`), its row (`id`) and the stage it is evidence of (`concept`, `ingame`, `animation`, `voice`); `peaks` (0..1) are the waveform of a recording. Derived files (GIF cuts) go in Poof's folder under `media/`.
 …(truncated)
 ```
 

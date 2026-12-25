@@ -115,11 +115,13 @@ export function statusPart(snapshot: unknown, part: (typeof STATUS_PARTS)[number
   }
   if (part === 'work') return { ...head, total: arr(s.work).length, work: arr(s.work) };
   const areas = arr(s.areas).filter(isObj).map((a) => ({ id: a.id, label: a.label, status: a.status, dimensions: a.dimensions, counts: a.counts }));
+  // `gone`, `inNeither`, `notKnown`: how many of the imported files are not there, stated only when there are any.
+  const { total, gone, inNeither, notKnown } = isObj(s.assets) ? s.assets : {};
   return {
     ...head,
     ...(isObj(s.meta) ? { meta: s.meta } : {}),
     areas,
-    ...(isObj(s.assets) ? { assets: { total: s.assets.total } } : {}),
+    ...(isObj(s.assets) ? { assets: { total, ...(gone ? { gone } : {}), ...(inNeither ? { inNeither } : {}), ...(notKnown ? { notKnown } : {}) } } : {}),
     production: productionSummary(s.production),
   };
 }
