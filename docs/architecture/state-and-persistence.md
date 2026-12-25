@@ -82,6 +82,12 @@ The routes never call `getDb()`. When the Floor Plan cannot be read, the start s
 SQLite answers `SQLITE_CORRUPT` or `SQLITE_NOTADB` (or its check finds errors) it says the database is damaged and
 offers the newest good copy.
 
+**A database that is missing** (`missing.ts`). `getDb()` makes a new one, as on a new computer. Where safe copies exist
+Poof has run here before, so it first writes `copies/missing.json` with the newest good copy and sets a leftover `-wal`
+and `-shm` aside. While no game of the owner's own is listed, `/` then says the file is missing and offers that copy or
+"Start empty" (`POST /api/copies/restore`, `{ startEmpty: true }`: this computer and the page token). A restore or that
+choice ends the note; that copy is not pruned while the note stands. A computer whose copies are gone too reads as new.
+
 ## Files beside the database
 
 All of these move with `POF_DB_PATH`:

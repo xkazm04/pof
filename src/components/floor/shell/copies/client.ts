@@ -35,9 +35,12 @@ export interface Copies {
   copyNow: () => Promise<void>;
   restore: (name: string) => Promise<void>;
   withdraw: () => Promise<void>;
+  /** Keep the empty database made where one was missing. */
+  startEmpty: () => Promise<void>;
 }
 
-export function useCopies(): Copies {
+/** `on` false: nothing is asked yet. */
+export function useCopies(on = true): Copies {
   const [status, setStatus] = useState<CopiesStatus | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -47,7 +50,7 @@ export function useCopies(): Copies {
     else setProblem(`The copies could not be read: ${r.ok ? 'the server answered something else' : r.error}`);
   }, []);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- the first read of server state
-  useEffect(() => { void read(); }, [read]);
+  useEffect(() => { if (on) void read(); }, [on, read]);
   const press = useCallback(async (act: () => Promise<Result<unknown, string>>) => {
     setBusy(true);
     setProblem(null);
@@ -63,5 +66,6 @@ export function useCopies(): Copies {
     copyNow: () => press(copyNow),
     restore: (name) => press(() => gated<PendingRestore>('POST', { name })),
     withdraw: () => press(() => gated<null>('DELETE')),
+    startEmpty: () => press(() => gated<null>('POST', { startEmpty: true })),
   };
 }

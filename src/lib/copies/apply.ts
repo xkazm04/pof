@@ -19,6 +19,7 @@ import { pidAlive } from '@/lib/council/slots';
 import { checkedRows, healthOf, type Opener } from './check';
 import { copiesDir, deletionRefusal, parseCopyName, removeInCopies } from './folder';
 import { makeCopyNow } from './make';
+import { clearMissing } from './missing';
 import { clearPending, readPending, writePending, writeResult } from './pending';
 
 const LOCK = 'restore.lock';
@@ -126,6 +127,7 @@ function swap(dbPath: string, open: Opener): void {
     const at = made ? new Date(made).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : pending.name;
     writeResult(dbPath, true, `Restored the copy from ${at}. The files it replaced are kept in ${aside}.${devicesEnded ? ' Devices you had allowed must ask again.' : ''}`);
     clearPending(dbPath);
+    clearMissing(dbPath);
     logger.info(`[copies] restored ${pending.name}; the replaced files are in ${aside}`);
   };
   if (pending.switching) {

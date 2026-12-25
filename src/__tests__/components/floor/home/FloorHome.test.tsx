@@ -158,3 +158,28 @@ describe('nothing to open', () => {
     expect((await screen.findByText(/^Last good copy/)).closest('[data-testid=copies-section]')).toBeTruthy();
   });
 });
+
+describe('when the file with the games is gone', () => {
+  const missing = () => { kept = { ...kept, copies: [copy], lastGood: copy, missing: { at: copy.at, copy } }; };
+
+  it('says it with the date of the newest copy, also when a built-in game would open', async () => {
+    listed = [game('gtai', { builtIn: true })];
+    missing();
+    render(<FloorHome />);
+    await screen.findByText('The file with your games is missing');
+    expect(screen.getByText(/The newest safe copy is from 24 Dec/)).toBeTruthy();
+    expect(screen.queryByTestId('plan')).toBeNull();
+    expect(screen.getByText('Restore that copy')).toBeTruthy();
+    expect(screen.getByText('Start empty')).toBeTruthy();
+  });
+
+  it('starting empty goes on to the start page', async () => {
+    listed = [];
+    missing();
+    render(<FloorHome />);
+    const button = await screen.findByText('Start empty');
+    kept = { ...kept, missing: null };
+    fireEvent.click(button);
+    await screen.findByText('Add your first game');
+  });
+});

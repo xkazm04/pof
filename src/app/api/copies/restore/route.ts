@@ -4,7 +4,8 @@
  *
  *  - `GET`    -> a page token, to a browser fetch from this computer. No database is needed for it.
  *  - `POST { name }` -> the copy `name` replaces the database at the next start.
- *  - `DELETE` -> withdraws that.
+ *  - `POST { startEmpty: true }` -> keeps the empty database made where one was missing.
+ *  - `DELETE` -> withdraws a waiting restore.
  */
 import type { NextRequest } from 'next/server';
 import { apiError, apiSuccess, readJsonObject, withRoute } from '@/lib/api-utils';
@@ -12,7 +13,7 @@ import { requireOperator } from '@/lib/api-auth';
 import { isThisComputer } from '@/lib/devices/peer';
 import { statusGateRefusal } from '@/lib/game-status/gate';
 import { isBrowserFetch, mintGateToken } from '@/lib/voice/gate';
-import { cancelRestore, requestRestore } from '@/lib/copies/service';
+import { cancelRestore, requestRestore, startEmpty } from '@/lib/copies/service';
 
 const AWAY = 'A restore can be asked for only on the computer Poof runs on. Nothing was changed.';
 
@@ -34,7 +35,7 @@ export const POST = withRoute(async (req: NextRequest) => {
   if (denied) return denied;
   const body = await readJsonObject(req);
   if (!body.ok) return body.error;
-  const r = await requestRestore(body.data.name);
+  const r = body.data.startEmpty === true ? startEmpty() : await requestRestore(body.data.name);
   return r.ok ? apiSuccess(r.data) : apiError(r.error, 400);
 }, 'Unable to ask for the restore');
 

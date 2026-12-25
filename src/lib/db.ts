@@ -8,6 +8,7 @@ import { normalizeProjectId } from '@/lib/project-id';
 import { watchReads } from '@/lib/db-changes';
 import { applyPendingRestore } from '@/lib/copies/apply';
 import { makeCopyNow } from '@/lib/copies/make';
+import { noteMissingDatabase } from '@/lib/copies/missing';
 
 // POF_DB_PATH overrides the SQLite location — used by the vitest containment floor, the
 // Playwright e2e and the pof-mcp integration suite to run against a throwaway DB instead of
@@ -57,6 +58,9 @@ export function getDb(): Database.Database {
   if (!fs.existsSync(DB_DIR)) {
     fs.mkdirSync(DB_DIR, { recursive: true });
   }
+
+  // A file that is gone where safe copies exist is made anew below, and that is written down first.
+  noteMissingDatabase(DB_PATH, openSqliteFile);
 
   // Bootstrap into a LOCAL handle and publish the singleton only after EVERY
   // statement has succeeded. The connection used to be assigned first, so a throw

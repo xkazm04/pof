@@ -5,16 +5,22 @@ import { err, ok, type Result } from '@/types/result';
 import { checkedRows, healthOf } from './check';
 import { copiesDir, deletionRefusal, listCopies } from './folder';
 import { makeCopy } from './make';
+import { clearMissing, readMissing } from './missing';
 import { clearPending, readPending, readResult, writePending } from './pending';
 import type { CopiesStatus, CopyOutcome, CopyReason, PendingRestore } from './types';
 
 export function copiesStatus(here: boolean, dbPath = resolveDbPath()): CopiesStatus {
   const copies = listCopies(dbPath);
+  const database = healthOf(dbPath, openSqliteFile);
+  const lastGood = copies.find((c) => checkedRows(path.join(copiesDir(dbPath), c.name), openSqliteFile) !== null) ?? null;
+  // Not yet made anew: nothing in this process has opened it.
+  const unmade = database.state === 'missing' && copies.length ? { at: new Date().toISOString(), copy: lastGood } : null;
   return {
-    database: healthOf(dbPath, openSqliteFile),
+    database,
     folder: copiesDir(dbPath),
     copies,
-    lastGood: copies.find((c) => checkedRows(path.join(copiesDir(dbPath), c.name), openSqliteFile) !== null) ?? null,
+    lastGood,
+    missing: readMissing(dbPath) ?? unmade,
     pending: readPending(dbPath),
     lastResult: readResult(dbPath),
     here,
@@ -22,8 +28,15 @@ export function copiesStatus(here: boolean, dbPath = resolveDbPath()): CopiesSta
 }
 
 export function copyNow(reason: CopyReason = 'asked', dbPath = resolveDbPath()): Promise<Result<CopyOutcome, string>> {
-  const pending = readPending(dbPath);
-  return makeCopy({ dbPath, reason, open: openSqliteFile, hold: pending ? [pending.name] : [] });
+  // The copy a waiting restore or the notice about a missing database names is not pruned away.
+  const hold = [readPending(dbPath)?.name, readMissing(dbPath)?.copy?.name].filter((n): n is string => !!n);
+  return makeCopy({ dbPath, reason, open: openSqliteFile, hold });
+}
+
+/** The owner keeps the new, empty database: the notice goes. The copies stay as they are. */
+export function startEmpty(dbPath = resolveDbPath()): Result<null, string> {
+  clearMissing(dbPath);
+  return ok(null);
 }
 
 /**

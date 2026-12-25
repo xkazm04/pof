@@ -35,6 +35,14 @@ export interface RestoreResult {
   message: string;
 }
 
+/** The database was not there although copies of it are kept (`./missing`). */
+export interface MissingDatabase {
+  /** ISO time Poof found it missing. */
+  at: string;
+  /** The newest copy that passed its check then, or null. */
+  copy: CopyInfo | null;
+}
+
 export interface CopiesStatus {
   database: DatabaseHealth;
   folder: string;
@@ -43,6 +51,8 @@ export interface CopiesStatus {
   /** The newest copy that passes its check now, or null. */
   lastGood: CopyInfo | null;
   pending: PendingRestore | null;
+  /** Set until the owner restores a copy or chooses to start empty. */
+  missing?: MissingDatabase | null;
   lastResult: RestoreResult | null;
   /** True when this request came from the computer Poof runs on: only then can a restore be asked for. */
   here: boolean;
