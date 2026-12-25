@@ -155,9 +155,10 @@ checks into the database (records an earlier sync left in the catalog `contracts
 quest with is built once for all of them: the line index of the ledger and the story graph with every quest in it. Each
 check keeps its verdict until something it reads changes (`questPass.ts` says which), so a changed title runs only the
 uniqueness check again for the others. Whether a kept page is still current is asked by file stamps (`questStamp.ts`).
-At 240 quests a first read takes about 0.6 s and a read after a change under 0.2 s. While a quest makes the campaign
-graph itself wrong, the story check must also prove the graph without each other quest: then a first read takes about
-3 s and a change to any quest's story about 2 s.
+At 240 quests a first read takes about 0.6 s and a read after a change under 0.2 s. A quest that makes the campaign
+graph itself wrong does not change that: `storyBlame.ts` says from the quests themselves which errors the graph still has
+without each other quest, and the graph without a quest is built only where that is not certain (the quest whose value
+gives another quest's state its type, or one whose absence moves a write in front of a read).
 
 - **Flow.** A council of two seats (Claude, Grok) writes 2 variants each (`gtai.questProposal/1`): A in the
   act's expected tone, B a deliberate swerve. The guards pre-score all 4 paths. The owner fuses them in an
@@ -179,7 +180,9 @@ graph itself wrong, the story check must also prove the graph without each other
   `ARC_VAR_NOT_OWNED`, `UNKNOWN_VAR` (quests may only add `q_*` variables), `READS_FUTURE_STATE`,
   `UNKNOWN_EXISTING_CHARACTER`, `NEW_CHARACTER_COLLIDES`, `NEW_CHARACTER_NO_DESIGN` (warn), plus
   `GRAPH_<code>` for every error the validator raises with the design merged in that it did not raise
-  without it. A graph finding on a variable a direct code already flagged is not repeated.
+  without it. A graph finding on a variable a direct code already flagged is not repeated. The merge order is
+  `storyOrder.ts`; a change to what the validator or the graph builder raises must keep `storyBlame.ts` exact
+  (`storyBlame.test.ts` compares it with the two graphs).
 - **Economy guard** (`economyGuard.ts`) against `games/gtai/balance/quest-economy.json` (provisional; the
   basis names the revision). Codes: `CASH_OUT_OF_BAND` (warn within 25% of the bound crossed, error beyond),
   `HEAT_OVER_CEILING`, `ENEMIES_OVER_BUDGET`, `WAVES_OVER_BUDGET`, `TIMER_NOT_ALLOWED`, `NO_FAIL_STATE`,

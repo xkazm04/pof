@@ -48,6 +48,7 @@
         "src/components/floor/plan/changes/ChangesList.tsx",
         "src/components/floor/plan/changes/compare.ts",
         "src/components/floor/plan/changes/notes.ts",
+        "src/components/floor/plan/changes/written.tsx",
         "src/components/floor/plan/detailContents.ts",
         "src/components/floor/plan/detailFit.ts",
         "src/components/floor/plan/detailRows.ts",
@@ -84,7 +85,8 @@
         "src/lib/floor/read/l0/roomDimensions.ts",
         "src/lib/floor/read/l0/sharedCatalog.ts",
         "src/lib/floor/read/l0/snapshotAreas.ts",
-        "src/lib/floor/read/l0/structure.ts"
+        "src/lib/floor/read/l0/structure.ts",
+        "src/lib/floor/read/l0/written.ts"
       ],
       "group": "Floor Plan",
       "group_id": "751e2083-a70a-5689-a0b4-4c3a3bfd6a29",
@@ -1811,7 +1813,9 @@
         "src/lib/games/gtai-quest/loadContext.ts",
         "src/lib/games/gtai-quest/questPlaces.ts",
         "src/lib/games/gtai-quest/questRules.ts",
+        "src/lib/games/gtai-quest/storyBlame.ts",
         "src/lib/games/gtai-quest/storyGuard.ts",
+        "src/lib/games/gtai-quest/storyOrder.ts",
         "src/lib/games/gtai-quest/types.ts",
         "src/lib/games/gtai-quest/uniqueness.ts",
         "src/lib/games/gtai-quest/vocabGuard.ts",
@@ -4172,7 +4176,7 @@
   },
   "stats": {
     "contexts": 35,
-    "files": 3065,
+    "files": 3069,
     "groups": 5,
     "use_cases": 0
   },

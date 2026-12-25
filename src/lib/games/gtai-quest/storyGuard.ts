@@ -26,6 +26,8 @@ import {
   PROTECTED_VAR_NAMES,
   firstWriterAct,
 } from '@/lib/games/gtai-quest/campaignBaseline';
+import { blame, type StillThere } from '@/lib/games/gtai-quest/storyBlame';
+import { actIndex, inferType, questNodeId, sortItems, type MergeItem } from '@/lib/games/gtai-quest/storyOrder';
 import { ACT_IDS } from '@/lib/games/gtai-quest/types';
 import type { ActId, GuardFinding, GuardVerdict, QuestDesign, QuestGuardContext } from '@/lib/games/gtai-quest/types';
 
@@ -36,8 +38,6 @@ export const PROTECTED_VARS: readonly string[] = PROTECTED_VAR_NAMES;
 export const QUEST_VAR_PREFIX = 'q_';
 
 const BASELINE = new Map(BASELINE_VARIABLES.map((v) => [v.name, v]));
-const actIndex = (a: ActId): number => ACT_IDS.indexOf(a);
-const questNodeId = (id: string): string => `quest.${id}`;
 const BEATS = new Map(GTAI_ARC.flatMap((a) => a.beats.map((b) => [b.id, { ...b, act: a.act }] as const)));
 
 /** Beats whose realisation would resolve open canon (who betrays; what the 4th soul is). Claimable only
@@ -56,38 +56,6 @@ const claimable = (beatId: string | undefined, act: ActId) => {
   const b = beatId ? BEATS.get(beatId) : undefined;
   return b && b.act === act && claimableBeats().some((c) => c.id === b.id) ? b : undefined;
 };
-
-interface MergeItem {
-  id: string;
-  design: QuestDesign;
-}
-
-/**
- * Merge order: by act, then by id — except that inside one act a quest that reads a `q_` variable
- * another same-act quest writes is placed after it (a stable topological pass). A dependency cycle
- * falls back to id order, and the validator then reports the read with no reaching write.
- */
-function sortItems(items: readonly MergeItem[]): MergeItem[] {
-  const byId = [...items].sort((a, b) => actIndex(a.design.act) - actIndex(b.design.act) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  const out: MergeItem[] = [];
-  for (const act of ACT_IDS) {
-    const pending = byId.filter((i) => i.design.act === act);
-    const writes = (i: MergeItem, v: string) => i.design.story.writes.some((w) => w.var === v);
-    while (pending.length) {
-      const ready = pending.findIndex((i) =>
-        !i.design.story.reads.some((r) => !writes(i, r) && pending.some((o) => o !== i && writes(o, r))));
-      out.push(pending.splice(ready === -1 ? 0 : ready, 1)[0]);
-    }
-  }
-  return out;
-}
-
-function inferType(value: unknown): StoryVarType {
-  if (typeof value === 'boolean') return 'bool';
-  if (typeof value === 'number') return Number.isInteger(value) ? 'int' : 'float';
-  if (typeof value === 'string') return 'enum';
-  return 'bool';
-}
 
 /** Declare every `q_` variable the items touch: type from the first write, writers = writing quests. */
 function questVariables(items: readonly MergeItem[]): StoryVariable[] {
@@ -226,12 +194,13 @@ const findingKey = (f: StoryFinding): string => `${f.code}|${[...f.nodes].sort()
 const errorsOf = (items: readonly MergeItem[]): StoryFinding[] => validateStoryGraph(buildGraph(items)).filter((f) => f.severity === 'error');
 
 /** What the story check of every quest of one ledger shares: the graph errors with all of them merged in. */
-export interface StoryIndex { ledger: QuestGuardContext['ledger']; errors?: StoryFinding[] }
+export interface StoryIndex { ledger: QuestGuardContext['ledger']; errors?: StoryFinding[]; stillThere?: StillThere }
 
 /**
  * The graph errors with the design merged in that the ledger without it does not have. A quest of the ledger judged
- * against itself merges to the whole ledger, the same graph for every quest, so `index` keeps its errors. The ledger
- * without the subject is built only when an error is left to look up in it.
+ * against itself merges to the whole ledger, the same graph for every quest, so `index` keeps its errors and says which
+ * of them are there without the quest too (`storyBlame.ts`). The ledger without the subject is built only when an
+ * error is left that this can not tell.
  */
 function addedErrors(subject: string, design: QuestDesign, ctx: QuestGuardContext, flaggedVars: ReadonlySet<string>, index?: StoryIndex): StoryFinding[] {
   const base = ctx.ledger.filter((p) => p.id !== subject).map((p) => ({ id: p.id, design: p as QuestDesign }));
@@ -245,6 +214,11 @@ function addedErrors(subject: string, design: QuestDesign, ctx: QuestGuardContex
   }
   const left = merged.filter((f) => !(f.variables ?? []).some((v) => flaggedVars.has(v)));
   if (!left.length) return [];
+  if (own) {
+    const stillThere = (index.stillThere ??= blame(ctx.ledger.map((p) => ({ id: p.id, design: p })), merged));
+    const known = left.map((f) => stillThere(f, subject));
+    if (!known.includes(null)) return left.filter((_, i) => known[i] === false);
+  }
   const before = new Set(errorsOf(base).map(findingKey));
   return left.filter((f) => !before.has(findingKey(f)));
 }
