@@ -254,6 +254,13 @@ it a page would say a game has no sounds. Tests put their own runner in `floor/r
 neither folder is named in the answer of the write and shown as not found. Poof never copies a file from one home to the other: when a concept
 becomes an asset, the agent puts the finished file into the game. `GET /api/games/<id>/where` names both folders.
 
+**A file that is gone is not counted as there** (`assetsThere.ts`, one rule for every count). An import is `there`,
+`gone` (it had a folder and is in neither now), in neither folder (never found), or `not-known` (the game's folder can not
+be reached: never called gone). The plan's tile and the asset room count each apart ("5 files, 2 of them are not there
+any more"). The snapshot's `assets` keeps `total` as every import, adds `gone`, `inNeither` and `notKnown`, and its
+`byStage` and `byCategory` leave out the first two. The Floor Plan's own read builds the snapshot with `files: false`
+(it shows none of those figures and looks for the files once itself).
+
 ### What Poof can show of a file
 
 One table (`src/lib/floor/mediaKind.ts`) says what a file is by its extension. The media route, the readers and the pages all use it.
@@ -390,7 +397,7 @@ It mirrors the lists it names (write ops, decision actions, area ids, the game i
 
 | Tool | Route | What it adds |
 |---|---|---|
-| `poof_status_guide` | none | how to onboard a game and keep it current, as instructions to the agent |
+| `poof_status_guide {topic?}` | none | how to onboard a game and keep it current, as instructions to the agent; the main text holds what every agent needs before a write (at most 2,250 words, a test), `topic` the rest: `lore`, `story`, `combat`, `assets`, `new-game`, `production` |
 | `poof_game_register {root}` | `POST /api/games` | registers the folder holding `pof.game.json` |
 | `poof_status_get {gameId, dimension?, state?, area?, part?, id?, from?, thought?}` | `GET .../status` (+ `.../status/inbox` for the turn read); `thought`: `GET .../thoughts/<id>` | with only `gameId` the turn read: `next` (order in `next.ts`), the owner's waiting items in short, every decision by id, unproven claims, open work, what is unreadable; `dimension` one decision in full, `state`/`area` those decisions, `part` problems, work, rooms, or one stored production part in full with its `mark` (`productionParts.ts`), `thought` one thought with its brief |
 | `poof_status_write {gameId, op, ...}` | `POST .../status/write` | none: a passthrough; a refusal is the route's message word for word |

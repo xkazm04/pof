@@ -82,8 +82,8 @@ export const statusPaths = {
   records: (g: string, q: Record<string, string | undefined>) => `/api/games/${g}/records${qs(q)}`,
 } as const;
 
-/** The subjects `poof_status_guide` has a long part about. */
-const GUIDE_TOPICS = { lore: LORE_GUIDE, story: STORY_GUIDE, combat: COMBAT_GUIDE } as const;
+/** The subjects `poof_status_guide` has a long part about; `assets` is read from a document on each call. */
+const TOPICS = ['lore', 'story', 'combat', 'assets', 'new-game', 'production'] as const;
 
 /** The most entries any one list in a bounded read carries; the rest are counted, never silently dropped. */
 export const LIST_CAP = 40;
@@ -303,6 +303,31 @@ function phraseVoice(base: Rec, p: Rec, ack: string): Rec {
   };
 }
 
+// ── the guide's parts for some agents only ───────────────────────────────────────────────────────────────────
+
+/** `poof_status_guide { topic: "new-game" }`: from an idea to a registered game. */
+export const NEW_GAME_GUIDE = `# A game that does not exist yet
+
+With only an idea, the chat is your source. Before (a):
+1. Agree the idea, genre and platforms with the user; the user's Poof checkout has genre playbooks in \`docs/knowledge/genres/\` and mechanic cards in \`docs/knowledge/mechanics/\`.
+2. Choose \`engine.kind\`: \`web\` (Poof's own browser engine, phones and browsers, marketplace-ready), \`godot\`, \`unity\`, \`ue5\`, \`story\`, or \`other\` with its \`name\`.
+3. Only on Poof's own engine choose \`framework\`: \`web-action\` (action, cRPG, jRPG, tactics) or \`decision-story\`.
+4. Create an empty folder outside the Poof repo, \`git init\`, and propose \`pof.game.json\` as in step (a) of the guide. The repo holds the game and everything it uses; what only helps to make it lives in Poof (step (f)).
+5. Register, \`setMeta\`, write the user's chat answers as \`confirm\` with \`source: "chat"\` and your drafts as \`propose\`.
+6. Send decisions worth comparing (art, animation, combat feel) to the Decision Studio (step (h)). On \`web\`, the first playable runs with \`npm run play -- <game folder>\` from Poof (it needs a \`game.poof.json\`).
+`;
+
+/** `poof_status_guide { topic: "production" }`: the shape of each part `setProduction` takes. */
+export const PRODUCTION_GUIDE = `# The parts of setProduction
+
+Each part given replaces that part whole. Items take \`proof\` like record parts; \`state\` is done, partial, todo or na.
+- \`acts\`: the story spine in play order, \`[{ id: "prologue", label, minutes?, summary?, beats: [{ label, state, note?, proof? }] }]\`: every quest or story beat of the act. Bosses are characters; static canon stays in the docs.
+- \`characters\`: every designed character, \`{ id, name, role?, image?: { path }, acts: [actId], facets: { visual?, animation?, sound? } }\`; a facet is \`{ items: [{ label, state, note?, proof? }] }\` (card art, facings; rig, idle, walk, attacks, death; voice, lines, barks). Complete = every item done or na.
+- \`inventory\`: things you only count (what has data or files is a record), \`{ id, room: "art"|"sound", kind, label, items: [{ name, state, act?, note?, proof?, image?: { path } }] }\`. Art kinds: ${ART_KINDS.join(', ')}; sound kinds: ${SOUND_KINDS.join(', ')}. The Art room is a gallery: give every art item an \`image\` (a sprite, a concept, or an in-game capture).
+- \`economy\` (after reading the economy decisions or files): \`[{ id, name, kind: currency|source|sink|converter|flow, state, quote, source, value?, ... }]\`; \`quote\` is the sentence it is read from, \`value\` only when a source states one.
+- \`achievements\` (when the game has an achievements file or a decision plans them): \`{ source, basis, planned?, items: [{ id, name, proof?, stages: { icon, conditions, implemented } }] }\`; wired is partial until \`proof\`, a file, shows it unlocks.
+`;
+
 // ── the guide ────────────────────────────────────────────────────────────────────────────────────────────────
 
 export const STATUS_GUIDE = `# Poof project status: onboarding and upkeep
@@ -310,13 +335,7 @@ export const STATUS_GUIDE = `# Poof project status: onboarding and upkeep
 You keep a game's project status in Poof: its decisions, problems, evidence and assets. The owner sees it on the Floor Plan and clicks there; every click waits for you in an inbox. Work in this order.
 
 ## (a0) A game that does not exist yet
-With only an idea, the chat is your source. Before (a):
-1. Agree the idea, genre and platforms with the user; the user's Poof checkout has genre playbooks in \`docs/knowledge/genres/\` and mechanic cards in \`docs/knowledge/mechanics/\`.
-2. Choose \`engine.kind\`: \`web\` (Poof's own browser engine, phones and browsers, marketplace-ready), \`godot\`, \`unity\`, \`ue5\`, \`story\`, or \`other\` with its \`name\`.
-3. Only on Poof's own engine choose \`framework\`: \`web-action\` (action, cRPG, jRPG, tactics) or \`decision-story\`.
-4. Create an empty folder outside the Poof repo, \`git init\`, and propose \`pof.game.json\` as in (a). The repo holds the game and everything it uses; what only helps to make it lives in Poof (f).
-5. Register, \`setMeta\`, write the user's chat answers as \`confirm\` with \`source: "chat"\` and your drafts as \`propose\`.
-6. Send decisions worth comparing (art, animation, combat feel) to the Decision Studio (h). On \`web\`, the first playable runs with \`npm run play -- <game folder>\` from Poof (it needs a \`game.poof.json\`).
+With only an idea and no game folder, read \`poof_status_guide { topic: "new-game" }\` first: engine choice, the empty folder, what to write.
 
 ## (a) Register the game
 1. Make sure the game's root folder has a \`pof.game.json\` (format \`pof.game/1\`): \`{ "format": "pof.game/1", "id": "<slug>", "title": "...", "engine": { "kind": "ue5|unity|godot|web|story|other", "name"?: "<for other>", "version"?: "..." }, "framework"?: "<slug>", "designDir"?: "<relative path>", "evidenceDir"?: "<relative path>" }\`. If it is missing, propose its full contents to the user and write it only after they agree.
@@ -384,11 +403,7 @@ What the game is made of goes into collections you name in its own words, each a
 
 ## Production
 \`{ op: "setProduction", acts?, characters?, inventory?, metrics?, economy?, achievements? }\`: each part given replaces that part whole, parts left out keep what is stored; Poof counts everything. To change one thing: read the part (\`poof_status_get { part }\`), change it, write the whole part back with \`basedOn: { <part>: mark }\`; \`removed\` names what was dropped. Items take \`proof\` like record parts. \`state\` everywhere: done (in the game), partial (TEMP or incomplete), todo, na.
-- \`acts\`: the story spine in play order, \`[{ id: "prologue", label, minutes?, summary?, beats: [{ label, state, note?, proof? }] }]\`: every quest or story beat of the act. Bosses are characters; static canon stays in the docs.
-- \`characters\`: every designed character, \`{ id, name, role?, image?: { path }, acts: [actId], facets: { visual?, animation?, sound? } }\`; a facet is \`{ items: [{ label, state, note?, proof? }] }\` (card art, facings; rig, idle, walk, attacks, death; voice, lines, barks). Complete = every item done or na.
-- \`inventory\`: things you only count (what has data or files is a record), \`{ id, room: "art"|"sound", kind, label, items: [{ name, state, act?, note?, proof?, image?: { path } }] }\`. Art kinds: ${ART_KINDS.join(', ')}; sound kinds: ${SOUND_KINDS.join(', ')}. The Art room is a gallery: give every art item an \`image\` (a sprite, a concept, or an in-game capture).
-- \`economy\` (after reading the economy decisions or files): \`[{ id, name, kind: currency|source|sink|converter|flow, state, quote, source, value?, ... }]\`; \`quote\` is the sentence it is read from, \`value\` only when a source states one.
-- \`achievements\` (when the game has an achievements file or a decision plans them): \`{ source, basis, planned?, items: [{ id, name, proof?, stages: { icon, conditions, implemented } }] }\`; wired is partial until \`proof\`, a file, shows it unlocks.
+Before writing a part, read its shape: \`poof_status_guide { topic: "production" }\` (acts, characters, inventory, economy, achievements).
 When work lands, rewrite the part that changed.
 
 ## Tech indicators
@@ -595,12 +610,12 @@ export const STATUS_TOOLS: ToolDef[] = [
     annotations: readOnly('Poof status: guide'),
     description:
       'The procedure for onboarding a game into Poof\'s project status and keeping it current: register, read before writing, draft decisions from files with sources, flag problems, import evidence and assets, mark not-needed, ask one question at a time, record what the game is made of, hand over measured combat tests (topic "combat"), process the inbox every turn, and fill the Floor Plan\'s rooms. Read it once before the first status write of a session. Before writing quests, read topic "story".',
-    inputSchema: obj({ topic: { type: 'string', enum: [...Object.keys(GUIDE_TOPICS), 'assets'], description: 'The long part about one subject: lore = the story world (pof.lore/1); story = how a quest gets on the Story map; combat = how a measured combat test gets into the Combat lab; assets = the scripts that make pictures, meshes and motion, what each needs and which cost money.' } }),
+    inputSchema: obj({ topic: { type: 'string', enum: [...TOPICS], description: 'The long part about one subject: lore = the story world (pof.lore/1); story = how a quest gets on the Story map; combat = how a measured combat test gets into the Combat lab; assets = the scripts that make pictures, meshes and motion, what each needs and which cost money; new-game = a game that is only an idea yet; production = the shape of each part setProduction takes.' } }),
     example: { args: {}, note: 'Read-only; returns the guide text from this server.' },
     handler: async (args) => {
       if (args.topic === undefined) return STATUS_GUIDE;
-      const topic = oneOf(args, 'topic', ['lore', 'story', 'combat', 'assets'] as const);
-      return topic === 'assets' ? assetGuide() : GUIDE_TOPICS[topic];
+      const topic = oneOf(args, 'topic', TOPICS);
+      return topic === 'assets' ? assetGuide() : { lore: LORE_GUIDE, story: STORY_GUIDE, combat: COMBAT_GUIDE, 'new-game': NEW_GAME_GUIDE, production: PRODUCTION_GUIDE }[topic];
     },
   },
   {

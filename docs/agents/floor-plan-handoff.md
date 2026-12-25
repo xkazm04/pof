@@ -6,7 +6,8 @@ sets the game's phase, logs a planned run "Fill the Floor Plan rooms" (in the Ha
 your Studio inbox that points here. Your job is to turn what the owner decided, what the Studio explored and what the
 game folder holds into the plan's rooms, so the Floor Plan opens full rather than empty.
 
-The authority for every op and field is `poof_status_guide` (sections Production, Tech indicators, Daily run).
+The authority for every op and field is `poof_status_guide` (sections Production, Tech indicators, Daily run;
+the shape of each production part is its topic `production`).
 The plan has a room for each area it derives from the game's data
 ([floor-plan.md](../architecture/floor-plan.md)). This page is the order to apply the ops in and the sources to read for
 a game that came through the Studio. The request in your inbox says the same in short, for a session that can not open

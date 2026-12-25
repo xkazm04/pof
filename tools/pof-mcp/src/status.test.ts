@@ -558,7 +558,7 @@ test('the guide covers (a)-(j), the records and whose a file is, stays under ~15
   for (const step of ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j']) assert.ok(STATUS_GUIDE.includes(`## (${step})`), `step (${step}) missing`);
   for (const h of ['## Rooms', '## The game\'s records', '## Production', '## Daily run']) assert.ok(STATUS_GUIDE.includes(h), `the ${h} section is missing`);
   for (const t of ['setRecords', 'removeRecords', 'poof_records_get', 'pof_game_where', 'notFound', 'linksNotFound', 'asset-files', 'unity', 'the game never reads it', 'previews/<its whole path>', 'No page draws a view']) assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
-  for (const t of ['setProduction', 'logWork', 'facets', 'inventory', 'heartbeat']) assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
+  for (const t of ['setProduction', 'logWork', 'inventory', 'heartbeat']) assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
   for (const a of AREA_IDS) assert.ok(STATUS_GUIDE.includes(a), `the guide never names the ${a} area`);
   for (const t of ['launchLabel', 'milestones', 'missing', 'knowhow.tests']) assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
   const words = STATUS_GUIDE.split(/\s+/).filter(Boolean).length;
@@ -576,14 +576,21 @@ test('the guide covers (a)-(j), the records and whose a file is, stays under ~15
   // and the Hall URL that replaced /decide (~45 tokens).
   // Kept at 2400 on 2026-12-23 for the game's records and the two homes of a file: the block catalogue of the views, which
   // no page draws, made room for them.
-  assert.ok(words <= 2400, `the guide is ${words} words`);
-  for (const t of ['economy?, achievements?', '`economy` (after reading', '`achievements` (when the game has']) assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
+  // 2250 on 2026-12-25: (a0) and the shapes of setProduction's parts became topics, so a new rule needs no rewrite.
+  assert.ok(words <= 2250, `the guide is ${words} words`);
+  // What a part replaces, and where its shape is, stays where every agent reads it; the shapes are a topic.
+  for (const t of ['economy?, achievements?', 'replaces that part whole', 'basedOn', 'topic: "production"', 'topic: "new-game"']) assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
+  const production = String(await tool('poof_status_guide').handler({ topic: 'production' }, mock().pof));
+  for (const t of ['`acts`', '`characters`', 'facets', '`inventory`', '`economy` (after reading', '`achievements` (when the game has', 'environments', 'ambience']) assert.ok(production.includes(t), `the production topic never says ${t}`);
   assert.doesNotMatch(STATUS_GUIDE, /\/decide\b|\/layout\b/, 'the guide must link the Hall at its own address, never a page that is gone');
   for (const t of ['parts?', 'Never restate what Poof derives', 'Ask, never invent']) {
     assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
   }
   assert.ok(STATUS_GUIDE.includes('## (a0) A game that does not exist yet'), 'the new-game section is missing');
-  for (const t of ['web-action', 'decision-story', 'npm run play', 'pof_decide_open', '&at=hall']) assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
+  for (const t of ['pof_decide_open', '&at=hall']) assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
+  const newGame = String(await tool('poof_status_guide').handler({ topic: 'new-game' }, mock().pof));
+  for (const t of ['web-action', 'decision-story', 'npm run play', 'pof.game.json', 'engine.kind']) assert.ok(newGame.includes(t), `the new-game topic never says ${t}`);
+  for (const t of [production, newGame]) assert.doesNotMatch(t, /gtai|rivet|uprising/i, 'the guide must stay game-agnostic');
   assert.doesNotMatch(STATUS_GUIDE, /gtai|rivet|uprising/i, 'the guide must stay game-agnostic');
   assert.ok(STATUS_GUIDE.includes('## Thoughts'), 'the thoughts section is missing');
   for (const t of ['submitPart', 'thoughtProgress', 'setRecipe', 'subagents', 'Fit the recipe', 'variants']) assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
