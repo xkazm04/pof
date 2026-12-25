@@ -32,8 +32,8 @@ interface MicroLabelProps {
  * The shared de-emphasized micro-text primitive. Two guarantees, in one place, so
  * the WCAG fix lands once for every caller:
  *
- *   1. **Size floor.** Always renders at `text-xs` (12px) — the legible floor from
- *      {@link TEXT_SCALE}. It never drops to `text-[9px]`/`text-[10px]`/`text-2xs`,
+ *   1. **Size floor.** Always renders at `text-xs` (12px) — the legible floor.
+ *      It never drops to `text-[9px]`/`text-[10px]`/`text-2xs`,
  *      which is what these labels used to do.
  *   2. **AA color.** Color comes from a tier token (`--text-subtle` / `--text-muted`),
  *      both of which clear 4.5:1 on the dark app theme —

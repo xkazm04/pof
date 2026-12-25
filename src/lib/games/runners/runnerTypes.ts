@@ -110,7 +110,7 @@ export interface LaneView {
   frames: LaneFrame[];
   /** Why the lane's frames.json exists but shows no frame. Omitted when it is absent or shows some. */
   framesProblem?: string;
-  /** The lane worktree has a `build/evidence/` folder: the build-health panel can show it. */
+  /** The lane worktree has a `build/evidence/` folder. */
   hasEvidence: boolean;
 }
 
