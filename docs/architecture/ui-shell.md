@@ -50,8 +50,7 @@ uses (`Roster`), and Voice's page token (`gate.ts`, see [runtime-patterns.md](ru
   A game's own look comes over them: the theme that its agent stored in the game folder, applied by `tokens/applyTheme.ts`
   and `src/lib/workroom/themeStyle.ts`. `floor/shell/paint.ts` remembers it, so the next visit paints in it at once.
 - **The app around them** (the error and not-found pages) uses the dark tokens of `src/app/globals.css`: grounds, borders,
-  three text tones that all pass AA, three durations and the type scale. `npm run check:tokens` keeps its status colours
-  related to those of `src/lib/chart-colors.ts`.
+  three text tones that all pass AA, three durations and the type scale.
 - **Shared parts** are in `src/components/ui/`: `Button`, `Modal`, `Tooltip`, `Noted`, `EmptyState`, `InlineErrorRetry`,
   `LoadingRow`, `StatusTag`, `MeterBar`, `MicroLabel`, `TabBar`, and the two popover hooks. Look there before building one.
 - **Motion** honours the system's reduced-motion setting: CSS in `globals.css`, framer-motion through `AppMotionProvider`. An endless
