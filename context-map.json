@@ -1338,6 +1338,7 @@
         "src/app/api/games/[gameId]/status/stream/route.ts",
         "src/app/api/games/[gameId]/status/write/route.ts",
         "src/lib/game-status/assetMedia.ts",
+        "src/lib/game-status/assetsThere.ts",
         "src/lib/game-status/damaged.ts",
         "src/lib/game-status/events.ts",
         "src/lib/game-status/floorWrites.ts",
@@ -4168,7 +4169,7 @@
   },
   "stats": {
     "contexts": 35,
-    "files": 3061,
+    "files": 3062,
     "groups": 5,
     "use_cases": 0
   },

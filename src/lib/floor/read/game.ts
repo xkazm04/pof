@@ -62,7 +62,8 @@ function readGame(gameId: string, opts: FloorGameOpts): Result<FloorGame, FloorE
   const db = opts.db ?? getStatusDb();
   const now = opts.now ?? new Date();
   const root = opts.root === undefined ? gameRootFor(gameId) : opts.root;
-  const snapshot = opts.snapshot === undefined ? buildSnapshot(gameId, now, opts.db ? { db } : {}) : opts.snapshot;
+  // `files: false`: no page reads `snapshot.assets`, and the pages that count files look for them once themselves.
+  const snapshot = opts.snapshot === undefined ? buildSnapshot(gameId, now, { files: false, ...(opts.db ? { db } : {}) }) : opts.snapshot;
   const dataIds = [gameId];
   if (root && opts.root === undefined) {
     for (const other of BUILT_IN_GAME_IDS) {

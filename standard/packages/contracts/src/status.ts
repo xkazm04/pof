@@ -262,6 +262,13 @@ export const AssetSummarySchema = z.strictObject({
   total: Count,
   byStage: z.record(z.string(), Count),
   byCategory: z.record(z.string(), Count),
+  /**
+   * Of `total`: files that were there and are in neither folder now; files never found in either; and files nothing can
+   * be said about because the game's folder can not be reached. The tallies leave out the first two. Omitted when none.
+   */
+  gone: Count.optional(),
+  inNeither: Count.optional(),
+  notKnown: Count.optional(),
 });
 export type AssetSummary = z.infer<typeof AssetSummarySchema>;
 

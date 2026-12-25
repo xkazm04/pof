@@ -9,7 +9,8 @@ import { cannotRead } from '@/lib/game-status/damaged';
 import type { CollectionPart, StoredPart } from '@/lib/game-status/recordShape';
 import type { ProofRead } from '@/lib/game-status/proof';
 import { proofReader, proofWords } from '../claims';
-import { assetContents, assetFiles, ASSET_ROOM, type AssetFile } from '../assetFiles';
+import { assetContents, assetFiles, assetPresence, ASSET_ROOM, type AssetFile } from '../assetFiles';
+import { goneWords, type Presence } from '@/lib/game-status/assetsThere';
 import { compact, dayWords, tally, trunc } from '../derive';
 import type { FloorGame } from '../game';
 import { mediaKind, mediaWord } from '@/lib/floor/mediaKind';
@@ -114,22 +115,24 @@ export function ownCollection(game: FloorGame, own: OwnRoom, area: FloorL0Area |
 
 /* ------------------------------------------------------------ asset files */
 
-export const HOME_WORD = { game: 'In the game', poof: 'Kept by Poof', unknown: 'In neither folder' } as const;
+/** Where a file is now: whose folder, or why it is in none. */
+export const HOME_WORD = { game: 'In the game', poof: 'Kept by Poof', neither: 'In neither folder', gone: 'Not there any more', 'not-known': 'Not known' } as const;
 
 const SINCE_WORD = { unchanged: 'Unchanged', changed: 'Changed', missing: 'Missing', 'not-known': 'Not known', 'too-large': 'Too large to compare' } as const;
 
-function assetRow(game: FloorGame, f: AssetFile, contentOf: ReturnType<typeof assetContents>): Row {
-  const { row, path } = f, there = resolveOnce(game, path).ok;
+function assetRow(game: FloorGame, f: AssetFile, contentOf: ReturnType<typeof assetContents>, is: Presence): Row {
+  const { row, path } = f, there = is === 'there', unsure = is === 'not-known';
   const made = [row.source, row.tool, row.model].some(Boolean);
   const content = contentOf(f);
-  const missing = f.home === 'poof' ? 'It is no longer in Poof\u2019s folder for this game.' : 'It is not in the game\u2019s folder.';
+  const missing = unsure ? 'The game\u2019s folder can not be reached, so nobody can say whether it is there.'
+    : f.home === 'poof' ? 'It is no longer in Poof\u2019s folder for this game.' : 'It is not in the game\u2019s folder.';
   const since = content.state === 'changed' || content.state === 'too-large' ? content.words : undefined;
   return compact({
-    id: f.id, name: row.name, subtitle: path, home: HOME_WORD[f.home ?? 'unknown'], type: mediaWord(path), category: row.category ?? undefined, stage: row.stage ?? undefined,
-    sinceImport: SINCE_WORD[content.state], licence: row.licence ?? undefined, madeWith: [row.tool, row.model].filter(Boolean).join(', ') || undefined, from: row.source ?? undefined,
+    id: f.id, name: row.name, subtitle: path, home: HOME_WORD[there ? f.home ?? 'neither' : is], type: mediaWord(path), category: row.category ?? undefined, stage: row.stage ?? undefined,
+    sinceImport: SINCE_WORD[unsure ? 'not-known' : content.state], licence: row.licence ?? undefined, madeWith: [row.tool, row.model].filter(Boolean).join(', ') || undefined, from: row.source ?? undefined,
     ...(there ? glanceAt(game, path) : {}),
     // A help file never ships, so its licence is no question of the game.
-    coverage: { file: there ? 'done' : 'missing', licence: f.home === 'poof' ? 'n/a' : row.licence ? 'done' : 'unknown', origin: made ? 'done' : 'unknown' },
+    coverage: { file: there ? 'done' : unsure ? 'unknown' : 'missing', licence: f.home === 'poof' ? 'n/a' : row.licence ? 'done' : 'unknown', origin: made ? 'done' : 'unknown' },
     detail: there ? (since ? { file: since } : undefined) : { file: missing },
   }) as Row;
 }
@@ -137,7 +140,9 @@ function assetRow(game: FloorGame, f: AssetFile, contentOf: ReturnType<typeof as
 export function assetFilesCollection(game: FloorGame, area: FloorL0Area | undefined): FloorL1 | null {
   const all = assetFiles(game);
   if (!all.length) return null;
-  const contentOf = assetContents(game), rows = all.map((f) => assetRow(game, f, contentOf));
+  const contentOf = assetContents(game), presence = assetPresence(game), found = all.map(presence);
+  const rows = all.map((f, i) => assetRow(game, f, contentOf, found[i]));
+  const gone = found.filter((x) => x === 'gone').length, unsure = found.filter((x) => x === 'not-known').length;
   return {
     gameId: game.id, node: ASSET_ROOM, title: area?.label ?? 'Asset files', source: 'The assets an agent imported, each looked for in the game\u2019s folder and in Poof\u2019s own.',
     real: true, kindHint: 'library', rows, columns: ['home', 'type', 'category', 'stage', 'licence', 'madeWith', 'sinceImport'],
@@ -147,6 +152,7 @@ export function assetFilesCollection(game: FloorGame, area: FloorL0Area | undefi
       F('origin', 'Origin', 'real: the source, tool or model the import states', { measured: true }),
     ],
     groups: { by: 'home', counts: tally(rows, (r) => String(r.home)) },
-    note: [areaCutWords(game), 'A file in the game\u2019s own folder is an asset the game uses. A file kept by Poof only helps to make the game: a concept, a reference, a capture. It never ships.'].filter(Boolean).join(' '),
+    note: [areaCutWords(game), gone ? goneWords(all.length, gone) : '',
+      unsure ? `The game\u2019s folder can not be reached, so ${unsure} of the ${all.length} files can not be checked.` : '', 'A file in the game\u2019s own folder is an asset the game uses. A file kept by Poof only helps to make the game: a concept, a reference, a capture. It never ships.'].filter(Boolean).join(' '),
   };
 }

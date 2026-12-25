@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { lexicalInside } from '@/lib/decision-studio/fileArea';
+import { gameReached, presenceOf, type Presence } from '@/lib/game-status/assetsThere';
 import type { AssetRow } from '@/lib/game-status/statusDb';
 import { dependOnFile } from './deps';
 import { contentSince, READ_BUDGET_BYTES, type Content } from './fingerprint';
@@ -46,10 +47,23 @@ export function assetContents(game: FloorGame): (f: AssetFile) => Content {
   }, places, budget, 'imported', (_, rel, from) => resolveOnce(game, rel, from));
 }
 
-export function countHomes(game: FloorGame): { game: number; poof: number; unknown: number } | undefined {
+/** Is each imported file still there: the rule of `game-status/assetsThere`, over what this read has looked up. */
+export function assetPresence(game: FloorGame): (f: AssetFile) => Presence {
+  const reached = gameReached(game.root);
+  return (f) => presenceOf(resolveOnce(game, f.path).ok, f.home ?? null, reached);
+}
+
+export interface HomeCounts { game: number; poof: number; neither: number; gone: number; notKnown: number }
+
+/** The files that are there, by whose they are; the others apart, so none of them is counted as there. */
+export function countHomes(game: FloorGame): HomeCounts | undefined {
   const all = assetFiles(game);
   if (!all.length) return undefined;
-  const n = { game: 0, poof: 0, unknown: 0 };
-  for (const f of all) n[f.home ?? 'unknown']++;
+  const n: HomeCounts = { game: 0, poof: 0, neither: 0, gone: 0, notKnown: 0 };
+  const presence = assetPresence(game);
+  for (const f of all) {
+    const is = presence(f);
+    n[is === 'there' ? f.home ?? 'neither' : is === 'not-known' ? 'notKnown' : is]++;
+  }
   return n;
 }

@@ -3,13 +3,12 @@
  * for its imported asset files, split by whose they are: in the game's own folder, or kept by Poof to help make it.
  */
 import type { FloorL0Area } from '@/lib/floor/types';
-import { ASSET_ROOM, assetFiles, countHomes } from '../assetFiles';
+import { ASSET_ROOM, countHomes } from '../assetFiles';
 import { proofReader } from '../claims';
 import { contentsOf } from './ownContents';
 import { tally } from '../derive';
 import { damagedWords, lostRecordsWords } from '../l1/ownRecords';
 import type { FloorGame } from '../game';
-import { resolveOnce } from '../once';
 import { ownRecords, ownRooms, recordState, type OwnRoom } from '../ownRecords';
 
 const WORD: Readonly<Record<string, string>> = { missing: 'todo', 'n/a': 'na' };
@@ -34,14 +33,14 @@ function collectionArea(game: FloorGame, { room, label, group, collection, count
 function assetArea(game: FloorGame): FloorL0Area[] {
   const n = countHomes(game);
   if (!n) return [];
-  // A file in neither folder was never found; one that had a folder and is gone from it now is counted apart.
-  const gone = assetFiles(game).filter((f) => f.home && !resolveOnce(game, f.path).ok).length;
   return [{
     id: ASSET_ROOM, group: 'assets', label: 'Asset files', symbol: 'props', state: 'measured',
+    // Every import is in exactly one of these, so the tile's sum is all of them and none that is gone counts as there.
     metrics: [
       { label: 'in the game', value: n.game, unit: 'files', counts: 'files' }, { label: 'kept by Poof', value: n.poof, unit: 'files', counts: 'files' },
-      ...(n.unknown ? [{ label: 'in neither folder', value: n.unknown, unit: 'files', counts: 'files', kind: 'alert' }] : []),
-      ...(gone ? [{ label: 'no longer found', value: gone, unit: 'files', kind: 'alert' }] : []),
+      ...(n.neither ? [{ label: 'in neither folder', value: n.neither, unit: 'files', counts: 'files', kind: 'alert' }] : []),
+      ...(n.gone ? [{ label: 'not there any more', value: n.gone, unit: 'files', counts: 'files', kind: 'alert' }] : []),
+      ...(n.notKnown ? [{ label: 'not known (game folder not reached)', value: n.notKnown, unit: 'files', counts: 'files' }] : []),
     ],
     source: 'the imported assets (importAssets), by the folder each file is in',
   }];

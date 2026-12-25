@@ -7,7 +7,7 @@ import type { L2Link } from '@/lib/floor/model/l2Base';
 import { mediaWord } from '@/lib/floor/mediaKind';
 import { parseJsonWith } from '@/lib/floor/door';
 import { AssetMediaSchema } from '@/lib/game-status/assetMedia';
-import { ASSET_ROOM, assetFiles, type AssetFile } from '../assetFiles';
+import { ASSET_ROOM, assetFiles, assetPresence, type AssetFile } from '../assetFiles';
 import { compact, dayWords, trunc } from '../derive';
 import { perRead, type FloorGame } from '../game';
 import { assetFilesCollection } from '../l1/ownRecords';
@@ -23,6 +23,7 @@ const STANDS = {
   game: 'The game uses it: it is in the game\u2019s own folder.',
   poof: 'It only helps to make the game. It never ships.',
   gone: 'It was imported, but it is neither in the game\u2019s folder nor in Poof\u2019s. The agent imports it again to fix it.',
+  unsure: 'The game\u2019s folder can not be reached, so nobody can say whether the file is there.',
 } as const;
 
 const size = (bytes: number): string => (bytes < 1_000_000 ? `${Math.max(1, Math.round(bytes / 1000))} KB` : `${(bytes / 1_000_000).toFixed(1)} MB`);
@@ -54,12 +55,12 @@ function build(game: FloorGame, f: AssetFile): L2Entry {
     ['Made with', [row.tool, row.model].filter(Boolean).join(', ') || undefined], ['From', row.source ?? undefined], ['Stage', row.stage ?? undefined], ...since(game, f),
   ].flatMap(([label, text]) => (label && text ? [{ label, text: trunc(text, 4000) ?? text }] : []));
   const overview: Block[] = [...stageBlock([file]), { t: 'facts', title: 'What is known', rows: facts }, ...fileBlocks([file]).map((b) => ({ ...b, wide: undefined }))];
-  const links = usedBy(game, f), key = keyOf(f);
+  const links = usedBy(game, f), key = keyOf(f), unsure = assetPresence(game)(f) === 'not-known';
   return {
     kind: 'pipeline', key, from: { node: ASSET_ROOM, id: f.id },
     item: asItem(`pipeline/${key}`, compact({
       kind: 'pipeline', l1: { node: ASSET_ROOM, id: f.id, name: row.name }, title: row.name, shelf: 'Asset file', tags: row.category ? [row.category] : undefined,
-      state: look.home ? undefined : 'missing', stands: STANDS[look.home ?? 'gone'], overview: overview.map((b) => compact(b) as Block), steps: [], links: links.length ? links : undefined,
+      state: look.home || unsure ? undefined : 'missing', stands: STANDS[look.home ?? (unsure ? 'unsure' : 'gone')], overview: overview.map((b) => compact(b) as Block), steps: [], links: links.length ? links : undefined,
       sources: [`Imported as "${row.id}" (importAssets)`],
     })),
   };

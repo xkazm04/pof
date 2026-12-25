@@ -127,6 +127,7 @@ describe('buildSnapshot', () => {
     expect(later.history[0]).toMatchObject({ kind: 'inbox-expired', dimension: 'ship.price' });
     const expired = getStatusDb().prepare(`SELECT count(*) AS c FROM gs_inbox WHERE game_id = ? AND state = 'expired'`).get(g) as { c: number };
     expect(expired.c).toBe(1);
-    expect(later.assets).toEqual({ total: 2, byStage: { 'in-engine': 1, unknown: 1 }, byCategory: { Props: 1, unknown: 1 } });
+    // This game has no folder, so nothing can say whether the two files are there.
+    expect(later.assets).toEqual({ total: 2, notKnown: 2, byStage: { 'in-engine': 1, unknown: 1 }, byCategory: { Props: 1, unknown: 1 } });
   });
 });

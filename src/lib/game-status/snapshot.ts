@@ -33,6 +33,7 @@ import {
   type HistoryKind, type Milestone, type Provenance, type StatusSnapshot, type StatusView,
 } from '@pof-std/contracts';
 import type { PlacesDeps } from '@/lib/floor/read/places';
+import { assetSummary, type SummaryRow } from './assetsThere';
 import { logDamaged, storedJson } from './damaged';
 import { readStoredProduction } from './productionRead';
 import { unreadableOf } from './unreadable';
@@ -119,7 +120,7 @@ export function hasStatus(gameId: string, opts: { db?: Database.Database } = {})
 }
 
 /** The snapshot, or `null` when the game has no status. Throws only if the store itself cannot be read. */
-export function buildSnapshot(gameId: string, now: Date = new Date(), opts: { db?: Database.Database; places?: PlacesDeps } = {}): StatusSnapshot | null {
+export function buildSnapshot(gameId: string, now: Date = new Date(), opts: { db?: Database.Database; places?: PlacesDeps; files?: boolean } = {}): StatusSnapshot | null {
   const db = opts.db ?? getStatusDb();
   if (opts.db) ensureStatusTables(db);
   // Handed on only when it was given: the shared connection has its tables, and a given one is checked by each.
@@ -224,12 +225,7 @@ export function buildSnapshot(gameId: string, now: Date = new Date(), opts: { db
   const pendingDimensions = [...new Set(waiting.filter((w) => !w.problem_id && w.dimension).map((w) => wireDimension(w.dimension as string)))].sort();
   const pendingProblems = [...new Set(waiting.filter((w) => w.problem_id).map((w) => w.problem_id as string))].sort();
 
-  const assetRows = db.prepare('SELECT stage, category FROM gs_assets WHERE game_id = ?').all(gameId) as { stage: string | null; category: string | null }[];
-  const tally = (key: 'stage' | 'category') => {
-    const out: Record<string, number> = {};
-    for (const r of assetRows) { const k = r[key] ?? 'unknown'; out[k] = (out[k] ?? 0) + 1; }
-    return out;
-  };
+  const assetRows = db.prepare('SELECT id, path, home, stage, category FROM gs_assets WHERE game_id = ? ORDER BY rowid').all(gameId) as SummaryRow[];
 
   const other: Unreadable[] = [];
   const milestones = readMilestones(gameId, meta.milestones_json, other);
@@ -259,7 +255,7 @@ export function buildSnapshot(gameId: string, now: Date = new Date(), opts: { db
       pendingDimensions: pendingDimensions.length ? pendingDimensions : undefined,
       pendingProblems: pendingProblems.length ? pendingProblems : undefined,
     }),
-    assets: { total: assetRows.length, byStage: tally('stage'), byCategory: tally('category') },
+    assets: assetSummary(gameId, assetRows, opts.files !== false, opts.places),
     views,
     production: production.production,
     work,
