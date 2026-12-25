@@ -5,7 +5,9 @@ import { useState, type ReactNode } from 'react';
 import DeskDialog from '@/components/floor/l2/DeskDialog';
 import { indentJson } from '@/components/floor/l2/proof/pretty';
 import { ProofButton } from '@/components/floor/l2/proof/ProofButton';
+import { BeatPanel } from '@/components/floor/l2/QuestMapBoard';
 import type { DeskContext } from '@/components/floor/l2/L2Page';
+import type { QuestMapItem } from '@/components/floor/l2/questGraph';
 import type { OpenFile } from '@/lib/floor/model/shared';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -54,6 +56,19 @@ describe('open the proof', () => {
     render(<Desk open={LOG} />);
     press();
     expect((await screen.findByRole('alert')).textContent).toBe('The file is no longer there: logs/run.json');
+  });
+});
+
+describe('the chosen beat on the map of an act', () => {
+  const nodes = [{ id: 'a', title: 'Arrive', state: 'done', open: LOG }, { id: 'b', title: 'Leave', state: 'reported' }];
+  const item = { kind: 'questmap', title: 'The harbour', nodes } as unknown as QuestMapItem;
+  const ctx = { gameId: 'g', dir: null, page: { key: 'act:one' }, open: vi.fn(), dialog: vi.fn() } as unknown as DeskContext;
+
+  it('opens the proof of a beat that names a file, and offers nothing for one that does not', () => {
+    const { rerender } = render(<BeatPanel ctx={ctx} item={item} n={item.nodes[0]} lines={null} />);
+    expect(screen.getByRole('button', { name: 'Open the proof: logs/run.json' })).toBeTruthy();
+    rerender(<BeatPanel ctx={ctx} item={item} n={item.nodes[1]} lines={null} />);
+    expect(screen.queryByRole('button', { name: /Open the proof/ })).toBeNull();
   });
 });
 

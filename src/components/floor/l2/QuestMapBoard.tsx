@@ -14,6 +14,7 @@ import { count } from '../hall/format';
 import { connections } from './connections';
 import { findEntry } from './directory';
 import Production from './Production';
+import { ProofButton } from './proof/ProofButton';
 import { goalWords } from './QuestDetail';
 import { stepsOf } from './recordStatus';
 import { LinksRow, ScrollBox, Section, StateFlag, StateLine, arr, asRec, obj, plain, stateLook, str } from './parts';
@@ -120,6 +121,7 @@ export function BeatPanel({ ctx, item, n, lines }: { ctx: DeskContext; item: Que
       <Section title={`Beat ${item.nodes.indexOf(n) + 1} of ${item.nodes.length}`} action={<button type="button" className={d.textBtn} onClick={() => ctx.open('beat', n.id)}>Open beat</button>}>
         <h2>{n.title}</h2>
         <div><StateLine state={n.state}>{n.summary}</StateLine></div>
+        {n.open ? <div><ProofButton ctx={ctx} open={n.open} /></div> : null}
       </Section>
       {r.scene || objective || r.zone || lines ? (
         <Section title={r.scene ? 'What happens' : 'What is written'}>
