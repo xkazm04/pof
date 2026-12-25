@@ -258,7 +258,8 @@ it. The heading gives the day documents were last read, which is not the day all
 pane shows at a time, the holes, the board or the chosen entry (`lore/onePane.ts`); the pane is kept on the history entry,
 so Back and Esc step out and the address still names only the selection. A chosen hole, row or event and a full record
 carry `TellLore`; the copied request stays only where a thought can not be sent. The Hall shows one line, "3 story holes
-need you" (`hall/HoleLine.tsx`), for open decisions and unapproved holes: it is no Hall item and counts nowhere else.
+need you" (`hall/HoleLine.tsx`), for open decisions and unapproved holes: it is no Hall item and is in no count.
+The plan's Hall tile names the holes when nothing is queued, and both say instead when the lore can not be read.
 
 The Story map (`floor/story/`) draws `FloorStory` (`GET /api/games/[gameId]/floor/story`, `read/story/`): every quest of
 one game from its records, its quest files or the shared catalog, its act plan or composed arc, and its imported story, with

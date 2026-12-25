@@ -309,7 +309,8 @@ them, line by line, in play order. The page itself is described in [ui-shell.md]
   headers passes; the gate stops accidents and the agent path, not an adversary. In the page, **Approve unlocks
   only after the take has been played through** (80 %, `voiceAudio.tsx` `HEARD_FRACTION`): a UI guard against
   approving unheard audio (registry `hitl-approval`, rubber-stamping), not part of the server gate; Reject stays open.
-  Cast works the same way for a voice with a preview (a stock voice has none and is judged by its takes).
+  Cast works the same way for a voice with a preview (a stock voice has none and is judged by its takes). In a casting
+  round, here and in the Hall, 80 % must really have sounded: a jump to the end does not count (`castingRule.ts`).
   The page (`src/components/workroom/gate.ts`) renews its token at half-life and on focus or
   visibility, keeps a still-good one when a renewal fails, and sends a write once more, with a new token, only when it
   was refused for the token alone (`GATE_TOKEN_REFUSED`, `OPERATOR_TOKEN_REFUSED` in `gateHeader.ts`). Every Voice
@@ -333,7 +334,8 @@ them, line by line, in play order. The page itself is described in [ui-shell.md]
   still unjudged round, up to 5, on its own sample text: used to re-run design calls that failed; one request per
   character is designed at a time, a second is refused before any paid call, and voices that arrive after the owner
   closed their round are kept as candidates outside it with a `note`), `casting/submit` (**gated** like a take
-  verdict: the owner's WHOLE round at once, `submitRound`: every voice judged, at most one `cast`; a cast casts
+  verdict: the owner's WHOLE round at once, `submitRound`: every voice judged, at most one `cast` (with a voice cast,
+  the pages send the unmarked ones as declined); a cast casts
   the voice, ends the round `cast` and saves the preview as a provider voice), `casting/art` (only images
   `games/gtai/voice/casting/art.json` lists, under `games/gtai/`; its `$roles` gives a role line to characters
   without a bible). The page is one line per voice (compact player, verdict toggles, a note) with the draft held
