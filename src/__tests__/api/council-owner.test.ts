@@ -62,6 +62,14 @@ describe('the owner\'s council', () => {
     expect([...(await firsts(false))]).toEqual([preset.seats[0].model]);
   });
 
+  it('one preset can make pictures: its seats are codex only, and the Hall is told so', async () => {
+    const r = await presetsGET(req('/api/council/presets?facts=1', 'GET', undefined, page()));
+    const { data } = (await r.json()) as { data: { presets: { id: string; seats: { cli: string }[]; kinds: { image: { ok: boolean } } }[] } };
+    const pictures = data.presets.filter((p) => p.kinds.image.ok);
+    expect(pictures.map((p) => p.id)).toEqual(['astra-vs-sol']);
+    expect(pictures[0].seats.map((s) => s.cli)).toEqual(['codex', 'codex']);
+  });
+
   it('stop takes the page token where an operator token is set, and refuses without either', async () => {
     process.env.POF_OPERATOR_TOKEN = 'secret';
     const ctx = { params: Promise.resolve({ runId: 'cr-1' }) };

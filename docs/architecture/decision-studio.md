@@ -119,7 +119,7 @@ Studio always agree.
 ## The council (`src/lib/council/`)
 
 - A run = mode + brief + seats. Seats: `claude` (`--model`, `--effort`) and `codex` (`-m`,
-  `-c model_reasoning_effort=`); presets in code (`fable-high-vs-astra-xhigh`, `opus-vs-sol`).
+  `-c model_reasoning_effort=`); presets in code (`fable-high-vs-astra-xhigh`, `opus-vs-sol`, and `astra-vs-sol`, codex seats only, for pictures).
 - Modes: `attempts` (every seat answers), `judge` (every seat scores the other seats' outputs, never
   its own model's), `synthesis` (the first seat fuses picked outputs). Kinds: `text` (no tools),
   `image` (codex image_gen), `spike` (a self-contained `index.html`, write access confined to the
@@ -127,8 +127,8 @@ Studio always agree.
 - Blind runs return no seats and no seat ids until `reveal`. At most 3 CLI children run at once
   across the machine (slot files in the temp folder); cancel kills each child by PID; a server
   restart marks orphaned runs failed (what an open image or page seat had written is kept, marked `partial`), and leaves a run another live server on the same database works on (`owner_pid`). Every run spends the owner's subscriptions.
-- **Refused before anything starts**: an image brief with a `claude` working seat (it can not make images; no preset in
-  code makes pictures for that reason), and an `outDir` a run already had or whose seat folders hold files (an old file
+- **Refused before anything starts**: an image brief with a `claude` working seat (it can not make images, so only a
+  codex-only preset makes pictures), and an `outDir` a run already had or whose seat folders hold files (an old file
   would pass as a new result). A CLI that ends in an error after writing its file fails the seat and keeps the file as
   unfinished.
 - **A blind run tells no seat from another**: the order of a preset's seats is drawn (Studio and `POST /api/council/runs`;

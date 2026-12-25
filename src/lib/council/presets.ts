@@ -24,6 +24,15 @@ export const COUNCIL_PRESETS: readonly CouncilPreset[] = [
       { cli: 'codex', model: 'gpt-6.1-sol', effort: 'high', label: 'GPT 6.1 Sol high' },
     ],
   },
+  // Codex seats only: the preset that can make pictures (Claude Code has no image-generation tool).
+  {
+    id: 'astra-vs-sol',
+    label: 'GPT 6.3 Astra high vs GPT 6.1 Sol high',
+    seats: [
+      { cli: 'codex', model: 'gpt-6.3-astra', effort: 'high', label: 'GPT 6.3 Astra high' },
+      { cli: 'codex', model: 'gpt-6.1-sol', effort: 'high', label: 'GPT 6.1 Sol high' },
+    ],
+  },
 ];
 
 /** The CLIs v1 can drive. The other `SeatCli` names are refused at start. */
