@@ -17,6 +17,8 @@ export function whyUnreadable(error: string | undefined): string {
   const at = /^([a-zA-Z]+)(?:\[(\d+)\])?/.exec(e);
   const field = at ? FIELD[at[1]] : undefined;
   if (!at || !field) return 'The file could not be read as a quest.';
-  const which = at[2] !== undefined ? `${field.replace(/^a /, '')} ${Number(at[2]) + 1}` : field;
+  const n = at[2] !== undefined ? Number(at[2]) + 1 : undefined;
+  // A list is named by which one of it: "check 1 of those let through", "beat 2".
+  const which = n === undefined ? field : at[1] === 'overrides' ? `check ${n} of those let through` : at[1] === 'mechanics' ? `system ${n} of those it needs` : `${field.replace(/^a /, '')} ${n}`;
   return `Something is missing or written wrongly in ${which}.`;
 }

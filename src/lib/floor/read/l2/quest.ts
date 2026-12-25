@@ -23,6 +23,7 @@ import { copyWords, fileWords, letThrough, STORY_CHECK, warningsOf } from './que
 import { countVoices, lineSound, questVoices, type QuestVoices } from './questVoice';
 import { actBeats, beatKey, citations, type ActBeat } from './questCite';
 import { playedStep } from './questPlayed';
+import { findingNames, findingRows } from './questFindings';
 
 export { actBeats, citedBeat, type ActBeat } from './questCite';
 export { noteWords } from './recordNote';
@@ -107,8 +108,13 @@ function questPage(ctx: L2Ctx, id: string): L2Entry | null {
   const production = questProduction(row, counted, playedStep(game, id, docs, acts));
   const voice = { lines: counted.lines, final: counted.final, approved: counted.approved, outdated: counted.outdated, recorded: counted.recorded, temporary: counted.temporary, none: counted.none };
   const open = production.find((s) => s.state !== 'done' && s.state !== 'n/a');
+  const names = findingNames(q, docs);
   const blockers = (row?.verdict?.guards ?? []).filter((g) => row?.verdict?.blockedBy.includes(g.guard))
-    .map((g) => compact({ title: `Did not pass: ${STORY_CHECK[g.guard] ?? g.guard}`, detail: trunc(g.findings.filter((f) => f.severity === 'error').map((f) => f.message).join(' '), 600) }));
+    .map((g) => ({ title: `Did not pass: ${STORY_CHECK[g.guard] ?? g.guard}`, rows: findingRows(g.findings.filter((f) => f.severity === 'error'), names) }));
+  // The heading says only what stops it; why a check was let through stands beside the list.
+  const stops = open?.key === 'guards' && blockers.length
+    ? `Did not pass: ${blockers.map((b) => b.title.replace('Did not pass: ', '')).join('; ')}.`
+    : open?.detail?.split(' Let through with a written reason')[0];
   const zones = [...new Set(beats.map((b) => b.step.place).filter(Boolean))];
   const item = asItem(`quest ${id}`, compact({
     kind: 'quest', l1: { node: 'quests', id: rowId.quest(id), name: q.title }, title: q.title,
@@ -120,9 +126,9 @@ function questPage(ctx: L2Ctx, id: string): L2Entry | null {
     reward: { cash: q.reward.cash, unlocks: q.reward.unlocks.map((u) => { const [type, ...rest] = u.split(':'); return { type: rest.length ? type : 'unlock', name: (rest.join(':') || u).replace(/-/g, ' ') }; }) },
     challenge: { minutes: q.difficulty.minutes, enemies: q.difficulty.enemyCount, waves: q.difficulty.enemyWaves, heatPeak: q.difficulty.heatPeak, fails: q.difficulty.failStates.map(String) },
     systems: q.mechanics.map((m) => ({ name: m.name, isNew: m.status === 'new', summary: m.summary })),
-    blockers, warnings: warningsOf(row?.verdict),
+    blockers, warnings: warningsOf(row?.verdict, names),
     allowed: letThrough(row?.verdict, row?.snapshot.guards.overrides ?? []).map((t) => compact({ title: t.title, detail: trunc(`Let through with a written reason: ${t.reason}`, 600) })),
-    next: open ? compact({ label: open.label, detail: open.detail }) : undefined,
+    next: open ? compact({ label: open.label, detail: stops }) : undefined,
     links: act ? [{ kind: 'questmap', key: rowId.act(act.id), desc: 'The act it belongs to' }] : undefined,
     sources: [row?.snapshot.origin.from === 'game' ? fileWords(row.snapshot.origin) : questSource(id), 'quest step acceptance (the quest ledger)', 'voice_lines, voice_takes, voice_voices'],
   }));

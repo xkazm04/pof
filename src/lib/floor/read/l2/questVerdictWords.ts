@@ -5,15 +5,11 @@
 import NAMES from '@/lib/games/gtai-quest/checkNames.json';
 import type { GuardId, GuardOverride, QuestVerdict } from '@/lib/games/gtai-quest/types';
 import type { QuestOrigin } from '@/lib/games/quests/questSnapshot';
-import { trunc } from '../derive';
-import { plainNote } from './noteWords';
+import { findingRows, type FindingNames } from './questFindings';
 
 /** The story checks by what each one asks, for every page that names one. A check without a name does not compile. */
 export const STORY_CHECK: Readonly<Record<string, string>> = NAMES satisfies Record<GuardId, string>;
 const checkName = (id: string): string => STORY_CHECK[id] ?? id;
-
-/** A check's message without the tool's own shorthand. */
-const plain = (m: string): string => m.replace(/\s*\(unmeasured\)/g, '').replace(/ \[[\w-]+\]$/, '').replace(/autosavePoints/g, 'save points');
 
 /** The checks that did not pass and do not stop the quest, because a written reason lets each one through. */
 export function letThrough(verdict: QuestVerdict | null | undefined, overrides: readonly GuardOverride[]): { title: string; reason: string }[] {
@@ -21,13 +17,13 @@ export function letThrough(verdict: QuestVerdict | null | undefined, overrides: 
     .map((g) => ({ title: checkName(g.guard), reason: overrides.find((o) => o.guard === g.guard && o.reason.trim())?.reason.trim() ?? 'none written' }));
 }
 
-/** What the checks noticed that stops nothing, one entry per check. */
-export function warningsOf(verdict: QuestVerdict | null | undefined): { title: string; detail?: string }[] {
+/** What the checks noticed that stops nothing, one entry per check, one row per cause. */
+export function warningsOf(verdict: QuestVerdict | null | undefined, names: FindingNames): { title: string; rows?: string[] }[] {
   return (verdict?.guards ?? []).flatMap((g) => {
     const warned = g.findings.filter((f) => f.severity === 'warn');
-    // Code names leave a message; one that was nothing else leaves the check's name standing alone.
-    const said = warned.flatMap((f) => plainNote(plain(f.message)) ?? []).join(' ');
-    return warned.length ? [{ title: checkName(g.guard), ...(said ? { detail: trunc(said, 600) } : {}) }] : [];
+    // A finding that was nothing but code names leaves the check's name standing alone.
+    const rows = findingRows(warned, names);
+    return warned.length ? [{ title: checkName(g.guard), ...(rows.length ? { rows } : {}) }] : [];
   });
 }
 

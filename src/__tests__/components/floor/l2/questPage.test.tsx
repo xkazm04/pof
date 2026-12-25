@@ -59,17 +59,18 @@ describe('a quest whose reward and fail states are open', () => {
 describe('what the checks said', () => {
   it('shows what stops the quest, what was let through and what stops nothing apart', () => {
     const { container } = render(<QuestPage ctx={ctx} item={quest({
-      allowed: [{ title: 'The lines read well', detail: 'Let through with a written reason: good enough.' }], warnings: [{ title: 'Says where the game saves', detail: 'only the end saves' }],
+      allowed: [{ title: 'The lines read well', detail: 'Let through with a written reason: good enough.' }], warnings: [{ title: 'Says where the game saves', rows: ['only the end saves', 'two', 'three', 'four', 'five', 'six'] }],
     })} />);
     expect(container.textContent).toContain('Did not pass, let through');
     expect(container.textContent).toContain('Let through with a written reason: good enough.');
     expect(container.textContent).toContain('Worth a look, stops nothing');
     expect(container.textContent).not.toContain('What stops it');
+    expect(container.querySelector('details summary')?.textContent).toBe('and 2 more');
   });
   it('says only why a quest can not be read, with no count of anything', () => {
     const { container } = render(<QuestPage ctx={ctx} item={quest({ beats: [], state: 'unknown', unreadable: 'The file is not finished.' })} />);
     expect(container.textContent).toContain('This quest can not be read');
     expect(container.textContent).toContain('The file is not finished.');
-    expect(container.textContent).not.toMatch(/No beats are written|Nobody is cast|Beats|Lines/);
+    expect(container.textContent).not.toMatch(/No beats are written|Nobody is cast|Beats|Lines|steps done|Nothing records/);
   });
 });

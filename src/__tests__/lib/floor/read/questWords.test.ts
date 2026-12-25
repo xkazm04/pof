@@ -89,11 +89,12 @@ describe('reasons and warnings in plain words', () => {
   it('names the part that is wrong without the file\u2019s own field paths', () => {
     expect(whyUnreadable('schema: expected "gtai.quest/1", got undefined')).toBe('The file does not say it is a quest.');
     expect(whyUnreadable('beats[1].objective.verb: expected a string')).toBe('Something is missing or written wrongly in beat 2.');
+    expect(whyUnreadable('overrides[0]: expected { guard, reason, at }')).toBe('Something is missing or written wrongly in check 1 of those let through.');
     expect(whyUnreadable('quest.json: unreadable JSON: Unexpected token } in JSON at position 4')).toContain('not written as JSON');
   });
   it('keeps what stops nothing apart', () => {
     const verdict = { subject: 'x', blockedBy: [], blocked: false, guards: [{ guard: 'autosave' as const, state: 'green' as const, basis: '', findings: [{ code: 'A', severity: 'warn' as const, message: 'no autosavePoints' }] }] };
-    expect(warningsOf(verdict)).toEqual([{ title: STORY_CHECK.autosave, detail: 'No save points' }]);
+    expect(warningsOf(verdict, { lines: new Map(), named: new Map() })).toEqual([{ title: STORY_CHECK.autosave, rows: ['No save points'] }]);
   });
 });
 

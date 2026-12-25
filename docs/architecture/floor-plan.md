@@ -96,7 +96,8 @@ proven says why (`unproven`: a failing check, no readable file, a changed file).
   are one file, `lib/games/gtai-quest/checkNames.json`, which the council's choosing page reads too. A quest that can not be
   read keeps its row (`unreadable`, "Can not be read", state unknown) and a page that says why and which file to open.
   The page names the copy it shows only when it is not simply the game's: not in the game yet, the copies differ, or one
-  can not be read. A council run is not an approval: nothing records one, so no page claims it. Lines changed after the
+  can not be read. A council run is not an approval: nothing records one, so no page claims it. Findings are shown one row per cause,
+  four and then "and N more", with lines, quests and characters named, never by id (`read/l2/questFindings.ts`). Lines changed after the
   line judge read them are said wherever the checks are.
 - **Played in the game** (`read/l2/questPlayed.ts`) is read from what agents record, never from the quest's folder. The
   newest test of the quest (`addEvidence` with `quest`, table `gs_quest_evidence`, `game-status/questEvidence.ts`) speaks
