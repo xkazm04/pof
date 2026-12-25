@@ -9,7 +9,8 @@ Every voice line must be funny or move a character or the game forward.
 1. **brief**: write the council brief for one act and the owner's goal.
 2. **run**: two seats (Claude Opus 5.5 and Grok 4.7, high effort) each answer with `[A, B]`. A is the act's
    expected tone; B swerves (different giver, verb and payoff). That makes 4 paths.
-3. **assess**: PoF's guards (`@/lib/games/gtai-quest`: story, economy, lines, uniqueness) pre-score each path.
+3. **assess**: PoF's guards (`@/lib/games/gtai-quest`: story, economy, lines, uniqueness, vocabulary,
+   autosave) pre-score each path. Their plain names are in `src/lib/games/gtai-quest/checkNames.json`.
 4. **render**: the 4 paths and their verdicts become `fuse.html`, which is published as a claude.ai Artifact.
    The owner ticks what to keep and saves the fusion to the artifact's db (`fusion/current`).
 5. The Director composes `games/gtai/quests/<id>/quest.json` (`gtai.quest/1`) from the fusion, runs **check**,
@@ -70,8 +71,8 @@ Folders under `quests/` that start with `_` are never ledger quests.
 
 `fuse.html` is self-contained (no external scripts) and works at phone width. Each path card shows the seat
 and variant, the story, the characters (existing or new, with design notes), beats, lines with purpose chips,
-mechanics with their home, reward and difficulty next to the act band, and the 4 guard chips (pass, block,
-unmeasured, each with a glyph). Every element has a checkbox whose key is a `FusionSource.elements` key
+mechanics with their home, reward and difficulty next to the act band, and the 6 check chips (passed,
+did not pass, not checked, each with a glyph). Every element has a checkbox whose key is a `FusionSource.elements` key
 (`spine`, `giver`, `beat:<id>`, `line:<id>`, `mechanic:<id>`, `character:<id>`), and each path has a "take
 this path's spine" radio. "Save fusion" writes one db doc, `fusion/current`:
 `{ runId, sources: FusionSource[], notes, savedAt }`. When the db capability is unavailable, the page says so,

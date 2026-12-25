@@ -91,9 +91,9 @@ Rules:
 | Characters, art and sound with their state | `poof_status_write` with `setProduction` and `importAssets` |
 | Work, running and done | `poof_status_write { op: "logWork" }` |
 | A test, a run, a measurement | `addEvidence` with the file or run it came from; `recordMetric` |
-| Quests and the campaign | the packages in `games/gtai/quests/`; `/story?g=rtai` draws them |
+| Quests and the campaign | the packages in `games/gtai/quests/`; `/?g=rtai&at=story-map` draws them |
 | Takes and casting | the owner judges them on `/voice?g=rtai` |
-| Weapons, enemies, powers, arena telemetry | `/sim?g=rtai` reads the game's own tables |
+| Weapons, enemies, powers, arena telemetry | `/?g=rtai&at=combat-lab` reads the game's own tables |
 
 Never mark your own work proven: point at a file PoF can read, from a commit it can name.
 
@@ -198,17 +198,17 @@ filler.** Every voice line must be funny or move a character or the game forward
      - Then `council.mjs judge games/gtai/quests/<id> --author <seat that wrote them>`. The judge is the
        other family and is blind to authorship.
      - Fix every `LINE_NOT_EARNED`. Each line keeps `audio: null` until the voice pass.
-   - **Mechanics:** new game mechanics go into the Godot project through the quest runtime (`game/quest/`).
+   - **Mechanics:** new game mechanics go into the Godot project through the quest runtime (`project/features/quest/` in the game repo).
      A PoF gap goes into `games/gtai/pof-gaps.md`, or gets built.
-   - **Copy the package** into the Godot project's `quests/<id>/`.
+   - **Copy the package** into the game repo's `project/quests/<id>/`.
 6. **Verify.**
    - `check` is green, or red with a recorded owner override (the vocabulary and autosave guards cannot be
      overridden). The autosave guard must be green: every
      point names a real beat, `at` is `start`/`end`, ids are unique, each has a `why`.
    - `verdicts/lines.judge.json` is present.
    - A headless Godot run of the quest reaches completion, with a frame as evidence.
-   - `POST /api/games/gtai/quests/sync` with `{ "questId": "<id>" }` copies the quest's five steps into the records the Floor Plan
-     shows (`GET /api/games/gtai/quests` reads them without writing).
+   - Nothing has to be sent to PoF: it reads the quest from its files (`GET /api/games/gtai/quests` shows what
+     it reads).
 7. **Wrap.** The normal `/gta` wrap below, plus the quest in the session record (quest id, act, title, fingerprint).
    The quest ledger itself is the package folders under `games/gtai/quests/`.
 
