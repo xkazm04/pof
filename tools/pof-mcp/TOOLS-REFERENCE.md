@@ -16,7 +16,7 @@ The procedure for onboarding a game into Poof's project status and keeping it cu
 **Annotations:** read-only · idempotent
 
 **Arguments:**
-- `topic`: `lore` \| `story` \| `combat` — The long part about one subject: lore = the story world (pof.lore/1); story = how a quest gets on the Story map; combat = how a measured combat test gets into the Combat lab.
+- `topic`: `lore` \| `story` \| `combat` \| `assets` — The long part about one subject: lore = the story world (pof.lore/1); story = how a quest gets on the Story map; combat = how a measured combat test gets into the Combat lab; assets = the scripts that make pictures, meshes and motion, what each needs and which cost money.
 
 **Example call:**
 ```json
@@ -65,7 +65,7 @@ Attach machine-written results (test reports, build logs, evidence JSON) to thei
 Rerun a check under the same `name` (no date or run number in it): while any check's newest result fails, the decision is not proven. `runRef` names the report or log: without a file Poof can read, a pass is only reported. Changed file? Rerun.
 
 ## (f) Import assets
-A file has one of two homes; `pof_game_where` names both folders.
+To make one, read guide topic `assets`. A file has one of two homes; `pof_game_where` names both folders.
 …(truncated)
 ```
 
