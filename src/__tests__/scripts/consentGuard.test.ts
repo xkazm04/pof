@@ -12,6 +12,8 @@ const SKIP = /(^|\/)(node_modules|dist|build|__tests__|test|tests|e2e)(\/|$)|\.t
 
 /** A paid service, named by its address or its library. */
 const PROVIDER = /cloud\.leonardo\.ai|@google\/genai|generativelanguage\.googleapis|api\.(openai|anthropic|elevenlabs|replicate|meshy|tripo3d|runwayml|lumalabs)\.|\bfal\.(ai|run)\//;
+/** Poof's voice room, whose routes pay ElevenLabs when a script asks them to. */
+const PAID_ROUTE = /\/api\/games\/[^'"`\s]*\/voice(?![\w-])/;
 /** A process is started in this file, and the file names an agent's command line or a script that starts one. */
 const PROCESS = /child_process|\bsubprocess\./;
 // A folder `.claude/` and the file CLAUDE.md are not the command line.
@@ -19,10 +21,11 @@ const AGENT = /(?<![./\\])\bclaude\b(?!\.md)|\bcodex\b|['"/](lane|starters|run|c
 
 /** Without comments, so that a script that only speaks of an agent is not taken for one that starts it. */
 const code = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1').replace(/^\s*#.*$/gm, '');
-const reaches = (text: string) => PROVIDER.test(code(text)) || (PROCESS.test(code(text)) && AGENT.test(code(text)));
+const reaches = (text: string) => PROVIDER.test(code(text)) || PAID_ROUTE.test(code(text)) || (PROCESS.test(code(text)) && AGENT.test(code(text)));
 
 /** They ask: without --yes they say what they would do and stop. `consent.test.ts` runs them. */
 const ASKS = [
+  'games/gtai/voice/voice.mjs',
   'scripts/showcase-build/lane.mjs',
   'scripts/showcase-build/run.mjs',
   'scripts/showcase-build/starters.mjs',
@@ -35,6 +38,7 @@ const ASKS = [
 
 /** Each has its reason. A new script does not go here to pass: give it the helper. */
 const DOES_NOT_ASK: Record<string, string> = {
+  'tools/pof-mcp/src/tools/status.ts': 'calls no voice route: it words the next step after a click of the owner in the voice room',
   'scripts/codex/dispatch.ts': 'gives one task to Codex, only for its commands `run <task.json>` and `resume <id>`',
   'scripts/codex/runner.ts': 'a part of dispatch.ts, starts nothing by itself',
   'games/gtai/night/night.mjs': 'the night runner of GTAI: starts agents only for its command `run`',
@@ -57,12 +61,21 @@ describe('consent guard', () => {
     expect(reaches(`await fetch('https://cloud.leonardo.ai/api/rest/v1/x')`)).toBe(true);
     expect(reaches(`import { spawn } from 'node:child_process'; spawn('codex', ['exec']);`)).toBe(true);
     expect(reaches(`import { spawn } from 'node:child_process'; spawn(process.execPath, [path.join(HERE, 'lane.mjs')]);`)).toBe(true);
+    expect(reaches('const API = `${BASE}/api/games/gtai/voice`;')).toBe(true);
     expect(reaches(`// ask claude first\nimport { spawn } from 'node:child_process'; spawn('git', ['log']);`)).toBe(false);
   });
 
   it('every script that reaches a provider or starts an agent asks first, or is listed with its reason', () => {
     const found = files.filter((f) => reaches(read(f)));
     expect(found.filter((f) => !ASKS.includes(f) && !(f in DOES_NOT_ASK))).toEqual([]);
+  });
+
+  it('knows every route of the app that pays for voices: a new one needs its callers looked at', () => {
+    const api = 'src/app/api';
+    const paying = (fs.readdirSync(api, { recursive: true, encoding: 'utf8' }) as string[]).map((f) => f.replace(/\\/g, '/'))
+      .filter((f) => f.endsWith('route.ts') && /audio-gen\/providers|lib\/voice\/(takes|design|castingRound)'/.test(read(`${api}/${f}`)));
+    // casting/submit is the owner's own click: a script is refused there.
+    expect(paying.sort()).toEqual(['takes', 'voices', 'casting', 'casting/submit'].map((r) => `games/[gameId]/voice/${r}/route.ts`).sort());
   });
 
   it('the scripts that ask call the helper, and neither list names a script that is gone', () => {

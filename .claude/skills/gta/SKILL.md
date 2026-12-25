@@ -234,26 +234,29 @@ The routes refuse any other caller (403), and `voice.mjs` has no approve, reject
    per quest, and the next unproven lines in play order.
 2. **One handshake.** One `AskUserQuestion`: how much today (a few lines, one quest, several quests), and any
    character whose voice the owner wants to redesign. Lines are worked in play order unless the owner says otherwise.
+   **`takes`, `design` and `round` cost the owner's ElevenLabs credits.** Without `--yes` each only says what it
+   would ask for (code 4). The owner agrees to a round of work once: say which lines or characters, how many takes
+   or voices, and the characters, and one yes covers the lines of that round. Add `--yes` only after it.
 3. **Open the room.** Make sure the PoF dev server on `:3001` is up (start it if not), then give the owner the
    Voice room link.
 4. **The loop, per line:**
    - **A main character with no voice yet: run casting rounds** (owner, 2026-11-06). First read
      `games/gtai/voice/casting/CASTING.md` and the character's log beside it. Write a round of 5 candidates,
-     each with its own description, and run `voice.mjs round --character <id> --file <round.json>`. Give the
+     each with its own description, and run `voice.mjs round --character <id> --file <round.json> --yes`. Give the
      owner the link `/voice?g=rtai&cast=<id>`. The owner marks each candidate
      cast, iterate or decline, and closes the round with a comment. Read it with `voice.mjs casting
      --character <id>`, then write the next round: every iterate becomes a child with `parentVoiceId` (same
      seed, refined description), and the other slots follow the comment. **After a cast, add a lesson to
      `CASTING.md`:** which words carried the winning description, and what the notes kept asking for.
-   - A minor speaker with no voice yet: `voice.mjs design --character <id> --n 3` from the voice bible, or
+   - A minor speaker with no voice yet: `voice.mjs design --character <id> --n 3 --yes` from the voice bible, or
      `voice.mjs stock ...` for a premade voice (`stock --casting <casting.json>` imports a whole casting file). The owner listens to the previews and casts one in the room.
      Never imitate or clone a real person's voice; no recordings are uploaded.
-   - `voice.mjs takes --line <id> --n 3 --direction "<words>"`, with directions written from the speaker's bible
+   - `voice.mjs takes --line <id> --n 3 --direction "<words>" --yes`, with directions written from the speaker's bible
      (`games/gtai/voices/<id>.md`) and the owner's notes. On `eleven_v3` the direction becomes audio tags. The
      profanity in the lines is kept as written.
    - Each new take is read back by a local Whisper within about half a minute (`voice.mjs line` prints
      "heard N% wrong"). A take over 15 % likely garbled or dropped words: tell the owner which one, and offer a
-     fresh take; never delete or hide it. The read-back hears words only, never the acting.
+     fresh take (a new take is paid: it needs the round's yes or a new one); never delete or hide it. The read-back hears words only, never the acting.
    - The owner listens and judges in the room (approve or reject, with a note). Approve, and Cast for a voice
      with a preview, unlock only after the owner has played it through; "Next to judge" walks the waiting lines.
      The room plays each take as the game will (mastered to the game's voice level, with the speaker's device

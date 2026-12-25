@@ -9,19 +9,26 @@
  *   node games/gtai/voice/voice.mjs readback [--line <id>] [--quest <id>]   local Whisper read-back of takes not read yet
  *   node games/gtai/voice/voice.mjs takes --line <id> --n <k> --direction "<text>"
  *        [--quest <id>] [--voice <voiceRowId>] [--model eleven_v3|eleven_multilingual_v2]
- *        [--stability x] [--style x] [--speed x]   (defaults: the voice's take profile)
- *   node games/gtai/voice/voice.mjs design --character <id> [--n 3] [--description "<text>"]
+ *        [--stability x] [--style x] [--speed x] [--yes]   (defaults: the voice's take profile)
+ *   node games/gtai/voice/voice.mjs design --character <id> [--n 3] [--description "<text>"] [--yes]
  *   node games/gtai/voice/voice.mjs stock --character <id> --voice-id <provider id> --name <name> [--note <text>]
  *   node games/gtai/voice/voice.mjs stock --casting <casting.json>   every premade pick of a casting file (candidates)
  *   node games/gtai/voice/voice.mjs voices [--character <id>]       (prints each cast voice's take profile; set only in the room)
  *   node games/gtai/voice/voice.mjs casting [--character <id>]       casting rounds: candidates, verdicts, notes, round comments
- *   node games/gtai/voice/voice.mjs round --character <id> --file <round.json>   design one casting round (1-5 voices)
+ *   node games/gtai/voice/voice.mjs round --character <id> --file <round.json> [--yes]   design one casting round (1-5 voices)
  *   node games/gtai/voice/voice.mjs export --quest <id>             writes ONLY approved takes into the game
+ *
+ * PAID: takes, design and round spend the owner's ElevenLabs credits. Without --yes they say what they would ask
+ * for and end with code 4; only Poof's free reads are made. The owner agrees to a round of work once, and that yes
+ * covers its lines. Every other command is free.
  *
  * HUMAN GATED: there is deliberately no approve, reject or cast command. Verdicts and casting are the
  * owner's clicks in the Voice room (the routes refuse this process with 403). Server: --base or POF_URL,
  * default http://localhost:3001.
  */
+import { needYes } from '../../../scripts/consent.mjs';
+
+const SCRIPT = 'games/gtai/voice/voice.mjs';
 const out = (s) => process.stdout.write(`${s}
 `);
 const args = process.argv.slice(2);
@@ -62,6 +69,50 @@ async function findLine(lineId, questId) {
   if (hits.length === 0) throw new Error(`no line ${lineId}${questId ? ` in ${questId}` : ''} in the queue`);
   if (hits.length > 1) throw new Error(`line id ${lineId} is in several quests (${hits.map((h) => h.questId).join(', ')}); pass --quest`);
   return hits[0];
+}
+
+/** A free read for the question before a paid call: what can not be read is said to be unknown, never guessed. */
+const peek = (path) => call(path).catch(() => null);
+const agreed = args.includes('--yes');
+
+async function askForTakes() {
+  if (agreed) return;
+  const [lineId, quest, n] = [opt('line'), opt('quest'), Number(opt('n', '1'))];
+  const hits = ((await peek(''))?.queue ?? []).filter((e) => e.lineId === lineId && (!quest || e.questId === quest));
+  const line = hits.length === 1 ? hits[0] : null;
+  const mine = line ? (await peek('/voices'))?.voices?.filter((v) => v.characterId === line.speaker) ?? [] : [];
+  const voice = opt('voice') ? mine.find((v) => v.id === opt('voice'))
+    : mine.find((v) => v.status === 'cast') ?? mine.sort((a, b) => b.createdAt - a.createdAt)[0];
+  needYes(SCRIPT, [
+    `ask ElevenLabs for ${n} take(s) of line ${lineId}${line ? ` (${line.speaker}, quest ${line.questId})` : ''}`,
+    `model ${opt('model') ?? voice?.takeProfile?.model ?? (voice ? 'eleven_v3' : "of the voice's take profile, by default eleven_v3")}`,
+    line ? `${line.text.length} characters of text x ${n} = ${line.text.length * n} characters; the direction's audio tags come on top`
+      : 'characters unknown: the line could not be read from Poof',
+    ...(voice && !voice.providerVoiceId ? ['first save the designed voice at ElevenLabs, which takes a voice slot'] : []),
+  ]);
+}
+
+function askForDesign() {
+  const n = Math.max(1, Math.min(3, Number(opt('n', '3'))));
+  needYes(SCRIPT, [
+    `ask ElevenLabs for one voice design for ${opt('character')}: ${n} candidate voice(s)`,
+    'model eleven_multilingual_ttv_v2',
+    `from ${opt('description') ? 'the description given' : 'the voice bible'}; it speaks about 100 to 400 characters of the character's own lines`,
+  ]);
+}
+
+async function askForRound(who, spec) {
+  if (agreed) return;
+  const rounds = ((await peek(`/casting?character=${encodeURIComponent(who)}`))?.rounds ?? []).map((r) => r.round).sort((a, b) => a.roundNo - b.roundNo);
+  const open = spec.append ? rounds.find((r) => r.status === 'open') : undefined;
+  const sample = open?.sampleText ?? (spec.sampleText?.trim() || rounds.at(-1)?.sampleText);
+  const k = spec.candidates?.length ?? 0;
+  needYes(SCRIPT, [
+    `ask ElevenLabs to design ${k} voice(s) for ${who}, one call each`,
+    `model ${open?.model ?? spec.model ?? 'eleven_ttv_v3'}`,
+    sample ? `${sample.length} characters of sample text x ${k} = ${sample.length * k} characters`
+      : 'sample text: 100 to 1000 characters of the character\'s own lines for each voice (not known before the call)',
+  ]);
 }
 
 const num = (v) => (v === undefined ? undefined : Number(v));
@@ -132,6 +183,7 @@ async function main() {
       return;
     }
     case 'takes': {
+      await askForTakes();
       const e = await findLine(opt('line'), opt('quest'));
       const settings = { model: opt('model'), stability: num(opt('stability')), style: num(opt('style')), speed: num(opt('speed')) };
       const r = await call('/takes', { questId: e.questId, lineId: e.lineId, n: Number(opt('n', '1')), direction: opt('direction', ''), voiceId: opt('voice'), settings });
@@ -142,6 +194,7 @@ async function main() {
       return;
     }
     case 'design': {
+      askForDesign();
       const r = await call('/voices', { action: 'design', characterId: opt('character'), n: Number(opt('n', '3')), description: opt('description') });
       for (const v of r.voices) out(`  candidate ${v.id} ${v.name}`);
       out(`${r.voices.length} candidates · ${r.chars} characters. The owner listens and casts in the Voice room.`);
@@ -210,6 +263,7 @@ async function main() {
       if (!who || !file) throw new Error('round needs --character <id> --file <round.json>');
       const { readFileSync } = await import('node:fs');
       const spec = JSON.parse(readFileSync(file, 'utf8').replace(/^﻿/, ''));
+      await askForRound(who, spec);
       const r = await call('/casting', { characterId: who, ...spec });
       out(`round ${r.round.roundNo} for ${who}: ${r.voices.length} voices designed · ${r.chars} chars${r.log ? ` · log ${r.log}` : ''}`);
       for (const f of r.failed) out(`  FAILED ${f.label}: ${f.error}`);

@@ -387,7 +387,9 @@ them, line by line, in play order. The page itself is described in [ui-shell.md]
   Generate runs once at a time per line and design once per character: the server refuses a second with 409 before any
   provider call (`takesBusy`, `designBusy`), and the page keeps the run and its result across line and tab (`runs.ts`).
 - **Headless:** `games/gtai/voice/voice.mjs` (`status`, `next`, `line`, `verdicts`, `readback`, `takes`, `design`, `stock`, `voices`,
-  `export`; no approve, reject or cast), driven by `/gta --voice` (`.claude/skills/gta/SKILL.md`, Voice mode).
+  `export`; no approve, reject or cast), driven by `/gta --voice` (`.claude/skills/gta/SKILL.md`, Voice mode). `takes`,
+  `design` and `round` pay ElevenLabs and do nothing without `--yes`: they print what they would ask for and end with
+  code 4 (`scripts/consent.mjs`), after free reads only. The rest is free, `stock` included.
 - **Tests:** `src/__tests__/lib/voice/` and the gate refusal test above.
 
 ## Art rounds (`/art`)
