@@ -26,7 +26,7 @@ The `UserPromptSubmit` hook that puts what waits in the inbox in front of the ag
 - `pof_decide_open {gameId, dimension, question}` / `pof_decide_add_round {gameId, explorationId, direction, variants}` — open the comparison, add up to 12 variants (text, image or a runnable page)
 - `pof_decide_list` / `pof_decide_requests` / `pof_decide_answers` / `pof_decide_request_done` — what is open, what the owner asked for and answered, and settling a request
 
-**Model council** (the `council` group): one brief on several model seats. Starting a run spends one model call per seat.
+**Model council** (the `council` group): one brief on several model seats. A run spends one model call per seat, so it starts only with `confirmed: true`, sent after the owner said yes; without it the tool answers what would run.
 - `pof_council_presets`, `pof_council_run {mode, kind, prompt, outDir, preset or seats, …}`, then poll `pof_council_get {runId}`; `pof_council_runs` finds a run whose id is lost, `pof_council_cancel_seat` stops one seat
 
 **Story graphs** (the `story` group): `pof_story_graph` reads a stored decision graph in windows, `pof_story_findings` its

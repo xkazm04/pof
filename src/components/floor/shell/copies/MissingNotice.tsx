@@ -19,7 +19,7 @@ export function MissingNotice({ copies }: { copies: Copies }) {
       ) : (
         <p>No safe copy passes its check. Do not delete the folder <code>{status.folder}</code>: an agent may still recover what is in it.</p>
       )}
-      <p>Nothing was deleted. Poof has started with a new, empty file.</p>
+      <p>Poof did not delete it. It has started with a new, empty file.</p>
       {copy && open && <RestoreControl at={copy.at} busy={copies.busy} label="Restore that copy" onRestore={() => { void copies.restore(copy.name); }} />}
       {open && <button type="button" className={s.button} disabled={copies.busy} onClick={() => { void copies.startEmpty(); }}>Start empty</button>}
       {!status.here && <p>Choose on the computer Poof runs on.</p>}

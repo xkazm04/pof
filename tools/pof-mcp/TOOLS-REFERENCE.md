@@ -379,7 +379,7 @@ _(no arguments)_
 
 ### `pof_council_run`
 
-Start a council run: the same brief on several model x effort seats, in parallel (at most 3 CLI children at once on the machine). `mode`: attempts (every seat answers), judge (every seat scores the OTHER seats' outputs of `ofRunId`; never its own), synthesis (the first seat fuses `ofOutputIds` of `ofRunId` into one new output; put the owner's notes in `prompt`). `kind`: text (an answer; `schema` asks for JSON), image (codex seats only: one PNG per seat), spike (a self-contained index.html per seat). Give `preset` (see pof_council_presets) or `seats`. `outDir` must be an absolute folder inside the Poof file area (`~/.pof/games/<gameId>/...`). Answers at once with the run (state "running", outputs "pending"); poll pof_council_get with its id. Costs one model call per seat.
+Start a council run: the same brief on several model x effort seats, in parallel (at most 3 CLI children at once on the machine). `mode`: attempts (every seat answers), judge (every seat scores the OTHER seats' outputs of `ofRunId`; never its own), synthesis (the first seat fuses `ofOutputIds` of `ofRunId` into one new output; put the owner's notes in `prompt`). `kind`: text (an answer; `schema` asks for JSON), image (codex seats only: one PNG per seat), spike (a self-contained index.html per seat). Give `preset` (see pof_council_presets) or `seats`. `outDir` must be an absolute folder inside the Poof file area (`~/.pof/games/<gameId>/...`). Costs one model call per seat, so it needs the owner's yes: without `confirmed: true` nothing starts and the answer says what would run (seats, models, calls, time limit). With it, answers at once with the run (state "running", outputs "pending"); poll pof_council_get with its id.
 
 **Annotations:** write · open-world
 
@@ -398,6 +398,7 @@ Start a council run: the same brief on several model x effort seats, in parallel
 - `ofOutputIds`: array of string — judge / synthesis: which outputs of ofRunId (default: every finished one).
 - `timeoutMs`: number — Wall-clock cap for the whole run, ms (default 60 min).
 - `seatTimeoutMs`: number — Per-seat wall clock for this run, ms (default: spike 40 min, others 10 min); may not exceed the run timeout.
+- `confirmed`: boolean — true only after the owner said yes to this run. Without it nothing starts and the answer says what would run.
 
 > No static example — write tool that spends one model call per seat — covered by the app runner tests with fake seats and the WPa manual smoke
 
