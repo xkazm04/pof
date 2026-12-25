@@ -1,5 +1,15 @@
-import { GoogleGenAI } from '@google/genai';
+// One sword-strike video from Google Veo, saved to shots/veo/strike.mp4: node shots/veo_gen.mjs --yes
+// It costs money: without --yes it only says what it would order (scripts/consent.mjs).
+// It needs the package @google/genai, which this repository does not list.
 import { readFileSync, writeFileSync } from 'node:fs';
+import { needYes } from '../scripts/consent.mjs';
+
+needYes('shots/veo_gen.mjs', [
+  'order 1 video from Google Veo (veo-3.0-fast-generate-001)',
+  'wait up to about 4 minutes',
+  'spend money on the owner\'s Google key (this file does not know the price)',
+]);
+const { GoogleGenAI } = await import('@google/genai');
 function envKey(){ if(process.env.GEMINI_API_KEY) return process.env.GEMINI_API_KEY;
   for(const f of ['.env.local','.env']){ try{ const m=readFileSync(f,'utf8').match(/^\s*(?:GEMINI_API_KEY|GOOGLE_AI_API_KEY)\s*=\s*["']?([^"'\r\n]+)/m); if(m) return m[1].trim(); }catch{} } return null; }
 const key = envKey();

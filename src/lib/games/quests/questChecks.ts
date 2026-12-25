@@ -5,19 +5,18 @@
  *
  * Shared rules:
  *  - "not yet" (unmeasured guard, no judge report, missing art) is `pending` with the reason, never pass;
- *  - a defect the folder proves (no source path, unparseable package, blocked guard, failed selftest) is `fail`;
- *  - no evidence from the engine yet is `deferred`, never pass.
+ *  - a defect the folder proves (no source path, unparseable package, blocked guard) is `fail`.
+ * Whether a quest ran in the game is no check of its folder: it is read from what agents record.
  */
-import { unboundReason } from '@/lib/games/registry';
 import type {
-  ContractSnapshot, ContractStepKey, CouncilFacts, GuardsFacts, InGameFacts, PackageFacts, PlanFacts,
+  ContractSnapshot, ContractStepKey, CouncilFacts, GuardsFacts, PackageFacts, PlanFacts,
 } from '@/lib/games/quests/questSnapshot';
 
-/** What a check answers. `tier` says how strong the proof is: L0 the file's data, L2 files on disk, L3 a run of the game. */
+/** What a check answers. `tier` says how strong the proof is: L0 the file's data, L2 files on disk. */
 export interface QuestCheck {
   label: string;
-  tier: 'L0' | 'L2' | 'L3';
-  status: 'pass' | 'pending' | 'fail' | 'deferred';
+  tier: 'L0' | 'L2';
+  status: 'pass' | 'pending' | 'fail';
   detail: string;
   /** Why it did not pass. */
   reason?: string;
@@ -65,9 +64,12 @@ function guardsFacts(g: GuardsFacts): Res {
   }
   if (!g.judge.present) return notYet('no line judge report', `${g.judge.path} is missing — run council.mjs judge`);
   if (g.judge.error) return bad('line judge report invalid', `${g.judge.path}: ${g.judge.error}`);
+  // A guard that did not pass and was overridden is never counted among the passed ones.
   const overridden = v.guards.filter((x) => x.state === 'red')
     .map((x) => `${x.guard} overridden: ${g.overrides.find((o) => o.guard === x.guard)?.reason ?? '(reason missing)'}`);
-  return ok(`${v.guards.length} guards clear · judge ${g.judge.judgeSeat} on ${g.judge.authorSeat}'s lines${overridden.length ? ` · ${overridden.join(' · ')}` : ''}`);
+  const count = overridden.length ? `${v.guards.length - overridden.length} of ${v.guards.length} guards passed` : `${v.guards.length} guards clear`;
+  const changed = g.judge.otherWords ? ` · ${g.judge.otherWords} line(s) changed after they were judged` : '';
+  return ok(`${count} · judge ${g.judge.judgeSeat} on ${g.judge.authorSeat}'s lines${changed}${overridden.length ? ` · ${overridden.join(' · ')}` : ''}`);
 }
 
 function packageFacts(p: PackageFacts): Res {
@@ -82,28 +84,11 @@ function packageFacts(p: PackageFacts): Res {
   return ok(`${p.newCharacters.length} new character(s) with art · ${p.lines.total} lines, audio reserved (${p.lines.recorded} recorded)`);
 }
 
-function inGameFacts(g: InGameFacts): Res {
-  const adapter = unboundReason('gtai');
-  if (!g.selftest.present) return { status: 'deferred', detail: 'no runtime evidence yet', reason: `${adapter}; no ${g.selftest.path} yet` };
-  if (g.selftest.error) return bad('selftest unreadable', `${g.selftest.path}: ${g.selftest.error}`);
-  if (g.selftest.state === 'failed' || g.selftest.state === 'error') return bad(`selftest ${g.selftest.state}`, `${g.selftest.path} records state "${g.selftest.state}"`);
-  if (g.selftest.state !== 'succeeded') {
-    return { status: 'deferred', detail: `selftest ${g.selftest.state}`, reason: `${adapter}; selftest state is "${g.selftest.state}", not "succeeded"` };
-  }
-  const frame = g.selftest.frame ? g.frames.find((f) => f === g.selftest.frame) : g.frames[0];
-  if (!frame) {
-    const want = g.selftest.frame ? `the named frame ${g.selftest.frame}` : 'a PNG frame';
-    return { status: 'deferred', detail: 'selftest succeeded, no frame', reason: `${adapter}; ${want} is missing from the evidence folder` };
-  }
-  return ok(`file evidence: selftest succeeded + frame ${frame} (written by the Godot runtime; PoF did not observe the run — ${adapter})`);
-}
-
 export const QUEST_CHECKS: { readonly [K in ContractStepKey]: { label: string; tier: QuestCheck['tier']; grade: (facts: ContractSnapshot[K]) => Res } } = {
   council: { label: 'Council run on record', tier: 'L2', grade: councilFacts },
   plan: { label: 'Plan parses, not filler', tier: 'L0', grade: planFacts },
   guards: { label: 'Guards clear + judged', tier: 'L0', grade: guardsFacts },
   package: { label: 'Package assets present', tier: 'L2', grade: packageFacts },
-  inGame: { label: 'In-game runtime evidence', tier: 'L3', grade: inGameFacts },
 };
 
 /** Check one step of a quest: the ledger and the mirror grade here. */

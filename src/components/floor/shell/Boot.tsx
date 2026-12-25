@@ -9,6 +9,8 @@
  * during hydration only; React never creates it.
  */
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { UI_TIMEOUTS } from '@/lib/constants';
+import { StartPoof, notAnswering } from '../shared/StartPoof';
 import '../tokens/tokens.generated.css';
 import b from './Boot.module.css';
 import { useSlowRead } from './SlowRead';
@@ -63,6 +65,10 @@ export function FloorBoot({ gameId }: { gameId?: string }) {
         ))}
         <p className={b.word}>Opening the Floor Plan{'\u2026'}</p>
       </div>
+      {/* shown by CSS alone after the wait, so it works where no script has run */}
+      <p className={b.stuck} style={{ animationDelay: `${UI_TIMEOUTS.floorReadSlow}ms` }}>
+        This is taking longer than usual. <a href="">Reload the page</a>
+      </p>
       <div className={b.foot} />
     </div>
   );
@@ -71,8 +77,8 @@ export function FloorBoot({ gameId }: { gameId?: string }) {
 /** A failure in plain words; the technical text is one press away, for the agent who fixes it. */
 export function plainReason(error: string, databaseOk = false): string {
   if (/no fixture|HTTP 404|not found|unknown game/i.test(error)) return 'Poof has no plan for this game yet. An agent working on the game writes it.';
-  if (/did not answer within/i.test(error)) return 'The Poof server took too long to answer. Check that it is running, then try again.';
-  if (/failed to fetch|network|load failed|offline/i.test(error)) return 'The Poof server did not answer. Check that it is running, then try again.';
+  if (/did not answer within/i.test(error)) return 'Poof took too long to answer.';
+  if (notAnswering(error)) return 'Poof did not answer.';
   // "Nothing is lost" is said only when the database was looked at and is whole.
   return `Poof could not read this game\u2019s plan.${databaseOk ? ' Nothing is lost: the plan is read from the game\u2019s own files.' : ''}`;
 }
@@ -95,6 +101,7 @@ export function FloorError({ title, error, onRetry }: { title: string; error: st
     <div className={b.error} role="alert" data-testid="floor-error">
       <h2>{title || 'This game'} did not open</h2>
       {database === 'damaged' ? <DamagedNotice copies={copies} /> : <p>{plainReason(error, database === 'ok')}</p>}
+      {database !== 'damaged' && notAnswering(error) && <StartPoof />}
       <button type="button" className={b.retry} onClick={onRetry}>Try again</button>
       <details><summary>What the server said</summary><code>{error}</code>{database === 'damaged' && <code>{copies.status?.database.said}</code>}</details>
     </div>

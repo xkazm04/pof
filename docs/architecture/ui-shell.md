@@ -22,6 +22,14 @@ yet, a game this Poof does not know, a folder that cannot be read, or a list tha
 the owner's agent (it points at [bring-a-game-into-poof.md](../agents/bring-a-game-into-poof.md)) and a form that adds a
 folder by hand (`POST /api/games`). Choosing another game rewrites the address in place, so Back does not undo it.
 
+## When Poof does not answer
+
+Where no answer came (the plan did not open, the list of games did not load, the Hall could not be read, and folded in the line
+about old facts), `floor/shared/StartPoof` gives the command to copy, `npm run dev -- -p <the port of this page>`, run in
+Poof's own folder, and the sentence for an agent ("Start Poof"). The page comes back with its Try again button. The first paint
+("Opening the Floor Plan") carries a line with a reload link that CSS alone brings out after `UI_TIMEOUTS.floorReadSlow`, so it
+works where no script has run and never shows on a normal start.
+
 ## The way back
 
 `from` is a place as the Floor Plan's own address spells it. `src/lib/floor/pageBack.ts` reads it and gives the link its words:
@@ -29,11 +37,14 @@ back to the room, back to the Hall, or the Floor Plan. A malformed `from` is dro
 
 ## The page list, crashes and unknown addresses
 
-`src/lib/shell/surfaces.ts` lists every page with its name, one line about it, whether it opens without a game, and what a
-crash on it may truthfully say. `src/app/error.tsx` is the only error boundary: it takes its words from there, promises
-something about unsaved work only where that is true, and never tries again by itself. `src/app/not-found.tsx` offers the pages
-that open without a game. **A new page gets a row there in the same change.** Inside the Floor Plan a record or a room
-that throws is held by `SurfaceBoundary` (`floor/l2/SurfaceBoundary.tsx`), so the plan goes on working.
+`src/lib/shell/surfaces.ts` lists every page with its name and what a crash on it may truthfully say. `src/app/error.tsx` is the
+only boundary of a whole page: it takes its words from there, promises something about unsent work only where that is true,
+shows the same card as the Floor Plan's parts (`floor/shared/BrokenCard`) in the Floor Plan's look, and reads no store and no
+game data. **Try again** draws the page anew, never by itself; **Open the Floor Plan** loads the plan of the game in `?g=`
+without `at=`, which may be what broke. The technical text is folded away with a button that copies it for an agent.
+`src/app/not-found.tsx` names the address that missed and leads to the plan. **A new page gets a row there in the same change.**
+Inside the Floor Plan every layer, the header and the dialogs have their own boundary, so the page as a whole is left only for
+what gets past them ([floor-plan.md](floor-plan.md), "A throw takes its part").
 
 ## Work rooms: Voice and Art
 
@@ -45,13 +56,12 @@ uses (`Roster`), and Voice's page token (`gate.ts`, see [runtime-patterns.md](ru
 
 ## Styling
 
-- **The Floor Plan, Voice and Art** use the Floor Plan's tokens. `src/components/floor/tokens/tokens.ts` is the
+- **The Floor Plan, Voice, Art and the crash and not-found pages** use the Floor Plan's tokens. `src/components/floor/tokens/tokens.ts` is the
   source; `node scripts/floor/gen-tokens.mjs` writes `tokens.generated.css` from it (`tokens.test.ts` fails when they differ).
   A game's own look comes over them: the theme that its agent stored in the game folder, applied by `tokens/applyTheme.ts`
   and `src/lib/workroom/themeStyle.ts`. `floor/shell/paint.ts` remembers it, so the next visit paints in it at once.
-- **The app around them** (the error and not-found pages) uses the dark tokens of `src/app/globals.css`: grounds, borders,
-  three text tones that all pass AA, three durations and the type scale. `npm run check:tokens` keeps its status colours
-  related to those of `src/lib/chart-colors.ts`.
+- **The app around them** (the body behind every page) uses the dark tokens of `src/app/globals.css`: grounds, borders,
+  three text tones that all pass AA, three durations and the type scale.
 - **Shared parts** are in `src/components/ui/`: `Button`, `Modal`, `Tooltip`, `Noted`, `EmptyState`, `InlineErrorRetry`,
   `LoadingRow`, `StatusTag`, `MeterBar`, `MicroLabel`, `TabBar`, and the two popover hooks. Look there before building one.
 - **Motion** honours the system's reduced-motion setting: CSS in `globals.css`, framer-motion through `AppMotionProvider`. An endless

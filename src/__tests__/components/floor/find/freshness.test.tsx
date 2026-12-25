@@ -154,7 +154,7 @@ describe('reading again', () => {
     asked.length = 0;
     open('cost', 'cost2');
     await new Promise((go) => { setTimeout(go, 500); });
-    const models = served('cost').l0.areas.length + 4; // plan, directory, lore, Hall and one per room
+    const models = served('cost').l0.areas.length + 6; // plan, directory, lore, story, combat test, Hall and one per room
     expect(once).toBe(2 * models);
     expect(asked.length).toBe(2 * models);
   });

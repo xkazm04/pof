@@ -95,12 +95,6 @@ export function parseLineJudge(raw: unknown): Result<LineJudgeReport, string> {
   return err ? { ok: false, error: err } : { ok: true, data: raw as unknown as LineJudgeReport };
 }
 
-/** `evidence/selftest.json` → its `state` (and an optional `frame` file name it names). */
-export function parseSelftest(raw: unknown): Result<{ state: string; frame?: string }, string> {
-  if (!isObj(raw) || !isStr(raw.state)) return { ok: false, error: 'expected { state: string, frame?: string }' };
-  return { ok: true, data: { state: raw.state, ...(isStr(raw.frame) ? { frame: raw.frame } : {}) } };
-}
-
 /** `seats.json` in either shape (`{ claude: {status, reason} }` or `[{ seat, status, reason }]`), never throwing. */
 export function parseSeats(raw: unknown): { seat: string; state: string; reason?: string }[] {
   const one = (seat: string, v: unknown) => {

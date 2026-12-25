@@ -11,6 +11,7 @@ import type { Chosen } from './place';
 import { cellLook } from './shade';
 import { changeView, viewOf } from './session';
 import type { WeaponRow } from './useCombatShown';
+import { columnWidth } from './columns';
 import s from './Grid.module.css';
 
 interface CellProps { v: CombatValue; r: number; c: number; scale: Scale; limit: number | null; label: string }
@@ -77,6 +78,12 @@ export function Grid({ gameId, weapons, enemies, scale, limit, chosen, boardRef,
     if (box) { box.scrollTop = viewOf(gameId).top; box.scrollLeft = viewOf(gameId).left; }
   }, [boardRef, gameId]);
 
+  // Each column as wide as its own name needs; a wider board shares what is left.
+  const columns = useMemo(() => {
+    const widths = enemies.map((e) => columnWidth(e.name));
+    return { '--cols': widths.map((w) => `minmax(${w}px, 1fr)`).join(' '), '--sum': `${widths.reduce((a, b) => a + b, 0)}px` } as CSSProperties;
+  }, [enemies]);
+
   const press = (e: MouseEvent) => {
     const el = (e.target as Element).closest<HTMLElement>('[data-r]');
     if (!el) return;
@@ -88,7 +95,7 @@ export function Grid({ gameId, weapons, enemies, scale, limit, chosen, boardRef,
 
   return (
     <div ref={boardRef} className={s.board} role="grid" aria-label="Seconds to kill, weapons down and enemies across" aria-rowcount={weapons.length + 1} aria-colcount={enemies.length + 1}
-      data-role="combat-grid" style={{ '--n': enemies.length } as CSSProperties} onClick={press}
+      data-role="combat-grid" style={columns} onClick={press}
       onScroll={(e) => changeView(gameId, { top: e.currentTarget.scrollTop, left: e.currentTarget.scrollLeft }, true)}>
       <Heads enemies={enemies} />
       {weapons.map((w, i) => <Row key={w.side.id} row={w} r={i} enemies={enemies} scale={scale} limit={limit} />)}

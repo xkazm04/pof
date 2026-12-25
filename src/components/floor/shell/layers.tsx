@@ -9,13 +9,13 @@
  * here renders at once. One that waits does it by itself and not through `next/dynamic`: React keeps the placeholder of a
  * `Suspense` on the page for 0.3 s, also when the code came after 50 ms.
  */
-import { memo, useEffect, useState, type ComponentType, type NamedExoticComponent, type ReactNode } from 'react';
+import { memo, useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { COMBAT_ROOM } from '@/lib/floor/combat/room';
 import { STORY_ROOM } from '@/lib/floor/story/room';
 import type { FloorAt } from '@/lib/floor/url';
 import { LayerFailed, LayerSkeleton } from './Boot';
 
-interface Loaded<P extends object> { Layer: NamedExoticComponent<P>; load: () => Promise<ComponentType<P>> }
+interface Loaded<P extends object> { Layer: (props: P) => ReactNode; load: () => Promise<ComponentType<P>> }
 
 function onDemand<P extends object>(get: () => Promise<ComponentType<P>>, waiting: ReactNode, failed: ReactNode = <LayerFailed />): Loaded<P> {
   let here: ComponentType<P> | null = null, coming: Promise<ComponentType<P>> | null = null;
@@ -36,7 +36,7 @@ function onDemand<P extends object>(get: () => Promise<ComponentType<P>>, waitin
     if (Here) return <Here {...props} />;
     return broken ? failed : waiting;
   }
-  return { Layer: memo(Layer), load };
+  return { Layer, load };
 }
 
 const room = onDemand(() => import('../rooms/RoomPage').then((m) => m.default), <LayerSkeleton layer="room" word="Opening the room&#8230;" />);
@@ -48,7 +48,9 @@ const hall = onDemand(() => import('../hall/HallApp').then((m) => m.default), <L
 // Find lies over the page: the shell closes it and says so when it can not load.
 const find = onDemand(() => import('../find/FindDialog').then((m) => m.FindDialog), null, null);
 
-export const RoomSurface = room.Layer, LoreSurface = lore.Layer, RecordSurface = item.Layer, HallSurface = hall.Layer, StoryLayer = story.Layer, CombatLayer = combat.Layer, FindDialog = find.Layer;
+// The shell draws these through `./parts`, which memoises them and puts each behind its boundary. The other two have theirs inside.
+export const RoomSurface = room.Layer, LoreSurface = lore.Layer, RecordSurface = item.Layer, HallSurface = hall.Layer, FindSurface = find.Layer;
+export const StoryLayer = memo(story.Layer), CombatLayer = memo(combat.Layer);
 
 const LAYERS = { room, lore, story, combat, item, hall, find };
 export type LayerName = keyof typeof LAYERS;

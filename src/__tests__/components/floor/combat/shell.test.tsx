@@ -1,12 +1,12 @@
 /** The Combat lab inside the Floor Plan: its own layer, its name in the breadcrumb, the title and the footer. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import FloorApp from '@/components/floor/FloorApp';
 import { forgetCombatViews } from '@/components/floor/combat/session';
 import { fixtureSource } from '@/components/floor/data/floorSource';
 import { ok } from '@/types/result';
 import { bigCombat } from './bigCombat';
-import { at, button, cell, click, press } from './mapRoom';
+import { at, button, cell, click, press, settle } from './mapRoom';
 
 let asked: string[] = [];
 beforeEach(() => {
@@ -64,5 +64,29 @@ describe('the Combat lab on the Floor Plan', () => {
     await click(door() as HTMLElement);
     expect(at()).toBe('combat-lab');
     await waitFor(() => expect(c.querySelector('[data-role="combat-grid"]')).not.toBeNull(), { timeout: 10000 });
+  }, 60000);
+
+  it('is a door of any room whose records the test names', async () => {
+    const test = bigCombat(3, 3, 'rtai');
+    test.results[0].enemies[0].page = { room: 'characters', kind: 'record', key: 'x' };
+    vi.mocked(fixtureSource.combat).mockResolvedValue(ok(test));
+    window.history.replaceState(null, '', '/?g=rtai&sample=1&at=characters');
+    const { container: c } = render(<FloorApp gameId="rtai" title="RTAI" />);
+    await waitFor(() => expect(c.querySelector('[data-testid="room-combat-lab"]')).not.toBeNull(), { timeout: 10000 });
+  }, 60000);
+
+  it('is found by name, and so is the Story map', async () => {
+    window.history.replaceState(null, '', '/?g=rtai&sample=1');
+    const { container: c } = render(<FloorApp gameId="rtai" title="RTAI" />);
+    await waitFor(() => expect(c.querySelector('button[aria-label="Find anything"]')).not.toBeNull(), { timeout: 10000 });
+    await click(c.querySelector('button[aria-label="Find anything"]') as HTMLElement);
+    const found = (name: string) => [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent?.includes(name));
+    const type = async (text: string) => { fireEvent.change(document.querySelector('[role="combobox"]') as HTMLElement, { target: { value: text } }); await settle(); };
+    await type('story map');
+    await waitFor(() => expect(found('Story map')).toBeDefined(), { timeout: 20000 });
+    await type('combat lab');
+    await waitFor(() => expect(found('Combat lab')).toBeDefined(), { timeout: 20000 });
+    await click(found('Combat lab') as HTMLElement);
+    await waitFor(() => expect(at()).toBe('combat-lab'));
   }, 60000);
 });

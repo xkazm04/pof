@@ -16,15 +16,6 @@ export const STATUS_WARNING = '#fbbf24';
 /** Red — error, missing, failure, low quality */
 export const STATUS_ERROR = '#f87171';
 
-/** Blue — informational, neutral highlights, activity */
-export const STATUS_INFO = '#60a5fa';
-
-/** Orange — blocker, blocked dependency, moderate alert */
-export const STATUS_BLOCKER = '#fb923c';
-
-/** Neutral gray — disabled, unknown, inactive */
-export const STATUS_NEUTRAL = '#6b7280';
-
 // ── Extended accent palette ─────────────────────────────────────────────────
 
 /** Violet — animations, audio, content decorative accent */
@@ -42,41 +33,10 @@ export const ACCENT_CYAN = '#06b6d4';
 /** Pink — UI flow, menu navigation, creative accent */
 export const ACCENT_PINK = '#f472b6';
 
-/** Purple — arcane/magical, crafting accents */
-export const ACCENT_PURPLE = '#c084fc';
-
-/** Red-500 — bold red for damage, combat, warrior contexts */
-export const ACCENT_RED = '#ef4444';
-
-/** Purple-500 — vivid purple for abilities, arcane, spellcasting */
-export const ACCENT_PURPLE_BOLD = '#a855f7';
-
-/** Green-500 — vivid green for healing, rogue, ready/available */
-export const ACCENT_GREEN = '#22c55e';
-
-/** Emerald-500 — darker emerald for borders and emphasis */
-export const ACCENT_EMERALD_DARK = '#10b981';
-
-/** White — for overlays, borders, glows on dark backgrounds */
-export const OVERLAY_WHITE = '#ffffff';
-
-/**
- * Subtle text tier — the AA-compliant (≥4.5:1) de-emphasized label color on the
- * dark app surface (#0a0a16). Use instead of `text-text-muted/40–/70` opacity
- * hacks, which fall below WCAG AA. Mirrors `--text-subtle` in globals.css; the
- * lab themes override the CSS var with their own AA-safe value (lab-tokens.css).
- * The shared `MicroLabel` primitive renders text in this tier.
- */
-export const TEXT_SUBTLE = '#7e84a8';
-
 // ── Opacity helpers — append to any hex color ───────────────────────────────
 //
 // Canonical 6-stop scale: 5 / 10 / 20 / 40 / 60 / 80. Any other token below is
-// either a fully-transparent/opaque endpoint (`OPACITY_0`) or a `@deprecated`
-// alias kept for source-compat — new code should use the canonical six. Stops
-// previously at "off-grid" percentages (22, 37) now alias to the
-// nearest canonical to slim the scale; tokens that would have caused a visible
-// shift are kept for now but marked deprecated.
+// a `@deprecated` stop kept because moving it would shift a colour on screen.
 
 /** Canonical — 5% opacity suffix. */
 export const OPACITY_5 = '0d';
@@ -92,10 +52,6 @@ export const OPACITY_8 = '14';
 export const OPACITY_12 = '1f';
 /** @deprecated Prefer OPACITY_20. Value preserved to avoid visual drift; do not use in new code. */
 export const OPACITY_15 = '26';
-/** @deprecated Off-grid; aliased to OPACITY_20. */
-export const OPACITY_22 = OPACITY_20;
-/** @deprecated Prefer OPACITY_40. Value preserved to avoid visual drift; do not use in new code. */
-export const OPACITY_30 = '4d';
 
 // ── General opacity helper ────────────────────────────────────────────────
 
@@ -169,26 +125,3 @@ export const MODULE_COLORS = {
   evaluator: '#ef4444',
   'visual-gen': '#06b6d4',
 } as const;
-
-// ── Neutral base colors ──────────────────────────────────────────────────────
-
-/** Slate-500 — subdued text, secondary labels */
-export const STATUS_SUBDUED = '#64748b';
-
-/** Slate-400 — muted fallback text/indicator */
-export const STATUS_MUTED = '#94a3b8';
-
-/** Slate-600 — locked, inaccessible, gated */
-export const STATUS_LOCKED = '#475569';
-
-// ── Item rarity colors ─────────────────────────────────────────────────
-
-export type Rarity = 'Common' | 'Uncommon' | 'Rare' | 'Epic' | 'Legendary';
-
-export const RARITY_COLORS: Record<string, string> = {
-  Common: STATUS_MUTED,
-  Uncommon: ACCENT_EMERALD,
-  Rare: STATUS_INFO,
-  Epic: ACCENT_VIOLET,
-  Legendary: STATUS_WARNING,
-} as const satisfies Record<Rarity, string>;

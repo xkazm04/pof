@@ -17,7 +17,7 @@ const rules = (over: Partial<Record<'poll' | 'image', StubRule['responses']>> = 
   { method: 'GET', match: 'cdn.test', responses: over.image ?? [{ body: 'PNGBYTES' }] },
 ];
 const run = (r: StubRule[], args = ['--prompt', 'p', '--output', '{dir}/o.png']) =>
-  runVisualGenCli('pof_leonardo.mjs', args, r, { LEONARDO_API_KEY: 'fake' });
+  runVisualGenCli('pof_leonardo.mjs', [...args, '--yes'], r, { LEONARDO_API_KEY: 'fake' });
 const deletes = (calls: string[]) => calls.filter((c) => c.startsWith('DELETE'));
 
 describe('pof_leonardo.mjs', () => {

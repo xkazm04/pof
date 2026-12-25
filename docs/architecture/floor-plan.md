@@ -30,8 +30,10 @@ shows (`record` on the row): a declared step nobody reported on leaves the recor
 report of that step; the mast still names such a column once. A record that can not be read is incomplete, not unknown:
 it is in view by default, first and marked. A collection the store counts and can not read says so, never "0 records".
 
-A room's rail ends in doors: Graphics, and **Combat lab** in Weapons, Enemies and Abilities when the game has a combat
-test (`floor/combat/useCombatTest.ts`). A weapon's and an enemy's own page links to its row or column of the newest test
+A room's rail ends in doors: Graphics, and **Combat lab**, when the game has a combat test, in Weapons, Enemies,
+Abilities and every room whose records the newest test names; it is read once the room is shown
+(`floor/combat/useCombatTest.ts`). Find also lists the Combat lab and the Story map by name, among the rooms, for a game
+that has them, so a game with other room names still leads there. A weapon's and an enemy's own page links to its row or column of the newest test
 when that test has it (`floor/combat/OnCombatLab.tsx`). `/sim`, where the combat tables once had a page, redirects to the
 Combat lab of the game in `?g=`, else to the plan. The other doors (`rooms/model/doors.ts`) are **Story map** (`at=story-map`, from Quests and Story acts; followed in the app, not a page load), **Voice** (from Quests,
 Dialogue, Voice lines, Characters) and **Old picture rounds** (from the rooms whose records are pictures); the last two show only
@@ -88,6 +90,21 @@ proven says why (`unproven`: a failing check, no readable file, a changed file).
   under the plan's own label (`buildL1` passes it on), also after an agent renamed it.
 - **A gone picture has one sentence.** `goneCount` (`l0/snapshotAreas.ts`) for the plan, `goneNote` (`l1/pictures.ts`) for the room;
   a row's picture is always `rowPicture`, which falls back to the copy Poof kept.
+- **A quest's checks say what is true** (`read/l2/questProduction.ts`, `questVerdictWords.ts`). A check that did not pass
+  and was let through by a written reason is never counted as passed: the step says how many passed, which did not and
+  the reason, and the page shows it beside what stops a quest. Warnings stand apart from both. The checks' plain names
+  are one file, `lib/games/gtai-quest/checkNames.json`, which the council's choosing page reads too. A quest that can not be
+  read keeps its row (`unreadable`, "Can not be read", state unknown) and a page that says why and which file to open.
+  The page names the copy it shows only when it is not simply the game's: not in the game yet, the copies differ, or one
+  can not be read. A council run is not an approval: nothing records one, so no page claims it. Findings are shown one row per cause,
+  four and then "and N more", with lines, quests and characters named, never by id (`read/l2/questFindings.ts`). Lines changed after the
+  line judge read them are said wherever the checks are.
+- **Played in the game** (`read/l2/questPlayed.ts`) is read from what agents record, never from the quest's folder. The
+  newest test of the quest (`addEvidence` with `quest`, table `gs_quest_evidence`, `game-status/questEvidence.ts`) speaks
+  alone: Done when it passed and its file stands, Reported done when nothing shows it, Partial when it did not pass. Its
+  own table keeps it out of decisions, their counts and the Hall; a failed quest test is not asked about there. With no
+  test, act beats that cite the quest and are all done are a report, some are Partial. An act beat cites a quest beat
+  by naming its id in the note (`questCite.ts`), and only when one quest can be meant.
 - **Reported done is a state of its own** (`reported`, `states.ts`): finished by its writer's word, and not proven. A claim
   never looks like proof, and finished work never looks half done, so it has neither the check of Done nor the half disc of
   Partial: its mark is a speech bubble with a quote, its piece of a bar is a double line. A record's part, a story beat, an
@@ -377,8 +394,15 @@ Rules for a record page:
 A record that is on the page, also one drawn from `peek`, stays when its read fails, unless the directory no longer lists it.
 On the page `useDirectory` and the story pages' `useRoom` keep the list they have when a refresh fails; with none to keep they carry
 `failed`, and the surface says the list could not be read. An unread list never reads as an empty one. A picture file on a record page is drawn by `GamePicture`,
-which says in words when it does not load. A page that throws is held by `SurfaceBoundary`: the Desk says the record could not
-be drawn, and its bar, pager and the plan go on working. A dialog of a record closes with it. A room is held the same way inside its rail, and so is the plan, which stays mounted behind them.
+which says in words when it does not load.
+
+**A throw takes its part, never the page.** Every layer, the header and the footer are wrapped by `shell/parts.ts`
+(`shell/held.tsx` over `shared/SurfaceBoundary`), so a broken Hall, lore, Story map or Combat lab leaves the header with the games,
+Find and + working. The card (`shared/BrokenCard`) says what stopped and that nothing recorded was changed, offers **Try again**
+(which reads the game anew) and **Open the Floor Plan** (which drops `at=`), and folds the technical text away with a button that
+copies it for an agent. Another place or game forgets the fault. Inside a record, a room and the plan there is a closer boundary
+of the same kind, so their bar, pager and rail go on working. A dialog of the shell or the Hall that throws is closed and a line
+says so (`closing`, `ClosingBoundary`); one inside a record shows the card with a way back to the record.
 
 ### Videos and 3D models
 
@@ -461,8 +485,10 @@ A record page can send a thought about that record ('Tell an agent about this', 
   this same composer with the listed records, the filter in words and a tick on each ("All", "None", "Remove the
   records"). They stay with the unsent words and are shown the next time the composer is opened.
 - **One press, one write** (`thoughts/thoughtMemory.ts`, `sendNewThought` in `hallWrites.ts`, with the page token).
-  Unsent words, kind and worker are kept per game for the life of the page; a refusal or a lost reply keeps them, and a
-  lost reply says the thought may have been recorded.
+  Unsent words, kind, worker and records (with their part and step) are kept per game for this tab, through the same
+  storage as the Hall's unsent answers (`shared/tabKept.ts`), so a reload or a crash does not lose them. A refusal or a
+  lost reply keeps them, and a lost reply says the thought may have been recorded, also after a reload in the middle of a
+  send. A sent thought is gone from the store at once.
 - **After a send** the game is read again and a notice links to the thought in the Hall
   (`hall/operation:<game>:thought:<id>`). It stays until it is followed or dismissed, and it shows why a hidden run
   did not start. It is a band under the header that pushes the page down, so it covers nothing: the plan has no ground

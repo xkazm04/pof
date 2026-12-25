@@ -5,6 +5,7 @@ import { STORY_GUIDE } from './storyGuide.js';
 import { storyRead } from './storyRead.js';
 import { COMBAT_GUIDE } from './combatGuide.js';
 import { combatRead } from './combatRead.js';
+import { assetGuide } from './assetGuide.js';
 import { withFileRooms } from './fileRooms.js';
 import { LORE_SECTIONS, loreRead } from './loreRead.js';
 import { PRODUCTION_PARTS, productionPart, type ProductionPart } from './productionParts.js';
@@ -279,8 +280,8 @@ function phraseVoice(base: Rec, p: Rec, ack: string): Rec {
   const quest = str(p.quest);
   const api = `/api/games/${store}/voice`;
   const read = `GET ${api}/casting?character=${character} (or \`voice.mjs casting --character ${character}\`)`;
-  const make = `POST ${api}/casting (or \`node games/gtai/voice/voice.mjs round --character ${character} --file <round.json>\` in Poof's folder)`;
-  const paid = 'Making voices costs money at the provider: make only what was asked for.';
+  const make = `POST ${api}/casting (or \`node games/gtai/voice/voice.mjs round --character ${character} --file <round.json> --yes\` in Poof's folder)`;
+  const paid = 'Making voices costs money at the provider: make only what was asked for. The owner\'s click is the yes for this one round.';
   const since = Math.max(0, Number(p.since ?? 0) - 1);
   const cast = isObj(p.cast) ? str(p.cast.name) : undefined;
   let todo = `Read the voice room, GET ${api}, before you do anything.`;
@@ -291,9 +292,9 @@ function phraseVoice(base: Rec, p: Rec, ack: string): Rec {
   } else if (p.event === 'round-submitted' && !cast) {
     todo = `The next round is yours: read the verdicts and notes with ${read}, then design it with ${make}, naming each voice marked iterate as parentVoiceId. ${paid}`;
   } else if (p.event === 'round-submitted' || p.event === 'cast') {
-    todo = `"${cast ?? ''}" is the cast voice now; design no more voices for ${character}. A take proven in another voice is no longer proven (\`voice.mjs status\`). ${paid}`;
+    todo = `"${cast ?? ''}" is the cast voice now; design no more voices for ${character}. A take proven in another voice is no longer proven (\`voice.mjs status\`).`;
   } else if (p.event === 'takes-judged') {
-    todo = `Read the verdicts and the owner's notes: GET ${api}?view=verdicts&since=${since} (or \`voice.mjs verdicts --since ${since}\`). Redo only what was rejected (\`voice.mjs takes\`). Making takes costs money at the provider: make only what was asked for.`;
+    todo = `Read the verdicts and the owner's notes: GET ${api}?view=verdicts&since=${since} (or \`voice.mjs verdicts --since ${since}\`). Redo only what was rejected (\`voice.mjs takes\`). Making takes costs money at the provider: say how many you would make, and add \`--yes\` only after the owner agreed.`;
   }
   return {
     ...base,
@@ -343,7 +344,7 @@ Attach machine-written results (test reports, build logs, evidence JSON) to thei
 Rerun a check under the same \`name\` (no date or run number in it): while any check's newest result fails, the decision is not proven. \`runRef\` names the report or log: without a file Poof can read, a pass is only reported. Changed file? Rerun.
 
 ## (f) Import assets
-A file has one of two homes; \`pof_game_where\` names both folders.
+To make one, read guide topic \`assets\`. A file has one of two homes; \`pof_game_where\` names both folders.
 - **The game's own folder**: every asset the game uses. You put it there; Poof only reads it.
 - **Poof's folder** \`~/.pof/games/<gameId>/\`: what only helps to make the game (concepts, references, captures, derived clips). It never ships, and the game never reads it.
 A concept that becomes an asset is saved in the game's folder. Paths are relative to their folder.
@@ -368,7 +369,7 @@ After a pass, say briefly what the Floor Plan now shows and what waits for them.
 The Floor Plan draws one room for each thing that has a source, so fill the source. No page draws a view (\`setView\`): write none.
 - Each collection of records is a room, and the imported files make Asset files. Each \`inventory\` group is a room too (weapons in Equipment, environments in Story, the rest in Assets). \`acts\` make Story acts, \`characters\` Characters, \`achievements\` Achievements, indicators (\`recordMetric\`) Tech, lore (\`setLore\`) Codex.
 - Poof reads the files of few games. \`poof_status_get { part: "rooms" }\` names in \`readFromGame\` what it fills from yours (quests, enemies, abilities); record the rest. Story map: guide topic \`story\`; times to kill the game measured: \`combat\`.
-- A subject decided but not counted has a room too. Vision shows how decision groups stand; the Hall work runs and what waits for the owner.
+- A subject decided but not counted has a room too. Vision shows decision groups; the Hall, what waits.
 Never restate what Poof derives. **Ask, never invent**: every number comes from a file, a count or a check.
 
 ## The game's records
@@ -439,6 +440,7 @@ const PROBLEM_ACTION = obj({
 
 const WRITE_FIELDS: Record<string, unknown> = {
   dimension: DIMENSION,
+  quest: { type: 'string', description: 'addEvidence, in place of dimension: the id of the quest the test ran (guide topic story). A pass whose runRef Poof can read shows the quest as played in the game; without the file it is only reported. The newest result speaks.' },
   action: {
     description: `writeDecision: one of ${DECISION_ACTIONS.join(' | ')}. openProblem: the problem's action { who, what, needsHuman, choices[{ label, then }] }.`,
     anyOf: [{ type: 'string', enum: [...DECISION_ACTIONS] }, PROBLEM_ACTION],
@@ -593,9 +595,13 @@ export const STATUS_TOOLS: ToolDef[] = [
     annotations: readOnly('Poof status: guide'),
     description:
       'The procedure for onboarding a game into Poof\'s project status and keeping it current: register, read before writing, draft decisions from files with sources, flag problems, import evidence and assets, mark not-needed, ask one question at a time, record what the game is made of, hand over measured combat tests (topic "combat"), process the inbox every turn, and fill the Floor Plan\'s rooms. Read it once before the first status write of a session. Before writing quests, read topic "story".',
-    inputSchema: obj({ topic: { type: 'string', enum: Object.keys(GUIDE_TOPICS), description: 'The long part about one subject: lore = the story world (pof.lore/1); story = how a quest gets on the Story map; combat = how a measured combat test gets into the Combat lab.' } }),
+    inputSchema: obj({ topic: { type: 'string', enum: [...Object.keys(GUIDE_TOPICS), 'assets'], description: 'The long part about one subject: lore = the story world (pof.lore/1); story = how a quest gets on the Story map; combat = how a measured combat test gets into the Combat lab; assets = the scripts that make pictures, meshes and motion, what each needs and which cost money.' } }),
     example: { args: {}, note: 'Read-only; returns the guide text from this server.' },
-    handler: async (args) => (args.topic === undefined ? STATUS_GUIDE : GUIDE_TOPICS[oneOf(args, 'topic', ['lore', 'story', 'combat'] as const)]),
+    handler: async (args) => {
+      if (args.topic === undefined) return STATUS_GUIDE;
+      const topic = oneOf(args, 'topic', ['lore', 'story', 'combat', 'assets'] as const);
+      return topic === 'assets' ? assetGuide() : GUIDE_TOPICS[topic];
+    },
   },
   {
     name: 'poof_status_get',
@@ -666,7 +672,7 @@ export const STATUS_TOOLS: ToolDef[] = [
       'One write to a game\'s project status (passes through to the app\'s write door; every write is recorded in the game\'s history). '
       + '`op` and its fields: writeDecision { dimension, action, value?, proposal?, reason?, source?, by?, evidence? } '
       + `(action: ${DECISION_ACTIONS.join(', ')}); openProblem { id?, kind, dimension, severity, title, detail?, cause?, owner?, action? }; `
-      + 'fixProblem { id, note? }; addEvidence { dimension, name, passed, runRef?, checked? }; importAssets { assets }; '
+      + 'fixProblem { id, note? }; addEvidence { dimension or quest, name, passed, runRef?, checked? }; importAssets { assets }; '
       + 'setMeta { pitch?, genre?, engine?, phase?, launchAt?, launchLabel?, milestones? }; setView { target, room?, hall?, clear? } (stored, but no page draws it); '
       + 'setProduction { acts?, characters?, inventory?, metrics?, economy?, achievements?, basedOn? } (each part replaces that part: read it first with poof_status_get { part }); logWork { id?, title?, state, room?, note? } (no id plans or starts a run and returns its id); '
       + 'recordCombat { id, title, file, note? } and removeCombat { id, reason } (a measured combat test, by its result file: guide topic combat); '

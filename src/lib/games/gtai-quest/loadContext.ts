@@ -5,7 +5,8 @@ import { GTAI_CAST } from '@/lib/games/gtai-quest/campaignBaseline';
 import { parseQuestRules } from '@/lib/games/gtai-quest/questRules';
 import { parseQuestPlaces } from '@/lib/games/gtai-quest/questPlaces';
 import { gameRootFor } from '@/lib/games/gameRoot';
-import { readLaneJsonFile } from '@/lib/games/laneJson';
+import { decodeLaneJson } from '@/lib/games/laneJson';
+import { readJsonOnce } from '@/lib/games/quests/fileCache';
 import { parseQuestPackage } from '@/lib/games/quests/questParse';
 import { QUEST_ECONOMY_SCHEMA } from '@/lib/games/gtai-quest/types';
 import type {
@@ -31,9 +32,10 @@ import type {
 
 const gtai = (root: string, ...parts: string[]): string => path.join(root, 'games', 'gtai', ...parts);
 
+/** Read once while the file is unchanged (`fileCache`): the parsed values are shared, so no reader changes them. */
 function readJson(file: string): { ok: true; value: unknown } | { ok: false; error: string } {
   try {
-    return { ok: true, value: readLaneJsonFile(file) };
+    return readJsonOnce(file, 'lane', decodeLaneJson);
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
@@ -135,13 +137,15 @@ export function loadQuestPlaces(gameRoot: string | null): Map<string, QuestPlace
  * Context for assessing a quest (uniqueness skips the subject by id; nothing is excluded here).
  * `gameRoot`: the game repo (`undefined` = resolve it via `gameRootFor('gtai')`: `POF_GAME_ROOT_GTAI`, else
  * `engine.root` against `root`; `null` = none). It only feeds the vocabulary guard (rules and places).
+ * `ledger`: the quests compared with. Default: Poof's working copies (what the command line tools judge); the
+ * quest ledger hands in the shown copies (`quests/questCopies.ts`).
  */
 export function loadQuestContext(
   root: string = process.cwd(),
   judge: LineJudgeReport | null = null,
   gameRoot?: string | null,
+  ledger: QuestPackage[] = loadLedger(root),
 ): QuestGuardContext {
-  const ledger = loadLedger(root);
   const cast = new Set<string>(GTAI_CAST.map((c) => c.id));
   for (const p of ledger) for (const c of p.characters ?? []) cast.add(c.id);
   const resolved = gameRoot === undefined ? gameRootFor('gtai', { repoRoot: root }) : gameRoot;

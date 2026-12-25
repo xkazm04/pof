@@ -16,11 +16,11 @@ import type { PofTheme } from '@pof-std/contracts';
 import type { FloorSource } from '../data/floorSource';
 import { intentProps, prefetchPlace, prefetchRecord } from '../data/prefetch';
 import { useCombatTest } from '../combat/useCombatTest';
-import { SurfaceBoundary } from '../l2/SurfaceBoundary';
+import { SurfaceBoundary } from '../shared/SurfaceBoundary';
 import { mediaKind } from '@/lib/floor/mediaKind';
 import { artResolver, variantFor } from '../plan/symbols';
 import { listOwner, readPlace } from './model/listUrl';
-import { COMBAT_ROOMS, doorsOf, type RoomDoor } from './model/doors';
+import { doorsOf, type RoomDoor } from './model/doors';
 import { neighbour, roomPlan, wingLabel, wingRooms } from './model/rail';
 import { EmptyRoom } from './EmptyRoom';
 import { RoomBody } from './RoomBody';
@@ -80,8 +80,9 @@ export default function RoomPage({ source, gameId, room, onOpen, onBack, onRoom,
   const siblings = rp && group ? wingRooms(rp, group) : [];
   const wing = group ? wingLabel(l0, group) : data?.collection?.synthetic ? 'Synthetic' : '';
   const symbol = sum ? art(sum.symbol, variantFor(sum.state)) : null;
-  const tested = !!useCombatTest(source, gameId, COMBAT_ROOMS.includes(shown));
-  const doors = useMemo(() => doorsOf(l0, gameId, shown, tested), [l0, gameId, shown, tested]);
+  // Read once the room itself is there, so no room waits for it; the source keeps the answer for the next one.
+  const test = useCombatTest(source, gameId, Boolean(data));
+  const doors = useMemo(() => doorsOf(l0, gameId, shown, test), [l0, gameId, shown, test]);
   const doorIntent = useCallback((at: NonNullable<RoomDoor['at']>) => intentProps(() => prefetchPlace(source, gameId, at)), [source, gameId]);
   const step = (dir: 1 | -1) => {
     const n = neighbour(siblings, shown, dir);

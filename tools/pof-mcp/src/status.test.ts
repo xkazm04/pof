@@ -97,10 +97,10 @@ test('the mirrored write ops, decision actions and game id rule equal the app\'s
   assert.deepEqual([...STATUS_WRITE_OPS], appArray(route, 'STATUS_WRITE_OPS'), 'STATUS_WRITE_OPS drifted from the write route');
   const writes = fs.readFileSync(path.join(REPO, 'src', 'lib', 'game-status', 'writes.ts'), 'utf8');
   assert.deepEqual([...DECISION_ACTIONS], appArray(writes, 'DECISION_ACTIONS'), 'DECISION_ACTIONS drifted from writes.ts');
-  const dims = fs.readFileSync(path.join(REPO, 'standard', 'packages', 'contracts', 'src', 'dimensions.ts'), 'utf8');
+  const dims = fs.readFileSync(path.join(REPO, 'standard', 'packages', 'contracts', 'src', 'dimensionSet.ts'), 'utf8');
   const areaBlock = dims.match(/const DEFAULT_AREAS[^=]*= \[([\s\S]*?)\];/);
   assert.ok(areaBlock, 'DEFAULT_AREAS not found');
-  assert.deepEqual([...AREA_IDS], [...areaBlock![1].matchAll(/id: '([a-z0-9]+)'/g)].map((m) => m[1]), 'AREA_IDS drifted from dimensions.ts');
+  assert.deepEqual([...AREA_IDS], [...areaBlock![1].matchAll(/id: '([a-z0-9]+)'/g)].map((m) => m[1]), 'AREA_IDS drifted from dimensionSet.ts');
   const production = fs.readFileSync(path.join(REPO, 'standard', 'packages', 'contracts', 'src', 'production.ts'), 'utf8');
   assert.deepEqual([...PLAN_ROOM_IDS], appArray(production, 'PLAN_ROOM_IDS'), 'PLAN_ROOM_IDS drifted from production.ts');
   assert.deepEqual([...WORK_STATES], [...(production.match(/WorkStateSchema = z\.enum\(\[([^\]]*)\]/)?.[1] ?? '').matchAll(/'([a-z]+)'/g)].map((m) => m[1]), 'WORK_STATES drifted');
@@ -115,7 +115,8 @@ test('the mirrored write ops, decision actions and game id rule equal the app\'s
   const dispatch = fs.readFileSync(path.join(REPO, 'standard', 'packages', 'contracts', 'src', 'dispatch.ts'), 'utf8');
   assert.deepEqual([...THOUGHT_ENDED], [...(dispatch.match(/THOUGHT_ENDED[^=]*= new Set\(\[([^\]]*)\]/)?.[1] ?? '').matchAll(/'([a-z]+)'/g)].map((m) => m[1]), 'THOUGHT_ENDED drifted from dispatch.ts');
   const floor = fs.readFileSync(path.join(REPO, 'standard', 'packages', 'contracts', 'src', 'floor.ts'), 'utf8');
-  assert.deepEqual([...FLOOR_AREA_STATES], appArray(floor, 'AREA_STATES'), 'FLOOR_AREA_STATES drifted from floor.ts');
+  const plain = fs.readFileSync(path.join(REPO, 'standard', 'packages', 'contracts', 'src', 'plain.ts'), 'utf8');
+  assert.deepEqual([...FLOOR_AREA_STATES], appArray(plain, 'AREA_STATES'), 'FLOOR_AREA_STATES drifted from plain.ts');
   assert.deepEqual([...FLOOR_AREA_SIZES], appArray(floor, 'AREA_SIZES'), 'FLOOR_AREA_SIZES drifted from floor.ts');
   const media = fs.readFileSync(path.join(REPO, 'src', 'lib', 'game-status', 'assetMedia.ts'), 'utf8');
   assert.deepEqual([...ASSET_MEDIA_TYPES], appArray(media, 'ASSET_MEDIA_TYPES'), 'ASSET_MEDIA_TYPES drifted from assetMedia.ts');

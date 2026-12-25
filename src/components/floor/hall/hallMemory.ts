@@ -10,6 +10,7 @@ import { useSyncExternalStore } from 'react';
 import type { LogEntry } from './HallDialogs';
 import { unsentAnswers, type UnsentAnswer } from '@/lib/floor/doorUnsent';
 import { newDraftAt, type Draft } from './reply';
+import { readTab, writeTab } from '../shared/tabKept';
 
 export interface HallKept { log: readonly LogEntry[]; drafts: Readonly<Record<string, Draft>> }
 
@@ -21,19 +22,12 @@ const STORE = 'pof:hall-drafts:';
 const asDraft = ({ again, marks, ...v }: UnsentAnswer): Draft => ({ ...newDraftAt(v.round), ...v, marks: marks as Draft['marks'], ...(again ? { again } : {}) });
 
 function stored(gameId: string): HallKept {
-  try {
-    const drafts = Object.entries(unsentAnswers(window.sessionStorage.getItem(STORE + gameId))).map(([id, v]) => [id, asDraft(v)] as const);
-    return drafts.length ? { log: [], drafts: Object.fromEntries(drafts) } : NOTHING;
-  } catch {
-    return NOTHING; // blocked storage: the answers live in this page only
-  }
+  const drafts = Object.entries(unsentAnswers(readTab(STORE + gameId))).map(([id, v]) => [id, asDraft(v)] as const);
+  return drafts.length ? { log: [], drafts: Object.fromEntries(drafts) } : NOTHING;
 }
 
 function store(gameId: string, drafts: HallKept['drafts']): void {
-  try {
-    if (Object.keys(drafts).length) window.sessionStorage.setItem(STORE + gameId, JSON.stringify(drafts));
-    else window.sessionStorage.removeItem(STORE + gameId);
-  } catch { /* blocked or full storage: the answers live in this page only */ }
+  writeTab(STORE + gameId, Object.keys(drafts).length ? JSON.stringify(drafts) : null);
 }
 
 const listeners = new Set<() => void>();

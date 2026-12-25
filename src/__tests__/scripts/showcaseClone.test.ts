@@ -37,7 +37,7 @@ describe('lane.mjs', () => {
     const env: NodeJS.ProcessEnv = { ...process.env };
     for (const k of Object.keys(env)) if (k.toLowerCase() === 'path') delete env[k];
     env.PATH = top;
-    const r = spawnSync(process.execPath, [path.resolve('scripts/showcase-build/lane.mjs'), '--cwd', dir, '--brief', path.join(dir, 'BRIEF.md'), '--hours', '0.01'],
+    const r = spawnSync(process.execPath, [path.resolve('scripts/showcase-build/lane.mjs'), '--cwd', dir, '--brief', path.join(dir, 'BRIEF.md'), '--hours', '0.01', '--yes'],
       { encoding: 'utf8', cwd: top, env });
     expect(r.stdout).toMatch(/turn 1 ended code [1-9]/);
     expect(r.stdout).toContain('no Codex session was started');

@@ -12,6 +12,7 @@ import '../tokens/tokens.generated.css';
 import { chooseGame } from '../shell/currentGame';
 import { usePageTitle, poofTitle } from '../shell/pageTitle';
 import type { GameSummary } from '@/lib/games/gameSummary';
+import { ClosingBoundary } from '../shell/held';
 import { AddGameDialog } from './AddGameDialog';
 import { CopyRequest } from './CopyRequest';
 import { FolderForm } from './FolderForm';
@@ -62,7 +63,7 @@ export function HomeNotice({ asked, game, games, unread, onRetry }: HomeNoticePr
         )}
         {!unread && !game && <><CopyRequest /><FolderForm onDone={chooseGame} /></>}
         {!unread && game && <div className={s.row}><button type="button" className={s.quiet} aria-haspopup="dialog" onClick={(e) => { e.currentTarget.focus(); setAdding(true); }}>Add a game</button></div>}
-        {adding && <AddGameDialog onClose={() => setAdding(false)} onAdded={(id) => { setAdding(false); chooseGame(id); }} />}
+        {adding && <ClosingBoundary onClose={() => setAdding(false)}><AddGameDialog onClose={() => setAdding(false)} onAdded={(id) => { setAdding(false); chooseGame(id); }} /></ClosingBoundary>}
       </div>
     </main>
   );

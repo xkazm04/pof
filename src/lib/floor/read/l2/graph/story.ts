@@ -3,20 +3,17 @@
  * story this game does have, always labelled as another document: the campaign the quest packages compose (GTAI), or
  * the example graph stored for the project. Containers become bands; the reader sees beats, choices and endings.
  */
-import path from 'node:path';
 import { z } from 'zod';
 import type { GraphDoc, GraphEdge, GraphFact, GraphNode } from '@/lib/floor/model/l2/graph';
 import type { StoredRecord } from '@/lib/records/types';
 import type { Cond, StoryGraph } from '@/lib/story/types';
 import { parseJsonWith } from '@/lib/floor/door';
 import { logDamaged } from '@/lib/game-status/damaged';
-import { listQuestIds } from '@/lib/games/quests/questRead';
-import { QUESTS_REL, questDirRel } from '@/lib/games/quests/questSnapshot';
-import { loadLedger } from '@/lib/games/gtai-quest/loadContext';
+import { listQuestIds, readShownLedger } from '@/lib/games/quests/questCopies';
 import { resolveGamesRoot } from '@/lib/games/gamesRoot';
 import { campaignMapOf } from '@/lib/games/story/campaignMap';
-import { dependOnFile } from '../../deps';
 import { hasTable, type FloorGame } from '../../game';
+import { dependOnQuests } from '../../sources';
 import { linkTo, type Built } from './built';
 import { graphChecks } from './checks';
 import { capital, listWords, plural, wordsOf } from './words';
@@ -150,11 +147,10 @@ function stored(game: FloorGame, entityId: string): { doc: StoryDoc; own: boolea
 /** The whole campaign, from the quest files; each is reported, so a kept page is read again when one is edited. */
 function campaign(): { graph: StoryGraph; quests: number } {
   const root = resolveGamesRoot();
-  const ledger = loadLedger(root);
+  dependOnQuests();
+  const ledger = readShownLedger(root).quests;
   const loaded = new Set(ledger.map((q) => q.id));
   const ids = listQuestIds(root);
-  dependOnFile(path.join(root, QUESTS_REL));
-  for (const id of ids) dependOnFile(path.join(root, questDirRel(id), 'quest.json'));
   const map = campaignMapOf(ledger, ids.filter((id) => !loaded.has(id)));
   return { graph: map.graph, quests: map.contractCount };
 }

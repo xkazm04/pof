@@ -6,12 +6,14 @@
  * cloud generation (download-then-delete — never leave assets on the account). Same
  * mechanism + cleanup discipline as the personas `leonardo` skill, parameterized for model
  * + preset. Emits POF_LEO_* markers. Needs LEONARDO_API_KEY in env.
+ * It costs money: without --yes it only says what it would order (scripts/consent.mjs).
  *
  *   node pof_leonardo.mjs --prompt "..." --output out.png --style RENDER_3D \
- *     --quality HIGH --width 1024 --height 1536 [--model gpt-image-2] [--no-cleanup]
+ *     --quality HIGH --width 1024 --height 1536 [--model gpt-image-2] [--no-cleanup] --yes
  */
 import { writeFileSync, mkdirSync } from 'fs';
 import { dirname, resolve } from 'path';
+import { needYes } from '../consent.mjs';
 
 const API_KEY = process.env.LEONARDO_API_KEY;
 const V2 = 'https://cloud.leonardo.ai/api/rest/v2';
@@ -56,12 +58,18 @@ async function downloadImage(url) {
 
 async function main() {
   const a = parseArgs(process.argv);
-  if (!API_KEY) { console.log('POF_LEO_ERROR=no LEONARDO_API_KEY'); process.exit(1); }
   // A flag with no value parses as `true`, which would pay first and fail at resolve(true).
   if (typeof a.prompt !== 'string' || typeof a.output !== 'string') { console.log('POF_LEO_ERROR=need --prompt --output'); process.exit(1); }
   for (const dim of ['width', 'height']) {
     if (a[dim] !== undefined && !(Number.parseInt(a[dim], 10) > 0)) { console.log(`POF_LEO_ERROR=--${dim} must be a positive integer`); process.exit(1); }
   }
+
+  needYes('scripts/visual-gen/pof_leonardo.mjs', [
+    `order 1 picture from Leonardo (model ${a.model || 'gpt-image-2'}, quality ${a.quality || 'HIGH'}, ${a.width || 1024} x ${a.height || 1536})`,
+    'take up to about 4 minutes',
+    'spend the owner\'s Leonardo credits (the number is printed when the order is placed)',
+  ]);
+  if (!API_KEY) { console.log('POF_LEO_ERROR=no LEONARDO_API_KEY'); process.exit(1); }
 
   const params = {
     quality: a.quality || 'HIGH',

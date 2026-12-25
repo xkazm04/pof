@@ -1,0 +1,4 @@
+/* How to start Poof. Tokens only, with fallbacks where it stands outside the Floor Plan's root. */
+.how { display: grid; justify-items: center; gap: 6px; max-width: min(56ch, 100%); margin: 0; font-size: 14px; }
+.how p { margin: 0; }
+.how code { max-width: 100%; padding: 6px 10px; border: 1px solid var(--line-2); border-radius: var(--radius-s); background: var(--paper); color: var(--ink); font: 13px/1.5 monospace; overflow-wrap: anywhere; user-select: all; }

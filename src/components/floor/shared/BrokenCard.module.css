@@ -1,0 +1,22 @@
+/* A part that could not be drawn. Tokens only. */
+.box { flex: 1; min-height: 0; height: 100%; overflow: auto; display: grid; place-items: safe center; padding: 24px; background: var(--ground); color: var(--ink); font: 14px/1.5 var(--font-ui); }
+.card { width: min(620px, 100%); padding: 26px 30px; background: var(--paper); border: var(--edge); border-radius: var(--radius-m); box-shadow: var(--shadow-2); }
+.card h2 { margin: 0 0 8px; font: 700 23px/1.2 var(--font-label); }
+.card p { margin: 0 0 12px; color: var(--ink-2); overflow-wrap: anywhere; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 0; }
+.action { display: inline-flex; align-items: center; min-height: 34px; padding: 4px 14px; border-radius: var(--radius-s); border: 1px solid var(--line-2); background: var(--paper); color: var(--ink); font: 650 13px/1.2 var(--font-label); text-decoration: none; cursor: pointer; }
+.action:hover { background: var(--tint); border-color: var(--accent); }
+.card details, .bar details { font-size: 13px; color: var(--ink-3); }
+.card details { margin-top: 14px; }
+.card summary, .bar summary { cursor: pointer; padding: 4px 0; }
+.technical { display: grid; justify-items: start; gap: 8px; margin-top: 6px; }
+.technical pre { justify-self: stretch; max-height: 180px; margin: 0; overflow: auto; padding: 8px 10px; background: var(--softer); border-radius: var(--radius-s); font: 12px/1.5 monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+
+/* in the header's or footer's own row; the details open over the page */
+.bar { position: relative; z-index: 60; min-width: 0; min-height: 44px; display: flex; align-items: center; padding: 4px 14px; background: var(--surface); color: var(--ink); border-block: var(--edge); font: 13px/1.4 var(--font-ui); }
+.line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-width: 0; }
+.line h2 { margin: 0; font: 700 14px/1.3 var(--font-label); }
+.line p { margin: 0; }
+.line .actions { margin: 0; }
+.line details[open] .technical { position: absolute; left: 14px; top: 100%; width: min(560px, calc(100% - 28px)); padding: 10px; background: var(--paper); border: var(--edge); border-radius: var(--radius-m); box-shadow: var(--shadow-3); }
+@media (max-width: 720px) { .line p { display: none; } }

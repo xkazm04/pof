@@ -35,7 +35,7 @@ import { SlowRead } from '../shell/SlowRead';
 import { LinkNotes } from './LinkNotes';
 import MissingRecord from './MissingRecord';
 import SourcesBody from './SourcesDialog';
-import { SurfaceBoundary } from './SurfaceBoundary';
+import { SurfaceBoundary } from '../shared/SurfaceBoundary';
 import ProofSheet from './ProofSheet';
 import QuestMap from './QuestMap';
 import MapPage from './MapPage';
@@ -199,7 +199,7 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
       case 'character': case 'weapon': case 'ability': case 'spell': body = <ProofSheet ctx={ctx} item={page.item} key={page.key} />; break;
       default: body = surfaceOf(ctx, page.item, page.key);
     }
-    body = <SurfaceBoundary of={page} name={recordTitle(page)} backTitle={backTitle} onBack={toRoom} onRetry={retry}>{body}</SurfaceBoundary>;
+    body = <SurfaceBoundary of={page} what="This record" name={recordTitle(page)} backTitle={backTitle} onBack={toRoom} onRetry={retry}>{body}</SurfaceBoundary>;
   }
 
   return (
@@ -231,7 +231,7 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
       {page && ctx ? <LinkNotes ctx={ctx} item={page.item} /> : null}
       {dialog && 'browse' in dialog
         ? <BrowseDialog dir={dir} kind={kind} current={itemKey} onClose={close} onPick={(e) => { close(); onOpen(e.room, e.kind, e.key); }} onRetry={() => setListAttempt((n) => n + 1)} />
-        : dialog ? <DeskDialog title={dialog.title} variant={dialog.variant} onClose={close}><SurfaceBoundary of={dialog} name={dialog.title} backTitle="the record" onBack={close}>{dialog.body}</SurfaceBoundary></DeskDialog> : null}
+        : dialog ? <DeskDialog title={dialog.title} variant={dialog.variant} onClose={close}><SurfaceBoundary of={dialog} what="This window" name={dialog.title} backTitle="the record" onBack={close} noRetry>{dialog.body}</SurfaceBoundary></DeskDialog> : null}
     </section>
   );
 }

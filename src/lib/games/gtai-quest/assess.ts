@@ -1,7 +1,7 @@
 import { assessAutosave } from '@/lib/games/gtai-quest/autosaveGuard';
 import { assessEconomy } from '@/lib/games/gtai-quest/economyGuard';
-import { assessLines } from '@/lib/games/gtai-quest/lineGuard';
-import { assessStory } from '@/lib/games/gtai-quest/storyGuard';
+import { assessLines, type LineIndex } from '@/lib/games/gtai-quest/lineGuard';
+import { assessStory, type StoryIndex } from '@/lib/games/gtai-quest/storyGuard';
 import { assessUniqueness } from '@/lib/games/gtai-quest/uniqueness';
 import { assessVocabulary } from '@/lib/games/gtai-quest/vocabGuard';
 import { NON_OVERRIDABLE_GUARDS } from '@/lib/games/gtai-quest/types';
@@ -21,6 +21,14 @@ function judged(guard: GuardId, run: () => GuardVerdict): GuardVerdict {
   }
 }
 
+/** What a caller that assesses a whole ledger shares between quests. All optional: without it each guard builds its own. */
+export interface AssessShared {
+  lines?: () => LineIndex;
+  story?: StoryIndex;
+  /** Answer a guard's verdict from an earlier run, or run it. */
+  kept?: (guard: GuardId, run: () => GuardVerdict) => GuardVerdict;
+}
+
 /**
  * Run every guard on one quest design (a council path or a package). Pure: the caller loads the context.
  * A red guard blocks unless an override for it exists (the vocabulary guard cannot be waived:
@@ -36,14 +44,17 @@ export function assessQuest(
   overrides: readonly GuardOverride[] = [],
   selfId?: string,
   designedAt?: string,
+  shared: AssessShared = {},
 ): QuestVerdict {
+  const kept = shared.kept ?? ((_guard: GuardId, run: () => GuardVerdict) => run());
+  const guard = (id: GuardId, run: () => GuardVerdict) => kept(id, () => judged(id, run));
   const guards: GuardVerdict[] = [
-    judged('story', () => assessStory(subject, design, ctx)),
-    judged('economy', () => assessEconomy(design, ctx)),
-    judged('lines', () => assessLines(design, ctx)),
-    judged('uniqueness', () => assessUniqueness(design, ctx, selfId)),
-    judged('vocabulary', () => assessVocabulary(design, ctx, selfId ?? subject)),
-    judged('autosave', () => assessAutosave(design, designedAt)),
+    guard('story', () => assessStory(subject, design, ctx, shared.story)),
+    guard('economy', () => assessEconomy(design, ctx)),
+    guard('lines', () => assessLines(design, ctx, shared.lines?.())),
+    guard('uniqueness', () => assessUniqueness(design, ctx, selfId)),
+    guard('vocabulary', () => assessVocabulary(design, ctx, selfId ?? subject)),
+    guard('autosave', () => assessAutosave(design, designedAt)),
   ];
   const overridden = new Set<GuardId>(overrides.filter((o) => o.reason.trim().length > 0 && !NON_OVERRIDABLE_GUARDS.includes(o.guard)).map((o) => o.guard));
   const blockedBy = guards.filter((g) => g.state === 'red' && !overridden.has(g.guard)).map((g) => g.guard);

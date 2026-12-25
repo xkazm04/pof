@@ -8,10 +8,10 @@ import type { Result } from '@/types/result';
 import type { FloorSource } from '../data/floorSource';
 import { buildDocket, queueOf, recordedNow } from '../hall/docket';
 import { hallMemory } from '../hall/hallMemory';
-import { hallDocs, headOf } from './docs';
+import { hallDocs, headOf, type Places } from './docs';
 import type { GameIndex } from './engine';
 
-/** `l2`, `lore`, `hall` or `room:<id>`. */
+/** `l2`, `lore`, `story`, `combat`, `hall` or `room:<id>`. */
 export type Part = string;
 export interface Kept {
   source: FloorSource;
@@ -19,6 +19,8 @@ export interface Kept {
   rooms: Map<string, FloorL1 | null>;
   l2Index?: FloorL2Index;
   lore?: FloorLore | null;
+  /** Which of the places beside the rooms the game has. */
+  places: Places;
   hall?: FloorHall;
   /** When each part held was last read. */
   good: Map<Part, number>;

@@ -91,9 +91,9 @@ Rules:
 | Characters, art and sound with their state | `poof_status_write` with `setProduction` and `importAssets` |
 | Work, running and done | `poof_status_write { op: "logWork" }` |
 | A test, a run, a measurement | `addEvidence` with the file or run it came from; `recordMetric` |
-| Quests and the campaign | the packages in `games/gtai/quests/`; `/story?g=rtai` draws them |
+| Quests and the campaign | the packages in `games/gtai/quests/`; `/?g=rtai&at=story-map` draws them |
 | Takes and casting | the owner judges them on `/voice?g=rtai` |
-| Weapons, enemies, powers, arena telemetry | `/sim?g=rtai` reads the game's own tables |
+| Weapons, enemies, powers, arena telemetry | `/?g=rtai&at=combat-lab` reads the game's own tables |
 
 Never mark your own work proven: point at a file PoF can read, from a commit it can name.
 
@@ -112,7 +112,7 @@ Never mark your own work proven: point at a file PoF can read, from a commit it 
 | A design fork with no agreed shape | `/contest` (all CLI providers with remaining usage may be seated for GTAI; fleet DECISION 2026-11-01) |
 | A PoF feature | `/spark` |
 | Unattended builder lanes (a night, or a day run while the owner is away) | the runner `games/gtai/night/night.mjs` in PoF (`init`, `run`, `status`, `report`, `stop`, `schedule`; its header has every flag), and `tools/night/night.mjs` in the game repo (`setup`, `close`, `verdict`, `clean`; `AGENTS.md` lists them) |
-| Concept art | `node scripts/visual-gen/pof_leonardo.mjs --prompt "..." --output <file>` (needs `LEONARDO_API_KEY`; its header has the flags), or the owner pastes `games/gtai/art-direction/LEONARDO-PROMPTS.md` into Leonardo. Pictures the owner must judge go to the Hall as a round of a question (`pof_decide_open`, `pof_decide_add_round` with `copyFrom`), no longer to a folder for the Art page |
+| Concept art | `node scripts/visual-gen/pof_leonardo.mjs --prompt "..." --output <file> --yes` (needs `LEONARDO_API_KEY`; it costs money, so add `--yes` only after the owner agreed; without it the script only says what it would order; its header has the flags), or the owner pastes `games/gtai/art-direction/LEONARDO-PROMPTS.md` into Leonardo. Pictures the owner must judge go to the Hall as a round of a question (`pof_decide_open`, `pof_decide_add_round` with `copyFrom`), no longer to a folder for the Art page |
 
 The concept-art row is for concept art only. **Production assets are Blender + code** (fleet DECISION 2026-11-01).
 
@@ -198,17 +198,20 @@ filler.** Every voice line must be funny or move a character or the game forward
      - Then `council.mjs judge games/gtai/quests/<id> --author <seat that wrote them>`. The judge is the
        other family and is blind to authorship.
      - Fix every `LINE_NOT_EARNED`. Each line keeps `audio: null` until the voice pass.
-   - **Mechanics:** new game mechanics go into the Godot project through the quest runtime (`game/quest/`).
+   - **Mechanics:** new game mechanics go into the Godot project through the quest runtime (`project/features/quest/` in the game repo).
      A PoF gap goes into `games/gtai/pof-gaps.md`, or gets built.
-   - **Copy the package** into the Godot project's `quests/<id>/`.
+   - **Copy the package** into the game repo's `project/quests/<id>/`.
 6. **Verify.**
    - `check` is green, or red with a recorded owner override (the vocabulary and autosave guards cannot be
      overridden). The autosave guard must be green: every
      point names a real beat, `at` is `start`/`end`, ids are unique, each has a `why`.
    - `verdicts/lines.judge.json` is present.
    - A headless Godot run of the quest reaches completion, with a frame as evidence.
-   - `POST /api/games/gtai/quests/sync` with `{ "questId": "<id>" }` copies the quest's five steps into the records the Floor Plan
-     shows (`GET /api/games/gtai/quests` reads them without writing).
+   - **Record that run:** `poof_status_write { gameId: "rtai", op: "addEvidence", quest: "<id>", name, passed, runRef }`,
+     where `runRef` is the report the run wrote in the game repo. "Played in the game" is done only with that file;
+     without it the run is reported. Record a failed run too: the newest result is what the quest shows.
+   - Nothing has to be sent to PoF: it reads the quest from its files (`GET /api/games/gtai/quests` shows what
+     it reads).
 7. **Wrap.** The normal `/gta` wrap below, plus the quest in the session record (quest id, act, title, fingerprint).
    The quest ledger itself is the package folders under `games/gtai/quests/`.
 
@@ -231,26 +234,29 @@ The routes refuse any other caller (403), and `voice.mjs` has no approve, reject
    per quest, and the next unproven lines in play order.
 2. **One handshake.** One `AskUserQuestion`: how much today (a few lines, one quest, several quests), and any
    character whose voice the owner wants to redesign. Lines are worked in play order unless the owner says otherwise.
+   **`takes`, `design` and `round` cost the owner's ElevenLabs credits.** Without `--yes` each only says what it
+   would ask for (code 4). The owner agrees to a round of work once: say which lines or characters, how many takes
+   or voices, and the characters, and one yes covers the lines of that round. Add `--yes` only after it.
 3. **Open the room.** Make sure the PoF dev server on `:3001` is up (start it if not), then give the owner the
    Voice room link.
 4. **The loop, per line:**
    - **A main character with no voice yet: run casting rounds** (owner, 2026-11-06). First read
      `games/gtai/voice/casting/CASTING.md` and the character's log beside it. Write a round of 5 candidates,
-     each with its own description, and run `voice.mjs round --character <id> --file <round.json>`. Give the
+     each with its own description, and run `voice.mjs round --character <id> --file <round.json> --yes`. Give the
      owner the link `/voice?g=rtai&cast=<id>`. The owner marks each candidate
      cast, iterate or decline, and closes the round with a comment. Read it with `voice.mjs casting
      --character <id>`, then write the next round: every iterate becomes a child with `parentVoiceId` (same
      seed, refined description), and the other slots follow the comment. **After a cast, add a lesson to
      `CASTING.md`:** which words carried the winning description, and what the notes kept asking for.
-   - A minor speaker with no voice yet: `voice.mjs design --character <id> --n 3` from the voice bible, or
+   - A minor speaker with no voice yet: `voice.mjs design --character <id> --n 3 --yes` from the voice bible, or
      `voice.mjs stock ...` for a premade voice (`stock --casting <casting.json>` imports a whole casting file). The owner listens to the previews and casts one in the room.
      Never imitate or clone a real person's voice; no recordings are uploaded.
-   - `voice.mjs takes --line <id> --n 3 --direction "<words>"`, with directions written from the speaker's bible
+   - `voice.mjs takes --line <id> --n 3 --direction "<words>" --yes`, with directions written from the speaker's bible
      (`games/gtai/voices/<id>.md`) and the owner's notes. On `eleven_v3` the direction becomes audio tags. The
      profanity in the lines is kept as written.
    - Each new take is read back by a local Whisper within about half a minute (`voice.mjs line` prints
      "heard N% wrong"). A take over 15 % likely garbled or dropped words: tell the owner which one, and offer a
-     fresh take; never delete or hide it. The read-back hears words only, never the acting.
+     fresh take (a new take is paid: it needs the round's yes or a new one); never delete or hide it. The read-back hears words only, never the acting.
    - The owner listens and judges in the room (approve or reject, with a note). Approve, and Cast for a voice
      with a preview, unlock only after the owner has played it through; "Next to judge" walks the waiting lines.
      The room plays each take as the game will (mastered to the game's voice level, with the speaker's device

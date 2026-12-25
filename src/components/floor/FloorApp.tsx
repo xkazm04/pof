@@ -7,22 +7,17 @@
  * (`shell/sources.ts`); the game's own theme applies through `applyTheme` (Studio dark never applies, decision 4), and
  * until it arrives the page wears the look this game had last time (`shell/paint.ts`).
  *
- * Every layer is memoised and every callback it gets keeps its identity (`useStable`), so typing in Find, zooming and
- * messages re-render only the part that shows them. The code of every layer but the plan loads apart (`shell/layers.tsx`). The last room stays mounted, hidden, under its records: Back finds
+ * Every layer is memoised, behind its own boundary (`shell/parts`) and, but for the plan, loaded apart (`shell/layers`); every callback it gets
+ * keeps its identity (`useStable`), so typing in Find, zooming and messages re-render only the part that shows them. The last room stays mounted, hidden, under its records: Back finds
  * its scroll, its filters and the row that was open.
  */
-import { Activity, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Activity, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import './tokens/tokens.generated.css';
 import styles from './FloorApp.module.css';
 import { applyTheme } from './tokens/applyTheme';
-import { Header } from './shell/Header';
-import { Footer } from './shell/Footer';
 import { PageNotice } from './shell/PageNotice';
-import { KeysDialog } from './shell/KeysDialog';
-import { ProposeMenu, type ProposeAt } from './shell/ProposeMenu';
+import type { ProposeAt } from './shell/ProposeMenu';
 import { DeviceBand } from './shell/devices/DeviceBand';
-import { ThisPoofDialog } from './shell/devices/ThisPoofDialog';
-import { AddMenu } from './thoughts/AddMenu';
 import { Thoughts, type ThoughtsHandle } from './thoughts/Thoughts';
 import { FloorBoot, FloorError, LayerSkeleton } from './shell/Boot';
 import { Toast, type ToastHandle } from './shell/Toast';
@@ -42,7 +37,7 @@ import { useShellKeys } from './shell/useShellKeys';
 import { buildPlanModel } from './plan/model';
 import { census } from './plan/summary';
 import { artResolver } from './plan/symbols';
-import PlanSurface, { type PlanHandle } from './plan/PlanView';
+import type { PlanHandle } from './plan/PlanView';
 import type { HallFig } from './plan/HallCell';
 import type { Level } from './plan/geometry';
 import type { Lot } from './plan/draft';
@@ -51,7 +46,8 @@ import type { FindHandle } from './find/FindDialog';
 import type { FindDoc } from './find/findIndex';
 import type { LoreSelection } from './lore/LoreBoard';
 import { stepOut, useLorePane } from './lore/onePane';
-import { FindDialog, HallSurface, loadLayer, LoreSurface, RecordSurface, RoomSurface, useLayerCode } from './shell/layers';
+import { loadLayer, useLayerCode } from './shell/layers';
+import { AddMenu, FindDialog, Footer, HallApp, Header, KeysDialog, L2Page, LoreBoard, PlanView, ProposeMenu, RoomPage, ThisPoofDialog } from './shell/parts';
 import { isMatter, onePaneNow } from './hall/onePane';
 import { OwnPlaceLayer } from './shell/OwnPlaceLayer';
 import { useOwnPlace } from './shell/useOwnPlace';
@@ -64,8 +60,6 @@ export interface FloorAppProps {
   gameId: string | null;
   title: string;
 }
-
-const PlanView = memo(PlanSurface);
 
 export default function FloorApp({ gameId, title }: FloorAppProps) {
   const [attempt, setAttempt] = useState(0);
@@ -346,26 +340,26 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
           {/* one stable parent for the board and its selections: a selection never remounts it (scroll and filters stay) */}
           {surfaceProps && inLore && (
             <div key={`${gameId}:${LORE_ROOM}`} className={styles.layer} tabIndex={-1} data-current-layer data-reveal={reveal?.room === LORE_ROOM || undefined} style={reveal?.room === LORE_ROOM ? reveal.style : undefined}>
-              <LoreSurface {...surfaceProps} room={LORE_ROOM} onOpen={onOpen} onBack={back} onSelect={onLoreSelect} artUrl={artUrl} selection={selection} />
+              <LoreBoard {...surfaceProps} room={LORE_ROOM} onOpen={onOpen} onBack={back} onSelect={onLoreSelect} artUrl={artUrl} selection={selection} />
             </div>
           )}
           {surfaceProps && own && <OwnPlaceLayer {...surfaceProps} place={place} className={styles.layer} onBack={back} />}
           {surfaceProps && kept && (
             <Activity key={`${gameId}:${kept}`} mode={roomId === kept ? 'visible' : 'hidden'}>
               <div className={styles.layer} tabIndex={-1} data-current-layer={roomId === kept || undefined} data-reveal={reveal?.room === kept || undefined} style={reveal?.room === kept ? reveal.style : undefined}>
-                <RoomSurface {...surfaceProps} room={kept} onOpen={onOpen} onBack={back} onRoom={onRoom} onHall={toDecisions} onFind={openFind}
+                <RoomPage {...surfaceProps} room={kept} onOpen={onOpen} onBack={back} onRoom={onRoom} onHall={toDecisions} onFind={openFind}
                   theme={themeOn ? theme : null} gameTitle={ok?.l0.meta.title ?? title} />
               </div>
             </Activity>
           )}
           {surfaceProps && at.layer === 'item' && !inLore && !own && (
             <div className={styles.layer} tabIndex={-1} data-current-layer>
-              <RecordSurface {...surfaceProps} room={at.room} kind={at.kind} itemKey={at.key} {...recordNav} onOpen={onOpen} />
+              <L2Page {...surfaceProps} room={at.room} kind={at.kind} itemKey={at.key} {...recordNav} onOpen={onOpen} />
             </div>
           )}
           {surfaceProps && at.layer === 'hall' && (
             <div className={styles.layer} tabIndex={-1} data-current-layer>
-              <HallSurface {...surfaceProps} item={hallItem} artUrl={artUrl} onSelect={onHallItem} onExit={back} onOpen={onOpen} />
+              <HallApp {...surfaceProps} item={hallItem} artUrl={artUrl} onSelect={onHallItem} onExit={back} onOpen={onOpen} />
             </div>
           )}
         </div>

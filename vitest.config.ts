@@ -4,10 +4,13 @@ import path from 'path';
 import { mainCheckout } from './scripts/tool-path.mjs';
 import { testDbPath } from './vitest.global-setup';
 
-/** Tests read the game beside the checkout (`../gtai`, `../rtai`). A worktree has nothing beside it, so there they get the game beside the main one. */
+/**
+ * The few tests that read the real game take it beside the checkout (`../gtai`, `../rtai`). A worktree has nothing beside it: there such a
+ * test sets `POF_GAME_ROOT_GTAI` from this. Never for all tests: that variable outranks a fixture's own folder.
+ */
 const main = mainCheckout(__dirname);
 const game = main && ['gtai', 'rtai'].map((d) => path.resolve(main, '..', d)).find((d) => fs.existsSync(d));
-const gameEnv: Record<string, string> = game && !process.env.POF_GAME_ROOT_GTAI ? { POF_GAME_ROOT_GTAI: game } : {};
+const gameEnv: Record<string, string> = game ? { POF_TEST_GAME: game } : {};
 
 export default defineConfig({
   resolve: {

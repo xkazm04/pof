@@ -32,7 +32,7 @@ import { navigate } from '../shell/route';
 import { wholeShared } from '@/lib/floor/sharedNote';
 import type { HallKind } from '@/lib/floor/url';
 import { nextStop, stops } from './nav';
-import { SurfaceBoundary } from '../l2/SurfaceBoundary';
+import { SurfaceBoundary } from '../shared/SurfaceBoundary';
 import type { PictureUrl } from './pictures';
 import { snapshotFor, type Snapshot } from './snapshot';
 import { useGestures } from './useGestures';

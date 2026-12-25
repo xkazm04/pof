@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "next dev -p 3002",
     "build": "next build && node scripts/flatten-segments.mjs && node scripts/strip-play.mjs",
-    "typecheck": "next typegen && node ../../node_modules/@typescript/native/bin/tsc -p tsconfig.json --noEmit",
+    "typecheck": "next typegen && node ../../scripts/tool-path.mjs tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
     "check": "npm run typecheck && npm run lint && npm run test",

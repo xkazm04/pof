@@ -3,13 +3,10 @@
  * room shows, with its states. A quest file states its act, who gives it, its beats and what it waits for; the catalog
  * states a title and how far it is, and nothing else is added.
  */
-import path from 'node:path';
-import { QUESTS_REL } from '@/lib/games/quests/questSnapshot';
-import { listQuestIds } from '@/lib/games/quests/questRead';
+import { listQuestIds } from '@/lib/games/quests/questCopies';
 import { resolveGamesRoot } from '@/lib/games/gamesRoot';
 import type { QuestPackage } from '@/lib/games/gtai-quest/types';
 import { normalizeState, rollupCoverage } from '@/lib/floor/states';
-import { dependOnFile } from '../deps';
 import { compact, rowId, trunc } from '../derive';
 import type { FloorGame } from '../game';
 import { buildL1 } from '../l1';
@@ -54,7 +51,6 @@ export function unread(folders: readonly string[]): string {
 export function addFileQuests(game: FloorGame, board: Board, sources: string[], notes: string[]): void {
   if (!questLedgerId(game)) return addCatalogQuests(game, board, sources);
   const docs = questDocs(game);
-  dependOnFile(path.join(resolveGamesRoot(), QUESTS_REL));
   const bad = listQuestIds(resolveGamesRoot()).filter((id) => !docs.some((d) => d.id === id));
   if (bad.length) notes.push(unread(bad));
   const ledger = questLedger(game);

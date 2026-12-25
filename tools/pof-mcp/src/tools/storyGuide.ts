@@ -42,6 +42,9 @@ One board of every quest of a game: places down, acts across, with what each que
 - \`choice\`: true when the player chooses something.
 \`name\` is the quest's title and \`summary\` one or two sentences (400 characters are shown). How far it is comes from \`parts\` or \`state\`, as for any record; you never mark your own work proven.
 
+## Saying a quest ran in the game
+For a quest Poof reads from quest files, after a test played it: \`poof_status_write { gameId, op: "addEvidence", quest: "<quest id>", name, passed, runRef }\`, with \`quest\` in place of \`dimension\`. \`runRef\` is the report the run wrote, in the game's folder or Poof's: a pass with it reads as done, a pass without it as reported, a failed run as partial. The newest result speaks, so record failures too. What the report says it stubbed is yours to tell the owner: Poof does not read it.
+
 ## What the map reports
 A need of a quest in a later act, quests that wait for each other in a circle, a need that names nothing, and what the story check finds in an import. Check after writing: \`poof_status_get { gameId, part: "story" }\`, then with \`id\` for one quest, what it needs and what it opens.
 

@@ -1,6 +1,7 @@
 /**
- * The owner's unsent thought, per game, for the life of the page, and the one send of it. It lives outside the dialog, so
- * closing it, moving to another place or a slow reply loses neither the words nor the answer, and one press is one write.
+ * The owner's unsent thought, per game, and the one send of it. It lives outside the dialog, so closing it, moving to
+ * another place or a slow reply loses neither the words nor the answer, and one press is one write. What is unsent (the
+ * words, kind, worker and records) is also kept for this tab, so a reload or a crash does not lose it.
  */
 import { useSyncExternalStore } from 'react';
 import type { ThoughtKind, ThoughtWorker } from '@pof-std/contracts';
@@ -9,6 +10,8 @@ import { sendNewThought, THOUGHT_UNANSWERED, type ThoughtSent } from '@/lib/floo
 import { invalidateFloor } from '../data/floorSource';
 import { partIn, type PagePart } from '@/lib/floor/parts';
 import { PART_PARAM, stepSlug, STEP_PARAM } from '@/lib/floor/url';
+import { unsentThought, type UnsentHanded } from '@/lib/floor/doorUnsent';
+import { readTab, writeTab } from '../shared/tabKept';
 
 /** Records taken from a room's list (or the one record of the open page), and the ones the owner has unticked. */
 export interface Handed {
@@ -67,6 +70,30 @@ export interface ThoughtKept {
 }
 
 const EMPTY: ThoughtKept = { text: '', kind: null, worker: 'session', sending: false, records: null, other: null, asked: false, canHand: false, error: null, sent: null };
+const STORE = 'pof:thought:';
+/** Said after a reload of a thought that had left and got no reply before the page went. */
+export const THOUGHT_MAYBE_SENT = 'The page was reloaded before Poof replied, so this thought may have been recorded. Look in the Hall before you send it again. Your words are still here.';
+/** The fields a change of which is written to the tab. */
+const KEPT_FIELDS = ['text', 'kind', 'worker', 'records', 'other', 'sending', 'error'] as const;
+
+const asHanded = (h: UnsentHanded | null): Handed | null => h && { ...h, out: new Set(h.out), part: h.part as Handed['part'] };
+const asStored = (h: Handed | null) => h && { ...h, out: [...h.out] };
+
+function stored(gameId: string): ThoughtKept {
+  const u = unsentThought(readTab(STORE + gameId));
+  if (!u) return EMPTY;
+  const { text, kind, worker } = u;
+  return { ...EMPTY, text, kind, worker, records: asHanded(u.records), other: asHanded(u.other), error: u.unsure ? THOUGHT_MAYBE_SENT : null };
+}
+
+/** Never `sending` or an answer of the server. Nothing typed and nothing handed = no entry, so a sent thought is gone. */
+function keep(gameId: string, k: ThoughtKept): void {
+  const unsure = k.sending || k.error === THOUGHT_UNANSWERED || k.error === THOUGHT_MAYBE_SENT;
+  writeTab(STORE + gameId, k.text || k.records || k.other
+    ? JSON.stringify({ text: k.text, kind: k.kind, worker: k.worker, records: asStored(k.records), other: asStored(k.other), unsure })
+    : null);
+}
+
 const kept = new Map<string, ThoughtKept>();
 const listeners = new Set<() => void>();
 /** The record on screen, per game. Outside the kept state: opening a page draws nothing new. */
@@ -92,9 +119,17 @@ export function kindOfRoom(room: string | undefined): ThoughtKind | undefined {
 }
 
 export const thoughtMemory = {
-  of: (gameId: string): ThoughtKept => kept.get(gameId) ?? EMPTY,
+  of(gameId: string): ThoughtKept {
+    const held = kept.get(gameId);
+    if (held || typeof window === 'undefined') return held ?? EMPTY;
+    const first = stored(gameId);
+    kept.set(gameId, first);
+    return first;
+  },
   change(gameId: string, patch: Partial<ThoughtKept>): void {
-    kept.set(gameId, { ...thoughtMemory.of(gameId), ...patch });
+    const next = { ...thoughtMemory.of(gameId), ...patch };
+    kept.set(gameId, next);
+    if (KEPT_FIELDS.some((f) => f in patch)) keep(gameId, next);
     for (const cb of listeners) cb();
   },
   /** A room hands its listed records over: they replace any kept ones, the words stay, and the composer opens. */
@@ -154,8 +189,10 @@ export const thoughtMemory = {
     thoughtMemory.change(gameId, r.ok ? { sending: false, text: '', kind: null, records: left, other: null, sent: { ...r.data, worker } } : { sending: false, error: r.error });
     return r.ok;
   },
+  /** The page goes away and comes back: only what the tab keeps is left (tests). */
+  reload(): void { kept.clear(); looking.clear(); for (const cb of listeners) cb(); },
   /** Everything, for every game (tests: one visit per test). */
-  forget(): void { kept.clear(); looking.clear(); for (const cb of listeners) cb(); },
+  forget(): void { for (const id of kept.keys()) writeTab(STORE + id, null); thoughtMemory.reload(); },
 };
 
 /** Whether a composer is on the page and can write to this game; typing in it re-renders nobody who only asks this. */

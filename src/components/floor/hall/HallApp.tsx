@@ -34,6 +34,8 @@ import { GoneMatter } from './GoneMatter';
 import { HoleLine, holesSaid } from './HoleLine';
 import { SlowRead } from '../shell/SlowRead';
 import { useFloorKeys } from '../keys';
+import { ClosingBoundary } from '../shell/held';
+import { StartPoof, notAnswering } from '../shared/StartPoof';
 import { paneOf, usePane } from './onePane';
 import css from './HallApp.module.css';
 import ui from './ui.module.css';
@@ -71,6 +73,7 @@ function HallUnread({ message, onRetry, onExit }: { message: string; onRetry: ()
   return (
     <div className={css.status}>
       <p role="alert">The Hall could not be read: {message}</p>
+      {notAnswering(message) && <StartPoof />}
       <button type="button" className={`${ui.btn} ${ui.bordered}`} onClick={onRetry}>Try again</button>
     </div>
   );
@@ -151,6 +154,8 @@ function HallBody({ source, gameId, item, onSelect, onExit, onOpen, reads, hall,
         onPlan={onExit} onKeys={() => c.setDialog({ kind: 'keys' })} onSession={() => c.setDialog({ kind: 'session' })} />
       {session.notice && !replying ? <HallNotice text={session.notice} /> : null}
 
+      {/* a dialog that throws is closed to the Hall; the next one opened is drawn from the start */}
+      <ClosingBoundary key={dlg?.kind ?? ''} onClose={() => c.setDialog(null)}>
       {dlg?.kind === 'record' && e ? <RecordDialog e={e} d={c.d} hall={hall} onJump={c.jump} onClose={() => c.setDialog(null)} /> : null}
       {dlg?.kind === 'brief' && e && q ? <BriefDialog e={e} q={q} onRecord={() => c.setDialog({ kind: 'record' })} onClose={() => c.setDialog(null)} /> : null}
       {dlg?.kind === 'agents' ? <AgentsDialog hall={hall} d={c.d} agentArt={art('agent')} onJump={c.jump} onClose={() => c.setDialog(null)} /> : null}
@@ -169,6 +174,7 @@ function HallBody({ source, gameId, item, onSelect, onExit, onOpen, reads, hall,
           clips={clips} media={media} onState={c.setCompare} onPick={c.pickFromMatch}
           onNote={e.choices.length ? undefined : (id, n) => c.update({ notes: { ...q.notes, [id]: n } })} onClose={() => c.setDialog(null)} />
       ) : null}
+      </ClosingBoundary>
     </>
   );
 }

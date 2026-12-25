@@ -1,11 +1,13 @@
 /**
  * SERVER-ONLY (fs). The quest ledger: every quest folder under `games/gtai/quests/`, read and checked on this call.
- * It writes nothing, so a page that shows it is always current; `questMirror.ts` is what stores rows.
+ * It writes nothing, so a page that shows it is always current.
  */
 import { resolveGamesRoot } from '@/lib/games/gamesRoot';
 import type { QuestVerdict } from '@/lib/games/gtai-quest/types';
 import { checkQuestStep, type QuestCheck } from '@/lib/games/quests/questChecks';
-import { listQuestIds, readQuestSnapshot } from '@/lib/games/quests/questRead';
+import { questPass } from '@/lib/games/quests/questPass';
+import { listQuestIds } from '@/lib/games/quests/questCopies';
+import { readQuestSnapshot } from '@/lib/games/quests/questRead';
 import {
   CONTRACT_STEPS, contractEntityId, stepData, type ContractSnapshot, type ContractStepKey,
 } from '@/lib/games/quests/questSnapshot';
@@ -13,7 +15,7 @@ import {
 export interface ContractStepRow {
   key: ContractStepKey;
   label: string;
-  /** Exactly the `data` the sync stores for this step. */
+  /** The folder read for this step. */
   data: Record<string, unknown>;
   acceptance: QuestCheck;
 }
@@ -49,7 +51,8 @@ export function ledgerRow(snapshot: ContractSnapshot): ContractLedgerRow {
   };
 }
 
-/** Every quest folder, derived from disk now. */
+/** Every quest of Poof's folders and the game's, derived from disk now: each file is read once however many quests there are. */
 export function contractsLedger(root: string = resolveGamesRoot(), now: Date = new Date()): ContractLedgerRow[] {
-  return listQuestIds(root).map((id) => ledgerRow(readQuestSnapshot(root, id, now)));
+  const pass = questPass(root);
+  return listQuestIds(root, pass.gameRoot).map((id) => ledgerRow(readQuestSnapshot(root, id, now, pass)));
 }

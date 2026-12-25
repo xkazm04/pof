@@ -125,22 +125,39 @@ When none of the named roots is on disk, the newest three night folders stand in
 ## Quest packages (gtai)
 
 `/gta --quest` takes one quest from brief to playable. A quest is a folder in Poof's repo, `games/gtai/quests/<id>/`: `quest.json` (`gtai.quest/1`),
-`verdicts/lines.judge.json`, `art/<characterId>*` and `evidence/` (`selftest.json` and frames); council runs are in `quests/_council/<runId>/`.
+`verdicts/lines.judge.json` and `art/<characterId>*`; council runs are in `quests/_council/<runId>/`.
 The contract is `src/lib/games/gtai-quest/types.ts`; read its absent-value header first.
 
-**Five steps, each read from the folder** (`src/lib/games/quests/questChecks.ts`; never a switch somebody sets):
+**Four checks, each read from the folder** (`src/lib/games/quests/questChecks.ts`; never a switch somebody sets):
 
 | Step | Passes when |
 |---|---|
 | Council | `provenance.sources` names a path and the run's folder exists; more than one run that could be it is pending |
 | Plan | the package parses, and `whyNotFiller` and `provenance.ownerNotes` are filled |
-| Guards | no guard is blocked or unmeasured, and there is a judge report; a red guard with the owner's written reason passes with that reason |
+| Guards | no guard is blocked or unmeasured, and there is a judge report; a red guard with a written reason is let through and said to be, never counted as passed |
 | Package | every line reserves `audio` and every new character has art |
-| In-game | `selftest.json` says it succeeded and a frame is there; without evidence it is deferred |
 
-`GET /api/games/gtai/quests` reads the folders on every call. `POST /api/games/gtai/quests/sync { questId? }` copies the result into the stored
-records the Floor Plan reads: the record `gtai-<id>` in the catalog `contracts` and one row per step, with the newest 20 older versions. A record whose folder is gone is reported
-under `orphans`, never deleted, and nothing is written under `games/`.
+Whether a quest ran in the game is not read from its folder. An agent records the test (`addEvidence` with `quest`), and
+[floor-plan.md](floor-plan.md) says how the page reads it.
+
+**Which copy is the quest** (`questCopies.ts`, the one reader). A quest is written in Poof's
+`games/gtai/quests/<id>/quest.json` and copied into the game's `project/quests/<id>/`. The game's copy is the quest when it
+exists and reads, else Poof's; the list is the union of both folders, and the game's folder is only read. Every page, the
+ledger and its checks, the voices and the Story map take that copy. Art, council runs and judge reports stay in
+Poof's folder, and the council's command line tools keep judging Poof's copy. Each snapshot carries `origin`: which copy,
+what differs in plain words, and why a copy does not read. The judge report records no words, so it can only be said how
+many shown lines differ from Poof's copy, which the judge reads (`guards.judge.otherWords`).
+
+`GET /api/games/gtai/quests` reads the folders on every call, and so does the Floor Plan. Nothing copies a quest or its
+checks into the database (records an earlier sync left in the catalog `contracts` are not read by the quest pages and are not touched).
+
+**What a pass costs.** Each input file is read once while it is unchanged (`fileCache.ts`), and what the checks compare a
+quest with is built once for all of them: the line index of the ledger and the story graph with every quest in it. Each
+check keeps its verdict until something it reads changes (`questPass.ts` says which), so a changed title runs only the
+uniqueness check again for the others. Whether a kept page is still current is asked by file stamps (`questStamp.ts`).
+At 240 quests a first read takes about 0.6 s and a read after a change under 0.2 s. While a quest makes the campaign
+graph itself wrong, the story check must also prove the graph without each other quest: then a first read takes about
+3 s and a change to any quest's story about 2 s.
 
 - **Flow.** A council of two seats (Claude, Grok) writes 2 variants each (`gtai.questProposal/1`): A in the
   act's expected tone, B a deliberate swerve. The guards pre-score all 4 paths. The owner fuses them in an
@@ -205,7 +222,8 @@ under `orphans`, never deleted, and nothing is written under `games/`.
 - **Unmeasured.** A guard that lacks its input reports `unmeasured`. It never blocks and never passes. Today
   that is the economy guard with no table. A missing judge does not make the line guard unmeasured: it stays
   green or red on the structural checks, and its basis says the judge did not run.
-- **Loaders** (`loadContext.ts`, plain node fs, also under `npx tsx`; not in the barrel). `loadLedger` reads
+- **Loaders** (`loadContext.ts`, plain node fs, also under `npx tsx`; not in the barrel). They read Poof's working copies
+  (what the command line tools judge); the quest ledger hands `loadQuestContext` the shown copies instead. `loadLedger` reads
   every `quests/<id>/quest.json` whose folder does not start with `_`, and logs and skips one that
   `parseQuestPackage` (the Plan step's parser) refuses, because an incomplete package would throw in the guards of every
   other quest. `loadQuestContext` adds the economy table (`null` when missing), the voice bibles (basenames of
@@ -369,7 +387,9 @@ them, line by line, in play order. The page itself is described in [ui-shell.md]
   Generate runs once at a time per line and design once per character: the server refuses a second with 409 before any
   provider call (`takesBusy`, `designBusy`), and the page keeps the run and its result across line and tab (`runs.ts`).
 - **Headless:** `games/gtai/voice/voice.mjs` (`status`, `next`, `line`, `verdicts`, `readback`, `takes`, `design`, `stock`, `voices`,
-  `export`; no approve, reject or cast), driven by `/gta --voice` (`.claude/skills/gta/SKILL.md`, Voice mode).
+  `export`; no approve, reject or cast), driven by `/gta --voice` (`.claude/skills/gta/SKILL.md`, Voice mode). `takes`,
+  `design` and `round` pay ElevenLabs and do nothing without `--yes`: they print what they would ask for and end with
+  code 4 (`scripts/consent.mjs`), after free reads only. The rest is free, `stock` included.
 - **Tests:** `src/__tests__/lib/voice/` and the gate refusal test above.
 
 ## Art rounds (`/art`)

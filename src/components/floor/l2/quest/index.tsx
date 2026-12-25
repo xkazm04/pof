@@ -16,6 +16,7 @@ import { followScroll, scrollWithin } from './scrollWithin';
 import s from './story.module.css';
 import d from '../L2Page.module.css';
 import type { QuestItem } from '@/lib/floor/model/l2/quest';
+import { Findings } from './Findings';
 
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -33,14 +34,18 @@ export default function QuestPage({ ctx, item }: { ctx: DeskContext; item: Quest
   const c = item.challenge;
   const steps = item.production.map((x): ProductionStep => ({ name: x.label, state: x.state, reason: x.detail }));
   const marked = item.beats.some((b) => b.step.state !== 'unknown');
+  // Nothing of an unreadable quest is known, so the heading counts and names no step of it.
+  const counted = stepsStatus(steps);
+  const status = item.unreadable ? { state: 'unknown' } : item.next && counted.next?.name === item.next.label ? { ...counted, next: { name: item.next.label, why: item.next.detail } } : counted;
   return (
     <div className={s.page} data-role="l2-quest">
       <RecordHead stamp="Quest" meta={[act?.title]} title={item.title}
-        status={stepsStatus(steps)}
-        figures={[{ label: 'Beats', value: item.beats.length }, { label: 'Lines', value: item.voice.lines }, ...(c ? [{ label: 'Minutes, estimated', value: c.minutes, note: 'The designer\u2019s estimate for a first attempt. Nobody has timed it.' }] : [])]}>
+        status={status}
+        figures={item.unreadable ? [] : [{ label: 'Beats', value: item.beats.length }, { label: 'Lines', value: item.voice.lines }, ...(c ? [{ label: 'Minutes, estimated', value: c.minutes, note: 'The designer\u2019s estimate for a first attempt. Nobody has timed it.' }] : [])]}>
         {item.logline ? <div><p>{item.logline}</p></div> : null}
       </RecordHead>
-      <div className={s.columns}>
+      {item.copy ? <p className={s.copy} role="note">{item.copy}</p> : null}
+      {item.unreadable ? <div className={s.broken} role="note"><h2>This quest can not be read</h2><p>{item.unreadable}</p></div> : <div className={s.columns}>
         <StoryRail heading="Beats" name={item.title} note={!item.beats.length ? 'None is written yet.' : marked ? 'In play order. Each state is what the act plan marks.' : 'In play order. No act plan marks how far each one is.'} steps={item.beats.map((b) => b.step)} current={at} onStep={go} />
         <ScrollBox name="The script">
           <div className={s.main} ref={script}>
@@ -59,8 +64,9 @@ export default function QuestPage({ ctx, item }: { ctx: DeskContext; item: Quest
         </ScrollBox>
         <ScrollBox name="Production and cast">
           <div className={s.side}>
-            {item.blockers.map((b) => <div key={b.title} className={s.next}><h3>What stops it</h3><b>{b.title}</b>{b.detail ? <p>{b.detail}</p> : null}</div>)}
-            {item.conflict ? <div className={s.next}><h3>Sources disagree</h3><p>{item.conflict}</p></div> : null}
+            {item.blockers.length ? <div className={s.next}><h3>What stops it</h3>{item.blockers.map((b) => <div key={b.title} className={s.check}><b>{b.title}</b><Findings rows={b.rows} /></div>)}</div> : null}
+            {item.allowed?.map((b) => <div key={b.title} className={s.next}><h3>Did not pass, let through</h3><b>{b.title}</b>{b.detail ? <p>{b.detail}</p> : null}</div>)}
+            {item.warnings?.length ? <Section title="Worth a look, stops nothing" count={item.warnings.length}>{item.warnings.map((w) => <div key={w.title} className={s.check}><b>{w.title}</b><Findings rows={w.rows} /></div>)}</Section> : null}
             <Production steps={steps} />
             <Section title="Cast" count={item.cast.length || undefined}>{item.cast.length ? <CastList ctx={ctx} cast={item.cast} /> : <p className={s.gaps}>Nobody is cast yet.</p>}</Section>
             {item.reward && (item.reward.cash !== undefined || item.reward.unlocks.length) ? (
@@ -79,7 +85,7 @@ export default function QuestPage({ ctx, item }: { ctx: DeskContext; item: Quest
             </div>
           </div>
         </ScrollBox>
-      </div>
+      </div>}
     </div>
   );
 }

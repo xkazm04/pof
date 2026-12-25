@@ -68,7 +68,7 @@ Compare times only on a quiet computer; sizes and counts repeat on any.
 `git worktree add .claude/worktrees/<name> -b <branch>`, then work and test in that folder. It needs no `node_modules`: Node finds the packages
 in the main checkout around it, so make it there and nowhere else, and never link or copy a `node_modules` into it. These start in it with no
 settings: `npm run typecheck`, `lint`, `test`, `build`, `dev`, `check:scoped`, `check:standard`. `scripts/tool-path.mjs` finds the tools and the
-main checkout; `next.config.ts` lets Turbopack read the packages there, and `vitest.config.ts` points the tests at the game beside the main
+main checkout; `next.config.ts` lets Turbopack read the packages there, and `vitest.config.ts` names (`POF_TEST_GAME`) the game beside the main
 checkout. A new script of `package.json` calls a tool by its name or through `tool-path.mjs`, never as `node_modules/...` (a test holds that).
 `check:marketplace` and `check:agents` need `npm ci` in their own folders first.
 

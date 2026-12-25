@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 /**
  * One Codex lane (gpt-6.3-astra, xhigh) kept working on a brief until its deadline.
- *   node scripts/showcase-build/lane.mjs --cwd <dir> --brief <file> --hours 3 [--image <png>]... [--tag name]
+ *   node scripts/showcase-build/lane.mjs --cwd <dir> --brief <file> --hours 3 [--image <png>]... [--tag name] --yes
+ * It starts an agent: without --yes it only says what it would start (scripts/consent.mjs).
  * Turn 1 sends the brief; later turns resume the same session with the time left; the last 20 minutes are a finish turn.
  * `exec resume` falls back to a read-only sandbox, so access is passed on every turn. Logs: <cwd>/lane-<tag>/.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
+import { needYes } from '../consent.mjs';
 
 const a = process.argv.slice(2);
 const opt = (k, d) => { const i = a.indexOf(`--${k}`); return i >= 0 ? a[i + 1] : d; };
@@ -17,6 +19,11 @@ const brief = fs.readFileSync(opt('brief'), 'utf8');
 const hours = Number(opt('hours', 3));
 const images = all('image');
 const dir = path.join(cwd, `lane-${opt('tag', 'run')}`);
+needYes('scripts/showcase-build/lane.mjs', [
+  `start 1 Codex agent (gpt-6.3-astra, xhigh) in ${cwd}, allowed to use the network`,
+  `keep it working for ${hours} hours (the finish turn may run 25 minutes over)`,
+  'use the weekly allowance of the Codex login',
+]);
 fs.mkdirSync(dir, { recursive: true });
 const start = Date.now(), deadline = start + hours * 3600_000, finishAt = deadline - 20 * 60_000;
 const clock = (t) => new Date(t).toTimeString().slice(0, 5);

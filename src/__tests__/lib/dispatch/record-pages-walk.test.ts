@@ -8,6 +8,8 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 vi.hoisted(() => {
   const tmp = process.env.TEMP ?? process.env.TMPDIR ?? '/tmp';
   process.env.POF_DB_PATH = `${tmp}/pof-test-record-walk-${process.pid}-${Date.now()}.db`;
+  // It walks the real game's pages; a worktree has no game beside it (`vitest.config.ts`).
+  if (process.env.POF_TEST_GAME) process.env.POF_GAME_ROOT_GTAI ??= process.env.POF_TEST_GAME;
 });
 vi.mock('@/lib/dispatch/runner', () => ({ startThought: () => ({ ok: false, error: 'not started in a test' }) }));
 

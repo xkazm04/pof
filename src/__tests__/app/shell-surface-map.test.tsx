@@ -1,6 +1,5 @@
 /**
- * Every page of the app is declared once (`@/lib/shell/surfaces`), so a crash names the right page, and every page but
- * the first leads back to it. The routes are read from disk: a page added later is covered without editing a list.
+ * Every page of the app is declared once (`@/lib/shell/surfaces`), so a crash names the right page. The routes are read from disk: a page added later is covered without editing a list.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
@@ -22,10 +21,6 @@ const routesOnDisk = () => ['/', ...readdirSync(APP_DIR, { withFileTypes: true }
 describe('the list of pages', () => {
   it('is exactly the pages on disk', () => {
     expect(SHELL_SURFACES.map((s) => s.route).sort()).toEqual(routesOnDisk().sort());
-  });
-  it('has one start page, and a reason for every page that is not offered', () => {
-    expect(SHELL_SURFACES.filter((s) => s.isHome).map((s) => s.route)).toEqual(['/']);
-    for (const s of SHELL_SURFACES) if (!s.navigable) expect(s.unlistedReason, `${s.route} has no reason`).toBeTruthy();
   });
 });
 

@@ -14,7 +14,8 @@ export function openWord(d: FindDoc): string {
   if (d.at.layer === 'hall') return 'Open in the Hall';
   if (d.kind === 'lore') return d.at.layer === 'item' && d.at.key.endsWith('/record') ? 'Open the record' : `Open in ${d.where}`;
   if (d.at.layer === 'item') return 'Open the record';
-  return d.kind === 'area' ? 'Open the room' : `Open ${d.where}`;
+  if (d.kind !== 'area') return `Open ${d.where}`;
+  return d.type === 'Place' ? `Open the ${d.name}` : 'Open the room';
 }
 
 export const FindPreview = memo(function FindPreview({ doc, checking, inside, art, media, mark, onOpen }: { doc: FindDoc; checking?: boolean; inside: readonly FindDoc[]; art: ArtResolver; media: MediaUrl; mark: RegExp | null; onOpen: (d: FindDoc) => void }) {

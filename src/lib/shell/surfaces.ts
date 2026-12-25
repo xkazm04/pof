@@ -1,78 +1,45 @@
 /**
- * The app's pages, in one place: what each is called, what a crash on it may truthfully say, and whether the
- * "no such page" screen offers it.
+ * The app's pages, in one place: what each is called and what a crash on it may truthfully say.
  *
- * `src/app/error.tsx` is the only error boundary, so it serves every page. It once told a person whose 3D view had
- * crashed that the catalog had, and promised that nothing was lost. So a page declares its own words here, and
- * `stateClaim` may be null: when nothing can be promised about unsaved work, nothing is said.
- *
- * A page that needs a game is `navigable: false` with its reason: the Floor Plan opens it with `?g=`.
+ * `src/app/error.tsx` is the only error boundary of a whole page, so it serves every page. It once told a person whose
+ * 3D view had crashed that the catalog had, and promised that nothing was lost. So a page declares its own words here,
+ * and `stateClaim` may be null: when nothing can be promised about unsaved work, nothing is said.
  */
 
 export interface SurfaceCrashCopy {
-  /** Heading — names the surface the user is actually on. */
+  /** Heading: names the page the person is on. */
   headline: string;
-  /** What threw, in that surface's own vocabulary. */
+  /** What broke, in plain words. */
   body: string;
-  /** What can honestly be said about state here, or `null` for "nothing can". */
+  /** What can honestly be said about their work here, or `null` for "nothing can". */
   stateClaim: string | null;
 }
 
 export interface ShellSurface {
   /** Route path as mounted under `src/app` (`/` is the root shell). */
   route: string;
-  /** Short name, used in crash headings and links. */
+  /** Short name, used in the log. */
   name: string;
-  /** One line describing what the page is for. */
-  detail: string;
-  /** True for the start page, the one every other page leads back to. */
-  isHome: boolean;
-  /** Opens without a game, so the "no such page" screen may offer it. */
-  navigable: boolean;
-  /** REQUIRED when `navigable` is false: why this page is not offered. */
-  unlistedReason?: string;
   crash: SurfaceCrashCopy;
 }
+
+const BODY = 'Something went wrong while drawing the page. Nothing you recorded was changed.';
 
 export const SHELL_SURFACES: readonly ShellSurface[] = [
   {
     route: '/',
     name: 'Floor Plan',
-    detail: 'what a game is made of, what is done and what waits for you',
-    isHome: true,
-    navigable: false,
-    unlistedReason: 'every other page leads back to it',
-    crash: {
-      headline: 'The Floor Plan crashed',
-      body: 'Something on the plan, in a room, on a record or in the Hall threw while rendering.',
-      stateClaim: 'Answers and requests you had already sent are saved; a text that was not sent may be gone.',
-    },
+    crash: { headline: 'The Floor Plan could not be shown', body: BODY, stateClaim: 'A thought or an answer you had not sent is kept in this tab.' },
   },
   {
     route: '/voice',
     name: 'Voice',
-    detail: "a game's takes to approve and its parts to cast",
-    isHome: false,
-    navigable: false,
-    unlistedReason: "it belongs to one game: the Floor Plan's rooms and the Hall open it with ?g=",
-    crash: {
-      headline: 'The voice page crashed',
-      body: 'Something in the voice page threw while rendering: the lines, a take, the voices or the casting.',
-      stateClaim: 'Verdicts you had already sent are saved.',
-    },
+    crash: { headline: 'The voice page could not be shown', body: BODY, stateClaim: 'Text you had typed and not sent is kept in this tab.' },
   },
   {
     route: '/art',
     name: 'Art',
-    detail: "a game's old picture rounds, to look at",
-    isHome: false,
-    navigable: false,
-    unlistedReason: "it belongs to one game: the Floor Plan's rooms open it with ?g=",
-    crash: {
-      headline: 'The art page crashed',
-      body: 'Something in the art page threw while rendering: a round, a picture or what was recorded about it.',
-      stateClaim: 'Nothing was written or deleted: this page only reads the old rounds.',
-    },
+    crash: { headline: 'The art page could not be shown', body: BODY, stateClaim: 'This page only reads the old rounds: nothing was written or deleted.' },
   },
 ];
 
@@ -84,20 +51,8 @@ export const SHELL_SURFACES: readonly ShellSurface[] = [
 export const UNKNOWN_SURFACE: ShellSurface = {
   route: '',
   name: 'This page',
-  detail: 'an undeclared route',
-  isHome: false,
-  navigable: false,
-  unlistedReason: 'not a declared surface',
-  crash: {
-    headline: 'This page crashed',
-    body:
-      'Something threw while rendering. Poof could not match this address to one of its pages, so it will not guess what was on screen or what it was doing.',
-    stateClaim: null,
-  },
+  crash: { headline: 'This page could not be shown', body: 'Something went wrong while drawing it.', stateClaim: null },
 };
-
-/** The pages that open without a game. */
-export const NAVIGABLE_SURFACES: readonly ShellSurface[] = SHELL_SURFACES.filter((s) => s.navigable);
 
 /**
  * Which page a pathname is on. The longest declared route wins, so a page below `/story` is `/story` and never `/`.
@@ -113,10 +68,3 @@ export function resolveSurface(pathname: string | null | undefined): ShellSurfac
   }
   return best ?? UNKNOWN_SURFACE;
 }
-
-/** The one way back to the start page: the same words and the same accessible name on every other page. */
-export const HOME_RETURN = {
-  href: '/',
-  label: '← Back to Poof',
-  ariaLabel: 'Back to Poof',
-} as const;

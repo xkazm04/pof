@@ -6,11 +6,14 @@ import { COMBAT_ROOM } from '@/lib/floor/combat/room';
 import type { FloorSource } from '../data/floorSource';
 import CombatRoom from './CombatRoom';
 import type { Chosen } from './place';
+import { held } from '../shell/held';
+
+const Room = held('The Combat lab', CombatRoom);
 
 export const CombatLayer = memo(function CombatLayer({ className, ...p }: { className: string; source: FloorSource; gameId: string; chosen: Chosen | null; onBack: () => void }) {
   return (
     <div key={`${p.gameId}:${COMBAT_ROOM}`} className={className} tabIndex={-1} data-current-layer>
-      <CombatRoom {...p} />
+      <Room {...p} />
     </div>
   );
 });

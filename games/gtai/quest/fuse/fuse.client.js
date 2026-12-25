@@ -3,9 +3,11 @@
    Element keys (FusionSource.elements): spine, giver, beat:<id>, line:<id>, mechanic:<id>, character:<id>. */
 (function () {
   var D = JSON.parse(document.getElementById('council-data').textContent);
-  var GUARDS = ['story', 'economy', 'lines', 'uniqueness'];
+  // Every story check with its plain name, handed in by render.mjs from the one list Poof keeps.
+  var GUARDS = Object.keys(D.checks);
+  function nameOf(g) { return D.checks[g] || g; }
   var GLYPH = { green: '✓', red: '✕', unmeasured: '–' };
-  var WORD = { green: 'pass', red: 'block', unmeasured: 'unmeasured' };
+  var WORD = { green: 'passed', red: 'did not pass', unmeasured: 'not checked' };
   var paths = D.slots.filter(function (s) { return s.kind === 'path'; }).map(function (s) { return s.proposal; });
 
   function h(tag, attrs) {
@@ -58,8 +60,8 @@
       h('p', { cls: 'logline', text: p.logline }),
       h('div', { cls: 'fp' }, chip('giver ' + fp.giver), chip('verb ' + fp.coreVerb), chip('payoff ' + fp.payoffKind), chip(fp.location),
         fp.newMechanic ? chip('new: ' + fp.newMechanic, 'new') : null, p.claimsBeat ? chip('realises ' + p.claimsBeat) : null),
-      h('div', { cls: 'fp' }, GUARDS.map(function (g) { var x = guardOf(p, g); return gchip(x ? x.state : 'unmeasured', g); }),
-        v && v.blocked ? h('span', { cls: 'chip', text: 'blocked by ' + v.blockedBy.join(', ') }) : null),
+      h('div', { cls: 'fp' }, GUARDS.map(function (g) { var x = guardOf(p, g); return gchip(x ? x.state : 'unmeasured', nameOf(g)); }),
+        v && v.blocked ? h('span', { cls: 'chip', text: 'Stopped: ' + v.blockedBy.map(nameOf).join('; ') }) : null),
       h('label', { cls: 'spine', for: spineId }, h('input', { type: 'radio', name: 'spine', id: spineId, value: p.pathId, 'data-spine': p.pathId }),
         'Use this path as the spine'),
       pick(p.pathId, 'giver', 'Keep the giver (' + fp.giver + ')'));
@@ -169,25 +171,25 @@
     body.push(h('tr', null, h('th', { scope: 'row', text: 'Fail states' }), h('td', { cls: 'band', text: '' }),
       paths.map(function (p) { return h('td', null, h('ul', { cls: 'findings' }, p.difficulty.failStates.map(function (f) { return h('li', { text: f }); }))); })));
     fill('body-numbers', [h('div', { cls: 'tbl-wrap' }, h('table', { cls: 'cmp-t' }, h('thead', null, head), h('tbody', null, body))),
-      h('p', { cls: 'meta', text: 'Band: quest-economy.json r' + D.economyRevision + (D.economyProvisional ? ' (provisional)' : '') + ' for ' + D.act + '. Display only; the economy guard decides.' })]);
+      h('p', { cls: 'meta', text: 'Band: quest-economy.json r' + D.economyRevision + (D.economyProvisional ? ' (provisional)' : '') + ' for ' + D.act + '. Display only; the reward check decides.' })]);
   })();
 
   // ── guards: comparison table + findings per path ──
   (function () {
-    var head = h('tr', null, h('th', { scope: 'col', text: 'Guard' }), paths.map(function (p) { return h('th', { scope: 'col' }, key(p)); }));
+    var head = h('tr', null, h('th', { scope: 'col', text: 'Check' }), paths.map(function (p) { return h('th', { scope: 'col' }, key(p)); }));
     var body = GUARDS.map(function (g) {
-      return h('tr', null, h('th', { scope: 'row', text: g }), paths.map(function (p) {
+      return h('tr', null, h('th', { scope: 'row', text: nameOf(g) }), paths.map(function (p) {
         var x = guardOf(p, g);
         if (!x) return h('td', null, gchip('unmeasured', 'not assessed'));
         var errs = x.findings.filter(function (f) { return f.severity === 'error'; }).length;
-        return h('td', null, gchip(x.state), h('div', { cls: 't', text: x.findings.length + ' finding(s)' + (errs ? ', ' + errs + ' blocking' : '') }));
+        return h('td', null, gchip(x.state), h('div', { cls: 't', text: x.findings.length + ' finding(s)' + (errs ? ', ' + errs + ' that stop it' : '') }));
       }));
     });
     var detail = paths.map(function (p) {
       var v = verdict(p);
       var items = [];
       if (v) v.guards.forEach(function (x) { x.findings.forEach(function (f) {
-        items.push(h('li', null, h('span', { cls: 'sev ' + f.severity, text: f.severity }), h('b', { text: x.guard + ' ' }), h('code', { text: f.code }), ' ' + (f.ref ? '(' + f.ref + ') ' : '') + f.message));
+        items.push(h('li', null, h('span', { cls: 'sev ' + f.severity, text: f.severity === 'error' ? 'stops it' : 'worth a look' }), h('b', { text: nameOf(x.guard) + ' ' }), ' ' + (f.ref ? '(' + f.ref + ') ' : '') + f.message));
       }); });
       return row(p, items.length ? h('details', { cls: 'fold' }, h('summary', { text: 'Findings (' + items.length + ')' }), h('ul', { cls: 'findings' }, items))
         : h('p', { cls: 't', text: v ? 'No findings.' : 'Not assessed yet.' }));

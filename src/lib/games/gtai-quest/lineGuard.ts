@@ -17,7 +17,7 @@
 
 import { ACT_SOUL } from '@/lib/games/gtai-quest/campaignBaseline';
 import { ACT_IDS } from '@/lib/games/gtai-quest/types';
-import type { GuardFinding, GuardVerdict, QuestDesign, QuestGuardContext } from '@/lib/games/gtai-quest/types';
+import type { GuardFinding, GuardVerdict, QuestDesign, QuestGuardContext, QuestPackage } from '@/lib/games/gtai-quest/types';
 
 /** A quest with fewer lines cannot carry the doctrine. */
 export const MIN_LINES = 6;
@@ -54,7 +54,24 @@ function soulVoices(act: QuestDesign['act']): Set<string> {
   return out;
 }
 
-export function assessLines(design: QuestDesign, ctx: QuestGuardContext): GuardVerdict {
+/** Each normalised line of a ledger, with the quests that ship it in ledger order. */
+export type LineIndex = ReadonlyMap<string, readonly QuestPackage[]>;
+
+export function lineIndex(ledger: QuestGuardContext['ledger']): LineIndex {
+  const index = new Map<string, QuestPackage[]>();
+  for (const p of ledger) {
+    for (const l of p.lines) {
+      const text = normalize(l.text);
+      const by = index.get(text);
+      if (!by) index.set(text, [p]);
+      else if (by[by.length - 1] !== p) by.push(p);
+    }
+  }
+  return index;
+}
+
+/** `index` is `lineIndex(ctx.ledger)`; a caller that assesses many quests of one ledger builds it once. */
+export function assessLines(design: QuestDesign, ctx: QuestGuardContext, index: LineIndex = lineIndex(ctx.ledger)): GuardVerdict {
   const findings: GuardFinding[] = [];
   const chars = new Map(design.characters.map((c) => [c.id, c]));
   const souls = soulVoices(design.act);
@@ -95,14 +112,14 @@ export function assessLines(design: QuestDesign, ctx: QuestGuardContext): GuardV
   // recognised by object identity or by its own `id` (a package's runtime shape), never by text.
   const ownId = (design as unknown as { id?: unknown }).id;
   const selfId = typeof ownId === 'string' ? ownId : null;
-  const shipped = new Map<string, string>();
-  for (const p of ctx.ledger) {
-    if ((p as QuestDesign) === design || p.id === selfId) continue;
-    for (const l of p.lines) shipped.set(normalize(l.text), p.id);
-  }
+  const another = (p: QuestPackage) => (p as QuestDesign) !== design && p.id !== selfId;
   for (const l of design.lines) {
-    const other = shipped.get(normalize(l.text));
-    if (other !== undefined && normalize(l.text).length > 0) {
+    const text = normalize(l.text);
+    // The LAST quest of the ledger that ships it is the one named.
+    const by = text.length > 0 ? index.get(text) : undefined;
+    let other: string | undefined;
+    for (let i = (by?.length ?? 0) - 1; by && i >= 0 && other === undefined; i--) if (another(by[i])) other = by[i].id;
+    if (other !== undefined) {
       findings.push({ code: 'LINE_REUSED_FROM_LEDGER', severity: 'error', ref: l.id, message: `${l.id} repeats a line quest ${other} already ships` });
     }
   }

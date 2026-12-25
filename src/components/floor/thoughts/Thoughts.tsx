@@ -8,6 +8,7 @@ import { useEffect, useImperativeHandle, useState, type MouseEvent, type Ref } f
 import s from './Thoughts.module.css';
 import { ThoughtComposer } from './ThoughtComposer';
 import { thoughtMemory, useThoughtMemory } from './thoughtMemory';
+import { ClosingBoundary } from '../shell/held';
 import { hrefWithAt, navigate } from '../shell/route';
 import type { FloorAt } from '@/lib/floor/url';
 
@@ -57,10 +58,11 @@ export function Thoughts({ handle, gameId, title, room, demo }: ThoughtsProps) {
     return () => thoughtMemory.change(gameId, { canHand: false, asked: false });
   }, [gameId, demo]);
   useImperativeHandle(handle, () => ({ open: () => { thoughtMemory.attachOpen(gameId); setOpen(true); } }), [gameId]);
+  const close = () => { setOpen(false); thoughtMemory.change(gameId, { asked: false }); };
   return (
     <>
       <Notice gameId={gameId} />
-      {(open || asked) && <ThoughtComposer gameId={gameId} title={title} room={room} demo={demo} onClose={() => { setOpen(false); thoughtMemory.change(gameId, { asked: false }); }} />}
+      {(open || asked) && <ClosingBoundary onClose={close}><ThoughtComposer gameId={gameId} title={title} room={room} demo={demo} onClose={close} /></ClosingBoundary>}
     </>
   );
 }

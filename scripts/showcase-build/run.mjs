@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Supervisor for the showcase build: one Codex session per lane (gpt-6.3-astra, xhigh), kept working until the deadline.
- *   node scripts/showcase-build/run.mjs --hours 4 [--only id,id] [--meter-stop 75]
+ *   node scripts/showcase-build/run.mjs --hours 4 [--only id,id] [--meter-stop 75] --yes
+ * It starts agents: without --yes it only says what it would start (scripts/consent.mjs).
  * A lane is ONE session: the first turn gets the full brief, every later turn is `codex exec resume` with the time left and the next focus.
  * The freeze turn (last 25 minutes, or when the weekly meter passes --meter-stop) builds, verifies and writes REPORT.json.
  * `exec resume` silently drops to a read-only sandbox, so access is passed explicitly on every turn. Only PIDs started here are killed.
@@ -14,6 +15,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { LANES } from './lanes.mjs';
 import { SHOWCASE as root } from './roots.mjs';
 import { writeMarker } from '../storage/scratch.mjs';
+import { needYes } from '../consent.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i + 1] : d; };
@@ -33,6 +35,12 @@ const left = () => Math.max(0, Math.round((deadline - Date.now()) / 60_000));
 // --brief <json> maps lane id -> the first instruction of this run (replaces the build-from-scratch prompt).
 const tag = opt('tag');
 const runDir = tag ? path.join(root, 'run', tag) : path.join(root, 'run');
+const chosen = LANES.filter((l) => !only || only.includes(l.id));
+needYes('scripts/showcase-build/run.mjs', [
+  `start ${chosen.length} Codex agents at once (gpt-6.3-astra, xhigh), one for each game, allowed to use the network`,
+  `keep them working for ${hours} hours`,
+  `use the weekly allowance of the Codex login, until it reaches ${meterStop} %`,
+]);
 fs.mkdirSync(runDir, { recursive: true });
 // Storage rule: supervisor logs are scratch (status.json thread ids matter only while lanes may resume).
 writeMarker(runDir, { owner: 'poof', purpose: `showcase lane supervisor logs${tag ? ` (${tag})` : ''}`, ttlDays: 14, createdBy: 'scripts/showcase-build/run.mjs' });
@@ -188,6 +196,6 @@ const tick = setInterval(() => {
   if (!status.meterStopped && status.meter !== null && status.meter >= meterStop) { status.meterStopped = true; log(`meter ${status.meter} % reached the ${meterStop} % guard: all lanes freeze`); }
   save();
 }, 60_000);
-await Promise.all(LANES.filter((l) => !only || only.includes(l.id)).map(lane));
+await Promise.all(chosen.map(lane));
 clearInterval(tick); status.meter = readMeter(); status.finishedAt = new Date().toISOString(); save();
 log(`finished, meter ${status.meterStart} % -> ${status.meter} %`);

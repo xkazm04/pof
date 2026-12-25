@@ -110,7 +110,7 @@ so Track C waits for something nobody can do.
 ### What stays, found while moving it (2026-12-23)
 
 - **Voice and Art are pages now** (`/voice`, `/art`), with doors in the rooms of the Floor Plan (owner, 2026-12-19: they fold into it).
-  Combat is `/sim`, the story map is `/story`.
+  Combat is `/sim`, the story map is `/story` (since 2026-12-25 both are places of the Floor Plan: `at=combat-lab`, `at=story-map`).
 - **`gtai` stays as settings** (where its voices, art, nights, combat lab and quests are). Only its production catalogs go.
 - **Quest contracts** (`lib/games/quests`) stay: `/gta --quest` sends them.
 - **Scripts that run without Poof stay**, because they are an agent's own tools: Blender and mesh scripts (`scripts/visual-gen`), the film kit

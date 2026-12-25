@@ -9,7 +9,7 @@ import {
 } from '@/lib/chart-colors';
 
 // These tests guard the colorblind-safe contract: every status level must carry
-// a non-color cue (a distinct glyph AND a distinct shape) so meaning never rests
+// a non-color cue (a distinct glyph and its own word) so meaning never rests
 // on hue alone (WCAG 1.4.1), and all consumers read the same token.
 describe('STATUS_TOKENS', () => {
   it('maps the three ramp levels to the shared status hues', () => {
@@ -28,21 +28,6 @@ describe('STATUS_TOKENS', () => {
   it('pairs each level with a DISTINCT glyph — the icon is a non-color cue', () => {
     const icons = new Set(Object.values(STATUS_TOKENS).map(t => t.Icon));
     expect(icons.size).toBe(3);
-  });
-
-  it('pairs each level with a DISTINCT stroke + border shape', () => {
-    const dashes = Object.values(STATUS_TOKENS).map(t => t.dash);
-    expect(new Set(dashes).size).toBe(3);
-    expect(STATUS_TOKENS.ok.dash).toBe('');          // solid
-    expect(STATUS_TOKENS.warn.borderStyle).toBe('dashed');
-    expect(STATUS_TOKENS.bad.borderStyle).toBe('dotted');
-  });
-
-  it('gives warn/bad a fill hatch pattern and leaves ok solid', () => {
-    expect(STATUS_TOKENS.ok.pattern).toBe('');
-    expect(STATUS_TOKENS.warn.pattern).toContain('repeating-linear-gradient');
-    expect(STATUS_TOKENS.bad.pattern).toContain('repeating-linear-gradient');
-    expect(STATUS_TOKENS.warn.pattern).not.toBe(STATUS_TOKENS.bad.pattern);
   });
 
   it('keeps the default OVER/WARN/OK words and an accessible label per level', () => {

@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /**
  * codex-draw - draw a queue of images through `codex exec` and its built-in image_gen, on the
- * operator's ChatGPT seat. Staged into every seat's data/ by the `ideas` preset, so every seat
- * draws with the same tool, the same size and the same prefix.
+ * operator's ChatGPT seat.
  *
- *   node data/codex-draw.mjs --queue boards.json --out variant-1/img [--workers 2] [--budget-min 8]
+ *   node scripts/showcase-concepts/codex-draw.mjs --queue boards.json --out variant-1/img [--workers 2] [--budget-min 8] --yes
+ *
+ * It starts agents: without --yes it only says what it would draw (scripts/consent.mjs).
  *
  * The queue is [{ "name": "idea-01-a", "prompt": "...", "refs": ["optional/ref.png"] }]. Each image
  * lands as <out>/<name>.png (16:9, about 1672x941). Resumable: an existing png is skipped, so run it
@@ -21,6 +22,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { needYes } from '../consent.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i + 1] : d; };
@@ -30,16 +32,13 @@ const workers = Math.max(1, Number(opt('workers', 2)));
 const budgetMs = Number(opt('budget-min', 8)) * 60_000;
 const SLOTS = Math.max(1, Number(process.env.CODEX_DRAW_SLOTS || 6));
 const IMAGE_MS = 6 * 60_000;
-if (!queueFile) { console.error('usage: node codex-draw.mjs --queue <file.json> --out <dir> [--workers 2] [--budget-min 8]'); process.exit(2); }
+if (!queueFile) { console.error('usage: node codex-draw.mjs --queue <file.json> --out <dir> [--workers 2] [--budget-min 8] --yes'); process.exit(2); }
 
 const queue = JSON.parse(fs.readFileSync(queueFile, 'utf8'));
 if (!Array.isArray(queue)) { console.error('queue must be a JSON array of {name, prompt, refs?}'); process.exit(2); }
 const bad = queue.filter((q) => !q || typeof q.name !== 'string' || !/^[A-Za-z0-9._-]+$/.test(q.name) || typeof q.prompt !== 'string' || q.prompt.length < 20);
 if (bad.length) { console.error(`bad queue items (name [A-Za-z0-9._-], prompt >= 20 chars): ${bad.map((b) => b?.name).join(', ')}`); process.exit(2); }
-fs.mkdirSync(out, { recursive: true });
-
 const slotDir = path.join(os.tmpdir(), 'codex-draw-slots');
-fs.mkdirSync(slotDir, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function takeSlot() {
   for (;;) {
@@ -99,6 +98,13 @@ const pending = queue.filter((q) => !fs.existsSync(path.join(out, `${q.name}.png
 const todo = pending.filter((q) => !failedBefore.has(`${q.name}:${hash(q)}`));
 if (pending.length > todo.length) console.log(`${pending.length - todo.length} skipped: failed before with the same prompt (${pending.filter((q) => !todo.includes(q)).map((q) => q.name).join(', ')})`);
 console.log(`${queue.length} queued, ${queue.length - todo.length} already drawn, ${todo.length} to draw`);
+if (todo.length) needYes('scripts/showcase-concepts/codex-draw.mjs', [
+  `draw ${todo.length} pictures with the Codex command line and its image tool, ${Math.min(workers, todo.length)} agents at a time`,
+  `give each picture at most 6 minutes and try a failed one once more; start no new one after ${budgetMs / 60_000} minutes`,
+  'use the allowance of the ChatGPT seat Codex is logged in to',
+]);
+fs.mkdirSync(out, { recursive: true });
+fs.mkdirSync(slotDir, { recursive: true });
 let drawn = 0; let failed = 0;
 async function worker() {
   for (;;) {

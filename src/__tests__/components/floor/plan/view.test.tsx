@@ -200,7 +200,7 @@ describe('a plan that cannot be drawn', () => {
     expect(() => { const r = render(<div><nav>Header</nav><PlanView {...bad} /></div>); c = r.container; rerender = r.rerender; }).not.toThrow();
     const page = c as unknown as HTMLElement;
     expect(page.textContent).toContain('Header');
-    expect(page.querySelector('[role="alert"]')?.textContent).toContain('The plan could not be drawn');
+    expect(page.querySelector('[role="alert"]')?.textContent).toContain('The plan could not be shown');
     fireEvent.click([...page.querySelectorAll('button')].find((b) => b.textContent === 'Back to the hall') as HTMLElement);
     expect(onOpenHall).toHaveBeenCalledWith('waiting');
     rerender(<div><nav>Header</nav><PlanView {...good} /></div>);

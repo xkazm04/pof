@@ -54,9 +54,8 @@ convention, and `docs/README.md` when you add or remove a document.
 
 | Page | What it is | Code |
 |---|---|---|
-| `/` | **the Floor Plan**: plan (L0), rooms (L1), records (L2), lore, the Story map, and the Hall where the owner decides | `src/components/floor`, `src/lib/floor` |
+| `/` | **the Floor Plan**: plan (L0), rooms (L1), records (L2), lore, the Story map, the Combat lab, and the Hall where the owner decides | `src/components/floor`, `src/lib/floor` |
 | `/voice`, `/art` | the owner's verdict on takes; old art rounds, to look at | `src/components/{voice,art,workroom}`, `src/lib/{voice,workroom}` |
-| `/sim` | a game's combat tables and telemetry | `src/components/sim`, `src/lib/games/combatLab` |
 
 | Part | Code | Document |
 |---|---|---|

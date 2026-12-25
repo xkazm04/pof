@@ -5,7 +5,7 @@
  *  - `writeDecision`  `{ dimension, action, value?, proposal?, reason?, source?, by?, evidence? }`
  *  - `openProblem`    `{ id?, kind, dimension, severity, title, detail?, cause?, owner?, action?, by? }`
  *  - `fixProblem`     `{ id, note?, by? }`
- *  - `addEvidence`    `{ dimension, name, passed, runRef?, checked?, by? }`
+ *  - `addEvidence`    `{ dimension | quest, name, passed, runRef?, checked?, by? }`
  *  - `importAssets`   `{ assets: [...], by? }` (GIF and audio facts measured from the files first; `data.mediaFacts` reports it, `data.homes` whose files they are)
  *  - `setMeta`        `{ pitch?, genre?, engine?, phase?, launchAt?, launchLabel?, milestones?, by? }`
  *  - `setView`        `{ target, room?, hall?, clear?, by? }` (blocks: `ViewBlockSchema` in `@pof-std/contracts`)
@@ -35,6 +35,7 @@ import {
   addEvidence, fixProblem, importAssets, openProblem, setMeta, setView, writeDecision,
   type AssetInput, type DecisionWrite, type MetaInput, type ProblemInput, type ViewInput, type WriteResult,
 } from '@/lib/game-status/writes';
+import { addQuestEvidence, type QuestEvidenceInput } from '@/lib/game-status/questEvidence';
 import { logWork, recordMetric, setProduction, type MetricInput, type ProductionInput, type WorkInput } from '@/lib/game-status/productionWrites';
 import { setRecipe, submitPart, thoughtProgress } from '@/lib/dispatch/thoughtStore';
 import { sessionBrief } from '@/lib/dispatch/sessionBrief';
@@ -58,7 +59,8 @@ const HANDLERS: Record<(typeof STATUS_WRITE_OPS)[number], (gameId: string, b: Bo
   writeDecision: (g, b) => writeDecision(g, b as unknown as DecisionWrite),
   openProblem: (g, b) => openProblem(g, b as unknown as ProblemInput),
   fixProblem: (g, b) => fixProblem(g, b as unknown as { id: string; note?: string; by?: string }),
-  addEvidence: (g, b) => addEvidence(g, b as unknown as { dimension: string; name: string; passed: boolean }),
+  addEvidence: (g, b) => (b.quest !== undefined ? addQuestEvidence(g, b as unknown as QuestEvidenceInput)
+    : addEvidence(g, b as unknown as { dimension: string; name: string; passed: boolean })),
   // GIF and audio facts are measured from the files before the write (`mediaFacts.ts`); the answer says what was not.
   importAssets: async (g, b) => {
     const { assets, report } = await withMeasuredMedia(g, b.assets);

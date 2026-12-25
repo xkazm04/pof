@@ -1,7 +1,8 @@
 # From a text prompt to a motion on the Manny skeleton
 
 A chain that turns a generated video into an `AnimSequence` on the UE5 mannequin, headless. Run end to end on UE 5.8, June 2026, with an
-RTX 4090. The scripts are in `shots/`. The generation step costs money; ask the game's owner before you run it.
+RTX 4090. The scripts are in `shots/`. The generation step costs money; ask the game's owner before you run it. Without `--yes` the two
+video scripts only say what they would order.
 
 | Step | Tool | Script | Result |
 |---|---|---|---|
@@ -35,6 +36,13 @@ Steps 2 to 4 run as `UnrealEditor-Cmd <project> -run=pythonscript -script=<file>
 Read each bone's **rotation range** over the clip: `AnimationLibrary.get_bone_pose_for_frame(anim, bone, frame, False).rotation.rotator()`. A good
 strike moved `upperarm_r` through 55 to 75 degrees. Do not measure translation: a limb bone does not stretch, so its local
 translation is always near zero, and that read as "static" twice when the motion was fine.
+
+As a gate, compare each bone's quaternion with its own first frame (angle = `2·acos(|q0·q|)`, safe across the wrap of a rotator) over
+about 40 frames, and fail the clip when no spine, clavicle or arm bone reaches 35 degrees: below that the motion did not transfer.
+
+A captured roll or dodge is in place: the body moves and `root` stays at the origin, so the capsule would not follow. Bake the travel
+in: copy the body bone keys of the active window into a new sequence, write a smooth forward curve (smootherstep, 6t⁵−15t⁴+10t³) on the
+`root` track through the animation controller (`set_bone_track_keys`), then turn root motion on and force root lock off.
 
 An attack carries its own moment of contact. Measure it with `contact_window.py` and use it; a hit time typed in by hand is a
 second answer that nothing compares with the motion.
