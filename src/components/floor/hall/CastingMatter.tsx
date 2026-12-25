@@ -1,6 +1,6 @@
 /**
  * Voice casting (prototype `audition.js` `view` / `row`): the character beside its candidates, one shared
- * `AudioPlayer` per take; 1-9 listen, P picks the voice playing, Linked time keeps the position when switching
+ * `AudioPlayer` per take; 1-9 listen, P picks the voice playing (once played through, `voice/castingRule.ts`), Linked time keeps the position when switching
  * voices, a take can be held across rounds, Blind listen hides names and verdicts. TEMP stock lines stay apart from
  * cast candidates and can never be cast. The open round takes the owner's verdicts (`VoiceVerdict.tsx`).
  */
@@ -9,6 +9,7 @@ import { Tooltip } from '@/components/ui/Tooltip';
 import AudioPlayer from '../media/AudioPlayer';
 import { AskForVoices } from '@/components/voice/castingParts';
 import { voiceApiFor } from '@/components/voice/voiceApi';
+import { noteHeard, playedThrough } from '@/components/voice/castingRule';
 import { useGateToken } from '@/components/workroom/gate';
 import { invalidateFloor } from '../data/floorSource';
 import type { Take } from './docket';
@@ -33,9 +34,11 @@ function TakeRow({ t, i, p }: { t: Take; i: number; p: MatterProps }) {
   const round = openRound(p.e);
   const judged = !!round?.writable && round.takes.includes(t);
   const chosen = judged && markOf(q, t) === 'cast';
+  const hear = (a: EventTarget, ended?: boolean) => { if (judged && round?.id && playedThrough(a as HTMLMediaElement, ended)) noteHeard(round.id, t.id); };
   const cls = [c.take, temp ? c.temp : '', held ? c.held : '', listening === t.id ? c.active : '', chosen ? c.chosen : ''].filter(Boolean).join(' ');
   return (
-    <div className={cls} data-option={t.id} data-sample={t.id} data-role="hall-audition-take">
+    <div className={cls} data-option={t.id} data-sample={t.id} data-role="hall-audition-take"
+      onTimeUpdate={(ev) => hear(ev.target)} onEnded={(ev) => hear(ev.target, true)}>
       <div className={c.main}>
         <div className={c.tname}>
           <b>{i < 0 ? 'Ref' : i + 1}</b>
@@ -50,7 +53,7 @@ function TakeRow({ t, i, p }: { t: Take; i: number; p: MatterProps }) {
               linkedTime={q.link ? { t: p.clips.t, onSeek: p.clips.seek } : undefined} onPlay={() => onListen(t.id)} />
           ) : <span className={c.blank}>No sample recorded</span>}
         </div>
-        {judged ? <VoiceVerdict t={t} name={name} p={p} /> : null}
+        {judged ? <VoiceVerdict t={t} name={name} roundId={round.id ?? ''} p={p} /> : null}
         {about && !hide ? <p id={aboutId} className={c.about}>{t.note ?? t.description}</p> : null}
       </div>
       <div className={c.act}>

@@ -9,6 +9,7 @@ import { StatusTag } from '@/components/ui/StatusTag';
 import { RoomButton } from '@/components/workroom/controls';
 import type { RoundView } from '@/lib/voice/castingDb';
 import { useRoundDraft } from './castingDraft';
+import { declinedSaid } from './castingRule';
 import { CastingRow } from './castingRow';
 
 const when = (ms: number) => new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -60,6 +61,7 @@ export function OpenRound({ r, gate, onChanged, lineageName }: {
           </MicroLabel>
         </div>
       </div>
+      {castLabel && d.unmarked ? <span data-testid="casting-declined" style={{ fontSize: 14, color: 'var(--ink-3)' }}>{declinedSaid(d.unmarked)}</span> : null}
       {d.error && <span role="alert" style={{ fontSize: 15, color: 'var(--signal-bad-ink)' }}>{d.error}</span>}
     </section>
   );

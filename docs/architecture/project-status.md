@@ -420,6 +420,13 @@ Lore that is stored and can not be read gives no holes, so the Hall says that in
 same line reads "The lore could not be read" and leads to the Lore room, which explains it, and the plan's tile says the
 same with nothing queued.
 
+## Casting a voice, in the Hall and on the Voice page
+
+One rule for both (`components/voice/castingRule.ts`). Cast saves the voice at the provider, so its button and key are
+off until that voice was played through: 80 % of the recording has really sounded (a jump to the end does not count).
+Iterate and decline are free. A listen in one place counts in the other for this tab. With a voice cast, the voices left
+unmarked are sent as declined, and both places say so; with nobody cast, every voice is marked first.
+
 ## What the page writes
 
 The Hall is the only part of the Floor Plan that writes, and only through three doors, each with a fresh page token under `x-poof-gate`

@@ -33,7 +33,7 @@ beforeEach(() => {
     return new Response(JSON.stringify({ success: true, data: init?.method === 'POST' ? { warning } : { token: 'voice-t' } }));
   }));
 });
-afterEach(() => { cleanup(); hallMemory.forget(); vi.unstubAllGlobals(); db.close(); });
+afterEach(() => { cleanup(); hallMemory.forget(); window.sessionStorage.clear(); vi.unstubAllGlobals(); db.close(); });
 
 function seed(status: string, game = G) {
   db.prepare("INSERT INTO voice_cast_rounds (id, gameId, characterId, roundNo, brief, sampleText, model, status, ownerNote, createdAt, closedAt) VALUES ('rd-1', ?, 'kerf', 1, 'brief', 'Hello.', 'm', ?, NULL, 0, NULL)").run(game, status);
@@ -57,12 +57,23 @@ const says = (c: HTMLElement) => c.querySelector('[data-testid="hall-says"]')?.t
 const confirmBtn = (c: HTMLElement) => c.querySelector('[data-testid="hall-confirm"]') as HTMLButtonElement | null;
 const click = (c: HTMLElement, label: string) => act(async () => { fireEvent.click(c.querySelector(`[aria-label="${label}"]`)!); });
 const posted = () => calls.filter((x) => x.body);
+/** The owner plays a voice to its end: the recording's own events and ranges, no sound. */
+const hear = (c: HTMLElement, ...ids: string[]) => {
+  for (const id of ids) {
+    const audio = c.querySelector(`[data-sample="${id}"] audio`)!;
+    Object.defineProperty(audio, 'duration', { configurable: true, value: 10 });
+    Object.defineProperty(audio, 'played', { configurable: true, value: { length: 1, start: () => 0, end: () => 10 } });
+    fireEvent.ended(audio);
+  }
+};
+const castBtn = (c: HTMLElement, name: string) => c.querySelector(`[aria-label="Cast ${name}"]`) as HTMLButtonElement;
 
 it('one cast: the unmarked voices are said and sent as declined, to the round\'s game, and the store takes it', async () => {
   seed('open');
   const c = await open();
   expect(says(c)).toContain('3 voices still open');
   expect(confirmBtn(c)!.disabled).toBe(true);
+  act(() => { hear(c, 'vo-1', 'vo-2'); });
   await click(c, 'Cast Kerf A');
   await click(c, 'Cast Kerf B'); // only one is cast
   expect(c.querySelector('[aria-label="Cast Kerf A"]')?.getAttribute('aria-pressed')).toBe('false');
@@ -135,6 +146,7 @@ it('the Character file link works with the live reader\'s l1.id', async () => {
 it('blind listening keeps the name out of the reply bar and its button', async () => {
   seed('open');
   const c = await open();
+  act(() => { hear(c, 'vo-2'); });
   await click(c, 'Cast Kerf B');
   await act(async () => { fireEvent.click([...c.querySelectorAll('button')].find((b) => b.textContent?.includes('Blind listen'))!); });
   const bar = () => c.querySelector('[data-role="hall-reply-bar"]')!.textContent ?? '';
@@ -178,4 +190,24 @@ it('an open round offers no asking', async () => {
   seed('open');
   const c = await open();
   expect(c.querySelector('[data-testid="casting-ask"]')).toBeNull();
+});
+
+it('no voice is cast unheard: the button and the P key wait until it was played through, the other verdicts do not', async () => {
+  seed('open');
+  const c = await open();
+  expect(castBtn(c, 'Kerf A').disabled).toBe(true);
+  expect(c.querySelector('[data-option="vo-1"]')?.textContent).toContain('Play it through first to cast it');
+  expect((c.querySelector('[aria-label="Decline Kerf A"]') as HTMLButtonElement).disabled).toBe(false);
+  // P on the voice that is playing, before it has played through.
+  const audio = c.querySelector('[data-sample="vo-1"] audio')!;
+  act(() => { fireEvent.play(audio); });
+  act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', bubbles: true })); });
+  expect(c.querySelector('[data-role="hall-notice"]')?.textContent).toContain('Play it through first');
+  expect(castBtn(c, 'Kerf A').getAttribute('aria-pressed')).toBe('false');
+  act(() => { hear(c, 'vo-1'); });
+  expect(castBtn(c, 'Kerf A').disabled).toBe(false);
+  expect(castBtn(c, 'Kerf B').disabled).toBe(true);
+  act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', bubbles: true })); });
+  expect(castBtn(c, 'Kerf A').getAttribute('aria-pressed')).toBe('true');
+  expect(posted()).toHaveLength(0);
 });

@@ -3,6 +3,7 @@
  * decline and sends the round once, through the Voice room's own door under the ROUND's game.
  */
 import type { CastVerdict } from '@/lib/voice/castingDb';
+import { declinedSaid } from '@/components/voice/castingRule';
 import type { Entry, Take, VoiceRound } from './docket';
 import type { Draft, ReplyPlan } from './reply';
 
@@ -60,7 +61,7 @@ export function voicePlan(e: Entry, q: Draft): ReplyPlan {
   const again = verdicts.filter((v) => v.verdict === 'iterate').length;
   const says = cast
     ? `Enter casts "${castName}" for ${e.name} and closes round ${round.n}.`
-      + (unmarked ? ` The ${voices(unmarked)} you did not mark ${unmarked === 1 ? 'is' : 'are'} sent as declined.` : '')
+      + (unmarked ? ` ${declinedSaid(unmarked)}` : '')
       + ' Casting also saves the voice at the voice provider.'
     : `Enter closes round ${round.n} with nobody cast: ${again} to iterate, ${verdicts.length - again} declined.`
       + (note ? '' : ' A note for the next round helps.');

@@ -3,18 +3,19 @@
 /**
  * The owner's round in progress, held in the page until ONE submit sends it all (`casting/submit`): a verdict
  * toggle per voice (click again to clear; Cast is exclusive, so casting one clears Cast on the others), a note
- * per voice, the round comment, and which voices were heard through. Kept in sessionStorage per round, so a
+ * per voice and the round comment; which voices were heard through is `castingRule.ts`'s. Kept in sessionStorage per round, so a
  * reload or a tab switch does not lose a half-judged round (a per-viewer convenience; never the record).
  */
 import { useCallback, useEffect, useState } from 'react';
 import type { CastVerdict, RoundView } from '@/lib/voice/castingDb';
 import { useVoiceApi } from './voiceApi';
 import { rememberUnsaved } from './castUnsaved';
+import { useHeard } from './castingRule';
 
 export type Pick = Exclude<CastVerdict, 'pending'>;
-interface Draft { picks: Record<string, Pick | null>; notes: Record<string, string>; comment: string; heard: string[] }
+interface Draft { picks: Record<string, Pick | null>; notes: Record<string, string>; comment: string }
 
-const empty = (): Draft => ({ picks: {}, notes: {}, comment: '', heard: [] });
+const empty = (): Draft => ({ picks: {}, notes: {}, comment: '' });
 const key = (roundId: string) => `pof:casting-draft:${roundId}`;
 
 /** Verdicts and notes the server already holds for this round (e.g. given before the one-submit page). */
@@ -33,7 +34,7 @@ function load(r: RoundView): Draft {
     const raw = sessionStorage.getItem(key(r.round.id));
     if (!raw) return base;
     const s = JSON.parse(raw) as Draft;
-    return { picks: { ...base.picks, ...s.picks }, notes: { ...base.notes, ...s.notes }, comment: s.comment ?? '', heard: s.heard ?? [] };
+    return { picks: { ...base.picks, ...s.picks }, notes: { ...base.notes, ...s.notes }, comment: s.comment ?? '' };
   } catch {
     return base;
   }
@@ -56,17 +57,19 @@ export function useRoundDraft(r: RoundView, gate: string | null, onSubmitted: ()
   }), []);
   const note = useCallback((voiceId: string, v: string) => setD((s) => ({ ...s, notes: { ...s.notes, [voiceId]: v } })), []);
   const comment = useCallback((v: string) => setD((s) => ({ ...s, comment: v })), []);
-  const heard = useCallback((voiceId: string) => setD((s) => (s.heard.includes(voiceId) ? s : { ...s, heard: [...s.heard, voiceId] })), []);
+  const { heard: heardIds, note: heard } = useHeard(roundId);
 
   const ids = r.candidates.map((c) => c.voice.id);
   const judged = ids.filter((id) => d.picks[id]).length;
   const castId = ids.find((id) => d.picks[id] === 'cast') ?? null;
-  const ready = judged === ids.length && !!gate && !busy;
+  // Once a voice is cast the unmarked ones go as declined (`castingRule.ts`).
+  const unmarked = ids.length - judged;
+  const ready = (!!castId || !unmarked) && !!gate && !busy;
 
   const submit = async () => {
     setBusy(true);
     setError(null);
-    const verdicts = ids.map((id) => ({ voiceId: id, verdict: d.picks[id], note: d.notes[id] ?? '' }));
+    const verdicts = ids.map((id) => ({ voiceId: id, verdict: d.picks[id] ?? 'decline', note: d.notes[id] ?? '' }));
     const res = await api.post<{ warning: string | null }>('/casting/submit', { roundId, verdicts, note: d.comment }, gate);
     setBusy(false);
     if (!res.ok) { setError(res.error); return; }
@@ -77,5 +80,5 @@ export function useRoundDraft(r: RoundView, gate: string | null, onSubmitted: ()
     onSubmitted();
   };
 
-  return { draft: d, pick, note, comment, heard, judged, total: ids.length, castId, ready, busy, error, submit };
+  return { draft: { ...d, heard: heardIds }, pick, note, comment, heard, judged, unmarked, total: ids.length, castId, ready, busy, error, submit };
 }

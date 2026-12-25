@@ -12,6 +12,7 @@ import { TONE } from '@/components/workroom/tone';
 import type { CandidateView } from '@/lib/voice/castingDb';
 import type { Pick } from './castingDraft';
 import { CastingPlayer } from './castingPlayer';
+import { CAST_UNHEARD } from './castingRule';
 import { useVoiceApi } from './voiceApi';
 
 const PICKS: Array<{ id: Pick; word: string; Icon: typeof Check; tone: 'ok' | 'warn' | 'bad' }> = [
@@ -29,7 +30,7 @@ export function VerdictToggles({ value, onPick, castLocked, readOnly }: {
         const on = value === id;
         const locked = readOnly || (id === 'cast' && castLocked && !on);
         return (
-          <Tooltip key={id} content={id === 'cast' && castLocked && !on ? 'Play it through first' : null}>
+          <Tooltip key={id} content={id === 'cast' && castLocked && !on ? CAST_UNHEARD : null}>
           <button type="button" className="focus-ring-inset" aria-pressed={on} disabled={locked} data-testid={`casting-${id}`}
             onClick={() => onPick?.(id)}
             style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 10px', fontSize: 14, fontWeight: on ? 700 : 500,

@@ -1560,6 +1560,7 @@
         "src/lib/cli-spend-db.ts",
         "src/lib/cli-spend/budgetPreview.ts",
         "src/lib/dispatch/apply.ts",
+        "src/lib/dispatch/cleanup.ts",
         "src/lib/dispatch/gateCommands.ts",
         "src/lib/dispatch/git.ts",
         "src/lib/dispatch/handOverWords.ts",
@@ -4171,7 +4172,7 @@
   },
   "stats": {
     "contexts": 35,
-    "files": 3064,
+    "files": 3065,
     "groups": 5,
     "use_cases": 0
   },

@@ -2,7 +2,7 @@
 
 /**
  * A one-line player for a casting row: play/pause, a seekable progress bar, the time, and a "heard" tick once
- * played to `HEARD_FRACTION` (Cast stays locked until then). A hidden <audio> does the work, so the room's
+ * played through (`castingRule.ts`; Cast stays locked until then). A hidden <audio> does the work, so the room's
  * exclusive-playback listener still pauses the other rows. On a load error it falls back once to `fallbackSrc`
  * (the provider original) and says so; a second failure is shown, never a silent dead button.
  */
@@ -10,7 +10,7 @@ import { useRef, useState } from 'react';
 import { Check, Pause, Play } from 'lucide-react';
 import { Noted } from '@/components/ui/Noted';
 import { Tooltip } from '@/components/ui/Tooltip';
-import { HEARD_FRACTION } from './voiceAudio';
+import { playedThrough } from './castingRule';
 
 /** Preview speeds: 1.2x is the most a take's speed setting allows; 1.5x shows what a faster description must reach. */
 const RATES = [1, 1.1, 1.2, 1.5];
@@ -47,9 +47,9 @@ export function CastingPlayer({ src, fallbackSrc, label, heard, onHeard }: {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
       <audio ref={ref} preload="metadata" src={fellBack && fallbackSrc ? fallbackSrc : src} aria-label={label}
-        onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => { setPlaying(false); onHeard(); }}
+        onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={(e) => { setPlaying(false); if (playedThrough(e.currentTarget, true)) onHeard(); }}
         onLoadedMetadata={(e) => setDur(e.currentTarget.duration)}
-        onTimeUpdate={(e) => { const a = e.currentTarget; setPos(a.currentTime); if (a.duration > 0 && a.currentTime / a.duration >= HEARD_FRACTION) onHeard(); }}
+        onTimeUpdate={(e) => { const a = e.currentTarget; setPos(a.currentTime); if (playedThrough(a)) onHeard(); }}
         onError={() => { if (fallbackSrc && !fellBack) setFellBack(true); else setFailed(true); }} />
       <button type="button" className="focus-ring" onClick={toggle} aria-label={`${playing ? 'Pause' : 'Play'} ${label}`} data-testid="casting-play"
         style={{ width: 30, height: 30, flex: 'none', display: 'grid', placeItems: 'center', borderRadius: '50%', cursor: 'pointer',
