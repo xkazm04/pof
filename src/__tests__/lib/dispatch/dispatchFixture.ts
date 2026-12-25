@@ -15,6 +15,7 @@ import path from 'node:path';
 import type { Recipe, Thought, ThoughtPart } from '@pof-std/contracts';
 import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 import type { RunnerDeps } from '@/lib/dispatch/runner';
+import { withOutsideNote } from '@/lib/dispatch/outsideNote';
 import type { ThoughtPatch, ThoughtRunState } from '@/lib/dispatch/thoughtStore';
 import type { CLIExecutionEvent, StartExecutionOptions } from '@/lib/claude-terminal/cli-service';
 import { thoughtPathsFor } from '@/lib/dispatch/thoughtWorktree';
@@ -153,6 +154,7 @@ export class FakeStore {
         if (p.turns !== undefined) r.run.turns = p.turns;
         if (p.process === null) delete r.run.process; else if (p.process) r.run.process = p.process;
         if (p.partState) t.parts[t.partIndex].state = p.partState;
+        if (p.outside !== undefined) t.parts[t.partIndex].items = withOutsideNote(t.parts[t.partIndex].items, p.outside);
         return { ok: true, data: { thought: t } };
       },
       listLiveThoughts: () => [...this.rows.values()].map((r) => r.thought).filter((t) => !['done', 'failed', 'cancelled'].includes(t.state)),

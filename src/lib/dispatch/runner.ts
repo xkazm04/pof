@@ -435,8 +435,15 @@ async function runTurns(ctx: RunCtx, firstWhy: LaterTurn): Promise<void> {
     if (breaches.length) {
       const detail = `Fence breach: ${breaches.join(' | ')}`;
       problem(ctx, 'thought-fence', `Thought ${t.id} changed files outside its worktree`, detail);
-      if (!ctx.stopping) stuck(ctx, detail);
-      return;
+      if (ctx.stopping) return;
+      // A part handed in stays the owner's to review, with what changed on its card. Not after an answer given while
+      // the session was still closing: that one was given without knowing, so nothing may run on it.
+      if (!ctx.next && deps.getThought(ctx.gameId, t.id)?.state === 'review') {
+        const said = deps.patchThought(ctx.gameId, t.id, { outside: breaches.join('\n') });
+        if (said.ok) return;
+        logger.warn(`[dispatch] ${t.id}: the breach could not be put on the review card: ${said.error}`);
+      }
+      return stuck(ctx, detail);
     }
     if (ctx.stopping) return;
     if (ctx.next) { // the owner has answered this part already: `release` runs the thought on

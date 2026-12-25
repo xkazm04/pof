@@ -109,11 +109,11 @@ describe('thought runner: turns', () => {
     expect(liveThoughtTurns()).toBe(0);
   });
 
-  it('a fence breach (the main checkout changed) stops the thought and opens a problem', async () => {
+  it('a fence breach (the main checkout changed) stops a running thought and opens a problem', async () => {
     const store = new FakeStore();
     const t = store.add(RECIPE, { partIndex: 1 });
     const stray = path.join(repos.game, 'STRAY.md');
-    const exec = wire(store, () => { fs.writeFileSync(stray, 'outside the worktree\n'); store.submit(t.id); });
+    const exec = wire(store, () => { fs.writeFileSync(stray, 'outside the worktree\n'); });
     try {
       expect(startThought(GAME, t.id).ok).toBe(true);
       await settled(t.id);
@@ -148,10 +148,32 @@ describe('thought runner: turns', () => {
       }
       return store.get(t.id).thought;
     };
-    expect((await turnThatSaves(() => {})).state).toBe('review');
+    const own = await turnThatSaves(() => {});
+    expect([own.state, own.parts[1].items]).toEqual(['review', []]);
     const edited = await turnThatSaves(() => fs.appendFileSync(saved, ' '));
-    expect(edited.state).toBe('stuck');
-    expect(edited.reason).toContain('poof/recipes/character.json');
+    expect(edited.parts[1].items[0]?.text).toContain('poof/recipes/character.json');
+  });
+
+  it('a fence breach keeps a part that was handed in: it waits for the owner, and its card says what changed', async () => {
+    const store = new FakeStore();
+    const t = store.add(RECIPE, { partIndex: 1 });
+    const stray = path.join(repos.game, 'STRAY.md');
+    const exec = wire(store, () => { fs.writeFileSync(stray, 'outside the worktree\n'); store.submit(t.id); });
+    try {
+      expect(startThought(GAME, t.id).ok).toBe(true);
+      await settled(t.id);
+    } finally {
+      fs.rmSync(stray, { force: true });
+    }
+    expect(exec.spawns).toHaveLength(1);
+    const after = store.get(t.id).thought;
+    expect([after.state, after.parts[1].state, after.reason]).toEqual(['review', 'review', undefined]);
+    const card = after.parts[1].items[0];
+    expect(card.label).toBe('Changed outside its work folder');
+    expect(card.text).toContain('STRAY.md');
+    expect(card.text).toContain('If you approve this part');
+    expect(store.problems.map((p) => p.kind)).toEqual(['thought-fence']);
+    expect(liveThoughtTurns(GAME)).toBe(0);
   });
 
   it('a part handed in for review keeps waiting for the owner when the session then ends with an error', async () => {

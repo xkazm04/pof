@@ -283,7 +283,10 @@ For `poof` thoughts only. `src/lib/dispatch/runner.ts` runs them; `thoughtWorktr
   `startExecution`: cwd = worktree, `--resume <sessionId>` after the first turn, the MCP config of `dispatch/pofMcpConfig.ts` (pof-mcp only,
   `--strict-mcp-config`), logs in `~/.pof/dispatch/logs` (beside the DB, never in the worktree), model from
   `thoughtModel()` (Opus at medium effort, unless `model_policy` holds another choice). The session id is saved on `init`; `turns + 1` before each spawn.
-- **After a turn.** (A recipe Poof saved in the game folder during the turn is not a breach: `isSavedRecipe`.) Fence breach -> `stuck` with the paths named + problem `thought-fence` (dimension `ship.agents`).
+- **After a turn.** (A recipe Poof saved in the game folder during the turn is not a breach: `isSavedRecipe`.) Fence breach -> problem `thought-fence` (dimension `ship.agents`) and the thought `stuck` with the
+  paths named; but a part already handed in stays in `review`, with what changed as the first item of its card
+  (`outsideNote.ts`) and nothing running until the owner answers (approving it is the go-ahead). An answer given while the
+  session was still closing was given without knowing, so then the thought is `stuck` as before.
   A turn that errors or ends without a result -> `stuck`, unless the part was already handed in: then it keeps waiting
   for the owner and the error is logged. Else read the thought: part in `review` -> wait; the part
   index moved (an auto part approved inside the turn) -> next part at once, fresh budget; part still

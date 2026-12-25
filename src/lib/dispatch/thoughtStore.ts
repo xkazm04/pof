@@ -31,6 +31,7 @@ import {
 import { appendHistory, byOf, expireInbox, issuesText, refuse, run, type WriteOpts, type WriteResult } from '@/lib/game-status/writes';
 import { writeWork } from '@/lib/game-status/productionWrites';
 import { ensureStatusTables, getStatusDb, type ThoughtPartRow, type ThoughtRow } from '@/lib/game-status/statusDb';
+import { withOutsideNote } from '@/lib/dispatch/outsideNote';
 import { gameRecipe, saveGameRecipe } from '@/lib/dispatch/recipes';
 import type { RunProcess } from '@/lib/dispatch/leftover';
 import { APPLY_FAILED_MARK, applyStopOf, boundedReason } from '@/lib/dispatch/apply';
@@ -586,6 +587,8 @@ export interface ThoughtPatch {
   partState?: PartState;
   /** What the Daily run entry says now, when the state does not change. */
   note?: string;
+  /** What changed outside the thought's folder while the current part was made: its review card says it. */
+  outside?: string;
 }
 
 const RUNNER = 'Poof';
@@ -620,6 +623,10 @@ export function patchThought(gameId: string, id: string, patch: ThoughtPatch, op
     setRow(db, row, rowPatch, at);
     if (p.partState !== undefined) setPart(db, gameId, row.id, row.part_index, { state: p.partState }, at);
     const thought = assemble(db, gameId, row.id);
+    if (p.outside !== undefined) {
+      const part = partRows(db, gameId, row.id).find((x) => x.idx === row.part_index) ?? refuse(`thought ${row.id} has no current part`, 500);
+      setPart(db, gameId, row.id, part.idx, { items: withOutsideNote(parseJson<ThoughtItem[]>(part.items_json) ?? [], p.outside) }, at);
+    }
     if (p.note && (p.state === undefined || p.state === row.state)) mirror(db, gameId, row, row.state as ThoughtState, p.note, at);
     if (p.state !== undefined && p.state !== row.state) {
       const reason = rowPatch.reason ?? undefined;

@@ -1569,6 +1569,7 @@
         "src/lib/dispatch/loreEntries.ts",
         "src/lib/dispatch/loreHandOver.ts",
         "src/lib/dispatch/mergeLock.ts",
+        "src/lib/dispatch/outsideNote.ts",
         "src/lib/dispatch/pofMcpConfig.ts",
         "src/lib/dispatch/recipes.ts",
         "src/lib/dispatch/recordOpen.ts",
@@ -2021,6 +2022,7 @@
         "src/components/voice/castingRoster.tsx",
         "src/components/voice/castingRoundPanel.tsx",
         "src/components/voice/castingRow.tsx",
+        "src/components/voice/castingRule.ts",
         "src/components/voice/exportNote.ts",
         "src/components/voice/noCloneNote.ts",
         "src/components/voice/runs.ts",
@@ -4169,7 +4171,7 @@
   },
   "stats": {
     "contexts": 35,
-    "files": 3062,
+    "files": 3064,
     "groups": 5,
     "use_cases": 0
   },
