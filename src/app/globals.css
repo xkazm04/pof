@@ -2,7 +2,7 @@
 
 /* ECW typography convention (sub-project A): readable content = text-sm/text-xs sans + text-text;
    font-mono only for IDs/paths/code/keybindings; eyebrow labels stay small + text-text-muted;
-   titles = text-sm font-semibold text-text. Surface ladder: background < surface-deep < surface (cards). */
+   titles = text-sm font-semibold text-text. Surface ladder: background < surface (cards). */
 :root {
   --background: #0a0a16;     /* page floor (darkest) */
   --surface: #1e1e3a;        /* raised cards — clearly above the page */
@@ -18,41 +18,15 @@
   --text-muted: var(--app-text-muted);     /* brighter secondary text */
   --text-subtle: var(--app-text-subtle);    /* de-emphasized tier — still ≥4.5:1 AA on --background;
                                 use instead of text-text-muted/40–/70 (those fail AA) */
-  --surface-deep: #14142c;   /* insets / wells */
 
-  /* Category accents */
-  --setup: #00ff88;
-  --core: #3b82f6;
-  --content: #f59e0b;
-  --systems: #8b5cf6;
-  --evaluator: #ef4444;
-  --visual-gen: #06b6d4;
+  --setup: #00ff88;          /* the brand green: focus ring and text selection */
 
   --foreground: var(--text);
 
-  /* Accent opacity tiers — 3 semantic levels instead of 6+ ad-hoc values */
-  --accent-medium:  #00ff8824;  /* 14% — backgrounds, fills, badges */
-  --accent-strong:  #00ff8838;  /* 22% — active states, emphasis */
-
-  --status-red-subtle:  #ef444414;
-  --status-red-medium:  #ef444424;
-
-  --status-amber-subtle:  #f59e0b14;
-  --status-amber-medium:  #f59e0b24;
-
-  --status-blue-subtle:  #3b82f614;
-  --status-blue-medium:  #3b82f624;
-
-  --schematic-surface: #03030a;   /* a deep floor below the page background */
-
-  /* Animation timing — 3 tiers instead of 7+ arbitrary durations */
   --duration-fast: 150ms;   /* micro-interactions: hovers, toggles, tooltips */
-  --duration-base: 250ms;   /* standard transitions: panels, dropdowns, fades */
   --duration-slow: 400ms;   /* dramatic emphasis: progress fills, reveals, stagger */
 
-  /* Easing curves */
   --ease-out:  cubic-bezier(0.16, 1, 0.3, 1);     /* entries, opens, expands */
-  --ease-fill: cubic-bezier(0.4, 0, 0.2, 1);      /* progress bars, gauge fills */
 
   /* Type scale (the 10px step, --text-2xs, is in the @theme block below: Tailwind makes its class from there) */
   --text-xs:  0.75rem;   /* 12px — secondary labels, descriptions */
@@ -75,23 +49,8 @@
   --color-text: var(--text);
   --color-text-muted: var(--text-muted);
   --color-text-subtle: var(--text-subtle);
-  --color-surface-deep: var(--surface-deep);
-  --color-accent-setup: var(--setup);
-  --color-accent-core: var(--core);
-  --color-accent-content: var(--content);
-  --color-accent-medium: var(--accent-medium);
-  --color-accent-strong: var(--accent-strong);
-  --color-status-red-subtle: var(--status-red-subtle);
-  --color-status-red-medium: var(--status-red-medium);
-  --color-status-amber-subtle: var(--status-amber-subtle);
-  --color-status-amber-medium: var(--status-amber-medium);
-  --color-status-blue-subtle: var(--status-blue-subtle);
-  --color-status-blue-medium: var(--status-blue-medium);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-  --transition-duration-fast: var(--duration-fast);
-  --transition-duration-base: var(--duration-base);
-  --transition-duration-slow: var(--duration-slow);
 }
 
 body {
@@ -224,13 +183,13 @@ a:active {
 /* Shared MeterBar grow-in (src/components/ui/MeterBar.tsx). The fill carries its
    resting width inline; this keyframe animates it up from zero on mount. The
    `to` width is left unset so it resolves to the element's own width, letting one
-   keyframe serve any fill percent. Stagger via the inline --meter-grow-delay var.
+   keyframe serve any fill percent.
    The global prefers-reduced-motion rule above zeroes the duration → instant. */
 @keyframes meter-grow {
   from { width: 0; }
 }
 
 .meter-fill-grow {
-  animation: meter-grow var(--duration-slow) var(--ease-out) var(--meter-grow-delay, 0ms) both;
+  animation: meter-grow var(--duration-slow) var(--ease-out) both;
 }
 

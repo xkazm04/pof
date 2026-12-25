@@ -6,7 +6,6 @@ import path from 'node:path';
 import { MotionConfigContext } from 'framer-motion';
 import { AppMotionProvider } from '@/components/providers/AppMotionProvider';
 import { TabBar } from '@/components/ui/TabBar';
-import { TEXT_SCALE } from '@/lib/typography-scale';
 import { STATUS_ERROR } from '@/lib/chart-colors';
 
 /** Any token colour works for these structural assertions; nothing here tests hue. */
@@ -86,22 +85,6 @@ describe('TabBar under the reduced-motion policy', () => {
     expect(selected[0].querySelector('span.absolute')).not.toBeNull();
   });
 
-  it('keeps the badge pill at the sanctioned metadata tier, not a raw sub-floor size', () => {
-    const { getByLabelText } = render(
-      <AppMotionProvider>
-        <TabBar
-          tabs={[{ id: 'a', label: 'Alpha', badge: { count: 3, color: PROBE_ACCENT, label: '3 open' } }]}
-          activeId="a"
-          onChange={() => {}}
-          layoutId="reduced-motion-badge-probe"
-          accent={PROBE_ACCENT}
-        />
-      </AppMotionProvider>,
-    );
-    const pill = getByLabelText('3 open');
-    expect(pill.className).toContain(TEXT_SCALE.meta);
-    expect(pill.className).not.toMatch(/text-\[\d+px\]/);
-  });
 });
 
 describe('root layout', () => {

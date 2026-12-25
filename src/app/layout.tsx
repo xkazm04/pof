@@ -1,8 +1,13 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { AppMotionProvider } from "@/components/providers/AppMotionProvider";
-import { DevInspector } from "./_dev-inspector/DevInspector";
+import dynamic from "next/dynamic";
 import "./globals.css";
+
+// Dev only. The import sits behind the check, so a production build neither sends nor holds the inspector's code.
+const DevInspector = process.env.NODE_ENV === "development"
+  ? dynamic(() => import("./_dev-inspector/DevInspector").then((m) => m.DevInspector))
+  : null;
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -42,7 +47,7 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased bg-background text-text`}
       >
         <AppMotionProvider>{children}</AppMotionProvider>
-        {process.env.NODE_ENV === "development" && <DevInspector />}
+        {DevInspector && <DevInspector />}
       </body>
     </html>
   );

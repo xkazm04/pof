@@ -53,10 +53,10 @@ function blendOver(fg: string, alpha: number, bg: string): string {
 
 const TEXT = '#e0e4f0';
 const TEXT_MUTED = '#9aa0c4';
+const TEXT_SUBTLE = '#7e84a8';
 const SURFACES = {
   background: '#0a0a16',
   surface: '#1e1e3a',
-  'surface-deep': '#14142c',
 } as const;
 
 describe('muted-text contrast audit', () => {
@@ -69,7 +69,7 @@ describe('muted-text contrast audit', () => {
   it('text-muted dimmed to /70 or /60 falls below AA on dark surfaces', () => {
     // Why descriptive copy must not stack an opacity modifier on muted: the blend
     // toward the dark surface eats the contrast headroom.
-    for (const bg of [SURFACES.surface, SURFACES['surface-deep']]) {
+    for (const bg of [SURFACES.surface, SURFACES.background]) {
       expect(contrastRatio(blendOver(TEXT_MUTED, 0.7, bg), bg)).toBeLessThan(AA_TEXT);
       expect(contrastRatio(blendOver(TEXT_MUTED, 0.6, bg), bg)).toBeLessThan(AA_TEXT);
     }
@@ -79,5 +79,16 @@ describe('muted-text contrast audit', () => {
     for (const bg of Object.values(SURFACES)) {
       expect(contrastRatio(TEXT, bg)).toBeGreaterThanOrEqual(AA_TEXT);
     }
+  });
+});
+
+/** `--text-subtle`, the tier `MicroLabel` writes in: quieter than muted, and still AA on the page floor. */
+describe('text-subtle', () => {
+  it('meets AA on the page floor', () => {
+    expect(contrastRatio(TEXT_SUBTLE, SURFACES.background)).toBeGreaterThanOrEqual(AA_TEXT);
+  });
+
+  it('is a quieter tier than text-muted, not a copy of it', () => {
+    expect(contrastRatio(TEXT_SUBTLE, SURFACES.background)).toBeLessThan(contrastRatio(TEXT_MUTED, SURFACES.background));
   });
 });

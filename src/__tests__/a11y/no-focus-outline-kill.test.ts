@@ -11,7 +11,6 @@ import { join } from 'node:path';
 const KILL = /outline\s*:\s*(?:['"]none['"]|0(?![.\d]))|\boutline-none\b/;
 /** `file: reason`. Shrink only. */
 const ALLOWED: Record<string, string> = {
-  'src/components/ui/Button.tsx': 'paints its own ring on :focus-visible',
   'src/components/ui/Modal.tsx': 'the dialog itself takes focus once when it opens; it is not a control',
 };
 const sources = ['src/components', 'src/app'].flatMap((d) => readdirSync(d, { recursive: true, encoding: 'utf8' })
