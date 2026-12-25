@@ -3,7 +3,7 @@
  * room shows, with its states. A quest file states its act, who gives it, its beats and what it waits for; the catalog
  * states a title and how far it is, and nothing else is added.
  */
-import { listQuestIds } from '@/lib/games/quests/questRead';
+import { listQuestIds } from '@/lib/games/quests/questCopies';
 import { resolveGamesRoot } from '@/lib/games/gamesRoot';
 import type { QuestPackage } from '@/lib/games/gtai-quest/types';
 import { normalizeState, rollupCoverage } from '@/lib/floor/states';

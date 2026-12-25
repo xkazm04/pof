@@ -1,21 +1,23 @@
 /**
- * SERVER-ONLY (fs). Reads one quest package folder into a `ContractSnapshot` — the derivation every quest
+ * SERVER-ONLY (fs). Reads one quest into a `ContractSnapshot` — the derivation every quest
  * step's check reads. Nothing here grades; it measures what is on disk and runs the wire contract's
  * `assessQuest` (WP1) through the pass's shared context (`questPass.ts`). `root` is the repo root (`resolveGamesRoot()`; tests
  * point `POF_GAMES_ROOT` at a temp dir).
  *
- * Layout read (all under `games/gtai/quests/<id>/`): `quest.json`, `verdicts/lines.judge.json`,
+ * The package is the copy `questCopies.ts` shows. Read beside it (all under Poof's `games/gtai/quests/<id>/`): `verdicts/lines.judge.json`,
  * `art/<characterId>*` (a file, or a non-empty folder), `evidence/selftest.json` + `evidence/*.png`.
  */
 import fs from 'fs';
 import path from 'path';
 import type { LineJudgeReport, QuestPackage } from '@/lib/games/gtai-quest/types';
+import { readShownQuest } from '@/lib/games/quests/questCopies';
 import { readJsonOnce, readOnce } from '@/lib/games/quests/fileCache';
+import { decodeLaneJson } from '@/lib/games/laneJson';
 import { questPass, type QuestPass } from '@/lib/games/quests/questPass';
-import { declaredRunId, parseLineJudge, parseQuestPackage, parseSelftest } from '@/lib/games/quests/questParse';
+import { declaredRunId, parseLineJudge, parseSelftest } from '@/lib/games/quests/questParse';
 import { readCouncilFacts } from '@/lib/games/quests/questReadCouncil';
 import {
-  CONTRACT_SNAPSHOT_SCHEMA, QUESTS_REL, questDirRel,
+  CONTRACT_SNAPSHOT_SCHEMA, questDirRel,
   type ContractSnapshot, type GuardsFacts, type InGameFacts, type JudgeFacts, type PackageFacts, type PlanFacts,
 } from '@/lib/games/quests/questSnapshot';
 
@@ -26,7 +28,7 @@ const str = (v: unknown) => (typeof v === 'string' ? v : '');
 function readJsonFile(file: string): { present: boolean; value: unknown; error?: string } {
   if (!fs.existsSync(file)) return { present: false, value: null };
   try {
-    const read = readJsonOnce(file, 'plain', (buf) => JSON.parse(buf.toString('utf8')) as unknown);
+    const read = readJsonOnce(file, 'lane', decodeLaneJson);
     return read.ok ? { present: true, value: read.value } : { present: true, value: null, error: `unreadable JSON: ${read.error}` };
   } catch (e) {
     return { present: true, value: null, error: `unreadable JSON: ${errText(e)}` };
@@ -54,16 +56,6 @@ function isPngFile(file: string): boolean {
   } catch {
     return false;
   }
-}
-
-/** Every quest folder id: directories under `games/gtai/quests/` not starting with `_` or `.`. Sorted. */
-export function listQuestIds(root: string): string[] {
-  const dir = path.join(root, QUESTS_REL);
-  if (!fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && !d.name.startsWith('_') && !d.name.startsWith('.'))
-    .map((d) => d.name)
-    .sort();
 }
 
 function planFacts(raw: unknown, parsed: QuestPackage | null, error?: string): PlanFacts {
@@ -121,7 +113,8 @@ function artFor(root: string, questId: string, characterId: string): string[] {
 function packageFacts(root: string, pkg: QuestPackage | null): PackageFacts {
   if (!pkg) return { parsed: false, newCharacters: [], lines: { total: 0, reserved: 0, recorded: 0, unreserved: [] } };
   const lines = pkg.lines as unknown as readonly (Record<string, unknown> & { id: string })[];
-  const reserved = lines.filter((l) => 'audio' in l && (l.audio === null || typeof l.audio === 'object'));
+  // Reserved: `null` until recorded, then the path of the voice file (`types.ts`).
+  const reserved = lines.filter((l) => 'audio' in l && (l.audio === null || typeof l.audio === 'object' || (typeof l.audio === 'string' && l.audio !== '')));
   return {
     parsed: true,
     newCharacters: pkg.characters.filter((c) => c.status === 'new').map((c) => ({ id: c.id, name: c.name, art: artFor(root, pkg.id, c.id) })),
@@ -159,30 +152,36 @@ function inGameFacts(root: string, questId: string): InGameFacts {
   };
 }
 
-/** Measure one quest folder. Never throws for a malformed package: the parse error is part of the snapshot. */
+/** Measure one quest: the shown copy (`questCopies`) with the art, judge report and evidence of Poof's folder. Never
+ *  throws for a malformed package: why it does not read is part of the snapshot. */
 export function readQuestSnapshot(root: string, questId: string, now: Date = new Date(), pass: QuestPass = questPass(root)): ContractSnapshot {
-  const questDir = questDirRel(questId);
-  const read = readJsonFile(path.join(root, questDir, 'quest.json'));
-  const parsed = !read.present
-    ? { ok: false as const, error: `${questDir}/quest.json is missing` }
-    : read.error ? { ok: false as const, error: `quest.json: ${read.error}` } : parseQuestPackage(read.value, questId);
-  const pkg = parsed.ok ? parsed.data : null;
-  const rawSources = (read.value as { provenance?: { sources?: unknown } } | null)?.provenance?.sources;
+  const shown = readShownQuest(root, questId, pass.gameRoot);
+  const { pkg, raw } = shown;
+  const rawSources = (raw as { provenance?: { sources?: unknown } } | null)?.provenance?.sources;
   const sources = Array.isArray(rawSources)
     ? rawSources.map((s) => str((s as { pathId?: unknown } | null)?.pathId)).filter(Boolean)
     : [];
   const judge = judgeFacts(root, questId);
+  const otherWords = judge.report && shown.origin.from === 'game' ? wordsUnlike(pkg, shown.poofRaw) : 0;
   return {
     schema: CONTRACT_SNAPSHOT_SCHEMA,
     source: 'quest-folder',
     questId,
-    questDir,
+    questDir: questDirRel(questId),
     derivedAt: now.toISOString(),
-    origin: { from: 'poof', file: `${questDir}/quest.json` },
-    council: readCouncilFacts(root, sources, declaredRunId(read.value)),
-    plan: planFacts(read.value, pkg, parsed.ok ? undefined : parsed.error),
-    guards: guardsFacts(pass, pkg, judge),
+    origin: shown.origin,
+    council: readCouncilFacts(root, sources, declaredRunId(raw)),
+    plan: planFacts(raw, pkg, shown.error),
+    guards: guardsFacts(pass, pkg, otherWords ? { ...judge, facts: { ...judge.facts, otherWords } } : judge),
     package: packageFacts(root, pkg),
     inGame: inGameFacts(root, questId),
   };
+}
+
+/** How many lines shown have other words than Poof's working copy, which is the copy the line judge reads. */
+function wordsUnlike(pkg: QuestPackage | null, poofRaw: unknown): number {
+  const lines = (poofRaw as { lines?: unknown } | null)?.lines;
+  if (!pkg || !Array.isArray(lines)) return 0;
+  const judged = new Map(lines.map((l: { id?: unknown; text?: unknown } | null) => [l?.id, l?.text]));
+  return pkg.lines.filter((l) => judged.get(l.id) !== l.text).length;
 }

@@ -11,6 +11,7 @@
  */
 import { assessQuest } from '@/lib/games/gtai-quest/assess';
 import { loadQuestContext } from '@/lib/games/gtai-quest/loadContext';
+import { questGameRoot, readShownLedger } from '@/lib/games/quests/questCopies';
 import type { LineJudgeReport, QuestGuardContext, QuestPackage, QuestVerdict } from '@/lib/games/gtai-quest/types';
 
 /** What the checks of another quest read from this one. Add a field here when a check starts to read it. */
@@ -31,16 +32,21 @@ const keyOf = (c: QuestGuardContext): string => JSON.stringify([
 const verdicts = new WeakMap<QuestPackage, { key: string; judge: LineJudgeReport | null; verdict: QuestVerdict }>();
 
 export interface QuestPass {
+  /** The game's folder this pass looks in, or null. */
+  gameRoot: string | null;
   /** `assessQuest` for one quest package against the whole ledger of this pass. Throws what the loader or a guard throws. */
   assess: (pkg: QuestPackage, judge: LineJudgeReport | null) => QuestVerdict;
 }
 
 export function questPass(root: string): QuestPass {
   let base: { context: QuestGuardContext; key: string } | undefined;
+  const gameRoot = questGameRoot(root);
   return {
+    gameRoot,
     assess(pkg, judge) {
       if (!base) {
-        const context = loadQuestContext(root, null);
+        // The other quests a check compares with are the shown copies too.
+        const context = loadQuestContext(root, null, gameRoot, readShownLedger(root, gameRoot).quests);
         base = { context, key: keyOf(context) };
       }
       const kept = verdicts.get(pkg);

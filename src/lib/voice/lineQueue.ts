@@ -1,7 +1,7 @@
 /**
  * The line queue: every line of every ledger quest, in chronological PLAY order.
  *
- * Source of truth is the quest package (`games/gtai/quests/<id>/quest.json`, read by `loadLedger`); the
+ * Source of truth is the quest package (`games/gtai/quests/<id>/quest.json`, read by `readShownLedger`: the game's copy when it reads); the
  * `voice_lines` rows are a mirror re-synced on every queue read, so a text edit in the package shows up
  * at once and makes the older takes stale (a take carries the hash of the text it spoke).
  *
@@ -11,7 +11,7 @@
  */
 import { createHash } from 'node:crypto';
 import type Database from 'better-sqlite3';
-import { loadLedger, readLedger } from '@/lib/games/gtai-quest/loadContext';
+import { readShownLedger } from '@/lib/games/quests/questCopies';
 import type { QuestPackage } from '@/lib/games/gtai-quest/types';
 import { announceVoice } from '@/lib/voice/announce';
 import { isUnscreened } from '@/lib/voice/readbackState';
@@ -55,7 +55,7 @@ const lastSynced = new WeakMap<Database.Database, Map<string, string>>();
  *  packages' content changed since this connection last mirrored them. A package that is on disk but does not load
  *  (a typo, a missing field) keeps the lines it last had: only a deleted package or line leaves the queue. */
 export function syncQueue(db: Database.Database, gameId: string, root: string, at = Date.now()): QueueLine[] {
-  const { quests: loaded, unloaded } = readLedger(root);
+  const { quests: loaded, unloaded } = readShownLedger(root);
   const quests = playOrder(loaded);
   const stamp = hashText(JSON.stringify([quests, unloaded]));
   const seen = lastSynced.get(db) ?? new Map<string, string>();
@@ -173,5 +173,5 @@ export function statusView(entries: readonly QueueEntry[], titles: Readonly<Reco
 }
 
 export function questTitles(root: string): Record<string, string> {
-  return Object.fromEntries(loadLedger(root).map((q) => [q.id, String(q.title ?? q.id)]));
+  return Object.fromEntries(readShownLedger(root).quests.map((q) => [q.id, String(q.title ?? q.id)]));
 }

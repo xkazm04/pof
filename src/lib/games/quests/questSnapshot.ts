@@ -73,6 +73,11 @@ export interface JudgeFacts {
   authorSeat?: string;
   judgedLines?: number;
   judgedAt?: string;
+  /**
+   * Present when the game's copy is shown: how many of its lines have other words than Poof's working copy, which is
+   * what the judge reads. The report does not record the words it saw, so only this is known.
+   */
+  otherWords?: number;
 }
 
 export interface GuardsFacts {

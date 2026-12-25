@@ -138,6 +138,14 @@ The contract is `src/lib/games/gtai-quest/types.ts`; read its absent-value heade
 | Package | every line reserves `audio` and every new character has art |
 | In-game | `selftest.json` says it succeeded and a frame is there; without evidence it is deferred |
 
+**Which copy is the quest** (`questCopies.ts`, the one reader). A quest is written in Poof's
+`games/gtai/quests/<id>/quest.json` and copied into the game's `project/quests/<id>/`. The game's copy is the quest when it
+exists and reads, else Poof's; the list is the union of both folders, and the game's folder is only read. Every page, the
+ledger and its checks, the voices and the Story map take that copy. Art, council runs, judge reports and evidence stay in
+Poof's folder, and the council's command line tools keep judging Poof's copy. Each snapshot carries `origin`: which copy,
+what differs in plain words, and why a copy does not read. The judge report records no words, so it can only be said how
+many shown lines differ from Poof's copy, which the judge reads (`guards.judge.otherWords`).
+
 `GET /api/games/gtai/quests` reads the folders on every call, and so does the Floor Plan. Nothing copies a quest or its
 checks into the database (records an earlier sync left in the catalog `contracts` are not read by the quest pages and are not touched).
 
@@ -210,7 +218,8 @@ read grows with the square of the number of quests: about 6 s at 240, then about
 - **Unmeasured.** A guard that lacks its input reports `unmeasured`. It never blocks and never passes. Today
   that is the economy guard with no table. A missing judge does not make the line guard unmeasured: it stays
   green or red on the structural checks, and its basis says the judge did not run.
-- **Loaders** (`loadContext.ts`, plain node fs, also under `npx tsx`; not in the barrel). `loadLedger` reads
+- **Loaders** (`loadContext.ts`, plain node fs, also under `npx tsx`; not in the barrel). They read Poof's working copies
+  (what the command line tools judge); the quest ledger hands `loadQuestContext` the shown copies instead. `loadLedger` reads
   every `quests/<id>/quest.json` whose folder does not start with `_`, and logs and skips one that
   `parseQuestPackage` (the Plan step's parser) refuses, because an incomplete package would throw in the guards of every
   other quest. `loadQuestContext` adds the economy table (`null` when missing), the voice bibles (basenames of

@@ -74,7 +74,7 @@ export function dependOnGameFiles(game: FloorGame): void {
       return names.map((n) => `${n}=${fileStamp(path.join(d, n))}`).join(',');
     }).join(';'));
   }
-  if (game.dataIds.some((d) => QUEST_LEDGER_IDS.includes(d))) dependOn('quest-ledger', ledgerStamp);
+  if (game.dataIds.some((d) => QUEST_LEDGER_IDS.includes(d))) dependOnQuests();
 }
 
 /**
@@ -113,6 +113,9 @@ function ledgerStamp(): string {
   try { return `${ledgerFailures}\n${questStamp(resolveGamesRoot())}`; } catch (e) { return e instanceof Error ? e.message : 'unreadable'; }
 }
 
+/** Report every file a quest is read from (`questStamp`) as something this read depends on. */
+export const dependOnQuests = (): void => dependOn('quest-ledger', ledgerStamp);
+
 /** The game id whose quest ledger this game reads, or undefined when it has none. */
 export const questLedgerId = (game: FloorGame): string | undefined => game.dataIds.find((d) => QUEST_LEDGER_IDS.includes(d));
 
@@ -120,7 +123,7 @@ export const questLedgerId = (game: FloorGame): string | undefined => game.dataI
 export function questLedger(game: FloorGame): { gameId: string; quests: LedgerQuest[] } | undefined {
   const id = questLedgerId(game);
   if (!id) return undefined;
-  dependOn('quest-ledger', ledgerStamp);
+  dependOnQuests();
   return perRead(game, 'quest-ledger', () => storeRead('the quest ledger', undefined, () => {
     try { return { gameId: id, quests: contractsLedger() }; } catch (e) { ledgerFailures++; throw e; }
   }));

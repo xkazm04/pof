@@ -137,13 +137,15 @@ export function loadQuestPlaces(gameRoot: string | null): Map<string, QuestPlace
  * Context for assessing a quest (uniqueness skips the subject by id; nothing is excluded here).
  * `gameRoot`: the game repo (`undefined` = resolve it via `gameRootFor('gtai')`: `POF_GAME_ROOT_GTAI`, else
  * `engine.root` against `root`; `null` = none). It only feeds the vocabulary guard (rules and places).
+ * `ledger`: the quests compared with. Default: Poof's working copies (what the command line tools judge); the
+ * quest ledger hands in the shown copies (`quests/questCopies.ts`).
  */
 export function loadQuestContext(
   root: string = process.cwd(),
   judge: LineJudgeReport | null = null,
   gameRoot?: string | null,
+  ledger: QuestPackage[] = loadLedger(root),
 ): QuestGuardContext {
-  const ledger = loadLedger(root);
   const cast = new Set<string>(GTAI_CAST.map((c) => c.id));
   for (const p of ledger) for (const c of p.characters ?? []) cast.add(c.id);
   const resolved = gameRoot === undefined ? gameRootFor('gtai', { repoRoot: root }) : gameRoot;

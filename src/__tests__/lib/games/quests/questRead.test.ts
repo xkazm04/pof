@@ -21,7 +21,8 @@ vi.mock('@/lib/games/gtai-quest/loadContext', () => ({
   loadLedger: () => [],
 }));
 
-import { readQuestSnapshot, listQuestIds } from '@/lib/games/quests/questRead';
+import { listQuestIds } from '@/lib/games/quests/questCopies';
+import { readQuestSnapshot } from '@/lib/games/quests/questRead';
 import { ledgerRow } from '@/lib/games/quests/questLedger';
 import { parseQuestPackage } from '@/lib/games/quests/questParse';
 import { questPackage, verdict, write, writeQuest } from './questFixture';
