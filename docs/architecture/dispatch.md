@@ -345,8 +345,8 @@ For `poof` thoughts only. `src/lib/dispatch/runner.ts` runs them; `thoughtWorktr
 - **Old leftovers** (`cleanup.ts`, run at server start after the restart scan, not waited for). For thoughts `done`,
   `failed` or `cancelled` at least 14 days ago (`UI_TIMEOUTS.thoughtKeepEnded`) with no session on record: the worktree
   is removed (`removeThoughtWorktree`; the branch is always kept) only when git says nothing is lost: it is a work
-  folder of the game's repository on `thought/<id>`, with no uncommitted or untracked file (files git ignores go with
-  it), no unfinished merge, no submodule commit the game does not have and no link below the top that leads out. Any
+  folder of the game's repository on `thought/<id>`, with no uncommitted or untracked file, no file git ignores (a
+  render, an export) outside the folders a tool fills again (`REBUILT`), no unfinished merge, no submodule commit the game does not have and no link below the top that leads out. Any
   other folder stays and is logged with its path and why. A log in `~/.pof/dispatch/logs` is removed when it is a plain
   file there, is Poof's own (its header), names that thought's worktree and was last written 14 days ago or more.
 - Honest limits: the fence detects after the turn, it does not prevent; another process changing the game's main

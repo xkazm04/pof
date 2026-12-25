@@ -2,7 +2,7 @@
  * Server-only (git, fs): what thoughts that ended long ago left on disk, cleared at server start.
  *
  *  - A work folder goes only when git says nothing is lost with it: on `thought/<id>`, no uncommitted or untracked
- *    file, no unfinished merge, no submodule commit the game does not have, no link below the top that leads out. The
+ *    file, nothing git ignores that a tool would not make again (`REBUILT`), no unfinished merge, no submodule commit the game does not have, no link below the top that leads out. The
  *    BRANCH is always kept. Any other folder stays and is logged with its path and why.
  *  - A terminal log goes only when it is a plain file in the thought log folder, carries Poof's header and names the
  *    work folder of such a thought.
@@ -29,6 +29,12 @@ export interface CleanupDeps {
 }
 
 export interface CleanupReport { removed: string[]; kept: { path: string; why: string }[]; logs: string[] }
+
+/** Folders a tool fills again by itself. Anything else git ignores (a render, an export, a local setting) is only here. */
+const REBUILT = new Set([
+  'node_modules', '.next', '.turbo', '.cache', 'dist', 'build', 'coverage', '__pycache__', '.pytest_cache', '.godot', '.import',
+  'library', 'temp', 'obj', 'intermediate', 'deriveddatacache', 'binaries', 'target',
+]);
 
 const LOG_NAME = /^terminal_exec-[A-Za-z0-9_-]+_[0-9TZ-]+\.log$/;
 const LOG_HEADER = '=== Claude Terminal Execution Started ===';
@@ -94,7 +100,14 @@ async function whyKept(paths: ThoughtPaths, worktree: string, id: string, git: G
     if (!(await git(path.join(paths.gameRoot, m[3]), ['cat-file', '-e', `${m[2]}^{commit}`])).ok) return `the submodule ${m[3]} holds a commit the game does not have`;
   }
   const out = linkLeadingOut(worktree);
-  return out ? `the link ${out} leads out of it` : null;
+  if (out) return `the link ${out} leads out of it`;
+  const ignored = await git(worktree, ['ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--directory']);
+  if (!ignored.ok) return ignored.error;
+  const own = ignored.data.split('\0').map((f) => f.trim().replace(/\/$/, '')).filter((f) => {
+    if (!f || f.split('/').some((part) => REBUILT.has(part.toLowerCase()))) return false;
+    return f.includes('/') || !isLink(path.join(worktree, f));
+  });
+  return own.length ? `it holds files git ignores, which are on no branch (${own[0]}${own.length > 1 ? ` and ${own.length - 1} more` : ''})` : null;
 }
 
 /** The work folder a terminal log was written for, read from Poof's own header. */

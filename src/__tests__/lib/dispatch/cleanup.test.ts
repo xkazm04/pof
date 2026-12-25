@@ -69,6 +69,24 @@ describe('old work folders', () => {
     await stays(t, /unsaved work/);
   });
 
+  it('a file git ignores, unless a tool makes it again', async () => {
+    const ignoring = async (files: string[]) => {
+      const t = await ended();
+      fs.writeFileSync(path.join(t.worktree, '.gitignore'), 'renders/\n.godot/\n*.local\n');
+      repos.git(t.worktree, 'add', '.gitignore');
+      repos.git(t.worktree, 'commit', '-q', '-m', 'ignore');
+      for (const f of files) {
+        fs.mkdirSync(path.dirname(path.join(t.worktree, f)), { recursive: true });
+        fs.writeFileSync(path.join(t.worktree, f), 'x');
+      }
+      return t;
+    };
+    await stays(await ignoring(['renders/shot.png', '.godot/cache.bin']), /files git ignores.*renders\)/);
+    await stays(await ignoring(['settings.local']), /settings\.local/);
+    const cache = await ignoring(['.godot/cache.bin']);
+    expect((await clean([cache])).removed).toEqual([cache.worktree]);
+  });
+
   it('an uncommitted change', async () => {
     const t = await ended();
     fs.appendFileSync(path.join(t.worktree, 'README.md'), 'edit\n');
