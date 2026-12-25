@@ -19,6 +19,8 @@ export const settle = () => act(async () => { await new Promise((r) => setTimeou
 export async function mountMap(story: FloorStory, onBack?: () => void) {
   const r = render(<Room source={sourceOf(story)} onBack={onBack} />);
   await waitFor(() => expect(r.container.querySelector('[data-role="story-board"]')).not.toBeNull(), { timeout: 10000 });
+  // Drawn is not yet listening: the keys are attached in an effect that runs after the drawing.
+  await settle();
   return r.container;
 }
 

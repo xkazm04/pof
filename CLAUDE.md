@@ -4,7 +4,6 @@
 > read [docs/agents/bring-a-game-into-poof.md](docs/agents/bring-a-game-into-poof.md) and follow it. The rest
 > of this file is for sessions developing Poof.
 
-<!-- personas:context-map:start -->
 ## Before you change something
 
 Run `npm run brief -- <the files or folders you will touch>`. It prints, in about 2k tokens: the context they belong to, who uses them, their
@@ -31,13 +30,13 @@ What holds for every task (the rest of shared memory is found by area):
   everything one can press. A job of minutes shows its elapsed time and a stop.
 - **Guidance only some tasks need** goes to `.claude/rules/*.md` with `paths:`, not here.
 
-## Project Context Map
-
-`npm run brief` reads this map for you; open it yourself only for a question about the whole. After you add, move or delete a source file, stage
+**The context map.** `npm run brief` reads this map for you; open it yourself only for a question about the whole. After you add, move or delete a source file, stage
 it and run `npm run map -- --fill`, and commit `context-map.json` with it (`src/__tests__/infra/context-map.test.ts` holds that).
 
+<!-- personas:context-map:start -->
+## Project Context Map
 
-This project is organized into **36 contexts** across **5 groups**, rebuilt around the Floor Plan on 2026-12-23. The full machine-readable map lives in `context-map.json` at the project root — read it at task start to scope your edits to the relevant context's files.
+This project is organized into **35 contexts** across **5 groups**, rebuilt around the Floor Plan on 2026-12-23. The full machine-readable map lives in `context-map.json` at the project root — read it at task start to scope your edits to the relevant context's files.
 
 Taxonomy: each context has a `category` (ui · api · lib · data · test · config); each group has a `domain` (feature · infrastructure · shared · integration · data).
 
@@ -45,7 +44,7 @@ Taxonomy: each context has a `category` (ui · api · lib · data · test · con
 
 - **Floor Plan** _(domain: feature · 9 contexts)_
 - **Game Facts & Agents** _(domain: integration · 6 contexts)_
-- **Owner Pages** _(domain: feature · 5 contexts)_
+- **Owner Pages** _(domain: feature · 4 contexts)_
 - **Foundation** _(domain: infrastructure · 4 contexts)_
 - **Separate Subprojects** _(domain: shared · 12 contexts)_
 
