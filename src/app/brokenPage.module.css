@@ -1,0 +1,2 @@
+/* The crash and not-found pages: the Floor Plan's ground over the app's dark one. Tokens only. */
+.page { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--ground); }
