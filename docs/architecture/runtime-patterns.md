@@ -92,6 +92,12 @@ Two commands stand in for them.
   Each part's output stays in `node_modules/.cache/pof-validate/`. `--only lint,build` runs some of them. The short parts
   run side by side, the test runners one at a time. The `build` part collects page data with a throwaway database, and is
   left out while `next start` serves this repository (`next dev` writes `.next/dev` and is not disturbed).
+- **The standard tests are not run again for the same content** (`scripts/validate-cache.mjs`). The table says
+  `same as <time>, not run` in place of green while everything they read is what it was at their last green run on this
+  computer: `standard/`, the few files it imports from outside, the lockfile and what is installed, the Node version, the
+  `POF_`/`POOF_` variables and the showcase kits. A red or stopped run leaves no record, a variable that switches on a GPU,
+  cooked-world or tool test always runs them, and `--all` runs everything. A new import from outside `standard/` goes on
+  its `OUTSIDE` list (a test says so).
 
 The MCP server's `build` moves new files into `tools/pof-mcp/dist` one by one, `index.js` last, so a session that starts
 from it during a check finds a whole server (`tools/pof-mcp/scripts/build.mjs`).

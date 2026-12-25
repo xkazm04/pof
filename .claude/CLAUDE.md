@@ -27,7 +27,8 @@ npm run lint         # ESLint; clean means no output. Old findings are counted i
 npm run typecheck    # tsc --noEmit
 npm run test         # vitest run (all tests)
 npm run check:scoped # your uncommitted change: types, its lint, and every test it can break
-npm run validate     # typecheck + lint + test, then standard/, the marketplace and the agent tools (full CI check)
+npm run validate     # typecheck + lint + test, then standard/, the marketplace and the agent tools (full CI check);
+                     # standard tests are skipped while nothing they read changed (`-- --all` runs them)
 ```
 
 Run a single test file:

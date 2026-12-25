@@ -1,16 +1,21 @@
 // The full check: every part runs, also after a red one, and it ends with one table.
 //   npm run validate                        all parts
+//   npm run validate -- --all               all parts, also one that would not be run as unchanged
 //   npm run validate -- --only lint,build   some parts
+// The standard tests are not run while everything they read is what it was at their last green run here
+// (validate-cache.mjs); the table says so in place of green.
 // Each part's whole output is kept in node_modules/.cache/pof-validate/<part>.log (overwritten by the next run).
 import { spawn, spawnSync } from 'node:child_process';
 import { createWriteStream, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { greenRecord } from './validate-cache.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url)).replace(/[\\/]$/, '');
 const LOGS = 'node_modules/.cache/pof-validate';
 const TSC = 'node scripts/tool-path.mjs tsc';
 const MARKETPLACE = 'npm --prefix apps/marketplace run';
+const STANDARD_TESTS = 'node scripts/tool-path.mjs vitest run --config standard/vitest.config.ts';
 
 /**
  * In the order they run. `together` parts run side by side (they are short and share nothing they write); the others
@@ -26,7 +31,7 @@ export const PARTS = [
   { name: 'marketplace types', command: `${MARKETPLACE} typecheck`, together: true },
   { name: 'marketplace lint', command: `${MARKETPLACE} lint`, together: true },
   { name: 'tests', command: 'npm run test' },
-  { name: 'standard tests', command: 'node scripts/tool-path.mjs vitest run --config standard/vitest.config.ts' },
+  { name: 'standard tests', command: STANDARD_TESTS, unchanged: greenRecord(ROOT, `${LOGS}/standard-tests.green.json`, STANDARD_TESTS) },
   { name: 'marketplace tests', command: `${MARKETPLACE} test` },
   // The type check above is the build's. A throwaway database: collecting page data must never open the owner's.
   { name: 'build', command: 'npx next typegen && npx next build', env: { POF_TYPES_CHECKED: '1', POF_DB_PATH: join(ROOT, LOGS, 'build-db', 'pof.db') }, unsafe: productionServer },
@@ -81,20 +86,30 @@ function runPart(part) {
 const seconds = (ms) => `${(ms / 1000).toFixed(0)} s`;
 
 /**
- * Returns the exit code: 0 only when every part that ran is green. A part left out is named, and is not green.
- * @param {{ parts?: typeof PARTS, run?: (part: any) => Promise<{ status: number | null, output: string, log?: string }>, log?: (line: string) => void, now?: () => number }} [io]
+ * Returns the exit code: 0 only when every part that ran is green. A part left out is named, and is not green; one not
+ * run because nothing it reads changed since its last green run counts as that run. `all` runs those too.
+ * @param {{ parts?: typeof PARTS, run?: (part: any) => Promise<{ status: number | null, output: string, log?: string }>, log?: (line: string) => void, now?: () => number, all?: boolean }} [io]
  */
-export async function validate({ parts = PARTS, run = runPart, log = console.log, now = Date.now } = {}) {
+export async function validate({ parts = PARTS, run = runPart, log = console.log, now = Date.now, all = false } = {}) {
   const started = now();
   const one = async (part) => {
     const skip = part.unsafe?.();
     if (skip) { log(`${part.name}: ${skip}`); return { name: part.name, verdict: 'LEFT OUT', ms: 0, why: [skip] }; }
+    const hash = part.unchanged?.hash();
+    const since = all ? '' : part.unchanged?.greenAt(hash);
+    if (since) {
+      log(`${part.name}: same as ${since}, not run (nothing they read changed; --all runs them)`);
+      return { name: part.name, verdict: `same as ${since}, not run`, ok: true, ms: 0, why: [] };
+    }
+    part.unchanged?.forget();
     const from = now();
     let r;
     try { r = await run(part); } catch (e) { r = { status: null, output: String(e?.message ?? e) }; }
     const green = r.status === 0;
     log(`${part.name}: ${green ? 'green' : 'RED'} (${seconds(now() - from)})`);
-    return { name: part.name, verdict: green ? 'green' : 'RED', ms: now() - from, why: green ? [] : [...why(r.output), ...(r.log ? [`all of it: ${r.log}`] : [])] };
+    // A file saved while the tests ran may or may not have been seen: then nothing is kept.
+    if (green && hash && part.unchanged.hash() === hash) part.unchanged.keep(hash);
+    return { name: part.name, verdict: green ? 'green' : 'RED', ok: green, ms: now() - from, why: green ? [] : [...why(r.output), ...(r.log ? [`all of it: ${r.log}`] : [])] };
   };
   const results = await Promise.all(parts.filter((p) => p.together).map(one));
   for (const part of parts.filter((p) => !p.together)) results.push(await one(part));
@@ -106,7 +121,7 @@ export async function validate({ parts = PARTS, run = runPart, log = console.log
     for (const line of r.why) log(`${' '.repeat(wide + 2)}${line}`);
   }
   log(`${'total'.padEnd(wide)}            ${seconds(now() - started)}`);
-  return results.some((r) => r.verdict !== 'green') ? 1 : 0;
+  return results.some((r) => !r.ok) ? 1 : 0;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -114,5 +129,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const only = at > 0 ? (process.argv[at + 1] ?? '').split(',') : null;
   const unknown = only?.filter((name) => !PARTS.some((p) => p.name === name)) ?? [];
   if (unknown.length) { console.error(`validate: no such part: ${unknown.join(', ')}. Parts: ${PARTS.map((p) => p.name).join(', ')}`); process.exit(2); }
-  process.exit(await validate({ parts: only ? PARTS.filter((p) => only.includes(p.name)) : PARTS }));
+  process.exit(await validate({ all: process.argv.includes('--all'), parts: only ? PARTS.filter((p) => only.includes(p.name)) : PARTS }));
 }

@@ -1852,7 +1852,7 @@
       ]
     },
     {
-      "api_surface": "/api/games/[gameId]/build-health, /api/games/[gameId]/decisions/gate, /api/games/[gameId]/where, /api/games",
+      "api_surface": "/api/games/[gameId]/decisions/gate, /api/games/[gameId]/where, /api/games",
       "business_feature": "Games and their files",
       "category": "lib",
       "cross_refs": [],
