@@ -1593,7 +1593,6 @@
         "src/lib/dispatch/thoughtWorktree.ts",
         "src/lib/model-policy.ts",
         "src/lib/process-tree-kill.ts",
-        "src/lib/project-id.ts",
         "src/types/cli-spend.ts"
       ],
       "group": "Game Facts & Agents",
@@ -2471,9 +2470,7 @@
         "src/__tests__/lib/core-database/upgrade-race.test.ts",
         "src/__tests__/lib/db-bootstrap-atomic.test.ts",
         "src/__tests__/lib/db-containment.test.ts",
-        "src/__tests__/lib/db-feature-matrix-ddl-parity.test.ts",
         "src/__tests__/lib/db-journal-mode-assert.test.ts",
-        "src/__tests__/lib/db-rebuild-column-lists.test.ts",
         "src/__tests__/lib/devices/peer.test.ts",
         "src/__tests__/lib/format.test.ts",
         "src/__tests__/lib/no-components-import.test.ts",
@@ -2512,6 +2509,7 @@
         "src/lib/format.ts",
         "src/lib/logFile.ts",
         "src/lib/logger.ts",
+        "src/lib/retired-tables.ts",
         "src/proxy.ts",
         "src/types/api.ts",
         "src/types/result.ts"
@@ -4170,7 +4168,7 @@
   },
   "stats": {
     "contexts": 35,
-    "files": 3063,
+    "files": 3061,
     "groups": 5,
     "use_cases": 0
   },

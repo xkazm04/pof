@@ -42,10 +42,11 @@ describe('the read routes reuse an answer only while nothing it read has changed
   });
 
   it('rebuilds after a write to what it read, not after another one, and keeps games apart', async () => {
-    const r = route(), put = (key: string) => getStatusDb().prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run(key, String(Math.random()));
+    const r = route(), put = (key: string) => getStatusDb().prepare('INSERT OR REPLACE INTO test_scratch (key, value) VALUES (?, ?)').run(key, String(Math.random()));
+    getStatusDb().exec('CREATE TABLE IF NOT EXISTS test_scratch (key TEXT PRIMARY KEY, value TEXT)');
     const plain = r.build.getMockImplementation()!;
     await r.get(); put('perf-memo-test'); await r.get(); expect(r.build).toHaveBeenCalledTimes(1);
-    r.build.mockReset(); r.build.mockImplementation((game) => { getStatusDb().prepare('SELECT value FROM settings').all(); return plain(game); });
+    r.build.mockReset(); r.build.mockImplementation((game) => { getStatusDb().prepare('SELECT value FROM test_scratch').all(); return plain(game); });
     fs.writeFileSync(r.file, '{"a":3}'); await r.get(); await r.get(); expect(r.build).toHaveBeenCalledTimes(1);
     put('perf-memo-test');
     await r.get(); expect(r.build).toHaveBeenCalledTimes(2);

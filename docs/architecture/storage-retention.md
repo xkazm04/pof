@@ -82,5 +82,6 @@ not a whole number of at least 1; a cited file that exists and cannot be read ke
 | `scripts/genre-intel/clone.mjs` | `--dest` (clones of public repos) | 7 d |
 | a test run (`run-folder.ts`) | `%TEMP%/pof-run-<pid>` | 1 d, removed by the run |
 | `src/lib/copies` | `<db dir>/copies/` (safe copies of `pof.db`; it prunes them itself) | keeper |
+| `src/lib/retired-tables.ts` | `<db dir>/archive/` (rows of tables Poof no longer has) | keeper |
 
 A new script that creates a folder outside a repo adds itself to this table.

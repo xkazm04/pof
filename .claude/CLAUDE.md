@@ -89,7 +89,7 @@ comes from `getOriginFromRequest(request)`.
 ### Database
 
 One SQLite file, `~/.pof/pof.db` (`POF_DB_PATH` points elsewhere; tests always do), WAL. Each part owns its tables in its own `*-db.ts` or
-`*Db.ts`. Tables of removed parts are still there until they are exported and dropped (wave 5 of the plan): do not read or drop them.
+`*Db.ts`. The 16 tables of removed parts are exported and dropped at a database's first start (`src/lib/retired-tables.ts`); `reference_*` waits for the owner: do not read or drop it.
 
 ## Coding Conventions
 

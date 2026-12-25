@@ -52,7 +52,7 @@ async function readAll(): Promise<{ says: Record<string, string>; how: Record<st
   return { says, how };
 }
 /** Another connection's write: nothing kept survives it. */
-const voidAll = () => other.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('floor-fresh', ?)").run(String(Math.random()));
+const voidAll = () => other.prepare("INSERT OR REPLACE INTO test_scratch (key, value) VALUES ('floor-fresh', ?)").run(String(Math.random()));
 
 beforeAll(async () => {
   if (real) { fs.mkdirSync(path.dirname(process.env.POF_DB_PATH!), { recursive: true }); fs.copyFileSync(real, process.env.POF_DB_PATH!); }
@@ -75,6 +75,7 @@ beforeAll(async () => {
     }
   }
   const db = getStatusDb();
+  db.exec('CREATE TABLE IF NOT EXISTS test_scratch (key TEXT PRIMARY KEY, value TEXT)');
   other = new Database(process.env.POF_DB_PATH!);
   reads = [['plan', () => PLAN(at(G, 'floor'), ctx())], ['directory', () => DIRECTORY(at(G, 'floor/directory'), ctx())], ['pages', () => PAGES(at(G, 'floor/l2'), ctx())], ['lore', () => LORE(at(G, 'floor/lore'), ctx())], ['hall', () => HALL(at(G, 'floor/hall'), ctx())],
     ['story', () => STORY(at(G, 'floor/story'), ctx())], ['combat', () => COMBAT(at(G, 'floor/combat'), ctx())]];
@@ -91,7 +92,7 @@ describe('every read of the Floor Plan', () => {
     await write(OTHER, { op: 'recordMetric', id: 'fps', label: 'Frames', kind: 'perf', value: 61 });
     await write(OTHER, { op: 'openProblem', id: 'p2', kind: 'defect', dimension: 'vision.pitch', severity: 'blocked', title: 'Another one' });
     await write(OTHER, { op: 'setRecords', collection: 'weapons', label: 'Weapons', records: [{ id: 'w9', name: 'Weapon 9' }] });
-    getStatusDb().prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('floor-fresh', 'here')").run();
+    getStatusDb().prepare("INSERT OR REPLACE INTO test_scratch (key, value) VALUES ('floor-fresh', 'here')").run();
     const after = await readAll();
     expect(after.says).toEqual(before.says);
     expect(Object.entries(after.how).filter(([, how]) => how !== 'kept')).toEqual([]);

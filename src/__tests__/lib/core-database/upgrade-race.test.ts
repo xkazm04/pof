@@ -1,7 +1,7 @@
 /**
- * The server, the scripts and the command-line harness open the same file. The upgrade asked which columns exist and then
- * added the missing ones without holding the write lock, so of two processes that met an older database
- * at once, the slower one died on "duplicate column name".
+ * The server, the scripts and the command-line harness open the same file. An upgrade holds the write lock from its first
+ * look to the version stamp: without it, a row another process writes between the export of a table and its removal is
+ * lost, and of two processes that upgrade at once the slower one fails.
  */
 import { afterAll, afterEach, expect, it, vi } from 'vitest';
 import Database from 'better-sqlite3';
@@ -15,27 +15,21 @@ process.env.POF_DB_PATH = FILE;
 afterEach(() => vi.restoreAllMocks());
 afterAll(() => fs.rmSync(DIR, { recursive: true, force: true }));
 
-const columns = (db: Database.Database) =>
-  (db.prepare('PRAGMA table_info(review_snapshots)').all() as { name: string }[]).map((c) => c.name);
+it('no other process writes between the export of a table and its removal', async () => {
+  const older = new Database(FILE);
+  older.exec("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT); INSERT INTO settings VALUES ('k', 'v')");
+  older.pragma('user_version = 6');
+  older.close();
 
-it('an older database that another process upgrades at the same moment still opens', async () => {
-  // A database one version back: everything there except the newest column.
-  const current = (await import('@/lib/db')).getDb();
-  const version = current.pragma('user_version', { simple: true }) as number;
-  current.exec('ALTER TABLE review_snapshots DROP COLUMN feature_states');
-  current.pragma('user_version = 5');
-  current.close();
-  vi.resetModules();
-
-  // The other process gets its turn between our look at the columns and our ALTER.
+  // The other process gets its turn right before the table is dropped.
   let rival = 'never ran';
   const realExec = Database.prototype.exec;
   vi.spyOn(Database.prototype, 'exec').mockImplementation(function (this: Database.Database, sql: string) {
-    if (rival === 'never ran' && sql.includes('ADD COLUMN feature_states')) {
+    if (rival === 'never ran' && sql.startsWith('DROP TABLE')) {
       const other = new Database(FILE, { timeout: 0 });
       try {
-        realExec.call(other, sql);
-        rival = 'altered first';
+        realExec.call(other, "INSERT INTO settings VALUES ('late', 'v')");
+        rival = 'wrote first';
       } catch (e) {
         rival = (e as { code?: string }).code ?? String(e);
       } finally {
@@ -48,7 +42,6 @@ it('an older database that another process upgrades at the same moment still ope
   const { getDb } = await import('@/lib/db');
   expect(() => getDb()).not.toThrow();
   expect(rival).toBe('SQLITE_BUSY');
-  expect(getDb().pragma('user_version', { simple: true })).toBe(version);
-  expect(columns(getDb()).filter((c) => c === 'feature_states')).toHaveLength(1);
+  expect(getDb().prepare("SELECT 1 FROM sqlite_master WHERE name = 'settings'").get()).toBeUndefined();
   getDb().close();
 });

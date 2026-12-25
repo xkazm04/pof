@@ -1,6 +1,6 @@
 # Floor first: the next scope of Poof
 
-**Status: accepted by the owner 2026-12-23 (decisions in the last section). Waves 0-4, section C and the records of any game (decision 5) landed the same day; section B is next, wave 5 waits.**
+**Status: accepted by the owner 2026-12-23 (decisions in the last section). Waves 0-4, section C and the records of any game (decision 5) landed the same day; section B is next. Of wave 5 the 16 tables of `db.ts` are done (2026-12-25); the two `reference_*` tables wait.**
 It follows the owner's direction of 2026-12-23: a Claude Code agent works in Blender and Unreal by itself, so Poof stops
 connecting to them, and becomes the layer that gathers facts about a game and the place where a person manages it.
 It replaces Track C of [pipelines-descope-plan.md](pipelines-descope-plan.md); that plan's method and its record
@@ -73,7 +73,7 @@ The second column includes what followed the owner's answers of the same day (de
   itself. These answers belong in the Hall: part of B2.
 - **`evidence/readEvidence.ts` and `whereItStands.ts` stay** without a page. They are the readers B3 starts from. The `build-health` route and
   `godot/buildHealth.ts` stayed with them until 2026-12-25, when they went as unused code.
-- **No table was dropped.** About 15 tables that `db.ts` creates have no reader and no writer now. They are wave 5.
+- **No table was dropped in these waves.** The 16 tables that `db.ts` created had no reader and no writer left; they went on 2026-12-25 (wave 5).
 
 **Measured on two games** with `node scripts/floor/walk.mjs <game>`, which opens every page at 1440 and 390 px and writes nothing:
 
@@ -98,7 +98,7 @@ series. Undo is the revert. Tag `before-floor-first` before wave 1. Documents an
 | **2. Old tools** | the module registry and its prompts, harness, evaluator, simulators, game director, `/experiment` | 288 files, 66,000 lines | `harness` 8, `sims` 7, `design` 10 |
 | **3. Asset production** | the Blender connection, image, mesh, rig, animation and texture generation, `/3d`. `GlbViewer` stays (B1) | 248 files, 36,000 lines | `assets` 6 |
 | **4. Engine connection** | the Unreal bridge and Bridge Doctor, builds, packaging and nightly builds, engine test runner, Blueprint transpiler, crash analyzer, live experiments, the jobs in `instrumentation.ts` (the thought restart scan stays) | 148 files, 26,000 lines | `ue` 16 |
-| **5. Data** | tables without a reader: export to `~/.pof/archive/` first, then drop. `reference_wrappers` holds 1,983 Diablo research rows | | |
+| **5. Data** | tables without a reader: export to `~/.pof/archive/` first, then drop. Done 2026-12-25 for the 16 tables of `db.ts` (`src/lib/retired-tables.ts`). Not done: `reference_ingest_runs` and `reference_wrappers`, which holds 1,983 Diablo research rows | | |
 
 The order is consumers first: the production line calls the other three, so it goes before them and every step still builds.
 

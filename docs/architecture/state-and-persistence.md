@@ -23,15 +23,17 @@ Each module creates its own tables on first use:
 | `cli_spend`, `cli_spend_budget` | what hidden Claude runs cost: `src/lib/cli-spend-db.ts` |
 | `model_policy` | read only: the model of a thought's run ([prompts-and-cli.md](prompts-and-cli.md)) |
 
-`db.ts` itself still creates about fifteen tables of features that are gone (`settings`, `feature_matrix`, `build_history`,
-`session_log` and others). Nothing reads or writes them. They stay until their rows have been exported
-([floor-first-scope.md](floor-first-scope.md), wave 5), and an older Poof can still open the file.
+`db.ts` creates no table. The 16 it used to create for features that are gone (`settings`, `feature_matrix`, `build_history`,
+`session_log` and others: `RETIRED_TABLES`) leave a database at its first start with this version (`src/lib/retired-tables.ts`,
+owner, 2026-12-25). A safe copy is made, their rows are written to `<db dir>/archive/removed-tables-<time>.db`, that file is
+checked, and only then are they dropped, all under one write lock. When the rows can not be saved the tables stay, the log says
+why, and the next start tries again. An older Poof can still open the file: it makes the tables again, empty.
 
 ### Changing a table
 
 - **A new column on a module's own table**: `addMissingColumns(db, table, { name: declaration })` (`src/lib/db-utils.ts`). It looks again
   under the write lock, because another process may be adding the same column.
-- **A one-off rebuild in `db.ts`**: raise `SCHEMA_VERSION` and put the step behind `needsMigrations`. The whole upgrade is one
+- **A one-off step in `db.ts`**: raise `SCHEMA_VERSION` and add the step to `upgrade()`. The whole upgrade is one
   IMMEDIATE transaction; whoever waits for the lock finds the work done.
 - Never drop a table or a column that holds the owner's rows without an export.
 
