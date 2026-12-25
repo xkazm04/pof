@@ -1,7 +1,8 @@
 /**
  * Asking a council for the next round of a question. Before anything can start, the owner reads which models at which
  * effort, how many CLI runs, what comes back, how long it may take, whose account it uses and that no price is known.
- * Nothing is chosen for them, and the start takes a second, separate press.
+ * Nothing is chosen for them, and the start takes a second, separate press. The direction they type is kept for this
+ * tab, per game and question, until a council is started with it.
  */
 import { useEffect, useRef, useState } from 'react';
 import type { CouncilFacts, PastUse, PresetFacts } from '@/lib/council/view';
@@ -10,6 +11,7 @@ import { readCouncilFacts, sendHallWrite, UNANSWERED } from '@/lib/floor/hallWri
 import { UI_TIMEOUTS } from '@/lib/constants';
 import { invalidateFloor } from '../data/floorSource';
 import { useFloorKeys } from '../keys';
+import { readTab, writeTab } from '../shared/tabKept';
 import { sampleAsked } from '../shell/sample';
 import { hallMemory, isSending, useHallMemory } from './hallMemory';
 import { resultWord } from './councilModel';
@@ -50,7 +52,8 @@ export function CouncilAsk({ gameId, e, q, onClose }: { gameId: string; e: Entry
   const [tries, setTries] = useState(0);
   const [preset, setPreset] = useState('');
   const [kind, setKind] = useState<OutputKind>(() => (e.rounds.at(-1)?.variants[0]?.kind as OutputKind | undefined) ?? 'text');
-  const [direction, setDirection] = useState(q.note);
+  const wordsKey = `pof:hall-council:${gameId}:${e.exploration?.id}`;
+  const [direction, setDirection] = useState(() => readTab(wordsKey) ?? q.note);
   /** When the first press was made. */
   const [armed, setArmed] = useState(0);
   const [said, setSaid] = useState('');
@@ -93,6 +96,8 @@ export function CouncilAsk({ gameId, e, q, onClose }: { gameId: string; e: Entry
       log: k.log.map((x) => (x.key === key ? { ...x, status: r.ok ? 'recorded' as const : lost ? 'unanswered' as const : 'refused' as const, result: r.ok ? r.data.summary : r.error, warning: r.ok ? r.data.warning : undefined } : x)),
     }));
     if (r.ok || lost) invalidateFloor(gameId);
+    // Sent words do not come back. An unanswered send may not have arrived, so they stay.
+    if (r.ok) writeTab(wordsKey, null);
     if (r.ok && !r.data.warning) { onClose(); return; }
     setArmed(0);
     setSaid(r.ok ? r.data.summary : lost ? r.error : `Not started. ${r.error}`);
@@ -140,7 +145,10 @@ export function CouncilAsk({ gameId, e, q, onClose }: { gameId: string; e: Entry
           </fieldset>
           <label className={c.field}>
             <span>Your direction for this round</span>
-            <textarea className={c.text} rows={3} maxLength={4000} value={direction} onChange={(ev) => change(() => setDirection(ev.target.value))} />
+            <textarea className={c.text} rows={3} maxLength={4000} value={direction} onChange={(ev) => change(() => {
+              setDirection(ev.target.value);
+              writeTab(wordsKey, ev.target.value === q.note ? null : ev.target.value);
+            })} />
           </label>
           {chosen && works ? (
             <div className={c.terms} data-role="hall-council-terms">

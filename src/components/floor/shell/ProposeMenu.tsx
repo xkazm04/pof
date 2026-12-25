@@ -4,12 +4,14 @@
  * Propose area: the owner writes what is missing and copies a ready request for the agent that works on the game.
  * Poof has no door that sends it: an area enters the plan through the agent's structure write, which no button may
  * call (owner decision 3: derived default + agent override). So the panel says that first and hands over the text;
- * nothing here pretends to send. A free lot pins where the area should go.
+ * nothing here pretends to send. A free lot pins where the area should go. The words are kept for this tab, per game,
+ * until the request is copied.
  */
 import { useEffect, useRef, useState } from 'react';
 import m from './Popover.module.css';
 import { useFloorKeys } from '../keys';
 import { useFocusBack } from './focusBack';
+import { readTab, writeTab } from '../shared/tabKept';
 
 export interface ProposeAt { left: number; top: number; lot?: { x: number; y: number } }
 
@@ -23,7 +25,8 @@ export function proposeRequest(game: { id: string; title: string }, what: string
 }
 
 export function ProposeMenu({ at, game, onClose, onCopied }: { at: ProposeAt; game: { id: string; title: string }; onClose: () => void; onCopied: () => void }) {
-  const [text, setText] = useState('');
+  const wordsKey = `pof:propose:${game.id}`;
+  const [text, setText] = useState(() => readTab(wordsKey) ?? '');
   const [failed, setFailed] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
   const made = useRef<HTMLTextAreaElement>(null);
@@ -37,14 +40,18 @@ export function ProposeMenu({ at, game, onClose, onCopied }: { at: ProposeAt; ga
   useFloorKeys({ scopes: ['dialog'] }, { 'dialog.close': onClose });
   const request = proposeRequest(game, text, at.lot);
   const copy = async () => {
-    try { await navigator.clipboard.writeText(request); onCopied(); } catch { setFailed(true); }
+    try {
+      await navigator.clipboard.writeText(request);
+      writeTab(wordsKey, null);
+      onCopied();
+    } catch { setFailed(true); }
   };
   return (
     <div className={m.menu} role="dialog" aria-label="Propose an area" style={{ left: at.left, top: at.top }} onPointerDown={(e) => e.stopPropagation()}>
       <h2>Propose an area</h2>
       <p>{at.lot ? 'It goes on the free lot you pressed. ' : ''}Poof does not send this. Write what is missing, copy the request, and give it to the agent working on {game.title}: the agent adds the area to the plan.</p>
       <textarea ref={field} className={m.field} value={text} placeholder={'What area is missing?\nPhoto mode: players make the marketing shots'}
-        aria-label="The area to propose" onChange={(e) => { setText(e.target.value); setFailed(false); }} />
+        aria-label="The area to propose" onChange={(e) => { setText(e.target.value); writeTab(wordsKey, e.target.value || null); setFailed(false); }} />
       {failed && (
         <>
           <p role="alert">The browser did not allow copying. Copy this text by hand:</p>

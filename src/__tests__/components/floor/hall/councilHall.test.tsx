@@ -38,7 +38,7 @@ beforeEach(() => {
     return new Response(JSON.stringify({ success: true, data }));
   }));
 });
-afterEach(() => { cleanup(); hallMemory.forget(); vi.unstubAllGlobals(); vi.useRealTimers(); });
+afterEach(() => { cleanup(); hallMemory.forget(); window.sessionStorage.clear(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 const run = (over: Partial<CouncilRunView> = {}): CouncilRunView => ({
   runId: 'cr-1', state: 'running', mode: 'attempts', kind: 'text', blind: true, startedBy: 'owner', origin: `studio:${EX}`, brief: 'Sharper',
@@ -165,4 +165,29 @@ it('a run watched while it worked says once that its options are in', async () =
   expect(told()).toBeNull();
   await act(async () => { view.rerender(<HallApp {...props} source={done()} />); });
   expect(told()).toBeNull();
+});
+
+it('keeps the typed direction when the Hall is left, under its own question, until a council is started', async () => {
+  const askBox = async () => {
+    const c = await open(fixtureSource);
+    fireEvent.change($(c, 'select[aria-label="Response type"]'), { target: { value: 'ask' } });
+    await openForm(c);
+    await waitFor(() => expect(c.querySelector('input[name="council-preset"]')).not.toBeNull());
+    return { c, box: $<HTMLTextAreaElement>(c, '[data-role="hall-council-ask"] textarea') };
+  };
+  fireEvent.change((await askBox()).box, { target: { value: 'Say it in one breath' } });
+  expect(Object.keys(window.sessionStorage).filter((k) => k.startsWith('pof:hall-council:'))).toEqual([`pof:hall-council:${G}:${EX}`]);
+  cleanup();
+  const again = await askBox();
+  expect(again.box.value).toBe('Say it in one breath');
+  fireEvent.click($(again.c, 'input[name="council-preset"]'));
+  vi.useFakeTimers({ toFake: ['Date'] });
+  fireEvent.click($(again.c, '[data-testid="hall-council-review"]'));
+  vi.setSystemTime(Date.now() + 2000);
+  await act(async () => { fireEvent.click($(again.c, '[data-testid="hall-council-start"]')); });
+  await waitFor(() => expect(again.c.querySelector('[data-role="hall-council-ask"]')).toBeNull());
+  cleanup();
+  hallMemory.forget();
+  vi.useRealTimers();
+  expect((await askBox()).box.value).toBe('');
 });

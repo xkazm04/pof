@@ -144,7 +144,9 @@ Studio always agree.
   the owner reads each model and effort, the number of CLI runs, what comes back, the longest it can run, whose accounts
   it uses, that no price is known beforehand, and what earlier runs of the same seats reported. No preset is chosen for
   them and the start takes a second press. It goes through `studio/submit` with `more.preset` and the page's token, so
-  an agent gets 403.
+  an agent gets 403. The typed direction is kept for the tab, per game and question (`shared/tabKept.ts`), so leaving
+  the question, the Hall or a reload does not lose it; a started council clears it. "Propose an area"
+  (`shell/ProposeMenu.tsx`) keeps its words the same way, per game, until the request is copied.
 - **What can work** (`lib/council/facts.ts`, `GET /api/council/presets?facts=1`). A preset is not offered for a kind a
   seat can not make, or with a CLI that is missing or signed out. That is read from `claude auth status` and
   `codex login status` (`cliStatus.ts`), never from a model call; an unreadable answer is offered and said as unchecked.

@@ -44,7 +44,7 @@ export function CouncilSection({ p, asking, onClose }: { p: MatterProps; asking:
           <button type="button" className={`${ui.btn} ${ui.bordered}`} onClick={() => { watched.delete(run.runId); setTold(run.runId); }}>OK</button>
         </div>
       ) : null}
-      {asking && canAskCouncil(d, e) ? <CouncilAsk key={e.id} gameId={d.gameId} e={e} q={q} onClose={onClose} /> : null}
+      {asking && canAskCouncil(d, e) ? <CouncilAsk key={`${e.id}:${ex.id}`} gameId={d.gameId} e={e} q={q} onClose={onClose} /> : null}
       {current && run ? <CouncilRunCard key={run.runId} gameId={d.gameId} run={run} question /> : null}
     </>
   );
