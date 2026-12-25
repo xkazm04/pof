@@ -483,6 +483,7 @@
         "src/components/floor/l2/pager.ts",
         "src/components/floor/l2/parts.tsx",
         "src/components/floor/l2/proof/ProofButton.tsx",
+        "src/components/floor/l2/proof/ProofHost.tsx",
         "src/components/floor/l2/proof/ProofText.tsx",
         "src/components/floor/l2/proof/pretty.ts",
         "src/components/floor/l2/proof/proof.module.css",
@@ -4169,7 +4170,7 @@
   },
   "stats": {
     "contexts": 35,
-    "files": 3062,
+    "files": 3063,
     "groups": 5,
     "use_cases": 0
   },

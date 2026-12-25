@@ -17,6 +17,7 @@ import { canTellSessionAgain } from '@/lib/dispatch/thoughtPending';
 import { checkKey } from '@/lib/game-status/proof';
 import { wireDimension } from '@/lib/game-status/snapshot';
 import { INBOX_TTL_MS, SUPERSEDED_NOTE } from '@/lib/game-status/writes';
+import { openOf } from '../proof/open';
 import type { EvidenceRow, InboxRow, ProblemRow, ThoughtPartRow, ThoughtRow, WorkRow } from '@/lib/game-status/statusDb';
 import { jsonOf, looseObject, parseWith } from '@/lib/floor/door';
 import { compact, trunc } from '@/lib/floor/read/derive';
@@ -300,7 +301,8 @@ export function buildOperations(game: FloorGame): { operations: HallOperation[];
       ops.push(op({
         id: `${g}:gate:evidence-${e.rid}`, kind: 'failing-gate', subKind: 'evidence', title: trunc(e.name, 4000),
         ...(isLatest ? gateState(answers.get(`evidence-${e.rid}`), e.at) : { needs: 'none', open: false, status: notNeeded.has(dim) ? 'not needed' : 'superseded' }),
-        at: e.at, checkedAt: e.checked ?? undefined,
+        // The file the check names, when it may be opened. A superseded line is not looked up: its newer one is.
+        at: e.at, checkedAt: e.checked ?? undefined, report: isLatest ? openOf(game, e.run_ref) : undefined,
         links: compact({ decision: decisionId(g, dim), area: dim.split('.')[0] }),
         src: ['db:gs_evidence'],
       }));

@@ -205,6 +205,10 @@ sentence, or be an absolute path inside one of the two homes. A URL or a command
 Readiness, the areas (rooms and tiles), the Hall and the decision page all read the snapshot's state, so they count
 one thing (`proven-needs-file.test.ts`).
 
+**The proof can be opened where it is claimed** through one control (`l2/proof/ProofButton.tsx`), fed by the file the
+reader carried (`read/proof/open.ts`): record pages, and in the Hall a failed check that names a report
+(`operations[].report`; outside a record the window comes from `l2/proof/ProofHost.tsx`). A page never works out a path.
+
 ## Changed since it was checked
 
 When a check or an asset names a file Poof can read, the write stores what the file was: its path and home, size,

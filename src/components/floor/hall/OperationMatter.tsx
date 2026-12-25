@@ -3,6 +3,9 @@
  * failing steps (lowest score first), a failed check beside the standard it measures against, and any other
  * operation as a folio with its cause, next action, recipe and delivery; a council run has its own matter. Words come from the records.
  */
+import type { OpenFile } from '@/lib/floor/model/shared';
+import { ProofButton } from '../l2/proof/ProofButton';
+import { useProofDesk } from '../l2/proof/ProofHost';
 import { Icon } from './Icon';
 import { Prose } from './Prose';
 import { ArtPanel, Deps } from './DecisionMatter';
@@ -79,7 +82,14 @@ function Judge({ e, q, pick, art }: MatterProps) {
   );
 }
 
-function Evidence({ e, d, q, pick, art, jump }: MatterProps) {
+/** The file a failed check names, as the reader of the Hall carried it; nothing where it names none that can be opened. */
+function Report({ e, d, media }: Pick<MatterProps, 'e' | 'd' | 'media'>) {
+  const { ctx, node } = useProofDesk(d.gameId, (path, size) => media(path, size?.w));
+  const report = at(e.op, 'report') as OpenFile | undefined;
+  return report ? <div><ProofButton ctx={ctx} open={report} label="Open the report" />{node}</div> : null;
+}
+
+function Evidence({ e, d, q, pick, art, jump, media }: MatterProps) {
   const linked = e.linkedId ? d.byId.get(e.linkedId) : undefined;
   const problem = linked ? siblingsOf(d, linked).find((x) => x.op?.kind === 'problem' && x.op.open) : undefined;
   const status = cap(e.op?.status);
@@ -94,6 +104,7 @@ function Evidence({ e, d, q, pick, art, jump }: MatterProps) {
           <img src={art(e.symbol)} alt="" />
           <span>{d.areaName(e.area) ?? e.state}</span>
           <div className={o.code}>{e.op?.title}</div>
+          <Report e={e} d={d} media={media} />
         </div>
         <div className={`${ui.card} ${o.context}`}>
           <div className={`${ui.label} ${o.labelDeep}`}>What this check measures against</div>
@@ -151,6 +162,7 @@ function Generic({ e, d, art, media, jump }: MatterProps) {
               <Prose text={atStr(recipe, 'summary')} />
             </>
           ) : null}
+          <Report e={e} d={d} media={media} />
           {delivery ? <><div className={`${ui.label} ${o.labelDeep}`}>{op.open ? 'Delivery' : atStr(op, 'agentReply') ? 'Agent reply' : 'Resolution'}</div><Prose text={delivery} /></> : null}
         </article>
         <div className={ui.related}>

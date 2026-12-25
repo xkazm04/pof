@@ -2,9 +2,12 @@
  * The Hall's operations keep the words of the stores they read: paused work is still open, a thought that stopped and
  * waits for the owner is the owner's move, and an item nothing can close is not left open.
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { WorkStateSchema } from '@pof-std/contracts';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 import { MERGE_WAIT_REASON } from '@/lib/dispatch/apply';
 import { floorGame } from '@/lib/floor/read/game';
 import { buildOperations } from '@/lib/floor/read/hall/operations';
@@ -58,6 +61,19 @@ it('a thought that waits for another merge says so and asks nothing of the owner
   const [waits, merges] = ['t-00000004', 't-00000005'].map((id) => operations().find((o) => o.id === `${G}:thought:${id}`) as HallOperation & { waitingOn?: string });
   expect([waits.needs, waits.waitingOn]).toEqual(['none', 'It waits for another change to be merged first.']);
   expect([merges.needs, merges.waitingOn]).toEqual(['none', undefined]);
+});
+
+it('a failed check carries the file it names, only when that file can be opened', () => {
+  const root = makeTempDir('pof-test-hall-report-');
+  fs.writeFileSync(path.join(root, 'report.txt'), 'failed: the lamp is off');
+  for (const [name, ref] of [['lamp', 'report.txt'], ['door', 'gone.txt'], ['key', null]] as const) {
+    db.prepare("INSERT INTO gs_evidence (game_id, dimension, name, run_ref, checked, passed, at) VALUES (?, 'look.art', ?, ?, NULL, 0, ?)").run(G, name, ref, AT);
+  }
+  const g = floorGame(G, { db, now: NOW, root, snapshot: buildSnapshot(G, NOW, { db }) });
+  if (!g.ok) throw new Error('no game');
+  const report = new Map(buildOperations(g.data).operations.filter((o) => o.kind === 'failing-gate').map((o) => [o.title, (o as { report?: unknown }).report]));
+  expect(report.get('lamp')).toMatchObject({ path: 'report.txt', kind: 'text' });
+  expect([report.get('door'), report.get('key')]).toEqual([undefined, undefined]);
 });
 
 it('a failed check stops waiting for review once its decision is marked not needed', () => {
