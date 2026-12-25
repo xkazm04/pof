@@ -14,6 +14,7 @@
 import { claimState, claimWords, proofReader } from '../claims';
 import { compact, rowId, trunc } from '../derive';
 import { isInternalWording, readable } from '../internalWords';
+import { openOf } from '../proof/open';
 import { asItem, type L2Ctx, type L2Entry } from './entry';
 import { arr, catalogEntities, gameCatalogs, obj, stepArtifact, str } from './catalog';
 import { namedIn } from './beat';
@@ -57,7 +58,7 @@ function actPages(ctx: L2Ctx): L2Entry[] {
   return acts.map((a, ai) => {
     const nodes = placed.filter((x) => x.act.id === a.id).map((x) => compact({
       id: x.id, l1Id: x.id, title: x.beat.label, kind: 'beat', act: a.id, order: x.index + 1, state: claimState(x.beat, read),
-      why: claimState(x.beat, read) === 'reported' ? claimWords(x.beat, read) : undefined,
+      why: claimState(x.beat, read) === 'reported' ? claimWords(x.beat, read) : undefined, open: x.beat.state === 'done' ? openOf(game, x.beat.proof) : undefined,
       summary: trunc(noteWords(x.beat.note, docs), 4000), note: trunc(x.beat.note, 4000), source: `status snapshot production.acts[${a.id}].beats[${x.index}]`, ...sceneFields(ctx, docs, store, x),
     }));
     const id = rowId.act(a.id);

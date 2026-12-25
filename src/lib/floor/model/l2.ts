@@ -7,7 +7,7 @@
 import { z } from 'zod';
 import { SurveyItemSchema } from '@pof-std/contracts';
 import { EDGE_TYPES, ECONOMY_KINDS } from '@/lib/floor/states';
-import { Count, Id, JsonObjectSchema, JsonValueSchema, L1RefSchema, MediaItemSchema, RawState, ShortText, Text } from './shared';
+import { Count, Id, JsonObjectSchema, JsonValueSchema, L1RefSchema, MediaItemSchema, OpenFileSchema, RawState, ShortText, Text } from './shared';
 import { LinkFields, Open, StageSchema } from './l2Base';
 import { AssetSchema } from './l2/asset';
 import { AudioSchema } from './l2/audio';
@@ -33,6 +33,8 @@ export const QuestNodeSchema = Open({
   state: RawState,
   /** Beside a beat reported done: the proof it lacks. */
   why: Text.optional(),
+  /** The file the beat's proof names, when it can be opened. */
+  open: OpenFileSchema.optional(),
   summary: Text.optional(),
   l1Id: Id.optional(),
   alsoL1Id: Id.optional(),

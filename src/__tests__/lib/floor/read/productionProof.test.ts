@@ -92,6 +92,12 @@ describe('the reading', () => {
     expect(page('beat', 'beat:one:2')).toMatchObject({ state: 'reported', why: 'No proof is named.' });
     expect(page('questmap', 'act:one').nodes).toMatchObject([{ state: 'done' }, { state: 'reported', why: 'No proof is named.' }]);
 
+    // The map opens the file a beat's proof names, as the beat's own page does; nothing where none is named.
+    const nodes = page('questmap', 'act:one').nodes as { open?: unknown }[];
+    expect(nodes[0].open).toMatchObject({ name: 'run.log' });
+    expect(nodes[0].open).toEqual(page('beat', 'beat:one:1').open);
+    expect(nodes[1].open).toBeUndefined();
+
     const ines = room('characters').rows[0];
     expect(ines.coverage).toMatchObject({ art: 'reported', animations: 'done', audio: 'reported' });
     expect(ines.detail?.art).toBe('Model: done; Portrait: reported done, not proven: the file is not there: docs/none.log');
