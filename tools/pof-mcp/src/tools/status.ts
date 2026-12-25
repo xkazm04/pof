@@ -280,8 +280,8 @@ function phraseVoice(base: Rec, p: Rec, ack: string): Rec {
   const quest = str(p.quest);
   const api = `/api/games/${store}/voice`;
   const read = `GET ${api}/casting?character=${character} (or \`voice.mjs casting --character ${character}\`)`;
-  const make = `POST ${api}/casting (or \`node games/gtai/voice/voice.mjs round --character ${character} --file <round.json>\` in Poof's folder)`;
-  const paid = 'Making voices costs money at the provider: make only what was asked for.';
+  const make = `POST ${api}/casting (or \`node games/gtai/voice/voice.mjs round --character ${character} --file <round.json> --yes\` in Poof's folder)`;
+  const paid = 'Making voices costs money at the provider: make only what was asked for. The owner\'s click is the yes for this one round.';
   const since = Math.max(0, Number(p.since ?? 0) - 1);
   const cast = isObj(p.cast) ? str(p.cast.name) : undefined;
   let todo = `Read the voice room, GET ${api}, before you do anything.`;
@@ -292,9 +292,9 @@ function phraseVoice(base: Rec, p: Rec, ack: string): Rec {
   } else if (p.event === 'round-submitted' && !cast) {
     todo = `The next round is yours: read the verdicts and notes with ${read}, then design it with ${make}, naming each voice marked iterate as parentVoiceId. ${paid}`;
   } else if (p.event === 'round-submitted' || p.event === 'cast') {
-    todo = `"${cast ?? ''}" is the cast voice now; design no more voices for ${character}. A take proven in another voice is no longer proven (\`voice.mjs status\`). ${paid}`;
+    todo = `"${cast ?? ''}" is the cast voice now; design no more voices for ${character}. A take proven in another voice is no longer proven (\`voice.mjs status\`).`;
   } else if (p.event === 'takes-judged') {
-    todo = `Read the verdicts and the owner's notes: GET ${api}?view=verdicts&since=${since} (or \`voice.mjs verdicts --since ${since}\`). Redo only what was rejected (\`voice.mjs takes\`). Making takes costs money at the provider: make only what was asked for.`;
+    todo = `Read the verdicts and the owner's notes: GET ${api}?view=verdicts&since=${since} (or \`voice.mjs verdicts --since ${since}\`). Redo only what was rejected (\`voice.mjs takes\`). Making takes costs money at the provider: say how many you would make, and add \`--yes\` only after the owner agreed.`;
   }
   return {
     ...base,
