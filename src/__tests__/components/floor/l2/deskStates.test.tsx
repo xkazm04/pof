@@ -174,12 +174,12 @@ describe('a record whose page breaks while it is drawn', () => {
     const { net, source } = broken();
     const { container, rerender } = render(desk('rivet', source));
     await settle();
-    expect(container.textContent).toContain('This record could not be drawn');
+    expect(container.textContent).toContain('This record could not be shown');
     expect(container.querySelector('[data-back]')).not.toBeNull();
     expect(container.textContent).toContain('01 / 02');
     rerender(desk('dent', source));
     await settle();
-    expect(container.textContent).not.toContain('could not be drawn');
+    expect(container.textContent).not.toContain('could not be shown');
     expect(container.querySelector('[data-role="l2-proof-title"]')?.textContent).toContain('Dent');
     rerender(desk('rivet', source));
     await settle();

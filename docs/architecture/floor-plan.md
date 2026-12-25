@@ -372,8 +372,15 @@ Rules for a record page:
 A record that is on the page, also one drawn from `peek`, stays when its read fails, unless the directory no longer lists it.
 On the page `useDirectory` and the story pages' `useRoom` keep the list they have when a refresh fails; with none to keep they carry
 `failed`, and the surface says the list could not be read. An unread list never reads as an empty one. A picture file on a record page is drawn by `GamePicture`,
-which says in words when it does not load. A page that throws is held by `SurfaceBoundary`: the Desk says the record could not
-be drawn, and its bar, pager and the plan go on working. A dialog of a record closes with it. A room is held the same way inside its rail, and so is the plan, which stays mounted behind them.
+which says in words when it does not load.
+
+**A throw takes its part, never the page.** Every layer, the header and the footer are wrapped by `shell/layers.ts`
+(`shell/held.tsx` over `shared/SurfaceBoundary`), so a broken Hall, lore, Story map or Combat lab leaves the header with the games,
+Find and + working. The card (`shared/BrokenCard`) says what stopped and that nothing recorded was changed, offers **Try again**
+(which reads the game anew) and **Open the Floor Plan** (which drops `at=`), and folds the technical text away with a button that
+copies it for an agent. Another place or game forgets the fault. Inside a record, a room and the plan there is a closer boundary
+of the same kind, so their bar, pager and rail go on working. A dialog of the shell or the Hall that throws is closed and a line
+says so (`closing`, `ClosingBoundary`); one inside a record shows the card with a way back to the record.
 
 ### Videos and 3D models
 
@@ -456,8 +463,10 @@ A record page can send a thought about that record ('Tell an agent about this', 
   this same composer with the listed records, the filter in words and a tick on each ("All", "None", "Remove the
   records"). They stay with the unsent words and are shown the next time the composer is opened.
 - **One press, one write** (`thoughts/thoughtMemory.ts`, `sendNewThought` in `hallWrites.ts`, with the page token).
-  Unsent words, kind and worker are kept per game for the life of the page; a refusal or a lost reply keeps them, and a
-  lost reply says the thought may have been recorded.
+  Unsent words, kind, worker and records (with their part and step) are kept per game for this tab, through the same
+  storage as the Hall's unsent answers (`shared/tabKept.ts`), so a reload or a crash does not lose them. A refusal or a
+  lost reply keeps them, and a lost reply says the thought may have been recorded, also after a reload in the middle of a
+  send. A sent thought is gone from the store at once.
 - **After a send** the game is read again and a notice links to the thought in the Hall
   (`hall/operation:<game>:thought:<id>`). It stays until it is followed or dismissed, and it shows why a hidden run
   did not start. It is a band under the header that pushes the page down, so it covers nothing: the plan has no ground

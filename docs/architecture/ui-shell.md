@@ -32,8 +32,9 @@ back to the room, back to the Hall, or the Floor Plan. A malformed `from` is dro
 `src/lib/shell/surfaces.ts` lists every page with its name, one line about it, whether it opens without a game, and what a
 crash on it may truthfully say. `src/app/error.tsx` is the only error boundary: it takes its words from there, promises
 something about unsaved work only where that is true, and never tries again by itself. `src/app/not-found.tsx` offers the pages
-that open without a game. **A new page gets a row there in the same change.** Inside the Floor Plan a record or a room
-that throws is held by `SurfaceBoundary` (`floor/l2/SurfaceBoundary.tsx`), so the plan goes on working.
+that open without a game. **A new page gets a row there in the same change.** Inside the Floor Plan every layer, the header
+and the dialogs have their own boundary, so the page as a whole is left only for what gets past them
+([floor-plan.md](floor-plan.md), "A throw takes its part").
 
 ## Work rooms: Voice and Art
 

@@ -7,22 +7,17 @@
  * (`shell/sources.ts`); the game's own theme applies through `applyTheme` (Studio dark never applies, decision 4), and
  * until it arrives the page wears the look this game had last time (`shell/paint.ts`).
  *
- * Every layer is memoised and every callback it gets keeps its identity (`useStable`), so typing in Find, zooming and
+ * Every layer is memoised (`shell/layers`, each behind its own boundary) and every callback it gets keeps its identity (`useStable`), so typing in Find, zooming and
  * messages re-render only the part that shows them. The last room stays mounted, hidden, under its records: Back finds
  * its scroll, its filters and the row that was open.
  */
-import { Activity, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Activity, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import './tokens/tokens.generated.css';
 import styles from './FloorApp.module.css';
 import { applyTheme } from './tokens/applyTheme';
-import { Header } from './shell/Header';
-import { Footer } from './shell/Footer';
 import { PageNotice } from './shell/PageNotice';
-import { KeysDialog } from './shell/KeysDialog';
-import { ProposeMenu, type ProposeAt } from './shell/ProposeMenu';
+import type { ProposeAt } from './shell/ProposeMenu';
 import { DeviceBand } from './shell/devices/DeviceBand';
-import { ThisPoofDialog } from './shell/devices/ThisPoofDialog';
-import { AddMenu } from './thoughts/AddMenu';
 import { Thoughts, type ThoughtsHandle } from './thoughts/Thoughts';
 import { FloorBoot, FloorError, LayerSkeleton } from './shell/Boot';
 import { Toast, type ToastHandle } from './shell/Toast';
@@ -42,18 +37,16 @@ import { useShellKeys } from './shell/useShellKeys';
 import { buildPlanModel } from './plan/model';
 import { census } from './plan/summary';
 import { artResolver } from './plan/symbols';
-import PlanSurface, { type PlanHandle } from './plan/PlanView';
+import type { PlanHandle } from './plan/PlanView';
 import type { HallFig } from './plan/HallCell';
 import type { Level } from './plan/geometry';
 import type { Lot } from './plan/draft';
 import type { Lens } from './plan/types';
-import { FindDialog, type FindHandle } from './find/FindDialog';
+import type { FindHandle } from './find/FindDialog';
 import type { FindDoc } from './find/findIndex';
-import RoomSurface from './rooms/RoomPage';
-import LoreSurface, { type LoreSelection } from './lore/LoreBoard';
+import type { LoreSelection } from './lore/LoreBoard';
 import { stepOut, useLorePane } from './lore/onePane';
-import RecordSurface from './l2/L2Page';
-import HallSurface from './hall/HallApp';
+import { AddMenu, FindDialog, Footer, HallApp, Header, KeysDialog, L2Page, LoreBoard, PlanView, ProposeMenu, RoomPage, ThisPoofDialog } from './shell/layers';
 import { isMatter, onePaneNow } from './hall/onePane';
 import { OwnPlaceLayer } from './shell/OwnPlaceLayer';
 import { useOwnPlace } from './shell/useOwnPlace';
@@ -66,12 +59,6 @@ export interface FloorAppProps {
   gameId: string | null;
   title: string;
 }
-
-const PlanView = memo(PlanSurface);
-const RoomPage = memo(RoomSurface);
-const LoreBoard = memo(LoreSurface);
-const L2Page = memo(RecordSurface);
-const HallApp = memo(HallSurface);
 
 export default function FloorApp({ gameId, title }: FloorAppProps) {
   const [attempt, setAttempt] = useState(0);

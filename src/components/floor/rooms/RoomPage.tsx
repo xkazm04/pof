@@ -16,7 +16,7 @@ import type { PofTheme } from '@pof-std/contracts';
 import type { FloorSource } from '../data/floorSource';
 import { intentProps, prefetchPlace, prefetchRecord } from '../data/prefetch';
 import { useCombatTest } from '../combat/useCombatTest';
-import { SurfaceBoundary } from '../l2/SurfaceBoundary';
+import { SurfaceBoundary } from '../shared/SurfaceBoundary';
 import { mediaKind } from '@/lib/floor/mediaKind';
 import { artResolver, variantFor } from '../plan/symbols';
 import { listOwner, readPlace } from './model/listUrl';
