@@ -16,8 +16,18 @@ export interface HallSpec { aside: string; asideNote?: string; top: HallTop; row
 /** Below `tight` the first thing's name takes the whole width under its count, and the two rows share one line. */
 export const HALL = { pad: 11, gap: 8, eye: 14, tight: 176, inset: 8, head: 26, tiny: 120 } as const;
 
+/** What stands where nothing is queued and story holes still wait: longest first. The count stays the queue's. */
+function holeWords(n: number): Omit<WaitingWords, 'n' | 'item'> {
+  const holes = `${n} story ${n === 1 ? 'hole' : 'holes'}`;
+  return { label: ['in your queue', 'queued'], first: `${holes} ${n === 1 ? 'needs' : 'need'} you`, shorter: [holes, `${n} ${n === 1 ? 'hole' : 'holes'}`] };
+}
+
+/** `shorter`: other wordings of `first`, for a tile too small for it. */
+export interface WaitingWords { n: number | null; label: string[]; first: string; shorter?: string[]; item: HallWaiting['top'] }
+
 /** The queue when it is read; until then the recorded problems only the owner can move, under their own name. */
-export function waitingWords(w: HallWaiting | undefined, asks: readonly Problem[], read?: HallRead): { n: number | null; label: string[]; first: string; item: HallWaiting['top'] } {
+export function waitingWords(w: HallWaiting | undefined, asks: readonly Problem[], read?: HallRead): WaitingWords {
+  if (w && !w.count && w.holes) return { n: 0, item: undefined, ...holeWords(w.holes) };
   if (w) return { n: w.count, label: [w.count === 1 ? 'waits for you' : 'wait for you', 'for you'], first: w.top?.name ?? (w.count ? '' : 'Nothing needs you now'), item: w.top };
   if (asks.length) return { n: asks.length, label: [asks.length === 1 ? 'problem waits for you' : 'problems wait for you', 'for you'], first: asks[0].name, item: { kind: 'operation', id: asks[0].id, name: asks[0].name } };
   if (read === 'reading') return { n: null, label: ['Counting what waits', 'Counting\u2026'], first: '', item: undefined };
@@ -42,6 +52,9 @@ function checkedNote(asOf: string, checked: number | undefined): string | undefi
   if (checked === undefined || Number.isNaN(d.getTime()) || checked - d.getTime() < 60_000) return undefined;
   return `Poof checked at ${clock(new Date(checked))} and found nothing new since ${clock(d)}`;
 }
+
+/** The wording stands in full: nothing was cut off or left out. */
+const whole = (top: HallTop) => !!top.first.length && !top.first[top.first.length - 1].endsWith('\u2026');
 
 /** The first thing's name, ended early with an ellipsis rather than left out. */
 function shortened(text: string, face: Face, max: number, lines: number, m: Measure): string[] {
@@ -84,6 +97,17 @@ function fitTight(n: string, words: readonly string[], first: string, w: number,
   return { num: n, numPx, label: [label], px: at(label) ?? 12, first: wrap(first, face, inner, lines, m) ?? shortened(first, face, inner, lines, m), firstPx: 12 };
 }
 
+/** The first wording that stands in full; else the shortest, cut where it has to be. */
+function fitWords(fit: typeof fitTop, words: WaitingWords, w: number, h: number, m: Measure): HallTop {
+  const num = words.n === null ? '' : String(words.n);
+  let top = fit(num, words.label, words.first, w, h, m);
+  for (const shorter of words.shorter ?? []) {
+    if (whole(top)) break;
+    top = fit(num, words.label, shorter, w, h, m);
+  }
+  return top;
+}
+
 export interface HallInput {
   W: number; H: number; hall: FloorL0['hall']; asOf: string; demo: boolean;
   waiting: HallWaiting | undefined; asks: readonly Problem[]; held: number; m: Measure;
@@ -119,6 +143,6 @@ export function hallSpec({ W, H, hall, asOf, demo, waiting, asks, held, m, read,
   const time = state || heldText ? '' : readAt(asOf, checked).find((t) => m(t, line) <= room) ?? '';
   return {
     aside: state || heldText || time, asideNote: heldText && !state ? 'Recorded problems an agent holds that no room shows' : time ? checkedNote(asOf, checked) : undefined,
-    top: (tight ? fitTight : fitTop)(words.n === null ? '' : String(words.n), words.label, words.first, w, topH, m), rows, rowH, rowPx, numW, tight, tiny: W < HALL.tiny,
+    top: fitWords(tight ? fitTight : fitTop, words, w, topH, m), rows, rowH, rowPx, numW, tight, tiny: W < HALL.tiny,
   };
 }

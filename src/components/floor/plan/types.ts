@@ -8,7 +8,12 @@ export type DemoAgent = NonNullable<FloorL0['hall']['workingAgents']['demo']>['a
 export interface RoomFlags { needs: boolean; asks: number; held: number }
 
 /** What waits for the owner, as the Hall's own queue lists it: how many entries, and the first one. */
-export interface HallWaiting { count: number; top?: { kind: HallKind; id: string; name: string } }
+export interface HallWaiting {
+  count: number;
+  top?: { kind: HallKind; id: string; name: string };
+  /** Story holes only the owner can close. They are no Hall items and are not in `count` (`hall/HoleLine.tsx`). */
+  holes?: number;
+}
 
 /** What a footer honesty chip filters the plan to. */
 export type Lens = string | null;
