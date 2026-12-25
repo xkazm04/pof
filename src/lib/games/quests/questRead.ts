@@ -175,6 +175,7 @@ export function readQuestSnapshot(root: string, questId: string, now: Date = new
     questId,
     questDir,
     derivedAt: now.toISOString(),
+    origin: { from: 'poof', file: `${questDir}/quest.json` },
     council: readCouncilFacts(root, sources, declaredRunId(read.value)),
     plan: planFacts(read.value, pkg, parsed.ok ? undefined : parsed.error),
     guards: guardsFacts(root, pkg, judge),

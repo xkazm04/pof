@@ -100,12 +100,24 @@ export interface InGameFacts {
   frames: readonly string[];
 }
 
+/** Which copy of a quest is shown. The game's own copy is the quest once it exists; Poof's is the working copy. */
+export interface QuestOrigin {
+  from: 'game' | 'poof';
+  /** The file read, relative to the folder it lies in. */
+  file: string;
+  /** Present when both copies exist and differ in content (key order and spacing are no difference): what differs, one short phrase each in plain words ("the reasons of 5 save points", "the sound of 23 lines"), at most 6. */
+  differs?: readonly string[];
+  /** Present when a copy exists and can not be read: whose, and why in plain words. */
+  unreadable?: { copy: 'game' | 'poof'; why: string };
+}
+
 export interface ContractSnapshot {
   schema: typeof CONTRACT_SNAPSHOT_SCHEMA;
   source: 'quest-folder';
   questId: string;
   questDir: string;
   derivedAt: string;
+  origin: QuestOrigin;
   council: CouncilFacts;
   plan: PlanFacts;
   guards: GuardsFacts;
