@@ -19,3 +19,4 @@
 .line p { margin: 0; }
 .line .actions { margin: 0; }
 .line details[open] .technical { position: absolute; left: 14px; top: 100%; width: min(560px, calc(100% - 28px)); padding: 10px; background: var(--paper); border: var(--edge); border-radius: var(--radius-m); box-shadow: var(--shadow-3); }
+@media (max-width: 720px) { .line p { display: none; } }
