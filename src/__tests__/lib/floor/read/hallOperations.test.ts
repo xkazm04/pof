@@ -5,6 +5,7 @@
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { WorkStateSchema } from '@pof-std/contracts';
+import { MERGE_WAIT_REASON } from '@/lib/dispatch/apply';
 import { floorGame } from '@/lib/floor/read/game';
 import { buildOperations } from '@/lib/floor/read/hall/operations';
 import type { HallOperation } from '@/lib/floor/types';
@@ -49,6 +50,14 @@ it('a thought that stopped and waits for the owner is the owner\'s move, with it
   expect(by.get('interrupted')?.needs).toBe('review');
   expect((by.get('interrupted') as Record<string, unknown>).waitingOn).toBe('It was interrupted and waits to be resumed.');
   expect(by.get('running')?.needs).toBe('none');
+});
+
+it('a thought that waits for another merge says so and asks nothing of the owner', () => {
+  thought('t-00000004', 'applying', MERGE_WAIT_REASON);
+  thought('t-00000005', 'applying', null);
+  const [waits, merges] = ['t-00000004', 't-00000005'].map((id) => operations().find((o) => o.id === `${G}:thought:${id}`) as HallOperation & { waitingOn?: string });
+  expect([waits.needs, waits.waitingOn]).toEqual(['none', 'It waits for another change to be merged first.']);
+  expect([merges.needs, merges.waitingOn]).toEqual(['none', undefined]);
 });
 
 it('a failed check stops waiting for review once its decision is marked not needed', () => {

@@ -7,6 +7,7 @@
  * for the game that owns every catalog pipeline (`GameDef.records === 'all'`), the judge's latest verdicts per
  * catalog step (`judge_verdicts`).
  */
+import { MERGE_WAIT_REASON } from '@/lib/dispatch/apply';
 import { handedView } from '@/lib/dispatch/handedView';
 import { logDamaged } from '@/lib/game-status/damaged';
 import { ProblemActionSchema, RecipeSchema, THOUGHT_ENDED, type ThoughtItem, type ThoughtState, type WorkState } from '@pof-std/contracts';
@@ -44,6 +45,8 @@ const OPEN_WORK: ReadonlySet<string> = new Set<WorkState>(['planned', 'running',
 function thoughtWait(state: string, reason: string | null, parts: readonly ThoughtPartRow[]): { needs: string; waitingOn?: string } {
   if (state === 'stuck') return { needs: 'review', waitingOn: trunc(`It is stuck and needs you${reason ? `: ${reason}` : '.'}`, 4000) };
   if (state === 'interrupted') return { needs: 'review', waitingOn: trunc(`It was interrupted and waits to be resumed${reason ? `: ${reason}` : '.'}`, 4000) };
+  // Approved and applying, but another merge into the game has the turn: nothing for the owner to do, and said.
+  if (state === 'applying' && reason === MERGE_WAIT_REASON) return { needs: 'none', waitingOn: `It ${MERGE_WAIT_REASON}.` };
   const part = parts.find((x) => x.state === 'review');
   return part ? { needs: 'approve', waitingOn: trunc(`The part "${part.title}" waits for your approval.`, 4000) } : { needs: 'none' };
 }
