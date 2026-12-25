@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import L2Page from '@/components/floor/l2/L2Page';
 import { nearest } from '@/components/floor/l2/MissingRecord';
 import { checklistOf, doneOf, loreFacet, spokenLine, weightOf } from '@/components/floor/l2/facets';
@@ -74,7 +74,10 @@ describe('what a stage says', () => {
 
 describe('the Desk frame', () => {
   it('[ and ] step to the previous and next record, not while a dialog is open', async () => {
-    const { onOpen } = await mount('rtai', 'characters', 'character', 'rivet');
+    const { onOpen, container } = await mount('rtai', 'characters', 'character', 'rivet');
+    // The list of the room is a read of its own: without it there is nowhere to step.
+    await waitFor(() => expect(container.querySelector('[aria-label="Next record"]')).not.toBeNull());
+    await settle();
     press(']');
     expect(onOpen).toHaveBeenLastCalledWith('characters', 'character', 'dent', { replace: true });
     press('[');

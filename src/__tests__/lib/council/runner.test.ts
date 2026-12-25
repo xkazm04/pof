@@ -278,13 +278,16 @@ describe('council runner: timeouts and restarts', () => {
   });
 });
 
+/** The idle child leaves this file in its folder once its words are out: a started process has not printed yet. */
+const PRINTED = 'printed.txt';
+
 /** A fake seat that spawns a real, idle child (so cancel must kill it by PID) and waits for its abort. */
 function idleChildSeat(extra: (seat: Seat, ctx: Parameters<SeatAdapter['run']>[2]) => void = () => undefined): SeatAdapter {
   return {
     run: async (seat, _job, ctx) => {
       extra(seat, ctx);
       const r = await runChild({
-        command: 'node', args: ['-e', 'console.log("idle child up");setInterval(function(){},1000)'], cwd: ctx.seatDir, env: process.env, signal: ctx.signal, onSpawn: ctx.onSpawn,
+        command: 'node', args: ['-e', `process.stdout.write("idle child up", function(){require("fs").writeFileSync("${PRINTED}", "")});setInterval(function(){},1000)`], cwd: ctx.seatDir, env: process.env, signal: ctx.signal, onSpawn: ctx.onSpawn,
       });
       const transcript = { argv: ['node', '-e', '...'], stdout: r.stdout, stderr: r.stderr, code: r.code };
       return r.aborted ? { ok: false, error: 'aborted', transcript } : { ok: true, text: 'finished?', transcript };
@@ -318,6 +321,8 @@ describe('council runner: per-seat cancel', () => {
     const started = startRun(input());
     const pid = await waitFor(() => seatPids(started.id, 's1')[0]);
     expect(pidAlive(pid)).toBe(true);
+    const outDir = (getRun(started.id) as CouncilRun).outDir;
+    await waitFor(() => fs.existsSync(path.join(outDir, 's1', PRINTED)) || undefined);
     const r = await cancelSeat(started.id, 's1', 'descoped by the owner');
     expect(r.ok).toBe(true);
     expect(pidAlive(pid)).toBe(false);
