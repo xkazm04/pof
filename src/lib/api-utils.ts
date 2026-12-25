@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { ApiResponse } from '@/types/api';
 import { ok, err, type Result } from '@/types/result';
-import { logger } from '@/lib/logger';
+import { logFailedAnswer, logger } from '@/lib/logger';
 
 // ---- Server-side helpers (used in route handlers) ----
 
@@ -10,8 +10,36 @@ export function apiSuccess<T>(data: T, status = 200) {
   return NextResponse.json({ success: true, data } satisfies ApiResponse<T>, { status });
 }
 
-/** Return an error envelope with the given message, status code, and optional details. */
+/**
+ * The call being answered, as `GET /api/x`. Only the server keeps it (`@/lib/logFile`, on the global): this file is
+ * also a page's, so it names no server module.
+ */
+interface Calls {
+  getStore(): string | undefined;
+  run<T>(call: string, work: () => T): T;
+}
+const calls = (): Calls | undefined => (globalThis as { __pofCalls?: Calls }).__pofCalls;
+
+/** Method and path of a handler's request, without the query (it can hold a token). */
+function callOf(request: unknown): string | undefined {
+  const r = request as { method?: unknown; url?: unknown } | null | undefined;
+  if (typeof r?.method !== 'string' || typeof r.url !== 'string') return undefined;
+  try {
+    return `${r.method} ${new URL(r.url).pathname}`;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Return an error envelope with the given message, status code, and optional details. A status of 500 or more is logged
+ * here, once: not again when the caller has just logged the same words.
+ */
 export function apiError(message: string, status = 500, details?: unknown) {
+  if (status >= 500) {
+    const call = calls()?.getStore();
+    logFailedAnswer(`[api] ${status}${call ? ` ${call}` : ''}: ${message}`, message);
+  }
   const body: { success: false; error: string; details?: unknown } = { success: false, error: message };
   if (details !== undefined) body.details = details;
   return NextResponse.json(body satisfies ApiResponse<never>, { status });
@@ -62,12 +90,17 @@ export function withRoute<Args extends unknown[]>(
   fallbackMessage: string,
 ): (...args: Args) => Promise<Response> {
   return async (...args: Args) => {
-    try {
-      return await handler(...args);
-    } catch (error) {
-      logger.error(`${fallbackMessage}:`, error);
-      return apiError(error instanceof Error ? error.message : fallbackMessage, 500);
-    }
+    const call = callOf(args[0]);
+    const answer = async () => {
+      try {
+        return await handler(...args);
+      } catch (error) {
+        logger.error(`${fallbackMessage}${call ? ` (${call})` : ''}:`, error);
+        return apiError(error instanceof Error ? error.message : fallbackMessage, 500);
+      }
+    };
+    const kept = calls();
+    return call && kept ? kept.run(call, answer) : answer();
   };
 }
 

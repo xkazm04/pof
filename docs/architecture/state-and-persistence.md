@@ -97,6 +97,15 @@ Outside that folder Poof writes only on an owner's or an agent's explicit reques
 thought ([dispatch.md](dispatch.md)), and the Voice export and casting log
 ([game-workspaces.md](game-workspaces.md)). It reads the rest of a game's folder and never changes it.
 
+## The log file
+
+Warnings and errors of the server are also written to `~/.pof/logs/poof.log` (`logs/` beside the database), one line each
+with the time (`src/lib/logFile.ts`, started by `db.ts`). At 5 MB it becomes `poof.log.1`, replacing the older one. It is
+off in tests unless one asks (`POF_LOG_FILE=1`), and a failure to write it is ignored. Secrets and the owner's words are
+kept out: fields named like a token, cookie, body, prompt, text, note or thought are withheld, tokens and the input a JSON
+parser quotes are cut out, the query of an address and stacks are never written. It is not scrubbed further: an error
+message is written as the code that raised it wrote it. What Next.js prints by itself (a compile error) is not in it.
+
 ## In the browser
 
 There is one Zustand store, `src/stores/gamesListStore.ts`: the list of games, read once per page load and kept when a

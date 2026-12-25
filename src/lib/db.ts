@@ -3,6 +3,7 @@ import path from 'path';
 import os from 'os';
 import fs from 'fs';
 import { logger } from '@/lib/logger';
+import { startLogFile } from '@/lib/logFile';
 import { normalizeProjectId } from '@/lib/project-id';
 import { watchReads } from '@/lib/db-changes';
 import { applyPendingRestore } from '@/lib/copies/apply';
@@ -16,6 +17,8 @@ export function resolveDbPath(env: Readonly<Record<string, string | undefined>> 
 }
 const DB_PATH = resolveDbPath();
 const DB_DIR = path.dirname(DB_PATH);
+// Every server process imports this module at its start, so warnings and errors are kept from then on.
+startLogFile(path.join(DB_DIR, 'logs', 'poof.log'));
 
 // Bump when adding a NEW one-off migration probe below. `CREATE TABLE/INDEX IF NOT
 // EXISTS` stays unconditional (self-healing for fresh DBs); only the expensive

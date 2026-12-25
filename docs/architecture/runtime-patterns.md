@@ -47,6 +47,10 @@ Answers are `{ success: true, data }` or `{ success: false, error }` (`src/types
 | `readJsonObject(req)`: a body that is not a JSON object is a 400 | `tryApiFetch<T>(url, init?)` returns a `Result<T, string>` |
 | `withRoute(handler, fallback)`: a throw is logged and becomes a 500 | an answer that is not JSON reads "Request failed (HTTP n)" |
 
+**Every failed answer leaves one line.** `apiError` with 500 or more logs itself, with method and path when the route is
+wrapped in `withRoute`; it stays quiet when the route logged the same words just before. An answer built without
+`apiError` logs nothing. Where the lines are kept: [state-and-persistence.md](state-and-persistence.md), "The log file".
+
 `fileResponse` (`src/lib/file-response.ts`) serves a file with byte ranges, for sounds and clips.
 
 Pages call relative addresses (`/api/...`). An absolute one comes from `getOriginFromRequest(request)` in a handler, or

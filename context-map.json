@@ -2505,6 +2505,7 @@
         "src/lib/devices/wire.ts",
         "src/lib/file-response.ts",
         "src/lib/format.ts",
+        "src/lib/logFile.ts",
         "src/lib/logger.ts",
         "src/proxy.ts",
         "src/types/api.ts",
@@ -4164,7 +4165,7 @@
   },
   "stats": {
     "contexts": 35,
-    "files": 3057,
+    "files": 3058,
     "groups": 5,
     "use_cases": 0
   },
