@@ -113,7 +113,11 @@ export const GENRE_PLAYBOOKS: readonly GenrePlaybookEntry[] = [
       "Bosses must have telegraphs, destructible parts or weak points, and at least two phases; validate that every boss has a reachable phase-2 trigger and an exit state.",
       "Add a combat-feel checklist as validators: input buffer, coyote/hit-grace, hitstop, invulnerability after spawn/respawn, bullet-graze dedupe against hit.",
       "Ship a headless playthrough (keyboard sim) with a result record (tests passed, JS errors, untested devices) as acceptance, not just \"it builds\"; separate sim, view, audio modules with an ownership table.",
-      "Include a visual cohesion rules file (projectile style matches weapon type; shots spawn at hardpoints; no sprite upscaling) in the art prompts, and keep a credits/licence check test for imported audio."
+      "Include a visual cohesion rules file (projectile style matches weapon type; shots spawn at hardpoints; no sprite upscaling) in the art prompts, and keep a credits/licence check test for imported audio.",
+      "Start with one mech, one weapon and one enemy on flat ground, and add nothing until the owner has played it and likes how it moves, hits and is hit; passed checks, matched reference numbers and a judge's preference do not replace that (Stitcher met its speed and stagger targets and was ended for its feel).",
+      "Let the owner set camera distance and lens with a controller in the hand before any framing rule is written, record them in body heights of the player's mech, then open the angle to the enemy only as the gap closes.",
+      "Answer a complaint about feel by changing the move, its timing or its weight, not by adding a rule that steers, levels or waits for the player; list such assists and remove those nobody misses.",
+      "Let one last step own the continuity of all joints when moves are cut into each other, drive the striking limb by the clock so it is there when the hit counts, and measure how early the body tells an attack before and after."
     ]
   },
   {
