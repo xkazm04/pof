@@ -79,10 +79,21 @@ const DRAFT_HELD = 4000;
 
 /** A decision with nothing recorded and no Studio rounds: the owner writes the answer. */
 export const isPlainAnswer = (e: Entry) =>
-  e.kind === 'decision' && !e.exploration && !e.decision?.answer && !e.decision?.proposal && !e.decision?.reason;
+  e.kind === 'decision' && !e.exploration && !e.decision?.answer && !e.decision?.proposal && !(e.decision?.settled && e.decision.reason);
 
-/** Nothing to reply: a closed or agent-side operation, or a settled decision being read. */
+/**
+ * The answers that take no words, chosen by number like an option: leave it to the agent, or (a decision nobody has
+ * drafted) say that this game does not need it.
+ */
+export type Wordless = 'agent' | 'na';
+export const WORDLESS: Readonly<Record<Wordless, string>> = { agent: 'Let the agent decide', na: 'Not needed in this game' };
+export const wordlessOf = (e: Entry): Wordless[] =>
+  isPlainAnswer(e) && !e.decision?.settled ? ['agent', 'na'] : e.kind === 'op' && e.op?.kind === 'ask' && e.op.open ? ['agent'] : [];
+export const wordlessPick = (e: Entry, q: Draft): Wordless | undefined => (q.mode === 'pick' ? wordlessOf(e).find((k) => k === q.pick) : undefined);
+
+/** Nothing to reply: a closed or agent-side operation, a settled decision being read, or one left to the agent. */
 export const isReadOnly = (e: Entry, q: Draft) =>
+  (e.kind === 'decision' && !!e.answered && !q.again) ||
   // A live thought can always be cancelled, also while the agent works on it.
   (e.kind === 'op' && !e.waiting && !(e.answered && q.again) && !(isThought(e) && e.op?.open)) || (e.kind === 'decision' && !e.exploration && !!e.decision?.settled && q.mode === 'pick');
 
@@ -96,7 +107,7 @@ export function modesOf(e: Entry, q?: Draft): [ReplyMode, string][] {
   // With no options up yet, an agent's draft is still there to confirm.
   if (e.kind === 'decision' && openStudio(e)) return [['pick', !e.variants.length && draftOf(e.decision) ? 'Confirm draft' : 'Note'], ...kept, ['own', 'My answer'], ['ask', 'New round'], ['park', 'Set aside']];
   if (e.kind === 'decision' && e.exploration?.state === 'parked') return [['pick', 'Note'], ['own', 'My answer'], ['park', 'Take up again']];
-  if (isOpenAsk(e)) return [['own', 'My answer']];
+  if (isOpenAsk(e)) return [q && wordlessPick(e, q) ? ['pick', 'Note'] : ['own', 'My answer']];
   if (e.kind === 'decision') return [['pick', draftOf(e.decision) ? 'Confirm draft' : 'Note'], ...kept, ['own', 'My answer']];
   return [['pick', 'Note']];
 }
@@ -133,9 +144,13 @@ export function planOf(e: Entry, q: Draft): ReplyPlan {
       return { label: 'Dismiss', valid: true, write: { door: 'status/actions', body: { kind: 'dismiss', inboxId: problemIdOf(e) }, says: '' },
         says: 'Enter takes this off your list. The reason the agent gave stays on record, and nothing is sent to the agent.' };
     }
+    if (wordlessPick(e, q)) {
+      return { label: WORDLESS.agent, valid: true, write: { door: 'status/actions', body: { kind: 'decide-for-me', problemId: problemIdOf(e), ...extra }, says: '' },
+        says: `Enter leaves this to the agent: it decides and carries it out.${withNote}` };
+    }
     const choice = e.choices.find((c) => c.id === q.pick);
     if (e.choices.length) {
-      if (!choice) return none('Confirm choice', 'Choose 1 or 2 first.');
+      if (!choice) return none('Confirm choice', `Choose 1 to ${e.choices.length + wordlessOf(e).length} first.`);
       return { label: `Confirm ${choice.label}`, valid: true,
         write: { door: 'status/actions', body: { kind: 'answer', problemId: problemIdOf(e), choice: choice.title, ...extra }, says: '' },
         says: `Enter records "${choice.title}" for this conflict. The agent applies it.${withNote}` };
@@ -150,7 +165,7 @@ export function planOf(e: Entry, q: Draft): ReplyPlan {
           : 'Enter marks this result reviewed. It stays on record, and only a newer failure comes back to you.') + withNote };
     }
     if (isOpenAsk(e)) {
-      if (!note) return none('Send answer', 'Write your answer first.');
+      if (!note) return none('Send answer', 'Write your answer first, or press 1 to let the agent decide.');
       return { label: 'Send answer', valid: true, write: { door: 'status/actions', body: { kind: 'answer', problemId: problemIdOf(e), value: note }, says: '' },
         says: 'Enter records your answer. The agent reads it next.' };
     }
@@ -160,8 +175,15 @@ export function planOf(e: Entry, q: Draft): ReplyPlan {
   const dec = e.decision;
   const ex = e.exploration;
   const open = openStudio(e);
+  const wordless = wordlessPick(e, q);
+  if (wordless) {
+    const body: StatusActionBody = wordless === 'agent' ? { kind: 'decide-for-me', dimension, ...extra } : { kind: 'move', dimension, value: 'na', ...extra };
+    return { label: wordless === 'agent' ? WORDLESS.agent : 'Mark not needed', valid: true, write: { door: 'status/actions', body, says: '' },
+      says: (wordless === 'agent' ? `Enter leaves ${label} to the agent. Its answer is recorded as the agent's, and you can change it.`
+        : `Enter records that this game does not need ${label}. You can still answer it later.`) + withNote };
+  }
   if (q.mode === 'own' || isPlainAnswer(e)) {
-    if (!note) return none('Save answer', 'Write your answer first.');
+    if (!note) return none('Save answer', wordlessOf(e).length && q.mode !== 'own' ? 'Write your answer first, or choose 1 or 2.' : 'Write your answer first.');
     if (open) return { label: 'Save my answer', valid: true, write: { door: 'studio/submit', body: submitBody(e, q, { override: note }), says: '' },
       says: `Enter writes your own answer to ${label} and picks it.` };
     return { label: 'Save answer', valid: true, write: { door: 'status/actions', body: { kind: 'answer', dimension, value: note }, says: '' },

@@ -170,7 +170,7 @@ export function useHallController(hall: FloorHall, l0: FloorL0 | null, item: Hal
     // A picked option is not a dropped one: the drop goes, also one recorded before.
     const recordedDrop = active.variants.find((v) => v.id === id)?.verdict === 'drop';
     if (!off && (marks[id] ?? (recordedDrop ? 'drop' : '')) === 'drop') { if (recordedDrop) marks[id] = 'none'; else delete marks[id]; }
-    update({ pick: off ? '' : id, mode: 'pick', marks });
+    update({ pick: off ? '' : id, mode: off ? newDraft(active).mode : 'pick', marks });
   };
 
   /** Keep or drop from the keyboard: the option in focus, else the chosen one. */

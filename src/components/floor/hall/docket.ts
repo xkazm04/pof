@@ -202,6 +202,8 @@ export function buildDocket(hall: FloorHall, l0: FloorL0 | null): Docket {
   const base = { visual: false, fresh: false, gate: false, stale: false, rounds: [], variants: [], voiceRounds: [], temp: [], choices: [] };
 
   const held = heldUp(hall.decisions);
+  // Questions the owner left to the agent, which has not answered yet. A click nobody read expires, and the question waits again.
+  const left = new Set(hall.operations.filter((o) => o.kind === 'inbox' && o.subKind === 'decide-for-me' && o.status === 'pending').map((o) => atStr(o.links, 'decision')));
   for (const d of hall.decisions) {
     const ex = explorationFor(hall, d);
     const { open: choosing, empty, reopen } = questionState(d, ex);
@@ -209,7 +211,8 @@ export function buildDocket(hall: FloorHall, l0: FloorL0 | null): Docket {
     const aside = ex?.state === 'parked' && !d.settled;
     const fresh = ex?.studioStatus === 'new-round';
     // Asked for and not back yet: the owner can still open it and answer, but it does not wait on them.
-    const away = !choosing ? undefined : ex?.studioStatus === 'generating' ? 'Council working' : ex?.studioStatus === 'with-agent' ? 'With the agent' : undefined;
+    const mine = !choosing && !d.settled && !draft && left.has(d.id);
+    const away = mine ? 'With the agent' : !choosing ? undefined : ex?.studioStatus === 'generating' ? 'Council working' : ex?.studioStatus === 'with-agent' ? 'With the agent' : undefined;
     const rounds = roundsOf(ex);
     const variants = rounds.flatMap((r) => r.variants);
     const last = rounds.at(-1);
@@ -231,7 +234,7 @@ export function buildDocket(hall: FloorHall, l0: FloorL0 | null): Docket {
     add({
       ...base, id: d.id, kind: 'decision', urlKind: 'decision', name: d.label, sub: holds ? `Holds up ${holds} · ${sub}` : sub, state, area: d.area,
       bucket, rank: DECISION_RANK[bucket] ?? 6, holds, waiting, pic: coverOf(shown)?.path, symbol: decisionArt(d), visual: variants.some(hasVisual), fresh,
-      decision: d, exploration: ex, rounds, variants,
+      decision: d, exploration: ex, rounds, variants, ...(mine ? { answered: 'You left this to the agent' } : {}),
     }, d.links.l0 ?? [], d);
   }
 
@@ -364,7 +367,8 @@ function cameBack(d: Docket, e: Entry, sentAt: number): boolean {
   if (e.waiting && e.exploration?.requests?.some((r) => Date.parse(r.settledAt ?? '') > sentAt)) return true;
   // A failed check waits again: its answer ran out, or a newer failure came in.
   if (e.gate && e.waiting && resultTime(e) > sentAt) return true;
-  return d.ops.some((o) => o.op?.kind === 'inbox' && (atStr(o.op.links, 'problem') === e.id || atStr(o.op.links, 'gate') === e.id) && (o.op.status === 'failed' || o.op.status === 'expired')
+  const about = (o: HallOperation) => atStr(o.links, 'problem') === e.id || atStr(o.links, 'gate') === e.id || (o.subKind === 'decide-for-me' && atStr(o.links, 'decision') === e.id);
+  return d.ops.some((o) => o.op?.kind === 'inbox' && about(o.op) && (o.op.status === 'failed' || o.op.status === 'expired')
     && atStr(o.op, 'settledNote') !== 'superseded' && Date.parse(o.op.at ?? '') >= sentAt);
 }
 

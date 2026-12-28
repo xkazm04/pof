@@ -296,7 +296,8 @@ facts themselves. An agent has no reason to write one today.
      until it is settled, then the check waits for the owner again; a review closes it until a newer failure.
      The Hall's list asks for all stale reviews at once (after a dialog that names them): one `recheck` for each.
      `poof_inbox` phrases both for the agent.
-   - `decide-for-me`: with a proposal, the proposal is confirmed (decided by `Claude Code`); without one, only the inbox item.
+   - `decide-for-me`: with a proposal, the proposal is confirmed (decided by `Claude Code`); without one, only the inbox item,
+     and the Hall keeps the question with the agent while that item is pending.
    - `move` + dimension + `value` in `open | confirmed | locked | na`: the owner moves the decision. Confirming a
      proposed decision makes its draft the answer, also when an earlier answer is still stored. `draft` is the text the
      owner read: when the stored draft is another one the click is refused (409) and nothing is changed.

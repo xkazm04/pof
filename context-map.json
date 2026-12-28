@@ -823,6 +823,7 @@
         "src/components/floor/hall/ThoughtMatter.tsx",
         "src/components/floor/hall/VariantTile.tsx",
         "src/components/floor/hall/VoiceVerdict.tsx",
+        "src/components/floor/hall/WordlessAnswers.tsx",
         "src/components/floor/hall/Work.module.css",
         "src/components/floor/hall/compare.ts",
         "src/components/floor/hall/compareSide.ts",
@@ -4164,7 +4165,7 @@
   },
   "stats": {
     "contexts": 35,
-    "files": 3057,
+    "files": 3058,
     "groups": 5,
     "use_cases": 0
   },

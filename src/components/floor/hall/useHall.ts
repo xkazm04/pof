@@ -105,8 +105,8 @@ export interface HallSession {
   send: (entryId: string, name: string, action: string, w: HallWrite) => Promise<boolean>;
 }
 
-/** Whether a write answers the question (feedback and a request for a new round leave it open). */
-const decides = (w: HallWrite) => w.door === 'status/actions' || (w.door === 'studio/submit' && !!(w.body.pickVariantId || w.body.override || w.body.finish));
+/** Whether a write answers the question (feedback, a request for a new round and leaving it to the agent keep it open). */
+const decides = (w: HallWrite) => (w.door === 'status/actions' && w.body.kind !== 'decide-for-me') || (w.door === 'studio/submit' && !!(w.body.pickVariantId || w.body.override || w.body.finish));
 
 /** A picked variant leaves its part to approve; a message sent again leaves the thought as it was. */
 const staysOpen = (w: HallWrite) => w.door === 'thoughts' && (w.move === 'review' ? w.body.action === 'pick' : !!w.again);

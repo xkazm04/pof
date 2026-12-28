@@ -65,6 +65,8 @@
 .bigtext { font-size: clamp(19px, 1.52vw, 28px); line-height: 1.55; letter-spacing: -.01em; }
 .source { display: flex; gap: 8px; align-items: flex-start; color: var(--muted); font: 500 14px/1.5 var(--lab); padding-top: 14px; margin-top: 8px; border-top: 1px solid var(--ed); }
 .own { min-height: 24vh; background: var(--base); padding: 12px 14px; border: 1px solid var(--line-2); border-radius: var(--r); resize: vertical; font-size: 16px; width: 100%; }
+.wordless { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; }
+.wordless > div { flex-shrink: 1; flex-wrap: wrap; min-width: 0; }
 .aside { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 .artpanel { background: var(--base); position: relative; display: grid; place-items: center; border: var(--edge-card); border-radius: var(--l); overflow: hidden; isolation: isolate; }
 .artpanel:not(.real) { background: radial-gradient(closest-side, var(--base), transparent), var(--halftone), var(--soft); }
