@@ -1706,6 +1706,7 @@
         "src/lib/council/types.ts",
         "src/lib/council/view.ts",
         "src/lib/decision-studio/completion.ts",
+        "src/lib/decision-studio/councilBrief.ts",
         "src/lib/decision-studio/councilPort.ts",
         "src/lib/decision-studio/decisionNow.ts",
         "src/lib/decision-studio/fileArea.ts",
@@ -4197,7 +4198,7 @@
   },
   "stats": {
     "contexts": 35,
-    "files": 3090,
+    "files": 3091,
     "groups": 5,
     "use_cases": 0
   },

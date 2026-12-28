@@ -32,6 +32,7 @@ import { isWellFormedGameId } from '@/lib/games/types';
 import { TEXT_MAX, isKnownDimension, recordOwnerAction, retiredReason, unknownDimension } from '@/lib/game-status/writes';
 import { RETIRED_DIMENSIONS, currentDimensionId } from '@pof-std/contracts';
 import { presetSeats, readCouncilRun, revealCouncilRun, startCouncilRun, stopCouncilRun } from './councilPort';
+import { councilPrompt } from './councilBrief';
 import { pickStands } from './decisionNow';
 import { keptAnswer, pickedIds } from './kept';
 import { makersRevealed } from './makers';
@@ -353,29 +354,6 @@ export function pickAnswer(summary: string, dimension: string, n: number, label:
   return `${s}${tail}`;
 }
 
-function councilPrompt(db: Database.Database, ex: ExplorationRow, direction: string, kind: OutputKind): string {
-  const ex2 = toExploration(db, ex);
-  const lines = [
-    `You are proposing one variant for a design decision of the game "${ex.game_id}".`,
-    `Decision ${ex.dimension}: ${ex.question}`,
-  ];
-  if (ex2.rounds.length) {
-    lines.push('', 'Earlier rounds and the owner\'s reactions:');
-    for (const r of ex2.rounds) {
-      lines.push(`Round ${r.n} (asked: ${r.direction})`);
-      for (const v of r.variants) {
-        lines.push(`- ${v.label}${v.verdict !== 'none' ? ` [${v.verdict}]` : ''}: ${v.summary}${v.note ? ` - owner's note: ${v.note}` : ''}`);
-      }
-    }
-  }
-  if (ex.owner_note) lines.push('', `The owner's note on this decision: ${ex.owner_note}`);
-  lines.push('', `The owner's direction for this round: ${direction}`, '');
-  if (kind === 'text') lines.push('Answer in plain text. The FIRST line is a one-line answer to the decision; then the trade-offs and rationale.');
-  else if (kind === 'image') lines.push('Produce one image that shows your answer to the decision.');
-  else lines.push('Produce a self-contained runnable page (index.html plus local assets, no network) that lets the owner try your answer.');
-  return lines.join('\n');
-}
-
 function keptImageRefs(gameId: string, ex: Exploration): string[] {
   const refs: string[] = [];
   for (const r of ex.rounds) {
@@ -549,7 +527,8 @@ export function submit(gameId: string, s: StudioSubmit, opts: { now?: Date } = {
           VALUES (?, ?, ?, ?, NULL, 'pending', ?, NULL, NULL)`).run(id, gameId, ex.id, note, at);
         out.requestId = id;
       } else if (more && presetSeatList) {
-        const cur = toExploration(db, ex);
+        // Read again: the marks and the note sent with this ask are part of what the council is told.
+        const cur = toExploration(db, explorationRow(db, gameId, ex.id));
         const lastKind = cur.rounds.at(-1)?.variants[0]?.kind;
         const kind = more.kind ?? lastKind ?? 'text';
         const roundId = newId('r');
@@ -558,7 +537,7 @@ export function submit(gameId: string, s: StudioSubmit, opts: { now?: Date } = {
           roundId, direction: more.direction, blind: true,
           input: {
             mode: 'attempts',
-            brief: { prompt: councilPrompt(db, ex, more.direction, kind), kind, ...(refs.length ? { refs } : {}) },
+            brief: { prompt: councilPrompt(db, cur, more.direction, kind), kind, ...(refs.length ? { refs } : {}) },
             seats: presetSeatList, blind: true, origin: `${STUDIO_ORIGIN_PREFIX}${ex.id}`, outDir: roundDir(gameId, ex.id, roundId),
           },
         };

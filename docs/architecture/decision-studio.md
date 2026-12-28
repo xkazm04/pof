@@ -65,6 +65,10 @@ Studio always agree.
   the makers are hidden. "Blind council" is said only of a round a council made.
 - **Blind means blind**: the Studio draws the order of a preset's seats for every run, so option A is not always the
   preset's first model.
+- **What a seat is told** (`councilBrief.ts`; a seat sees nothing else): the question, the recorded answer when it is
+  looked at again, the game's pitch, genre, engine and phase, the other settled decisions (the same area first,
+  12,000 characters at most, the rest counted), every round with its marks and notes, the text of the newest four options
+  marked keep, the owner's note (also one sent with this very ask) and their direction. What is not recorded is left out.
 - **One council run per decision at a time**: `more` with a preset is refused (409) while a run still works on it.
   A pick or an override stops such a run (`stopCouncilRun`), since its round could no longer land.
 - **A pick** marks the exploration picked, reveals its council runs, and calls `recordOwnerAction`
@@ -144,7 +148,7 @@ Studio always agree.
 
 - **Asking** (an open question, the reply bar's "New round" → "Ask a council…", `hall/CouncilAsk.tsx`). Before the start
   the owner reads each model and effort, the number of CLI runs, what comes back, the longest it can run, whose accounts
-  it uses, that no price is known beforehand, and what earlier runs of the same seats reported. No preset is chosen for
+  it uses, what each seat reads, that no price is known beforehand, and what earlier runs of the same seats reported. No preset is chosen for
   them and the start takes a second press. It goes through `studio/submit` with `more.preset` and the page's token, so
   an agent gets 403.
 - **What can work** (`lib/council/facts.ts`, `GET /api/council/presets?facts=1`). A preset is not offered for a kind a

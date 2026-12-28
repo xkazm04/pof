@@ -87,7 +87,7 @@ it('reads the terms, chooses nothing by itself, and starts only on the second pr
   const box = $<HTMLTextAreaElement>(c, '[data-role="hall-council-ask"] textarea');
   fireEvent.change(box, { target: { value: 'Say it in one breath' } });
   const terms = $(c, '[data-role="hall-council-terms"]').textContent ?? '';
-  for (const said of ['2 CLI runs', 'claude-opus-5-5 at high effort', 'gpt-6.1-sol at high effort', 'a written answer', '10 minutes', '60 minutes', 'signed in with on this computer', 'can not say the price', '1,500 tokens in']) {
+  for (const said of ['2 CLI runs', 'claude-opus-5-5 at high effort', 'gpt-6.1-sol at high effort', 'a written answer', 'what is already settled for this game', '10 minutes', '60 minutes', 'signed in with on this computer', 'can not say the price', '1,500 tokens in']) {
     expect(terms).toContain(said);
   }
   // Enter in the form sends nothing: not the council, not the reply below it.

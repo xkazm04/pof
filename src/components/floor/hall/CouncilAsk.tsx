@@ -147,7 +147,7 @@ export function CouncilAsk({ gameId, e, q, onClose }: { gameId: string; e: Entry
               <p><strong>Before you start</strong></p>
               <ul className={c.list}>
                 <li>{count(runs, 'CLI run')}, one per model: {chosen.seats.map((s) => `${s.model}${s.effort ? ` at ${s.effort} effort` : ''}`).join(' and ')}. One run may call its model many times{kind === 'spike' ? ', and a web page usually takes many steps' : ''}.</li>
-                <li>Each seat returns {resultWord[kind]}.</li>
+                <li>Each seat reads your direction, the question with its rounds, your marks and notes, and what is already settled for this game. It returns {resultWord[kind]}.</li>
                 <li>Longest it can run: {facts.limits.seatMinutes[kind]} minutes for a seat once it has started, {facts.limits.runMinutes} minutes for the whole run. At most {facts.limits.atOnce} seats work at once on this computer.</li>
                 <li>It uses the accounts the command-line programs are signed in with on this computer{Object.values(facts.clis).some((x) => x.apiKey) ? ' (one of them with an API key, which is billed per use)' : ' (your own Claude and ChatGPT sign-ins)'}.</li>
                 <li>Poof can not say the price beforehand.</li>
