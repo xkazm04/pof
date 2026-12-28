@@ -71,6 +71,8 @@ describe('a worktree that was never finished', () => {
     fs.mkdirSync(shared);
     fs.writeFileSync(path.join(shared, 'keep.txt'), 'shared\n');
     fs.symlinkSync(shared, path.join(worktree, 'node_modules'), 'junction');
+    fs.mkdirSync(path.join(worktree, 'apps', 'web'), { recursive: true });
+    fs.symlinkSync(shared, path.join(worktree, 'apps', 'web', 'node_modules'), 'junction');
     expect(fs.existsSync(path.join(worktree, 'README.md'))).toBe(false);
 
     expect(await prepareThoughtWorktree(paths, id)).toMatchObject({ ok: true, data: { reused: false } });

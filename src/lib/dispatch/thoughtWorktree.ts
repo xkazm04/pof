@@ -12,8 +12,8 @@
  * A worktree is locked while it is prepared (checkout, submodules, prep files) and unlocked as the last step. One that
  * is still locked so was cut short or failed: no agent ever worked in it, and it is made again, never reused.
  *
- * Removal unlinks top-level links (junctions, symlinks) before `git worktree remove --force` (fleet CONVENTION
- * 2026-09-29: `--force` must never meet a node_modules junction into the shared checkout; submodules need the flag).
+ * Removal takes every link (junction, symlink) out first, at any depth, and stops when one stays: on Windows
+ * `git worktree remove` walks through a junction and deletes what is behind it (fleet CONVENTION 2026-09-29).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -135,9 +135,9 @@ async function isUnfinished(worktree: string, git: GitRun): Promise<boolean> {
 /** Remove a worktree that was never finished. No agent worked in it, so nothing in it is anyone's work. */
 async function discardUnfinished(paths: ThoughtPaths, worktree: string, git: GitRun): Promise<Result<void, string>> {
   const next = `delete the folder ${worktree}, then press Resume`;
-  try { unlinkTopLevelLinks(worktree); } catch (e) {
-    return err(`the unfinished worktree cannot be read (${e instanceof Error ? e.message : 'readdir failed'}); ${next}`);
-  }
+  // Not "delete the folder" when a link stays: that would delete what is behind it, by hand as well.
+  const unlinked = await unlinkLinks(worktree);
+  if (!unlinked.ok) return err(`the unfinished worktree could not be removed: ${unlinked.error}; take that link out, then press Resume`);
   // Twice `--force`: it is still locked, and a worktree with submodules is refused without it.
   const removed = await git(paths.gameRoot, ['worktree', 'remove', '--force', '--force', worktree], WORKTREE_ADD_TIMEOUT_MS);
   return removed.ok ? ok(undefined) : err(`the unfinished worktree could not be removed (${removed.error}); ${next}`);
@@ -189,19 +189,40 @@ export async function prepareThoughtWorktree(paths: ThoughtPaths, id: string, gi
   return ok({ worktree, branch, reused: reuseBranch, warnings: prep.data });
 }
 
-/** Unlink every top-level link (a junctioned node_modules) so nothing below can follow it into another checkout. */
-function unlinkTopLevelLinks(worktree: string): void {
-  for (const name of fs.readdirSync(worktree)) {
-    const p = path.join(worktree, name);
-    try {
-      if (fs.lstatSync(p).isSymbolicLink()) fs.unlinkSync(p);
-    } catch { /* the remove below names what is left */ }
+/** Every link under `dir`, never looking behind one. */
+async function linksUnder(dir: string): Promise<string[]> {
+  const out: string[] = [];
+  for (const e of await fs.promises.readdir(dir, { withFileTypes: true })) {
+    const at = path.join(dir, e.name);
+    if (e.isSymbolicLink()) out.push(at);
+    else if (e.isDirectory()) out.push(...await linksUnder(at));
+  }
+  return out;
+}
+
+/**
+ * Take out every link an agent or a tool made (a junctioned `apps/web/node_modules`), so the removal can not follow one
+ * into another checkout. With `git`, the links it tracks, in a submodule too, stay: git removes those as links, and
+ * without them the tree would read as changed. An unfinished worktree may have no index to ask: there every link goes.
+ */
+async function unlinkLinks(worktree: string, git?: GitRun): Promise<Result<void, string>> {
+  let at = worktree;
+  try {
+    const links = await linksUnder(worktree);
+    if (!links.length) return ok(undefined);
+    const files = git ? await git(worktree, ['ls-files', '-s', '-z', '--recurse-submodules']) : ok('');
+    if (!files.ok) return files;
+    const tracked = new Set(files.data.split('\0').filter((l) => l.startsWith('120000 ')).map((l) => path.join(worktree, l.slice(l.indexOf('\t') + 1))));
+    for (at of links) if (!tracked.has(at)) await fs.promises.unlink(at);
+    return ok(undefined);
+  } catch (e) {
+    return err(`a link in the worktree could not be taken out, and removing the folder would delete what is behind it (${at}): ${e instanceof Error ? e.message : 'unlink failed'}`);
   }
 }
 
 /**
- * Remove the thought's worktree folder, keep the branch. A worktree with uncommitted or untracked work is refused, and
- * the refusal is returned as the reason.
+ * Remove the thought's worktree folder, keep the branch. A worktree with uncommitted or untracked work, or with a link
+ * that can not be taken out, is kept and the reason returned.
  */
 export async function removeThoughtWorktree(paths: ThoughtPaths, worktree: string, git: GitRun = runGit): Promise<Result<{ removed: string }, string>> {
   if (path.dirname(path.resolve(worktree)) !== path.resolve(paths.worktreesDir) || !path.basename(worktree).startsWith('thought-')) {
@@ -211,9 +232,8 @@ export async function removeThoughtWorktree(paths: ThoughtPaths, worktree: strin
     const pruned = await git(paths.gameRoot, ['worktree', 'prune']);
     return pruned.ok ? ok({ removed: worktree }) : pruned;
   }
-  try { unlinkTopLevelLinks(worktree); } catch (e) {
-    return err(`cannot read ${worktree}: ${e instanceof Error ? e.message : 'readdir failed'}`);
-  }
+  const unlinked = await unlinkLinks(worktree, git);
+  if (!unlinked.ok) return unlinked;
   // Uncommitted work would be lost with the folder: refuse (links are gone by now, so a
   // junctioned node_modules does not count as a change).
   const status = await git(worktree, ['status', '--porcelain']);
@@ -221,7 +241,7 @@ export async function removeThoughtWorktree(paths: ThoughtPaths, worktree: strin
   const dirty = status.data.split(/\r?\n/).filter((l) => l.trim()).length;
   if (dirty) return err(`the worktree holds ${dirty} uncommitted change${dirty === 1 ? '' : 's'}; commit them on the thought's branch first or they would be lost`);
   // `--force` is what lets git remove a worktree with submodules (a game like RTAI has them; found by the seam run).
-  // Safe only because the links to shared folders (a junctioned node_modules) were unlinked just above.
+  // Safe only because the links to shared folders were taken out just above.
   const removed = await git(paths.gameRoot, ['worktree', 'remove', '--force', worktree]);
   return removed.ok ? ok({ removed: worktree }) : removed;
 }

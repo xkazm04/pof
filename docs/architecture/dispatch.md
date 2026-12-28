@@ -315,8 +315,9 @@ For `poof` thoughts only. `src/lib/dispatch/runner.ts` runs them; `thoughtWorktr
   worktree through the shell (15 min each). Green: uncommitted worktree changes are committed on the branch (never while
   the worktree has an unfinished merge), then the branch merges into the main branch FROM the main checkout
   (fast-forward when possible, else a merge commit; a conflict is aborted, leaving the checkout as it was) only when that
-  checkout is on the main branch with no tracked change. Merged -> `done`, the worktree is removed (top-level junctions
-  unlinked first, then `git worktree remove --force`, which submodules need), the branch is kept.
+  checkout is on the main branch with no tracked change. Merged -> `done`, the worktree is removed (every link in
+  it is taken out first, at any depth, because git deletes through a junction; one that can not be keeps the worktree. Then
+  `git worktree remove --force`, which submodules need), the branch is kept.
 - **The commands are read before they run.** `apply.gates` is shell an agent wrote. Where the owner's click leads to it
   (approving the last part or a fitted recipe; resuming, or telling a session again, once the last part is approved:
   `gateClick` in `gateCommands.ts`), the Hall shows every command in full, hidden and direction-changing characters
