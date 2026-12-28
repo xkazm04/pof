@@ -49,8 +49,8 @@ export function Scene({ index, framework, genre: g, position, next }: { index: 0
       <div className={`scene tone${index}`}>
         <div className="hero-col">
           <figure className="genre-hero">
-            <img src={`/art/shelf/genres/${g.img}.webp`} alt={`${g.name} · Stylised gameplay art`} srcSet={genreArtSet(g.img)} sizes="(min-width:761px) 56vw, 66vw" />
-            <span className="stamp">Starting point · Stylised gameplay art</span>
+            <img src={`/art/shelf/genres/${g.img}.webp`} alt={`${g.name} · Stylized gameplay art`} srcSet={genreArtSet(g.img)} sizes="(min-width:761px) 56vw, 66vw" />
+            <span className="stamp">Starting point · Stylized gameplay art</span>
             <blockquote className="balloon">
               <b>You, directing</b>“{g.ask}”
             </blockquote>

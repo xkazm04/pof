@@ -197,7 +197,7 @@ export function startStory({ root: scope, host, openAgent }: StoryOptions): () =
     if (id && roomTag) {
       const panel = PANELS.find((p) => p.id === id);
       if (!panel) return;
-      const r = panel.r, p = stage3d.project((r[0] + r[2]) / 2, .1, r[1] + .1, cw, ch), st = id === 'vision' ? (T > 66.4 ? 'checked' : 'under way') : 'open';
+      const r = panel.r, p = stage3d.project((r[0] + r[2]) / 2, .1, r[1] + .1, cw, ch), st = id === 'vision' ? (T > 66.4 ? 'checked' : 'underway') : 'open';
       const s = `${id}|${st}`;
       if (roomTagS !== s) { roomTagS = s; const b = document.createElement('b'); b.textContent = id; roomTag.replaceChildren(b, ` ${st}`); }
       roomTag.classList.add('in'); roomTag.style.transform = `translate(${cl(p[0], 90, cw - 90).toFixed(1)}px,${cl(p[1], 70, ch - 60).toFixed(1)}px) translate(-50%,0)`;

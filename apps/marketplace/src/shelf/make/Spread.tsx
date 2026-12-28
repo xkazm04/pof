@@ -76,7 +76,7 @@ export function Spread({ index, framework, other, genres }: { index: 0 | 1; fram
       </div>
       <div className="folio">
         <span>
-          <Icon name="star" size={15} /> Stylised gameplay art
+          <Icon name="star" size={15} /> Stylized gameplay art
         </span>
         <strong>Starting points to begin from, not finished games</strong>
         <a className="backlink as-btn" href="/what-poof-does/">

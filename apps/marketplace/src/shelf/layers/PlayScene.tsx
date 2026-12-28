@@ -263,7 +263,7 @@ export function PlayScene({ game: g, act }: { game: ShelfGame; act: LayerActions
       <div className="sim-art">
         <CoverImage game={g} sizes="(min-width:761px) 45vw, 66vw" />
         <div>
-          <div className="eyebrow">Sample · Local simulation · Stylised gameplay art</div>
+          <div className="eyebrow">Sample · Local simulation · Stylized gameplay art</div>
           <h2>{g.title}</h2>
         </div>
       </div>

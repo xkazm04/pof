@@ -1,10 +1,10 @@
 // The words the runtime writes: the drawing's description per scene, the blueprint stage notes and the close
-// reading ("Stylised art") per scene. The prototype's copy, with the numbers and statuses from FACTS and the two
+// reading ("Stylized art") per scene. The prototype's copy, with the numbers and statuses from FACTS and the two
 // added scenes (quest, story decision) at 9 and 10. Everything here is set with textContent.
 import { FACTS, STATUS_LABEL } from '@m/content/facts';
 import { AUDIO, IMAGE, inWords, providerStatus } from '@m/content/words';
 
-/** The artwork's aria-label after "Stylised art. ", per scene. */
+/** The artwork's aria-label after "Stylized art. ", per scene. */
 export const SUMMARIES: readonly string[] = [
   'A robot cat with a giant pen touches down beside the Poof crate.',
   'A book, a server and a computer spring out of the crate.',

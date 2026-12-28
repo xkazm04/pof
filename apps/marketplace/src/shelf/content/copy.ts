@@ -95,7 +95,7 @@ export const PROOFS: readonly { readonly name: string; readonly body: string; re
   { name: 'Originality', body: 'A fingerprint comparison screens out games too similar to existing work.', check: 'fingerprint' },
   {
     name: 'Content & rights',
-    body: 'Ratings, licences and the source of each asset are checked. Paid games need commercial rights.',
+    body: 'Ratings, licenses and the source of each asset are checked. Paid games need commercial rights.',
     check: 'compliance',
   },
   { name: 'Human review', body: 'A person has the final word. Only games they pass appear here.', check: 'humanGate' },

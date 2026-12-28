@@ -15,7 +15,7 @@ export function CoverImage({ game, sizes, lazy = false, alt }: { game: ShelfGame
       src={game.art.src}
       srcSet={game.art.srcSet}
       sizes={sizes}
-      alt={alt ?? `${game.title} · stylised gameplay art`}
+      alt={alt ?? `${game.title} · stylized gameplay art`}
       decoding="async"
       {...(lazy ? { loading: 'lazy' as const } : {})}
     />
@@ -58,7 +58,7 @@ export function GameScene({ game: g, catalog, stage, act }: { game: ShelfGame; c
         <CoverImage game={g} sizes="(min-width:761px) 50vw, 100vw" />
         <ZoomButton label="Expand gameplay art" onClick={(el) => act.open('zoom', g.id, el)} />
         <div className="over-copy">
-          <div className="eyebrow">Sample game · Stylised gameplay art</div>
+          <div className="eyebrow">Sample game · Stylized gameplay art</div>
           <h2 className={g.title.length > 20 ? 'long' : ''}>{g.title}</h2>
           <strong>By {g.maker}</strong>
         </div>
@@ -201,7 +201,7 @@ export function ZoomScene({ game, real, index }: { game: ShelfGame | undefined; 
   return (
     <figure>
       <img src={game ? game.art.src : real.art[index]?.src} alt={game ? `${game.title}, enlarged` : `${real.title} concept art ${index + 1}, enlarged`} />
-      <figcaption>{game ? `${game.title} · Sample · stylised gameplay art` : `${real.title} · In development in Poof · Concept art`}</figcaption>
+      <figcaption>{game ? `${game.title} · Sample · stylized gameplay art` : `${real.title} · In development in Poof · Concept art`}</figcaption>
     </figure>
   );
 }

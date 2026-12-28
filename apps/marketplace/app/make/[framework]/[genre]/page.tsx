@@ -35,7 +35,7 @@ export async function generateMetadata({ params }: PageProps<'/make/[framework]/
   return pageMeta({
     title: shelfTitle(s.genre.name),
     description: `${s.genre.hook} Start a ${s.genre.name} game with Poof: one sentence for your AI coding agent opens a first version you can play.`,
-    image: { src: `/art/shelf/genres/${s.genre.img}.webp`, alt: `${s.genre.name}, stylised gameplay art` },
+    image: { src: `/art/shelf/genres/${s.genre.img}.webp`, alt: `${s.genre.name}, stylized gameplay art` },
   });
 }
 

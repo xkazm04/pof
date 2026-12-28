@@ -46,6 +46,6 @@ describe('the 18+ gate and a picked tag', () => {
   });
 
   it('a tag picked in a game shows every game with it, in the chosen order', () => {
-    expect(filters.onlyTag(chosen, 'cosy')).toEqual({ open: true, tag: 'cosy', sort: 'az' });
+    expect(filters.onlyTag(chosen, 'cozy')).toEqual({ open: true, tag: 'cozy', sort: 'az' });
   });
 });

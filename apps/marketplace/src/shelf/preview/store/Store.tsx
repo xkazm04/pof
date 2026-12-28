@@ -157,7 +157,7 @@ export function Store({ panels }: { panels: readonly [DuoPanel, DuoPanel] }) {
       <section className="store-head">
         <div className="store-title">
           <div className="eyebrow">
-            <span className="stamp now">Samples</span>Store preview · {all} sample games · Stylised gameplay art
+            <span className="stamp now">Samples</span>Store preview · {all} sample games · Stylized gameplay art
           </div>
           <Headline lead="Pick tonight’s" word="game." />
           <p className="lead">
@@ -215,7 +215,7 @@ export function Store({ panels }: { panels: readonly [DuoPanel, DuoPanel] }) {
       <section className="genre-wall" aria-labelledby="wall-h">
         <div className="wall-head">
           <h2 id="wall-h">Browse by genre</h2>
-          <span className="eyebrow">Sixteen genres · Stylised gameplay art</span>
+          <span className="eyebrow">Sixteen genres · Stylized gameplay art</span>
         </div>
         <div className="wall">
           {catalog.frameworks.map((f, i) => (

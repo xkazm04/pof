@@ -71,7 +71,7 @@ function Beat({ n, chapter, status, title, print, summary, brief, children, extr
         </div>
       ) : null}
       <noscript>
-        <Art name={print} className="print-art" alt="Stylised illustration" />
+        <Art name={print} className="print-art" alt="Stylized illustration" />
       </noscript>
       {summary ? (
         <noscript>

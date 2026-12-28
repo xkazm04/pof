@@ -148,7 +148,7 @@ export function startInk(page: HTMLElement, opts: InkOptions): () => void {
     root.style.setProperty('--dir', String(current > st.frame ? 1 : -1));
     root.dataset.frame = String(current);
     const ch = Number(articles[current]!.dataset.chapter);
-    one('.artwork').setAttribute('aria-label', 'Stylised art. ' + SUMMARIES[current]);
+    one('.artwork').setAttribute('aria-label', 'Stylized art. ' + SUMMARIES[current]);
     articles.forEach((article, i) => {
       article.hidden = i !== current;
       article.classList.toggle('arrive', i === current && st.frame >= 0);
