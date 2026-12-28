@@ -7,7 +7,7 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { FloorStory, StoryProblem, StoryQuest } from '@/lib/floor/model/story';
 import { storyLinks } from '@/lib/floor/story/links';
-import { buildBoard, count, findQuests, namesOf, saysOf } from './model';
+import { buildBoard, count, findQuests, namesOf, namesShown, saysOf } from './model';
 import { Board } from './Board';
 import type { Rel } from './Mark';
 import { Wires } from './Wires';
@@ -71,6 +71,7 @@ export function StoryMap({ story, chosen, onBack, actions, problemActions, leads
   const meAct = me ? board.columns[board.colOf(me)].id : undefined;
   useLayoutEffect(() => { if (meAct !== undefined) changeView(gameId, { act: meAct }); }, [gameId, chosen, meAct]);
 
+  const named = namesShown(view.names, story.quests.length, phone);
   const pane = phone && me ? 'quest' : 'board';
   // The board is where it was left: after another place, and after a phone's quest pane.
   useLayoutEffect(() => {
@@ -83,7 +84,7 @@ export function StoryMap({ story, chosen, onBack, actions, problemActions, leads
   useLayoutEffect(() => {
     if (pane === 'quest') return;
     boardRef.current?.querySelector('[aria-current]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-  }, [chosen, pane]);
+  }, [chosen, pane, named]);
 
   const pick = useCallback((id: string) => { setText(''); chooseQuest(id); }, []);
   const press = useCallback((id: string) => { setText(''); chooseQuest(id === chosen ? null : id); }, [chosen]);
@@ -120,11 +121,12 @@ export function StoryMap({ story, chosen, onBack, actions, problemActions, leads
       )}
       <div className={s.body}>
         <div className={s.boardWrap}>
-          <Board board={board} cols={cols} open={view.open} rels={rels} filter={view.filter} labels={labels} leads={leads} small={story.quests.length > SMALL_ABOVE}
+          <button type="button" className={`${s.chip} ${s.naming}`} data-role="story-names" aria-pressed={named} onClick={() => changeView(gameId, { names: !named })}>Names</button>
+          <Board board={board} cols={cols} open={view.open} rels={rels} filter={view.filter} labels={labels} leads={leads} small={story.quests.length > SMALL_ABOVE} named={named}
             boardRef={boardRef} onPick={press} onToggle={toggle} onScroll={scrolled}>
-            {!phone && me ? <Wires what={`${me.id}|${[...view.open].join()}|${cols.length}`} /> : null}
+            {!phone && me ? <Wires what={`${me.id}|${[...view.open].join()}|${cols.length}|${named}`} /> : null}
           </Board>
-          <Legend quests={story.quests} led={leads.size > 0} />
+          <Legend quests={story.quests} led={leads.size > 0} chosen={rels.size > 0} />
         </div>
         <aside className={s.side} aria-label={me ? 'The chosen quest' : 'What needs a look'}>
           {chosen && !me && <p className={s.note} role="status" data-role="story-gone">That quest is not on the map any more.</p>}
@@ -133,7 +135,8 @@ export function StoryMap({ story, chosen, onBack, actions, problemActions, leads
             : <Look story={story} names={names} onPick={pick} problemActions={problemActions} play={playPane?.(pick)} />}
         </aside>
       </div>
-      <Tip boardRef={boardRef} selector="[data-q]" role="story-tip" />
+      {/* A quest whose name is on the board needs no tip: it would only cover the names around it. */}
+      <Tip boardRef={boardRef} selector="[data-q]:not([data-named])" role="story-tip" />
     </section>
   );
 }

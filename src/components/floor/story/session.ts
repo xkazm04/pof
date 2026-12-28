@@ -1,5 +1,5 @@
 /**
- * How the owner left the map (open places, filter, scroll, the act on a phone), per game, for this browser session:
+ * How the owner left the map (open places, filter, names, scroll, the act on a phone), per game, for this browser session:
  * opening a quest's page and coming back lands where the looking stopped. Never stored; the address carries the quest.
  */
 import { useSyncExternalStore } from 'react';
@@ -10,6 +10,8 @@ export interface MapView {
   filter: Filter | null;
   top: number;
   left: number;
+  /** Names beside the marks, as the owner set it; absent: the map decides by its size (`namesShown`). */
+  names?: boolean;
   /** The act shown on a phone; `undefined` = not chosen yet. `null` = the quests without an act. */
   act?: string | null;
 }

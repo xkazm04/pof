@@ -266,9 +266,11 @@ one list of problems that every number on the page counts. Acts stand across, pl
 the main story on top, one mark per quest, signed by its coverage state ("!" wrong itself, "?" waits for the owner, hatched
 when a quest before it is wrong). On the Story map the owner can play through an imported story (leads are marked on quests and listed apart from
 problems) and add a story file; both writes send the page token. A chosen quest says what each of its choices changes, and the pane lists the
-endings of an imported story. It is built for 240 quests and tested at 800. A place opens into its storylines. The pane
+endings of an imported story. It is built for 240 quests and tested at 800. A place opens into its storylines. **Names**, in the corner of the
+board, puts each quest's name beside its mark: on by itself up to 60 quests and on a phone (`namesShown` in `story/model.ts`), else the marks alone show the
+shape, and the storylines of an open place are always named. The pane
 beside it says what needs a look, or shows the chosen quest; a chosen quest is the map's selection, never a record page, and
-lines are drawn only from and to it, to other columns, at most 12 a side. Open places, the filter, the scroll and a phone's
+lines are drawn only from and to it, to other columns, at most 12 a side. Open places, the filter, Names, the scroll and a phone's
 act are kept for the session (`session.ts`). On 720 px one act shows at a time and the chosen quest is its own pane, pushed on
 history. A quest with `tell` is handed to "Send a thought" (from a problem with its sentence written in); otherwise the request
 is copied. A quest, beat or act page links back (`OnStoryMap.tsx`, matched by the quest's `page`). The board is one tab stop:

@@ -67,6 +67,11 @@ export function buildBoard(story: FloorStory): Board {
   return { columns, rows, colOf };
 }
 
+/** Up to this many quests every name fits on a screen or two; above it the marks alone show the shape of the story. */
+export const NAMED_UP_TO = 60;
+/** Whether the board names its quests: what the owner set, else by size. A phone has no pointer to ask a mark for its name. */
+export const namesShown = (set: boolean | undefined, quests: number, phone: boolean): boolean => set ?? (phone || quests <= NAMED_UP_TO);
+
 /* ------------------------------------------------------------ filters */
 
 export type Filter = 'you' | 'stuck' | CoverageState;

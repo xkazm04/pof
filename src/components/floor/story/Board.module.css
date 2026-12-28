@@ -16,16 +16,28 @@ button.name:hover { background: var(--sky); }
 .name[data-kind='main'], .cell[data-kind='main'] { background: var(--ground-2); }
 .cell { display: flex; flex-wrap: wrap; align-content: center; gap: 4px; padding: 4px 6px; border-bottom: 1px solid var(--line); border-left: 1px solid var(--hairline); min-width: 0; }
 .cell[data-kind='line'] { background: var(--sky-2); }
-.cell[data-kind='main'] .mark { width: calc(var(--q) * 1.4); height: calc(var(--q) * 1.4); }
+.cell[data-kind='main']:not([data-named]) .mark { width: calc(var(--q) * 1.4); height: calc(var(--q) * 1.4); }
+.cell[data-named] { flex-direction: column; flex-wrap: nowrap; align-content: normal; align-items: stretch; justify-content: flex-start; gap: 1px; padding: 3px; }
+/* A row of names can be taller than the board: they start at the top, and the row's own name stays beside them. */
+.name[data-named] { align-items: flex-start; }
+.name[data-named] > span { position: sticky; top: 68px; }
+
+/* a mark with the name of its quest: the whole of it is pressed */
+.named { display: flex; align-items: flex-start; gap: 6px; width: 100%; min-width: 0; min-height: 26px; padding: 3px 4px; border: 0; border-radius: var(--radius-s); background: none; color: var(--ink); text-align: left; cursor: pointer; --q: 18px; }
+.title { min-width: 0; padding-top: 1px; font: 500 13px/1.25 var(--font-ui); overflow-wrap: anywhere; }
 
 /* one mark for one quest, the same everywhere */
 .mark { display: inline-grid; place-items: center; flex: none; width: var(--q); height: var(--q); padding: 0; border-radius: 28%; border: 1.5px solid var(--line-2); background: var(--paper); color: var(--ink);
-  font: 700 calc(var(--q) * .62) / 1 var(--font-label); scroll-margin: 56px 12px 12px 172px; }
+  font: 700 calc(var(--q) * .62) / 1 var(--font-label); }
+.board [data-q] { scroll-margin: 56px 12px 12px 172px; }
 button.mark { cursor: pointer; }
 /* A lead of a play-through: a corner dot, over whatever the mark already says. */
 .mark[data-lead] { position: relative; }
 .mark[data-lead]::after { content: ''; position: absolute; top: -3px; right: -3px; width: 7px; height: 7px; border-radius: 50%; background: var(--wing-story); border: 1px solid var(--paper); }
 .small { --q: 18px; }
+/* the outlines of a chosen quest's neighbours, in the key */
+.side { width: 13px; height: 13px; border-radius: 28%; border: 2.5px solid var(--highlight); }
+.side[data-rel='opens'] { border-color: var(--wing-story); }
 .mark[data-look='done'] { background: var(--signal-ok); border-color: var(--signal-ok); color: var(--on-accent); }
 .mark[data-look='reported'] { border: 3px double var(--ink-2); color: var(--ink-2); }
 .mark[data-look='partial'] { background: var(--st-partial-hatch); border-color: var(--signal-partial); }
@@ -37,11 +49,18 @@ button.mark { cursor: pointer; }
 .mark[data-look='cause'] { border-radius: 2px; background: var(--signal-bad); border-color: var(--signal-bad); color: var(--on-accent); }
 .mark[data-look='after'] { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--signal-bad) 45%, var(--paper)) 0 3px, var(--paper) 3px 6px); border-color: var(--signal-bad); }
 button.mark:hover { outline: 2px solid var(--ink); outline-offset: 1px; }
-.mark[data-dim], .grid[data-chosen] .mark { opacity: .18; }
-.grid[data-chosen] .mark[data-rel], .mark:focus-visible { opacity: 1; }
-.grid .mark[data-rel='me'] { outline: 3px solid var(--ink); outline-offset: 2px; }
-.grid .mark[data-rel='needs'] { outline: 2.5px solid var(--highlight); outline-offset: 1px; }
-.grid .mark[data-rel='opens'] { outline: 2.5px solid var(--wing-story); outline-offset: 1px; }
+.named:hover { background: var(--sky); }
+.grid .mark[data-q][data-dim], .grid[data-chosen] .mark[data-q] { opacity: .18; }
+.grid[data-chosen] .mark[data-q][data-rel], .grid .mark[data-q]:focus-visible { opacity: 1; }
+/* a name that steps back can still be read */
+.named[data-dim] .mark, .grid[data-chosen] .named:not([data-rel]) .mark { opacity: .25; }
+.named[data-dim] .title, .grid[data-chosen] .named:not([data-rel]) .title { color: var(--ink-3); }
+.named[data-rel] { background: var(--paper); }
+.named[data-rel] .title { font-weight: 650; }
+.grid [data-rel='me'] { outline: 3px solid var(--ink); outline-offset: 2px; }
+.grid [data-rel='needs'] { outline: 2.5px solid var(--highlight); outline-offset: 1px; }
+.grid [data-rel='opens'] { outline: 2.5px solid var(--wing-story); outline-offset: 1px; }
+.grid .named[data-rel] { outline-offset: -1px; }
 
 .wires { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; pointer-events: none; z-index: 1; }
 .wires path { fill: none; stroke-width: 2.2; }
@@ -54,8 +73,11 @@ button.mark:hover { outline: 2px solid var(--ink); outline-offset: 1px; }
   .grid { grid-template-columns: 104px minmax(0, 1fr); }
   .corner, .act, .name { position: static; }
   .name { min-height: 44px; }
+  .name[data-named] { padding-top: 13px; }
+  .name[data-named] > span { top: 12px; }
   .name[data-kind='line'] { padding-left: 14px; }
   .cell { gap: 8px; padding: 6px; }
-  .cell[data-kind='main'] .mark { width: var(--q); height: var(--q); }
+  .cell[data-kind='main']:not([data-named]) .mark { width: var(--q); height: var(--q); }
+  .named { align-items: center; min-height: 44px; gap: 9px; --q: 24px; }
   .small { --q: 18px; }
 }
