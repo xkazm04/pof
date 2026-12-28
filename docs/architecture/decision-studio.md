@@ -166,7 +166,8 @@ Studio always agree.
   Its game is the first folder of `outDir` under `<db dir>/games/`. A working run whose folder names no known game is
   shown in every game's Hall and said to name none; an ended one is only counted. Listed: all working runs, the newest
   five ended, and the newest of each open question; the rest are counted. 201 stored runs: 3 KB, 3 ms (2026-12-24).
-- **Use** is shown as reported (CLI runs, tokens) or "not reported"; never a price. What a council says is an opinion:
+- **Use** is shown as reported (CLI runs, tokens) or "not reported"; never a price. A seat that failed after its model ran
+  shows what its program reported; a seat stopped half way has reported nothing. What a council says is an opinion:
   nothing it returns marks anything proven.
 
 ## The Hall and the Studio

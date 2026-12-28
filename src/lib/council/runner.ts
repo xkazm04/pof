@@ -375,7 +375,7 @@ async function runSeat(plan: Plan, run: CouncilRun, output: CouncilOutput, seat:
     if (planned.judged) {
       const scores = parseScores(r.json, planned.judged.map((j) => j.id));
       if (!scores.ok) {
-        fail({ error: scores.error, ...(r.text !== undefined ? { text: r.text } : {}) });
+        fail({ error: scores.error, ...(r.text !== undefined ? { text: r.text } : {}), ...(r.usage ? { usage: r.usage } : {}) });
         return;
       }
       succeed({ scores: scores.data, ...(r.usage ? { usage: r.usage } : {}) });
