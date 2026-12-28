@@ -8,12 +8,13 @@
  */
 import type { NextRequest } from 'next/server';
 import { apiFault } from '@/lib/api-utils';
-import { respondStudio, studioGame, type GameCtx } from '@/lib/decision-studio/routeHelpers';
+import { routeGame, type GameCtx } from '@/lib/game-status/routeGame';
+import { respondStudio } from '@/lib/decision-studio/routeHelpers';
 import { listAnswers } from '@/lib/decision-studio/studio';
 
 export async function GET(req: NextRequest, ctx: GameCtx) {
   try {
-    const g = await studioGame(ctx);
+    const g = await routeGame(ctx);
     if (!g.ok) return g.res;
     const since = req.nextUrl.searchParams.get('since') ?? undefined;
     return respondStudio(listAnswers(g.gameId, since));

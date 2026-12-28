@@ -7,12 +7,13 @@
 import type { NextRequest } from 'next/server';
 import { requireOperator } from '@/lib/api-auth';
 import { apiError, apiFault, apiSuccess, readJsonObject } from '@/lib/api-utils';
-import { respondStudio, studioGame, type GameCtx } from '@/lib/decision-studio/routeHelpers';
+import { routeGame, type GameCtx } from '@/lib/game-status/routeGame';
+import { respondStudio } from '@/lib/decision-studio/routeHelpers';
 import { isRequestState, listRequests, settleRequest } from '@/lib/decision-studio/studio';
 
 export async function GET(req: NextRequest, ctx: GameCtx) {
   try {
-    const g = await studioGame(ctx);
+    const g = await routeGame(ctx);
     if (!g.ok) return g.res;
     const state = req.nextUrl.searchParams.get('state') ?? 'pending';
     if (state !== 'all' && !isRequestState(state)) return apiError('state must be pending, done, failed or all', 400);
@@ -24,7 +25,7 @@ export async function GET(req: NextRequest, ctx: GameCtx) {
 
 export async function POST(req: NextRequest, ctx: GameCtx) {
   try {
-    const g = await studioGame(ctx);
+    const g = await routeGame(ctx);
     if (!g.ok) return g.res;
     const denied = requireOperator(req);
     if (denied) return denied;

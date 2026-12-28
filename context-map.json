@@ -1360,6 +1360,7 @@
         "src/lib/game-status/proof.ts",
         "src/lib/game-status/recordShape.ts",
         "src/lib/game-status/records.ts",
+        "src/lib/game-status/routeGame.ts",
         "src/lib/game-status/snapshot.ts",
         "src/lib/game-status/stamps.ts",
         "src/lib/game-status/statusDb.ts",
@@ -4193,7 +4194,7 @@
   },
   "stats": {
     "contexts": 35,
-    "files": 3086,
+    "files": 3087,
     "groups": 5,
     "use_cases": 0
   },

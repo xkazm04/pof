@@ -51,7 +51,9 @@ under another id.
 
 Poof stores only the id, the folder, the date and the last title it read (`registered_games`). **The manifest is read again every time**, so
 the game's repo stays the truth. A game whose folder is gone or whose manifest broke stays in the list, under that title, with its
-`problem`. `GET .../where` and `.../records` answer 409 for it and 404 for an id Poof does not know; the other routes answer 404 with the reason.
+`problem`. A route under `/api/games/[gameId]` that needs the game itself asks `routeGame` (`game-status/routeGame.ts`): 409 for such a
+game, with the advice to keep its id, and 404 for an id Poof does not know, naming the one probably meant. The Floor Plan's own reads
+(`.../floor/*`) answer 404 with the reason. What Poof itself keeps, the status and the inbox, is still served for a game it cannot read.
 
 **A network path** (`\\server\share`, `//server/share`, `\\?\UNC\...`) is refused when a folder is registered or moved to,
 from the text alone and before any file call, because Windows signs in to the server when such a path is only looked at. A

@@ -5,14 +5,14 @@
  */
 import type { NextRequest } from 'next/server';
 import { apiFault } from '@/lib/api-utils';
+import { routeGame } from '@/lib/game-status/routeGame';
 import { serveAsk, serveStudioFile } from '@/lib/decision-studio/fileServe';
-import { studioGame } from '@/lib/decision-studio/routeHelpers';
 
 type Ctx = { params: Promise<{ gameId: string; path: string[] }> };
 
 export async function GET(req: NextRequest, ctx: Ctx) {
   try {
-    const g = await studioGame(ctx);
+    const g = await routeGame(ctx);
     if (!g.ok) return g.res;
     const { path: segments } = await ctx.params;
     // `..` and absolute forms are refused by `resolveInArea` whether or not a segment arrives still encoded.

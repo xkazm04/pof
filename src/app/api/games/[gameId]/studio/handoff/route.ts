@@ -7,13 +7,14 @@
  */
 import type { NextRequest } from 'next/server';
 import { apiError, apiFault } from '@/lib/api-utils';
+import { routeGame, type GameCtx } from '@/lib/game-status/routeGame';
 import { statusGateRefusal } from '@/lib/game-status/gate';
 import { handOff } from '@/lib/decision-studio/floorPlanHandoff';
-import { respondStudio, studioGame, type GameCtx } from '@/lib/decision-studio/routeHelpers';
+import { respondStudio } from '@/lib/decision-studio/routeHelpers';
 
 export async function POST(req: NextRequest, ctx: GameCtx) {
   try {
-    const g = await studioGame(ctx);
+    const g = await routeGame(ctx);
     if (!g.ok) return g.res;
     const refusal = statusGateRefusal(req.headers);
     if (refusal) return apiError(refusal.replace(/Floor Plan/g, 'Decision Studio'), 403);

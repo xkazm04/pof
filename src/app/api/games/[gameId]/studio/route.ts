@@ -8,14 +8,14 @@
  */
 import type { NextRequest } from 'next/server';
 import { apiFault, apiSuccess } from '@/lib/api-utils';
+import { routeGame, type GameCtx } from '@/lib/game-status/routeGame';
 import { variantFiles } from '@/lib/decision-studio/ownerPick';
-import { studioGame, type GameCtx } from '@/lib/decision-studio/routeHelpers';
 import { listCouncilRuns, listExplorations, listRecentRequests, listRequests } from '@/lib/decision-studio/studio';
 import { STUDIO_FORMAT } from '@/lib/decision-studio/types';
 
 export async function GET(req: NextRequest, ctx: GameCtx) {
   try {
-    const g = await studioGame(ctx);
+    const g = await routeGame(ctx);
     if (!g.ok) return g.res;
     const dimension = req.nextUrl.searchParams.get('dimension') ?? undefined;
     const full = req.nextUrl.searchParams.get('explorationId');

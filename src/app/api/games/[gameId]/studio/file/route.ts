@@ -5,12 +5,12 @@
  */
 import type { NextRequest } from 'next/server';
 import { apiFault } from '@/lib/api-utils';
+import { routeGame, type GameCtx } from '@/lib/game-status/routeGame';
 import { serveAsk, serveStudioFile } from '@/lib/decision-studio/fileServe';
-import { studioGame, type GameCtx } from '@/lib/decision-studio/routeHelpers';
 
 export async function GET(req: NextRequest, ctx: GameCtx) {
   try {
-    const g = await studioGame(ctx);
+    const g = await routeGame(ctx);
     if (!g.ok) return g.res;
     return await serveStudioFile(g.gameId, req.nextUrl.searchParams.get('path'), serveAsk(req));
   } catch (e) {

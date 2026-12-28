@@ -10,12 +10,11 @@
  */
 import type { NextRequest } from 'next/server';
 import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
+import { routeGame } from '@/lib/game-status/routeGame';
 import { cannotRead } from '@/lib/game-status/damaged';
 import { fileReader, partProof, type ProofRead } from '@/lib/game-status/proof';
 import { getGameRecord, listCollections, listGameRecords, type GameRecord } from '@/lib/game-status/records';
 import { getStatusDb } from '@/lib/game-status/statusDb';
-import { unreadableGameRefusal } from '@/lib/game-status/gameRefusal';
-import { resolveGame } from '@/lib/games/registered/registeredGames';
 
 type Ctx = { params: Promise<{ gameId: string }> };
 const PAGE = 200;
@@ -34,12 +33,9 @@ const briefOf = (read: ProofRead) => (r: GameRecord) => ({
 
 export async function GET(req: NextRequest, ctx: Ctx) {
   try {
-    const { gameId } = await ctx.params;
-    const game = resolveGame(gameId);
-    if (!game.ok) {
-      const no = unreadableGameRefusal(gameId, game.error);
-      return apiError(no.error, no.status);
-    }
+    const g = await routeGame(ctx);
+    if (!g.ok) return g.res;
+    const { gameId } = g;
     const q = req.nextUrl.searchParams, id = q.get('collection'), record = q.get('id');
     const read = fileReader(gameId);
     const db = getStatusDb(), collections = listCollections(db, gameId);

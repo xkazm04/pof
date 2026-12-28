@@ -4,12 +4,12 @@
  * Read-only; not guarded (same as the studio read).
  */
 import { apiFault, apiSuccess } from '@/lib/api-utils';
-import { studioGame, type GameCtx } from '@/lib/decision-studio/routeHelpers';
+import { routeGame, type GameCtx } from '@/lib/game-status/routeGame';
 import { studioMedia } from '@/lib/decision-studio/media';
 
 export async function GET(_req: Request, ctx: GameCtx) {
   try {
-    const g = await studioGame(ctx);
+    const g = await routeGame(ctx);
     if (!g.ok) return g.res;
     return apiSuccess(studioMedia(g.gameId));
   } catch (e) {

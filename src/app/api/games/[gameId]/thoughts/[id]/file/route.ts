@@ -13,21 +13,19 @@ import fs from 'node:fs';
 import { Readable } from 'node:stream';
 import type { NextRequest } from 'next/server';
 import { apiError, apiFault } from '@/lib/api-utils';
+import { routeGame } from '@/lib/game-status/routeGame';
 import { findThoughtFile, thoughtFolders } from '@/lib/dispatch/thoughtFiles';
 import { getRunState, getThought } from '@/lib/dispatch/thoughtStore';
 import { pofGameDir } from '@/lib/floor/read/places';
 import { gameRootFor, noGameRootReason } from '@/lib/games/gameRoot';
-import { isWellFormedGameId } from '@/lib/games/types';
-import { resolveGame } from '@/lib/games/registered/registeredGames';
 
 type Ctx = { params: Promise<{ gameId: string; id: string }> };
 
 export async function GET(req: NextRequest, ctx: Ctx) {
   try {
-    const { gameId, id } = await ctx.params;
-    if (!isWellFormedGameId(gameId)) return apiError('Unknown game', 404);
-    const game = resolveGame(gameId);
-    if (!game.ok) return apiError(game.error, 404);
+    const g = await routeGame(ctx);
+    if (!g.ok) return g.res;
+    const { gameId } = g, { id } = await ctx.params;
     const thought = getThought(gameId, id);
     if (!thought) return apiError(`no thought ${id} for ${gameId}`, 404);
 

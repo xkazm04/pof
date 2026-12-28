@@ -1,6 +1,6 @@
 /**
  * `POST /api/games/[gameId]/status/write` `{ op, ...fields }` - the agent's door into the project status
- * (`requireOperator`). The game must resolve (a built-in or a registered game, `resolveGame`). `op` names the
+ * (`requireOperator`). The game must resolve (`routeGame`). `op` names the
  * `@/lib/game-status/writes` operation; the rest of the body is its input:
  *  - `writeDecision`  `{ dimension, action, value?, proposal?, reason?, source?, by?, evidence? }`
  *  - `openProblem`    `{ id?, kind, dimension, severity, title, detail?, cause?, owner?, action?, by? }`
@@ -29,8 +29,7 @@
 import type { NextRequest } from 'next/server';
 import { requireOperator } from '@/lib/api-auth';
 import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
-import { isWellFormedGameId } from '@/lib/games/types';
-import { resolveGame } from '@/lib/games/registered/registeredGames';
+import { routeGame } from '@/lib/game-status/routeGame';
 import {
   addEvidence, fixProblem, importAssets, openProblem, setMeta, setView, writeDecision,
   type AssetInput, type DecisionWrite, type MetaInput, type ProblemInput, type ViewInput, type WriteResult,
@@ -98,10 +97,9 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   try {
     const denied = requireOperator(req);
     if (denied) return denied;
-    const { gameId } = await ctx.params;
-    if (!isWellFormedGameId(gameId)) return apiError('Unknown game', 404);
-    const game = resolveGame(gameId);
-    if (!game.ok) return apiError(game.error, 404);
+    const g = await routeGame(ctx);
+    if (!g.ok) return g.res;
+    const { gameId } = g;
     const b = (await req.json().catch(() => null)) as Body | null;
     if (!b || typeof b !== 'object' || Array.isArray(b)) return apiError('body must be a JSON object', 400);
     const op = b.op;

@@ -6,10 +6,9 @@
 import type { NextRequest } from 'next/server';
 import { requireOperator } from '@/lib/api-auth';
 import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
+import { routeGame } from '@/lib/game-status/routeGame';
 import { sessionBrief } from '@/lib/dispatch/sessionBrief';
 import { getThought } from '@/lib/dispatch/thoughtStore';
-import { resolveGame } from '@/lib/games/registered/registeredGames';
-import { isWellFormedGameId } from '@/lib/games/types';
 
 type Ctx = { params: Promise<{ gameId: string; id: string }> };
 
@@ -17,10 +16,9 @@ export async function GET(req: NextRequest, ctx: Ctx) {
   try {
     const denied = requireOperator(req);
     if (denied) return denied;
-    const { gameId, id } = await ctx.params;
-    if (!isWellFormedGameId(gameId)) return apiError('Unknown game', 404);
-    const game = resolveGame(gameId);
-    if (!game.ok) return apiError(game.error, 404);
+    const g = await routeGame(ctx);
+    if (!g.ok) return g.res;
+    const { gameId } = g, { id } = await ctx.params;
     const thought = getThought(gameId, id);
     if (!thought) return apiError(`no thought ${JSON.stringify(id)} for ${gameId}`, 404);
     const brief = sessionBrief(gameId, id);

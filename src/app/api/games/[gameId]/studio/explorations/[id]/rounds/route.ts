@@ -15,9 +15,9 @@
 import type { NextRequest } from 'next/server';
 import { requireOperator } from '@/lib/api-auth';
 import { apiError, apiFault, apiSuccess, readJsonObject } from '@/lib/api-utils';
+import { routeGame } from '@/lib/game-status/routeGame';
 import { exploreRoot } from '@/lib/decision-studio/fileArea';
 import { notShownIn } from '@/lib/decision-studio/optionFiles';
-import { studioGame } from '@/lib/decision-studio/routeHelpers';
 import { settledNotice } from '@/lib/decision-studio/settledNotice';
 import { addRound, type RoundInput } from '@/lib/decision-studio/studio';
 
@@ -25,7 +25,7 @@ type Ctx = { params: Promise<{ gameId: string; id: string }> };
 
 export async function POST(req: NextRequest, ctx: Ctx) {
   try {
-    const g = await studioGame(ctx);
+    const g = await routeGame(ctx);
     if (!g.ok) return g.res;
     const denied = requireOperator(req);
     if (denied) return denied;

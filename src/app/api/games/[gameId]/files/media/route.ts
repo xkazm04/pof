@@ -5,19 +5,17 @@
  * resolve (a built-in or a registered game); otherwise 404.
  */
 import type { NextRequest } from 'next/server';
-import { apiError, apiFault } from '@/lib/api-utils';
-import { isWellFormedGameId } from '@/lib/games/types';
-import { resolveGame } from '@/lib/games/registered/registeredGames';
+import { apiFault } from '@/lib/api-utils';
+import { routeGame } from '@/lib/game-status/routeGame';
 import { serveMedia } from '@/lib/floor/read/media';
 
 type Ctx = { params: Promise<{ gameId: string }> };
 
 export async function GET(req: NextRequest, ctx: Ctx) {
   try {
-    const { gameId } = await ctx.params;
-    if (!isWellFormedGameId(gameId)) return apiError('Unknown game', 404);
-    const game = resolveGame(gameId);
-    if (!game.ok) return apiError(game.error, 404);
+    const g = await routeGame(ctx);
+    if (!g.ok) return g.res;
+    const { gameId } = g;
     const q = req.nextUrl.searchParams, h = req.headers;
     return await serveMedia(gameId, q.get('path'), h.get('range'), {}, {
       w: q.get('w'), v: q.get('v'), ifNoneMatch: h.get('if-none-match'), ifModifiedSince: h.get('if-modified-since'), ifRange: h.get('if-range'),
