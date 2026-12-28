@@ -347,7 +347,8 @@ facts themselves. An agent has no reason to write one today.
   check that passes never hides another that fails. It stays a failing gate in the Hall (`evidence-<row>`, the row of
   that result) until the same check passes, the owner marks it reviewed, or the decision is "not needed".
   - **Reviewed** closes the Hall item only. The owner looked, and the check still fails, so the decision stays unproven.
-  - The `evidence` action answers the state as it reads, and `notProven` when its pass does not prove the decision;
+  - The `evidence` action answers the state as it reads (`readsAs` in `proof.ts`, the snapshot's own rule), and `notProven`
+    when its pass does not prove the decision: a check that fails or names no file, or a problem on it that is still open;
     its history line is then `evidence-added`, not `proven`. `addEvidence` of a pass answers `notProven` the same way.
 - **Proven needs a file Poof can read** ("Proven" below). A decision stored `evidenced` with no passing check that names
   one reads `confirmed`, with the reason in `unproven`.

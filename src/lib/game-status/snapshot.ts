@@ -36,7 +36,7 @@ import type { PlacesDeps } from '@/lib/floor/read/places';
 import { logDamaged, storedJson } from './damaged';
 import { readStoredProduction } from './productionRead';
 import { unreadableOf } from './unreadable';
-import { fileReader, latestChecks, unprovenReasons, wireDimension } from './proof';
+import { fileReader, latestChecks, readsAs, unprovenReasons, wireDimension } from './proof';
 import { expireInbox, storedAction } from './writes';
 import { readThoughts } from '@/lib/dispatch/thoughtStore';
 import {
@@ -146,15 +146,13 @@ export function buildSnapshot(gameId: string, now: Date = new Date(), opts: { db
   const dimensions: Record<string, DecisionView> = {};
   for (const d of order) {
     const row = stored.get(d.id);
-    let state = (row?.state ?? 'open') as DecisionState;
-    const onDim = openProblems.filter((p) => p.dimension === d.id);
-    if (state !== 'na' && onDim.some((p) => p.severity === 'blocked')) state = 'blocked';
+    const na = row?.state === 'na';
     const mine = checks.get(d.id) ?? [];
     // What claims proof: a decision stored as proven, and a locked one that has a passing check.
     const claimed = row?.state === 'evidenced' || (row?.state === 'locked' && mine.some((e) => e.passed === 1));
-    const unproven = state === 'na' ? [] : unprovenReasons(mine, claimed, file);
-    const failing = state === 'na' ? [] : mine.filter((e) => e.passed !== 1).map((e) => e.name);
-    if (state === 'evidenced' && (onDim.length > 0 || unproven.length > 0)) state = 'confirmed';
+    const unproven = na ? [] : unprovenReasons(mine, claimed, file);
+    const failing = na ? [] : mine.filter((e) => e.passed !== 1).map((e) => e.name);
+    const state = readsAs((row?.state ?? 'open') as DecisionState, openProblems.filter((p) => p.dimension === d.id), unproven);
     const ev = latestEvidence.get(d.id);
     const provenance = compact<Provenance>({
       decidedBy: row?.decided_by ?? undefined,

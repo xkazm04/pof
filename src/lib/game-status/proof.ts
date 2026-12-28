@@ -10,9 +10,9 @@ import { proofFile, NAMES_NO_FILE, type ProofFile } from '@/lib/floor/read/proof
 import { placesOf, type PlacesDeps } from '@/lib/floor/read/places';
 import { inherit, tracked, type Deps } from '@/lib/floor/read/deps';
 import { contentSince, READ_BUDGET_BYTES, type Content } from '@/lib/floor/read/fingerprint';
-import { DIMENSION_RENAMES, RETIRED_DIMENSIONS } from '@pof-std/contracts';
+import { DIMENSION_RENAMES, RETIRED_DIMENSIONS, type DecisionState } from '@pof-std/contracts';
 import type { ProofPrint } from './recordShape';
-import type { EvidenceRow } from './statusDb';
+import type { EvidenceRow, ProblemRow } from './statusDb';
 
 /** The id a reader shows for a stored id: its rename, a retired id's home, or itself. */
 export function wireDimension(id: string): string {
@@ -101,6 +101,16 @@ export function unprovenReasons(latest: readonly EvidenceRow[], claimed: boolean
 
 /** What a writer reported. `print` and `at`: what its proof was, and when (a record's part keeps them). */
 export interface Claim { state: string; proof?: string; print?: ProofPrint; at?: string }
+
+/**
+ * The state a decision reads as, from the stored one, the open problems on it and why its checks do not prove it. The
+ * snapshot and the answers of the writes both ask here, so an agent is never told another state than the page shows.
+ */
+export function readsAs(stored: DecisionState, problems: readonly Pick<ProblemRow, 'severity'>[], unproven: readonly string[]): DecisionState {
+  if (stored === 'na') return 'na';
+  if (problems.some((p) => p.severity === 'blocked')) return 'blocked';
+  return stored === 'evidenced' && (problems.length > 0 || unproven.length > 0) ? 'confirmed' : stored;
+}
 
 /**
  * How a claim stands as proof: a record's part, a story beat, a character's coverage item, an inventory item. Only one

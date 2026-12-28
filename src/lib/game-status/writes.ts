@@ -27,7 +27,7 @@ import { builtInGame } from '@/lib/games/registry';
 import { closeGameId } from './gameRefusal';
 import { isWellFormedGameId } from '@/lib/games/types';
 import { publishStatusChanged } from './events';
-import { fileReader, latestChecks, unprovenReasons, wireDimension, type ProofRead } from './proof';
+import { fileReader, latestChecks, readsAs, unprovenReasons, wireDimension, type ProofRead } from './proof';
 import { stampAssets, stampRef, type AssetStamp, type Stamp } from './stamps';
 import { thoughtNotRead, thoughtNotWorked } from '@/lib/dispatch/thoughtUnread';
 import { placesOf, type FileHome, type PlacesDeps } from '@/lib/floor/read/places';
@@ -252,13 +252,22 @@ function whyUnproven(db: Database.Database, gameId: string, dimension: string, f
   return unprovenReasons(latestChecks(evidenceOn(db, gameId, dimension), wireDimension).get(dimension) ?? [], true, file);
 }
 
+/** The open problems on a decision, stored ids through `wireDimension` as the snapshot reads them. */
+function openOn(db: Database.Database, gameId: string, dimension: string): ProblemRow[] {
+  return (db.prepare(`SELECT * FROM gs_problems WHERE game_id = ? AND status = 'open' ORDER BY opened_at, id`).all(gameId) as ProblemRow[])
+    .filter((p) => wireDimension(p.dimension) === dimension);
+}
+
+/** An open problem withdraws the proof whatever the checks say. */
+const stillOpen = (problems: readonly ProblemRow[]) => problems.map((p) => `The problem "${p.title}" (${p.id}) is still open.`);
+
 /** What a write tells the agent when its passing check does not make the decision proven. */
 const notProvenYet = (why: readonly string[]) => `Recorded, but not proven yet. ${why.join(' ')}`
-  + ' A pass is proof when it names a report or log file in the game\'s folder or Poof\'s (runRef) and every check of the decision passes.';
+  + ' A pass is proof when it names a report or log file in the game\'s folder or Poof\'s (runRef), every check of the decision passes and no problem on it is open.';
 
 export interface DecisionResult {
   dimension: string;
-  /** As the owner reads it: an `evidence` pass that does not prove the decision answers `confirmed`, not `evidenced`. */
+  /** After `evidence` as the owner reads it: a pass that does not prove the decision answers `confirmed`, or `blocked`. */
   state: DecisionState;
   historyId: number;
   /** After the `evidence` action: why the decision does not read as proven, to be fixed in the same turn. */
@@ -286,6 +295,7 @@ export function writeDecision(gameId: string, input: DecisionWrite, opts: WriteO
     const extra: HistoryLine[] = [];
     let line: HistoryLine;
     let why: string[] = [];
+    let reads: DecisionState | undefined;
     switch (op) {
       case 'ask': {
         // One decision is "asked now": asking another returns the previous one to its queue.
@@ -337,12 +347,15 @@ export function writeDecision(gameId: string, input: DecisionWrite, opts: WriteO
         insertEvidence(db, gameId, dimension, ev, at, stamp);
         // A lock is the owner's and outranks proof: a locked decision stays locked and keeps its evidence.
         next.state = cur.state === 'locked' ? 'locked' : ev.passed ? 'evidenced' : 'confirmed';
-        why = whyUnproven(db, gameId, dimension, fileReader(gameId, opts.places));
+        const checks = whyUnproven(db, gameId, dimension, fileReader(gameId, opts.places));
+        const problems = openOn(db, gameId, dimension);
+        why = [...checks, ...stillOpen(problems)];
+        reads = readsAs(next.state as DecisionState, problems, checks);
         line = !ev.passed
-          ? { who, kind: 'evidence-added', dimension, from: cur.state, to: next.state, what: `Evidence failed: ${label} (${ev.name})` }
+          ? { who, kind: 'evidence-added', dimension, from: cur.state, to: reads, what: `Evidence failed: ${label} (${ev.name})` }
           : why.length
-            ? { who, kind: 'evidence-added', dimension, from: cur.state, to: next.state === 'evidenced' ? 'confirmed' : next.state, what: `Passed, not proven yet: ${label} (${ev.name})` }
-            : { who, kind: 'proven', dimension, from: cur.state, to: next.state, what: `Proved: ${label} (${ev.name})` };
+            ? { who, kind: 'evidence-added', dimension, from: cur.state, to: reads, what: `Passed, not proven yet: ${label} (${ev.name})` }
+            : { who, kind: 'proven', dimension, from: cur.state, to: reads, what: `Proved: ${label} (${ev.name})` };
         break;
       }
       case 'block': {
@@ -360,7 +373,7 @@ export function writeDecision(gameId: string, input: DecisionWrite, opts: WriteO
     saveDecision(db, next, at);
     for (const h of extra) appendHistory(db, gameId, at, h);
     const historyId = appendHistory(db, gameId, at, line);
-    const state = (next.state === 'evidenced' && why.length ? 'confirmed' : next.state) as DecisionState;
+    const state = reads ?? (next.state as DecisionState);
     return { value: { dimension, state, historyId, ...(why.length ? { notProven: notProvenYet(why) } : {}) }, changed: true };
   });
 }
@@ -443,7 +456,7 @@ export function addEvidence(gameId: string, input: { dimension: string; name: st
     const historyId = appendHistory(db, gameId, at, {
       who, kind: 'evidence-added', dimension, what: `Evidence ${ev.passed ? 'passed' : 'failed'}: ${ev.name}${ev.runRef ? ` ${ev.runRef}` : ''}`,
     });
-    const why = ev.passed ? whyUnproven(db, gameId, dimension, fileReader(gameId, opts.places)) : [];
+    const why = ev.passed ? [...whyUnproven(db, gameId, dimension, fileReader(gameId, opts.places)), ...stillOpen(openOn(db, gameId, dimension))] : [];
     return { value: { historyId, ...(why.length ? { notProven: notProvenYet(why) } : {}) }, changed: true };
   });
 }
