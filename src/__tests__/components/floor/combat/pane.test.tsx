@@ -1,6 +1,6 @@
 /** The pane of the Combat lab: what to know, a pair, a weapon, what is gone, and the way to an agent. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, fireEvent } from '@testing-library/react';
 import { forgetCombatViews } from '@/components/floor/combat/session';
 import { thoughtMemory } from '@/components/floor/thoughts/thoughtMemory';
 import { render, waitFor } from '@testing-library/react';
@@ -99,6 +99,24 @@ describe('a chosen pair, weapon or enemy', () => {
     expect(side(c)).toContain('Weapon');
     expect(c.querySelector('[data-list="Against the enemies"]')?.querySelectorAll('[data-ranked]')).toHaveLength(10);
     expect([...c.querySelectorAll('[data-role="combat-acts"] a')].map((a) => a.textContent)).toEqual(['Open the weapon']);
+  });
+
+  it('opens what is chosen at its top, and comes back to the list as it was left', async () => {
+    const c = await mountLab(bigCombat(18, 12));
+    const pane = c.querySelector('aside') as HTMLElement;
+    const read = (top: number) => { pane.scrollTop = top; fireEvent.scroll(pane); };
+    const living = () => c.querySelectorAll('[data-role="combat-living"] button');
+    await click([...living()].find((b) => b.textContent?.startsWith('Show')) as HTMLElement);
+    const all = living().length;
+    expect(all).toBeGreaterThan(6);
+    read(240);
+    await click(living()[3]);
+    expect([c.querySelector('[data-role="combat-pair"]') !== null, pane.scrollTop]).toEqual([true, 0]);
+    read(500);
+    await click(c.querySelector('[data-list] [data-ranked]') as HTMLElement);
+    expect(pane.scrollTop).toBe(0);
+    await click(c.querySelector('[data-role="combat-back"]') as HTMLElement);
+    expect([living().length, pane.scrollTop]).toEqual([all, 240]);
   });
 
   it('says a thing that is no longer in the test, with the way back', async () => {

@@ -5,6 +5,7 @@ import { Capped } from '../shared/Capped';
 import { Extras } from './Extras';
 import { alive, alivePairs, count, dateWords, runsWords } from './model';
 import type { Chosen } from './place';
+import { changeView, useCombatView } from './session';
 import type { Shown } from './useCombatShown';
 
 export function Older({ result }: { result: CombatResult }) {
@@ -23,8 +24,9 @@ export function Read({ result }: { result: CombatResult }) {
 }
 
 /** `warned`: the warning already stands above (a phone). */
-export function Know({ combat, shown, onPick, warned }: { combat: FloorCombat; shown: Shown; onPick: (c: Chosen) => void; warned?: boolean }) {
+export function Know({ combat, shown, gameId, onPick, warned }: { combat: FloorCombat; shown: Shown; gameId: string; onPick: (c: Chosen) => void; warned?: boolean }) {
   const { result, view } = shown;
+  const { full } = useCombatView(gameId);
   const living = alivePairs(view.rows);
   const missing = view.rows.reduce((n, row) => n + row.filter((v) => v === null).length, 0);
   const { weapons, enemies } = result.unmeasured;
@@ -50,7 +52,7 @@ export function Know({ combat, shown, onPick, warned }: { combat: FloorCombat; s
       <section className={shared.sec} data-role="combat-living">
         <h3>Still alive when the time ran out</h3>
         <p>{living.length ? `${count(living.length, 'pair')}, ${alive(result.limit)}.` : 'No pair: every measured enemy was killed.'}</p>
-        <Capped key={`${result.id}:${view.id}`} items={living} cap={5} render={(p) => {
+        <Capped items={living} cap={5} all={!!full[`alive:${result.id}:${view.id}`]} onAll={(all) => changeView(gameId, { full: { ...full, [`alive:${result.id}:${view.id}`]: all } })} render={(p) => {
           const w = result.weapons[p.weapon], e = result.enemies[p.enemy];
           return (
             <button key={`${w.id}~${e.id}`} type="button" className={shared.row} onClick={() => onPick({ kind: 'pair', weapon: w.id, enemy: e.id })}>

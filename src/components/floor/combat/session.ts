@@ -1,5 +1,5 @@
 /**
- * How the owner left the Combat lab (test, way of measuring, orders, scroll), per game, for this browser session.
+ * How the owner left the Combat lab (test, way of measuring, orders, scroll, lists opened in full), per game, for this browser session.
  * Never stored; the address carries the chosen thing.
  */
 import { useSyncExternalStore } from 'react';
@@ -17,10 +17,15 @@ export interface CombatView {
   againstWeapon: string | null;
   /** A phone: whether the first list is of enemies or of weapons. */
   by: 'enemy' | 'weapon';
+  /** The scroll of the grid. */
   top: number;
   left: number;
+  /** How far down the pane was read (on a phone the page), by what was chosen in it; '' = nothing. */
+  tops: Readonly<Record<string, number>>;
+  /** The lists of the pane shown in full. */
+  full: Readonly<Record<string, boolean>>;
 }
-export const FRESH: CombatView = { result: null, view: null, sortWeapons: 'name', sortEnemies: 'name', againstEnemy: null, againstWeapon: null, by: 'enemy', top: 0, left: 0 };
+export const FRESH: CombatView = { result: null, view: null, sortWeapons: 'name', sortEnemies: 'name', againstEnemy: null, againstWeapon: null, by: 'enemy', top: 0, left: 0, tops: {}, full: {} };
 
 const views = new Map<string, CombatView>();
 const listeners = new Set<() => void>();

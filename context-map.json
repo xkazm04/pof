@@ -2246,6 +2246,7 @@
         "src/components/floor/combat/useCombatPlace.ts",
         "src/components/floor/combat/useCombatShown.ts",
         "src/components/floor/combat/useCombatTest.ts",
+        "src/components/floor/combat/usePaneScroll.ts",
         "src/lib/floor/combat/room.ts",
         "src/lib/floor/model/combat.ts",
         "src/lib/floor/read/combat/file.ts",
@@ -4199,7 +4200,7 @@
   },
   "stats": {
     "contexts": 35,
-    "files": 3092,
+    "files": 3093,
     "groups": 5,
     "use_cases": 0
   },

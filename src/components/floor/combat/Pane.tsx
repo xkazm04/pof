@@ -15,14 +15,14 @@ export interface PaneProps {
 }
 
 export function Pane({ combat, shown, source, gameId, chosen, phone, onPick }: PaneProps) {
-  if (!chosen) return <Know combat={combat} shown={shown} onPick={onPick} warned={phone} />;
+  if (!chosen) return <Know combat={combat} shown={shown} gameId={gameId} onPick={onPick} warned={phone} />;
   const { result } = shown;
   const weapon = chosen.kind === 'enemy' ? -1 : result.weapons.findIndex((x) => x.id === chosen.weapon);
   const enemy = chosen.kind === 'weapon' ? -1 : result.enemies.findIndex((x) => x.id === chosen.enemy);
   const gone = (chosen.kind !== 'enemy' && weapon < 0) || (chosen.kind !== 'weapon' && enemy < 0);
   return (
     <>
-      <button type="button" className={shared.back} data-role="combat-back" onClick={() => choose(null)}>{'\u2190'} What to know</button>
+      <button type="button" className={shared.back} data-role="combat-back" onClick={() => choose(null)}>{'\u2190'} {phone ? 'Back' : 'What to know'}</button>
       {gone ? (
         <p className={shared.note} role="status" data-role="combat-gone">That {chosen.kind === 'pair' ? 'pair' : chosen.kind} is not in the test {'\u201C'}{result.title}{'\u201D'}.</p>
       ) : chosen.kind === 'pair' ? (

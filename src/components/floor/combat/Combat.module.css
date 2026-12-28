@@ -25,4 +25,8 @@
 @media (max-width: 720px) {
   .sort, .sort select, .phone button, .phone a, .phone summary { min-height: 44px; }
   .phone [data-role='combat-back'] { align-self: flex-start; }
+  /* Every choice fits the screen's width, also when a test run and a way of measuring stand side by side. */
+  .room .chips { flex-wrap: wrap; overflow: visible; }
+  /* What is chosen is a step of its own: its name and seconds come before anything else. */
+  .room[data-pane='chosen'] .chosenHides { display: none; }
 }

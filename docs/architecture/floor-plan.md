@@ -305,6 +305,8 @@ says what to know (a warning first when the tables changed), or the chosen pair,
 an agent (a record with `tell` is handed to "Send a thought" with the sentence of the cell, else the request is copied) and a
 link to copy. On 720 px an enemy or a weapon is chosen first and each step is pushed on history. Esc clears the search, then the
 choice, then leaves. The test run, the way of measuring, the orders and the scroll are kept for the session (`session.ts`).
+What is chosen opens at its name and seconds; what the owner comes back to (the list beside the grid, a phone's list) is
+where they left it (`usePaneScroll.ts`). On a phone the title and the search make room for what is chosen.
 `shell/useOwnPlace.ts` holds what the shell reads of the two places with a board of their own, and `floor/shared/` what they
 both use.
 

@@ -25,6 +25,9 @@ export function combatAt(chosen: Chosen | null): FloorAt {
   return { layer: 'item', room: COMBAT_ROOM, kind: chosen.kind, key };
 }
 
+/** One name for what is chosen; '' for nothing. */
+export const chosenKey = (chosen: Chosen | null): string => { const at = combatAt(chosen); return at.layer === 'item' ? `${at.kind}:${at.key}` : ''; };
+
 export function choose(chosen: Chosen | null): void {
   const phone = onePaneNow();
   if (!chosen) { if (phone) navigateBack(combatAt(null)); else navigate(combatAt(null), 'replace'); return; }

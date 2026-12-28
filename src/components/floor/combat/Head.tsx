@@ -44,11 +44,11 @@ export function Head({ combat, shown, view, gameId, text, onText, onPick, onFirs
 
   return (
     <header className={shared.head} data-role="combat-head">
-      <div className={shared.title}>
+      <div className={`${shared.title} ${s.chosenHides}`}>
         <h1>Combat lab</h1>
         <p>{count(result.weapons.length, 'weapon')} against {count(result.enemies.length, 'enemy', 'enemies')}</p>
       </div>
-      <div className={shared.chips}>
+      <div className={`${shared.chips} ${s.chips}`}>
         {combat.results.length > 1 && (
           <label className={s.sort}>
             <span>Test run</span>
@@ -65,7 +65,7 @@ export function Head({ combat, shown, view, gameId, text, onText, onPick, onFirs
         {!phone && <Sort label="Weapons" value={view.sortWeapons} against={shown.againstEnemy} onChange={(sortWeapons) => changeView(gameId, { sortWeapons })} />}
         {!phone && <Sort label="Enemies" value={view.sortEnemies} against={shown.againstWeapon} onChange={(sortEnemies) => changeView(gameId, { sortEnemies })} />}
       </div>
-      <div className={shared.find}>
+      <div className={`${shared.find} ${s.chosenHides}`}>
         <input ref={inputRef} type="search" value={text} placeholder="Find a weapon or an enemy" aria-label="Find a weapon or an enemy"
           aria-controls={text ? id : undefined} aria-keyshortcuts="f" onChange={(e) => onText(e.target.value)} />
         {text.trim() ? (

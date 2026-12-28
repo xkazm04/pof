@@ -15,10 +15,11 @@ import { Head } from './Head';
 import { Key } from './Key';
 import { PhoneList } from './PhoneList';
 import { Pane } from './Pane';
-import { choose, type Chosen } from './place';
-import { changeView, useCombatView } from './session';
+import { choose, chosenKey, type Chosen } from './place';
+import { changeView, useCombatView, viewOf } from './session';
 import { useCombatKeys } from './useCombatKeys';
 import { useCombatShown } from './useCombatShown';
+import { usePaneScroll } from './usePaneScroll';
 import s from './Combat.module.css';
 
 export interface CombatMapProps {
@@ -45,14 +46,16 @@ export function CombatMap({ combat, source, gameId, chosen, onBack }: CombatMapP
     else if (chosen.kind === 'weapon') changeView(gameId, { againstWeapon: chosen.weapon });
   }, [gameId, chosen]);
 
-  const pick = useCallback((next: Chosen) => { setText(''); choose(next); }, []);
+  // What is chosen anew is read from its top; what is come back to is where it was left.
+  const pick = useCallback((next: Chosen) => { setText(''); changeView(gameId, { tops: { ...viewOf(gameId).tops, [chosenKey(next)]: 0 } }, true); choose(next); }, [gameId]);
+  const scroller = usePaneScroll(gameId, chosenKey(chosen), phone);
   const back = () => { if (text) setText(''); else if (chosen) choose(null); else onBack(); };
   const [first, setFirst] = useState<Chosen | null>(null);
   useCombatKeys({ boardRef, inputRef, back, pickFirst: () => { if (first) pick(first); } });
 
   const pane = <Pane combat={combat} shown={shown} source={source} gameId={gameId} chosen={chosen} phone={phone} onPick={pick} />;
   return (
-    <section className={`${shared.room} ${s.room}`} data-testid="floor-combat" data-pane={phone && chosen ? 'chosen' : undefined} aria-label="Combat lab">
+    <section className={`${shared.room} ${s.room}`} data-testid="floor-combat" data-pane={phone && chosen ? 'chosen' : undefined} aria-label="Combat lab" {...(phone ? scroller : {})}>
       <Head combat={combat} shown={shown} view={view} gameId={gameId} text={text} onText={setText} onPick={pick} onFirst={setFirst} inputRef={inputRef} phone={phone} />
       {phone ? (
         <div className={s.phone} data-role="combat-phone">
@@ -64,7 +67,7 @@ export function CombatMap({ combat, source, gameId, chosen, onBack }: CombatMapP
             <Grid gameId={gameId} weapons={shown.rows} enemies={shown.cols} scale={shown.scale} limit={shown.result.limit} chosen={chosen} boardRef={boardRef} onPick={pick} />
             <Key scale={shown.scale} limit={shown.result.limit} sorted={view.sortWeapons !== 'name' || view.sortEnemies !== 'name'} />
           </div>
-          <aside className={shared.side} aria-label={chosen ? 'What is chosen' : 'What to know'}>{pane}</aside>
+          <aside className={shared.side} aria-label={chosen ? 'What is chosen' : 'What to know'} {...scroller}>{pane}</aside>
           <Tip boardRef={boardRef} selector='[role="gridcell"]' role="combat-tip" />
         </div>
       )}
