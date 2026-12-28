@@ -63,7 +63,7 @@ export function Scene({ index, framework, genre: g, position, next }: { index: 0
             <button type="button" className="primary" data-act="agent">
               Take “{g.name}” to your agent <Icon name="external" />
             </button>
-            <span className="fine">An illustration of a first session. Nothing is set up here.</span>
+            <span className="fine">An illustration of a first session. Nothing is installed from this page.</span>
             {finished.map((s, i) => (
               <ShelfLink key={s.id} className="text-link as-btn" href={`/showcase/?game=${s.id}`} data-turn="ink">
                 {i ? 'And another' : 'See a real one'}: {s.title} <Icon name="right" size={16} />
@@ -79,7 +79,7 @@ export function Scene({ index, framework, genre: g, position, next }: { index: 0
             <li style={cssVars({ '--i': 0 })}>
               <b className="beat-n">1</b>
               <div>
-                <strong>The agent reads first</strong>
+                <strong>First the agent reads</strong>
                 <div className="chips">
                   {g.knows.map((t) => (
                     <span key={t} className="chip">

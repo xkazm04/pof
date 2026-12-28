@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: PageProps<'/make/[framework]'
   return pageMeta({
     title: shelfTitle(f.framework.name),
     description: `${FRAMEWORK_COPY[f.framework.id].line} Pick one of eight genres to start from.`,
-    image: { src: `/art/shelf/${f.i === 0 ? 'story' : 'action'}.webp`, alt: `${f.framework.name}, drawn` },
+    image: { src: `/art/shelf/${f.i === 0 ? 'story' : 'action'}.webp`, alt: `Key art for ${f.framework.name}` },
   });
 }
 

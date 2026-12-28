@@ -132,7 +132,7 @@ describe('the dialog', () => {
     expect(dialog.getAttribute('aria-label')).toBe('Start with an agent');
     expect(dialog.querySelector('h2')?.textContent).toBe('Start with an agent');
     expect(dialog.textContent).toContain(
-      'Paste this into your AI coding agent (such as Claude Code or OpenAI Codex). It sets up Poof and opens your game, playable, in about a minute.',
+      'Paste this into your AI coding agent (such as Claude Code or OpenAI Codex). It sets up Poof and opens your game, ready to play, in about a minute.',
     );
     expect(dialog.querySelector('[data-handoff="sentence"]')?.textContent).toBe(startSentence(RACING));
     expect(dialog.querySelector('[data-copy="sentence"]')?.getAttribute('aria-label')).toBe('Copy the sentence');

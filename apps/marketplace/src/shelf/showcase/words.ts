@@ -18,7 +18,7 @@ export function showcaseWords(anyPlayable: boolean): ShowcaseWords {
         real: 'The ten games are real: the clips are recorded from them and Play opens the game itself.',
       }
     : {
-        invite: 'Pick one, watch it being played, then start your own.',
+        invite: 'Pick one, watch it in action, then start your own.',
         pick: 'Pick one to see it up top.',
         real: 'The ten games are real, and the clips are recorded from them.',
       };

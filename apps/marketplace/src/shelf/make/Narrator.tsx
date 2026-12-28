@@ -54,7 +54,7 @@ export function Narrator({ framework, line, genres }: { framework: string; line:
           </span>
           <strong className="display">{g.name}</strong>
           <span className="narr-hook">{g.hook}</span>
-          <span className="narr-knows">Agents read first: {g.knows.join(' · ')}</span>
+          <span className="narr-knows">What agents read first: {g.knows.join(' · ')}</span>
         </>
       ) : (
         <>

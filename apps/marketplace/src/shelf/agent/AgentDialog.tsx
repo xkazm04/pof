@@ -144,8 +144,8 @@ export function AgentDialog() {
         ? 'Copied. Paste it into your agent.'
         : 'Copied. Paste them into Claude Code, one at a time.'
       : what === 'sentence'
-        ? 'Copy did not work here: select the sentence above and copy it.'
-        : 'Copy did not work here: select the commands above and copy them.';
+        ? 'Copying did not work here: select the sentence above and copy it.'
+        : 'Copying did not work here: select the commands above and copy them.';
     setState((s) => (s ? { ...s, copied: ok ? what : null, status: { of: what, text } } : s));
   };
 
@@ -186,13 +186,13 @@ export function AgentDialog() {
           <div className={styles.body}>
             <div className={styles.desk}>
               <div className={styles.helper}>
-                <img src="/art/shelf/agent.webp" alt="Studio assistant key art" />
+                <img src="/art/shelf/agent.webp" alt="Illustration of the studio assistant" />
                 <span className={styles.stamp}>Illustration</span>
               </div>
               <div className={styles.copy}>
                 <h2>Start with an agent</h2>
                 <p>
-                  Paste this into your AI coding agent (such as Claude Code or OpenAI Codex). It sets up Poof and opens your game, playable, in about a
+                  Paste this into your AI coding agent (such as Claude Code or OpenAI Codex). It sets up Poof and opens your game, ready to play, in about a
                   minute.
                 </p>
                 {label && (

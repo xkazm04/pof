@@ -14,8 +14,8 @@ import { Showcase } from '@m/shelf/showcase/Showcase';
 
 export const metadata: Metadata = pageMeta({
   title: shelfTitle('Ten games made with Poof'),
-  description: 'Ten real browser games, each made by one AI agent from one approved picture. See them being played, then make your own with Poof.',
-  image: { src: showcaseMedia.frame(getShowcase().featured), alt: 'A game made with Poof, being played' },
+  description: 'Ten real browser games, each made by one AI agent from one approved picture. Watch them in action, then make your own with Poof.',
+  image: { src: showcaseMedia.frame(getShowcase().featured), alt: 'Gameplay from a game made with Poof' },
 });
 
 export default function ShowcasePage() {

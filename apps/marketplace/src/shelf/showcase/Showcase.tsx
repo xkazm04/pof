@@ -165,7 +165,7 @@ export function Showcase({ games, featured, agent, engine, split, playable, hand
                 <h2 id="sc-title" ref={titleRef} tabIndex={-1}>
                   Playing {game.title}
                 </h2>
-                <span className="sc-bar-hint">Esc outside the game also exits</span>
+                <span className="sc-bar-hint">Press Esc outside the game to exit</span>
                 <button type="button" onClick={() => frameRef.current?.requestFullscreen?.().catch(() => {})}>
                   <Icon name="expand" size={18} /> Full screen
                 </button>
@@ -279,7 +279,7 @@ export function Showcase({ games, featured, agent, engine, split, playable, hand
             </button>
           </div>
           {canPlay ? (
-            <p className="sc-note sc-phone">On a phone, watch the clip. This game wants a keyboard and a mouse, so play it on a computer.</p>
+            <p className="sc-note sc-phone">On a phone, watch the clip. This game needs a keyboard and mouse, so play it on a computer.</p>
           ) : (
             <p className="sc-note">You cannot play this game here yet. The clip is recorded from the game itself.</p>
           )}
@@ -346,8 +346,8 @@ export function Showcase({ games, featured, agent, engine, split, playable, hand
           Your dream game is <em>next</em>
         </h2>
         <p>
-          Tell your AI coding agent (such as Claude Code or OpenAI Codex) what you would love to play, approve the picture it should look like, and direct the
-          build from there. You direct; your agents build. Poof is free, on your computer, with your own AI subscription or key.
+          Tell your AI coding agent (such as Claude Code or OpenAI Codex) what you would love to play, approve a picture of how it should look, and direct the
+          build from there. You direct; your agents build. Poof is free and runs on your computer, using your own AI subscription or key.
         </p>
         <div className="sc-actions">
           <button type="button" className="primary" data-agent="showcase" onClick={handOff}>

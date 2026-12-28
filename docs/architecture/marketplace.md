@@ -92,7 +92,7 @@ Owner decision 2026-12-19: the public repository is the address, and the hand-of
   data or the shelf's client catalog); `frameworkHandoff(framework)` for a spread. The repository address is
   `POOF_REPO_URL` in `src/content/facts.ts`, never a literal in a page.
 - **The dialog** (`AgentDialog.tsx`, own CSS module): title "Start with an agent"; one plain line (paste this into your AI
-  coding agent, such as Claude Code or OpenAI Codex; it sets up Poof and opens your game, playable); the label of what the
+  coding agent, such as Claude Code or OpenAI Codex; it sets up Poof and opens your game, ready to play); the label of what the
   sentence carries (`handoffLabel`: `Like {game} · {genre} · {framework}`); the sentence in a read-only box (`user-select:
   all`) with a primary Copy button (Clipboard API, falling back to a hidden textarea + `execCommand`; "Copied" state and a
   `role="status"` line); on a touch device with the Web Share API a first button "Send it to my computer" shares the sentence (no agent

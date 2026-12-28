@@ -161,7 +161,7 @@ export function Store({ panels }: { panels: readonly [DuoPanel, DuoPanel] }) {
           </div>
           <Headline lead="Pick tonight’s" word="game." />
           <p className="lead">
-            Know what you are starting before you press play: how long it runs, whether a model is involved and whose, what is in it, and who passed it.
+            Know what you are getting into before you press play: how long it runs, whether it uses an AI model and whose, what is in it, and who approved it.
           </p>
           <div className="quick">
             {(
@@ -193,7 +193,7 @@ export function Store({ panels }: { panels: readonly [DuoPanel, DuoPanel] }) {
               }}
             >
               <Icon name="book" size={16} />
-              No model needed
+              No live AI
             </button>
           </div>
         </div>

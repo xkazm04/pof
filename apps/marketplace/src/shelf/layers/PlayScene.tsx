@@ -165,10 +165,10 @@ function TimingGame({ game, calm, onDone }: { game: ShelfGame; calm: boolean; on
     return () => document.removeEventListener('keydown', onKey);
   }, []);
 
-  const help = space ? 'Tap Deliver when the ship reaches the yellow arc. Drop off three parcels.' : `Tap ${verb} inside the yellow band. Land three hits to finish the demo.`;
+  const help = space ? 'Tap Deliver when the ship reaches the yellow arc. Drop off three parcels.' : `Tap ${verb} when the marker is in the yellow band. Land three hits to finish the sample.`;
   return (
     <>
-      <p className="help">{calm ? `Calm mode · No timer. Tap ${verb} three times to complete the demo.` : help}</p>
+      <p className="help">{calm ? `Calm mode · No timer. Tap ${verb} three times to finish the sample.` : help}</p>
       <button ref={arena} type="button" className={`arena ${game.id}`} aria-label={verb} tabIndex={-1} onClick={tap}>
         {space ? (
           <Orbit id={game.id} angle={angle} />
