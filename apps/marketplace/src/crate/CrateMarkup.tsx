@@ -238,7 +238,7 @@ export function CrateMarkup({ stage }: { stage: ReactNode }) {
             <h2><span>Or send it</span> <span>to Steam</span></h2>
             <ul>
               <li data-at="306"><St s={STATUS.steam} />Poof takes a game through the steps of a Steam release.</li>
-              <li data-at="309"><St s={STATUS.steamTracking} />One game is already tracking its {NUM.steamMilestones} steps. {NUM.steamNoneDone ? 'None is done yet.' : 'Some are done.'}</li>
+              <li data-at="309"><St s={STATUS.steamTracking} />Poof already tracks the {NUM.steamMilestones} steps for one game. {NUM.steamNoneDone ? 'None is done yet.' : 'Some are done.'}</li>
               <li data-at="312"><St s={STATUS.shipKnowledge} />The know-how for shipping is already in the crate.</li>
             </ul>
           </article>

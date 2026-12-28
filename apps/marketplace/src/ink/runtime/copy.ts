@@ -130,7 +130,7 @@ export function detailRows(frame: number, c: Choices, frameworks: readonly strin
       [S.planned, 'Large-scale playthroughs and consistency checks for art and lore.']]],
     ['Steam release', guardian, [
       ['Today', 'Poof’s craft library already covers the work that goes into a release.'],
-      [S.planned, `Help with shipping a game on Steam. One game is already tracking its ${FACTS.steamMilestones} release steps; none is done yet.`],
+      [S.planned, `Help with shipping a game on Steam. Poof already tracks the ${FACTS.steamMilestones} release steps for one game; none is done yet.`],
       ['Concept art', 'Vault Keeper is a fictional example. The printed box imagines its cover.']]],
     ['Web release', 'laptop', [
       ['Browser engine', 'Adapt the game to play in a tab with no install.'],
