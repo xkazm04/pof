@@ -35,7 +35,7 @@ export interface Compared {
 
 const within = (v: number, limit: number | null): boolean => limit !== null && v <= limit;
 /** Two numbers on either side of a rounding are no change: at least half of the last digit shown lies between them. */
-const apart = (a: number, b: number): boolean => Math.abs(a - b) >= (Math.min(a, b) < 0.1 ? 0.005 : Math.max(a, b) < 100 ? 0.05 : 0.5);
+const apart = (a: number, b: number): boolean => Math.abs(a - b) >= (Math.min(a, b) < 1 ? 0.005 : Math.max(a, b) < 100 ? 0.05 : 0.5);
 
 function wayOf(was: CombatValue, wasLimit: number | null, now: CombatValue, nowLimit: number | null): PairBefore['way'] | null {
   if (was === null || now === null) return null;

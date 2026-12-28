@@ -7,6 +7,8 @@ describe('words and order of the Combat lab', () => {
     expect([sayValue(0.4, 30), sayValue('alive', 30), sayValue(null, 30)]).toEqual(['0.4 seconds', 'alive after 30 s', 'not measured']);
     expect(sayValue('alive', null)).toBe('still alive when the time ran out');
     expect([secs(0), secs(0.03), secs(12.34), secs(1234.4)]).toEqual(['0', '0.03', '12.3', '1,234']);
+    // Two weapons that differ by half under a second do not read the same, and a number that is there is never 0.
+    expect([secs(0.083), secs(0.117), secs(0.996), secs(1.04), secs(0.002)]).toEqual(['0.08', '0.12', '1', '1', '<0.01']);
   });
 
   it('takes alive as slower than any number, and not measured as always last', () => {

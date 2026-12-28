@@ -53,6 +53,8 @@ describe('what is different', () => {
     const v = ways([[null, 0.151, 3]], [[2, 0.149, null]]);
     expect([v.pairs, v.changes.length, v.pair(0, 0), v.pair(0, 1)?.way]).toEqual([1, 0, null, 'same']);
     expect(changeWords(v)).toBe('None of 1 pair measured in both tests is different.');
+    // What reads differently is a difference once half of its last digit lies between: hundredths under a second, tenths above.
+    expect(ways([[0.156, 0.16, 1.06, 1.1]], [[0.154, 0.15, 1.04, 1.04]]).changes.map((c) => c.enemy)).toEqual([3, 1]);
   });
 
   it('does not call an enemy faster to kill when the first fight was only too short to see it', () => {

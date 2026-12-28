@@ -297,8 +297,8 @@ The Combat lab (`floor/combat/`) reads `GET /api/games/[gameId]/floor/combat`: h
 the game measured it, with "still alive" and "not measured" kept apart from a number, the date of the run, and whether the
 weapon or enemy tables changed since. A game with no test and no test arena answers `null`. An enemy, powers or close-combat
 table that can not be read keeps its room, which says so and counts nothing from that table. The page is a grid, weapons down
-and enemies across: a number of seconds, the word "alive", or a dash for a pair nobody measured, shaded from the numbers of the
-grid shown. Headings stay in view and only the grid scrolls; choosing redraws no cell. A switch per way of measuring and a list
+and enemies across: a number of seconds (hundredths under one second), the word "alive", or a dash for a pair nobody measured,
+shaded from the numbers of the whole test run, so a shade means the same seconds in every way of measuring. Headings stay in view and only the grid scrolls; choosing redraws no cell. A switch per way of measuring and a list
 of test runs appear only when there is more than one. Weapons and enemies are found by name and sorted by name, fastest or
 slowest (against the chosen enemy or weapon, else the middle value; alive counts as slowest, not measured is last). The pane
 says what to know (a warning first when the tables changed), or the chosen pair, weapon or enemy with links to their pages, to

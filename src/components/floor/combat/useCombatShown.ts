@@ -47,6 +47,7 @@ export function useCombatShown(combat: FloorCombat, v: CombatView, chosen: Chose
     return down.map((w) => ({ side: result.weapons[w], values: across.map((e) => view.rows[w][e]), ...(at.size ? { changes: across.map((e) => at.get(`${w}:${e}`)) } : {}) }));
   }, [result, view, down, across, changes]);
   const cols = useMemo(() => across.map((e) => result.enemies[e]), [result, across]);
-  const scale = useMemo(() => scaleOf(view.rows), [view]);
+  // Over every way of measuring: a shade means the same seconds from the front and from behind.
+  const scale = useMemo(() => scaleOf(result.views.flatMap((x) => x.rows)), [result]);
   return { result, view, rows, cols, scale, againstEnemy: eKey >= 0 ? result.enemies[eKey].name : null, againstWeapon: wKey >= 0 ? result.weapons[wKey].name : null, compared, changes };
 }

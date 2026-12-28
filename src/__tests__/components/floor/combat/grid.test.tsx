@@ -74,6 +74,17 @@ describe('the grid', () => {
     expect(cell(c, 0, 0).getAttribute('aria-label')?.split(':')[0]).toBe(front?.split(':')[0]);
   });
 
+  it('gives the same seconds the same shade from the front and from behind', async () => {
+    const views = [{ id: 'f', label: 'Front', rows: [[1, 2, 3, 4]] }, { id: 'r', label: 'Rear', rows: [[1, 20, 30, 40]] }];
+    const c = await mountLab(tiny([[1, 2, 3, 4]], { views }));
+    const slowest = () => Math.max(...[0, 1, 2, 3].map((i) => Number(cell(c, 0, i).dataset.look)));
+    const key = c.querySelector('[data-role="combat-key"]')?.textContent;
+    expect(slowest()).toBe(3);
+    await click(button(c, 'Rear') as HTMLElement);
+    expect(slowest()).toBe(5);
+    expect(c.querySelector('[data-role="combat-key"]')?.textContent).toBe(key);
+  });
+
   it('orders weapons by the chosen enemy, else by the middle value of the row, and keeps the order when a pair is pressed', async () => {
     const c = await mountLab(tiny([[9, 1], [2, 8], [null, null]]));
     fireEvent.change(within(c as HTMLElement).getByLabelText(/^Weapons/), { target: { value: 'fastest' } });
