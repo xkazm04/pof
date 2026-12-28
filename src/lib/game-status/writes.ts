@@ -240,12 +240,10 @@ const SETTLED: readonly string[] = ['confirmed', 'locked', 'evidenced'];
 const NESTED = 'writeDecision takes the check inside evidence: { op: "writeDecision", dimension, action: "evidence", evidence: { name, passed, runRef? } }';
 const FLAT = 'addEvidence takes the check\'s fields beside dimension, not inside evidence: { op: "addEvidence", dimension, name, passed, runRef? }';
 
-/** The actions that replace or clear an answer. A draft, an ask, a block and a check leave it stored. */
-const TAKES_ANSWER: readonly DecisionAction[] = ['confirm', 'change', 'lock', 'na', 'reopen'];
-
 /**
  * An answer or a move of the owner that the agent has not settled may be one it has not read: the click lands at once,
- * also in the middle of the agent's turn. Until it is settled, no write of the agent takes its answer away.
+ * also in the middle of the agent's turn. Until it is settled the agent only records checks: a draft, a question or a
+ * block would leave the answer stored, but the decision would no longer read as decided.
  */
 function refuseOverClick(db: Database.Database, gameId: string, dimension: string, at: string): void {
   const click = db.prepare(`SELECT id, payload_json FROM gs_inbox WHERE game_id = ? AND dimension = ? AND problem_id IS NULL AND state = 'pending'
@@ -253,7 +251,7 @@ function refuseOverClick(db: Database.Database, gameId: string, dimension: strin
   if (!click) return;
   const json = storedJson(click.payload_json), did = json.ok ? (json.value as { applied?: unknown } | undefined)?.applied : undefined;
   refuse(`the owner decided ${dimension} on the Floor Plan and that click is not settled yet${typeof did === 'string' ? ` ("${did.length > 160 ? `${did.slice(0, 160)}…` : did}")` : ''}, so nothing was written.`
-    + ` Read it with poof_inbox { gameId: "${gameId}" }, settle it with poof_inbox_ack { id: "${click.id}" }, then write only what still holds beside it`, 409);
+    + ` Read it with poof_inbox { gameId: "${gameId}" }, settle it with poof_inbox_ack { gameId: "${gameId}", id: "${click.id}", state: "applied", note }, then write only what still holds beside it`, 409);
 }
 
 /** `at` is where the fields were looked for: `evidence.` (writeDecision) or nothing (addEvidence). */
@@ -314,7 +312,7 @@ export function writeDecision(gameId: string, input: DecisionWrite, opts: WriteO
     if (cur.state === 'locked' && op !== 'evidence') {
       refuse(`${dimension} is locked by the owner; an agent may not change it (the owner can move it on the Floor Plan)`, 409);
     }
-    if (TAKES_ANSWER.includes(op)) refuseOverClick(db, gameId, dimension, at);
+    if (op !== 'evidence') refuseOverClick(db, gameId, dimension, at);
     const next: DecisionRow = { ...cur, source: source ?? cur.source };
     const label = labelOf(dimension);
     const extra: HistoryLine[] = [];

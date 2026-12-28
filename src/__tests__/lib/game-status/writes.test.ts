@@ -53,7 +53,8 @@ describe('recordOwnerAction: one transaction', () => {
   it('confirming a new draft on an answered decision records the draft, and only the one that was read', () => {
     const g = freshGame();
     onboard(g);
-    recordOwnerAction(g, { kind: 'answer', dimension: 'vision.scope', value: 'A short game' }, { now: at(1000) });
+    const click = recordOwnerAction(g, { kind: 'answer', dimension: 'vision.scope', value: 'A short game' }, { now: at(1000) });
+    expect(click.ok && ackInbox(g, { id: click.data.inboxId, state: 'applied' }, { now: at(1500) }).ok).toBe(true);
     writeDecision(g, { dimension: 'vision.scope', action: 'propose', proposal: 'Three acts' }, { now: at(2000) });
     expect(decision(g, 'vision.scope')).toMatchObject({ state: 'proposed', answer: 'A short game', proposal: 'Three acts' });
     writeDecision(g, { dimension: 'vision.scope', action: 'propose', proposal: 'Five acts' }, { now: at(3000) });
@@ -262,13 +263,14 @@ describe('validation', () => {
     const click = recordOwnerAction(g, { kind: 'answer', dimension, value: 'Oil paint' }, { now: at(1000) });
     if (!click.ok) throw new Error(click.error);
     const before = { row: decision(g, dimension), lines: count('gs_history', g) };
-    for (const w of [{ action: 'confirm', value: 'Woodcut' }, { action: 'change', value: 'Woodcut' }, { action: 'lock' }, { action: 'na', reason: 'x' }, { action: 'reopen' }] as const) {
+    for (const w of [{ action: 'confirm', value: 'Woodcut' }, { action: 'change', value: 'Woodcut' }, { action: 'lock' }, { action: 'na', reason: 'x' }, { action: 'reopen' },
+      { action: 'propose', proposal: 'Woodcut' }, { action: 'ask' }, { action: 'block', reason: 'x' }] as const) {
       const r = writeDecision(g, { dimension, ...w }, { now: at(2000) });
       expect(r).toMatchObject({ ok: false, status: 409 });
       if (!r.ok) expect(r.error).toMatch(new RegExp(`"Answered: Oil paint".*poof_inbox.*${click.data.inboxId}`));
     }
     expect({ row: decision(g, dimension), lines: count('gs_history', g) }).toEqual(before);
-    // What leaves the answer stored goes on, and so does another decision.
+    // A check goes on, and so does another decision.
     expect(writeDecision(g, { dimension, action: 'evidence', evidence: { name: 'Style', passed: false } }, { now: at(3000) }).ok).toBe(true);
     expect(writeDecision(g, { dimension: 'vision.scope', action: 'confirm', value: 'Three acts' }, { now: at(3000) }).ok).toBe(true);
     // Settled, the click was read: the agent may write again.
