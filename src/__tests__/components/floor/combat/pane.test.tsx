@@ -97,7 +97,15 @@ describe('a chosen pair, weapon or enemy', () => {
     const c = await mountLab(bigCombat(3, 14));
     await click(cell(c, 0, -1));
     expect(side(c)).toContain('Weapon');
-    expect(c.querySelector('[data-list="Against the enemies"]')?.querySelectorAll('[data-ranked]')).toHaveLength(10);
+    const rows = [...(c.querySelector('[data-list="Against the enemies"]')?.querySelectorAll<HTMLElement>('[data-ranked]') ?? [])];
+    expect(rows).toHaveLength(10);
+    // A row says the number of its cell in the shade of its cell.
+    for (const row of rows) {
+      const one = [...c.querySelectorAll<HTMLElement>('[role="gridcell"][data-mark="line"]')].find((x) => x.getAttribute('aria-label')?.includes(`against ${row.querySelector('b')?.textContent}:`));
+      const time = row.querySelector<HTMLElement>('[data-look]');
+      expect(time?.dataset.look).toBe(one?.dataset.look);
+      expect(time?.textContent).toContain(one?.textContent);
+    }
     expect([...c.querySelectorAll('[data-role="combat-acts"] a')].map((a) => a.textContent)).toEqual(['Open the weapon']);
   });
 

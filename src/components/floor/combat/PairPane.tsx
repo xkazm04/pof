@@ -43,8 +43,8 @@ export function PairPane({ shown, weapon, enemy, source, gameId, onPick }: {
       <Read result={result} />
       <Older result={result} />
       <Actions source={source} gameId={gameId} chosen={{ kind: 'pair', weapon: w.id, enemy: e.id }} sentence={sentence} weapon={w} enemy={e} />
-      <Ranked title={`${w.name} against the others`} sides={result.enemies} values={view.rows[weapon]} limit={result.limit} skip={enemy} onPick={(i) => onPick({ kind: 'pair', weapon: w.id, enemy: result.enemies[i].id })} />
-      <Ranked title={`Others against ${e.name}`} sides={result.weapons} values={view.rows.map((r) => r[enemy])} limit={result.limit} skip={weapon} onPick={(i) => onPick({ kind: 'pair', weapon: result.weapons[i].id, enemy: e.id })} />
+      <Ranked title={`${w.name} against the others`} sides={result.enemies} values={view.rows[weapon]} limit={result.limit} scale={shown.scale} skip={enemy} onPick={(i) => onPick({ kind: 'pair', weapon: w.id, enemy: result.enemies[i].id })} />
+      <Ranked title={`Others against ${e.name}`} sides={result.weapons} values={view.rows.map((r) => r[enemy])} limit={result.limit} scale={shown.scale} skip={weapon} onPick={(i) => onPick({ kind: 'pair', weapon: result.weapons[i].id, enemy: e.id })} />
       <details className={`${shared.sources} ${shared.sec}`}><summary>Where this was read</summary><div><p>{dateWords(result.ranAt)}</p><p>{result.title}, read from {result.file}</p></div></details>
     </article>
   );

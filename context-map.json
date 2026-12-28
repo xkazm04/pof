@@ -2231,6 +2231,7 @@
         "src/components/floor/combat/Head.tsx",
         "src/components/floor/combat/Key.tsx",
         "src/components/floor/combat/Know.tsx",
+        "src/components/floor/combat/Line.tsx",
         "src/components/floor/combat/OnCombatLab.tsx",
         "src/components/floor/combat/PairPane.tsx",
         "src/components/floor/combat/Pane.tsx",
@@ -4204,7 +4205,7 @@
   },
   "stats": {
     "contexts": 35,
-    "files": 3097,
+    "files": 3098,
     "groups": 5,
     "use_cases": 0
   },

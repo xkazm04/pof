@@ -1,7 +1,8 @@
 /** A phone, nothing chosen: the warning, a list of enemies or of weapons to choose from, then what to know. */
 import type { ReactNode } from 'react';
 import shared from '../story/Story.module.css';
-import { median, order, shortValue } from './model';
+import { Line } from './Line';
+import { median, order } from './model';
 import type { Chosen } from './place';
 import { changeView } from './session';
 import { Older } from './Know';
@@ -20,14 +21,14 @@ export function PhoneList({ shown, gameId, by, onPick, know }: { shown: Shown; g
           <button key={k} type="button" className={shared.chip} aria-pressed={by === k} onClick={() => changeView(gameId, { by: k })}>{k === 'enemy' ? 'An enemy first' : 'A weapon first'}</button>
         ))}
       </div>
+      <p className={shared.muted}>The number is the middle time to kill.</p>
       <ul className={s.list} data-role="combat-list">
         {order(sides.map((x) => x.name), 'name', () => null).map((i) => {
           const m = median(enemies ? view.rows.map((r) => r[i]) : view.rows[i]);
           return (
             <li key={sides[i].id}>
-              <button type="button" className={shared.row} data-choose={sides[i].id} onClick={() => onPick(enemies ? { kind: 'enemy', enemy: sides[i].id } : { kind: 'weapon', weapon: sides[i].id })}>
-                <span><b>{sides[i].name}</b><small>{m === null ? 'not measured' : `middle time ${shortValue(Number.isFinite(m) ? m : 'alive', result.limit)}`}</small></span>
-              </button>
+              <Line data-choose={sides[i].id} name={sides[i].name} value={m === null || Number.isFinite(m) ? m : 'alive'} limit={result.limit} scale={shown.scale}
+                onClick={() => onPick(enemies ? { kind: 'enemy', enemy: sides[i].id } : { kind: 'weapon', weapon: sides[i].id })} />
             </li>
           );
         })}

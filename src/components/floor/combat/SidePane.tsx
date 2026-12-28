@@ -31,7 +31,7 @@ export function SidePane({ shown, weapon, enemy, source, gameId, onPick, all }: 
       <Read result={result} />
       <Older result={result} />
       <Actions source={source} gameId={gameId} chosen={chosen} sentence={sentence} {...(isWeapon ? { weapon: side } : { enemy: side })} />
-      <Ranked title={isWeapon ? 'Against the enemies' : 'The weapons against it'} sides={others} values={values} limit={result.limit} all={all}
+      <Ranked title={isWeapon ? 'Against the enemies' : 'The weapons against it'} sides={others} values={values} limit={result.limit} scale={shown.scale} all={all}
         was={(i) => { const b = shown.changes?.pair(isWeapon ? weapon : i, isWeapon ? i : enemy); return b && b.way !== 'same' ? b.was : undefined; }}
         onPick={(i) => onPick(isWeapon ? { kind: 'pair', weapon: side.id, enemy: others[i].id } : { kind: 'pair', weapon: others[i].id, enemy: side.id })} />
     </article>

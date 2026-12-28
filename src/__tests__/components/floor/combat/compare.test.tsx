@@ -90,7 +90,7 @@ describe('on the page', () => {
     const part = c.querySelector('[data-role="combat-changed"]') as HTMLElement;
     expect(part.textContent).toContain('Compared with the test of 24 November 2026');
     expect(part.textContent).toContain('Test was');
-    expect([...part.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Alpha against One10 s, was alive after 30 s', 'Alpha against Two5 s, was 4 s']);
+    expect([...part.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Alpha against Onefaster, was alive after 30 s10 s', 'Alpha against Twoslower, was 4 s5 s']);
     expect(part.textContent).toContain('Behind: none of 4 pairs');
     expect([cell(c, 0, 0).dataset.way, cell(c, 0, 1).dataset.way, cell(c, 1, 0).dataset.way]).toEqual(['faster', 'slower', undefined]);
     expect(cell(c, 0, 0).getAttribute('aria-label')).toBe('Alpha against One: 10 seconds, was alive after 30 s');
