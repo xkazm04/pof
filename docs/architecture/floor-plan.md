@@ -306,11 +306,11 @@ an agent (a record with `tell` is handed to "Send a thought" with the sentence o
 link to copy. On 720 px an enemy or a weapon is chosen first and each step is pushed on history. Esc clears the search, then the
 choice, then leaves. The test run, the way of measuring, the orders and the scroll are kept for the session (`session.ts`).
 **Two test runs are compared** (`combat/compare.ts`, in the browser, from the grids the answer already holds). The test shown is set
-against the one that ran before it, by their dates: the pane says how many of the pairs measured in both are different and lists
+against the one that ran before it, by their dates, until the owner picks another run or none: the pane says how many of the pairs measured in both are different and lists
 them with both numbers, the largest difference first; those cells carry an arrow, down for fewer seconds; a pair, a weapon's or
 enemy's list and the sentence for an agent say what it was. Nothing is claimed that the files do not hold: a pair one test left out
 is not compared, "alive" against a number only counts when the number lies within the time that fight was given, and without
-two dates the pane says that it is not known which ran first. Why they differ is not known, so no word says that the game changed.
+two dates the pane says that it is not known which ran first and asks the owner to pick. Why they differ is not known, so no word says that the game changed.
 The two lists of the pane, pairs that are different and pairs still alive, are gone through one after the other
 (`combat/through.ts`): a pair that stands in one says "3 of 10" with Previous and Next, also by `N` and `Shift+N`, and the place is
 kept while something else is looked at. On a phone a step takes the place of the last one, so Back leads to the list.

@@ -23,5 +23,5 @@ function Found({ source, gameId, page, className }: Props) {
   if (!weapon && !enemy) return null;
   const at = combatAt(weapon ? { kind: 'weapon', weapon: weapon.id } : { kind: 'enemy', enemy: enemy!.id });
   // The link leads into the newest test, also when an older one was left open there.
-  return <PlaceLink className={className} data-role="on-combat-lab" data-room={COMBAT_ROOM} at={at} onClickCapture={() => changeView(gameId, { result: null, view: null, tops: {} })}>In the Combat lab</PlaceLink>;
+  return <PlaceLink className={className} data-role="on-combat-lab" data-room={COMBAT_ROOM} at={at} onClickCapture={() => changeView(gameId, { result: null, view: null, base: null, tops: {} })}>In the Combat lab</PlaceLink>;
 }

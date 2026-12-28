@@ -9,7 +9,7 @@ export const secs = (v: number): string => (v === 0 ? '0' : v < 0.005 ? '<0.01' 
 export const alive = (limit: number | null): string => (limit === null ? 'still alive when the time ran out' : `alive after ${secs(limit)} s`);
 
 /** The whole of what one pair says, for a screen reader, a list and a message. */
-export const sayValue = (v: CombatValue, limit: number | null): string => (v === null ? 'not measured' : v === 'alive' ? alive(limit) : `${secs(v)} seconds`);
+export const sayValue = (v: CombatValue, limit: number | null): string => (v === null ? 'not measured' : v === 'alive' ? alive(limit) : `${secs(v)} ${secs(v) === '1' ? 'second' : 'seconds'}`);
 export const shortValue = (v: CombatValue, limit: number | null): string => (v === null ? 'not measured' : v === 'alive' ? alive(limit) : `${secs(v)} s`);
 /** What a cell shows: a number, the word "alive", or a dash for a pair nobody measured. */
 export const cellWord = (v: CombatValue): string => (v === null ? '\u2013' : v === 'alive' ? 'alive' : secs(v));
@@ -72,6 +72,9 @@ export const count = (n: number, one: string, many = `${one}s`): string => `${n.
 
 const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 export const day = (iso: string): string => DAY.format(new Date(iso));
+
+/** A test run in a list of them; the day first, since a long name is cut off at its end. */
+export const runLabel = (r: Pick<CombatResult, 'title' | 'ranAt'>): string => `${r.ranAt ? day(r.ranAt.iso) : 'No date'}: ${r.title}`;
 
 /** The day of the run and who says so. Never the age of a file. */
 export const dateWords = (ran: CombatResult['ranAt']): string =>

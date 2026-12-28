@@ -3,6 +3,9 @@
 .sort { display: inline-flex; align-items: center; gap: 6px; font: 600 12px/1 var(--font-label); color: var(--ink-2); }
 .sort select { height: 32px; max-width: 230px; padding: 0 6px; border: 1px solid var(--line-2); border-radius: var(--radius-s); background: var(--paper); color: var(--ink); font: 600 13px/1 var(--font-label); }
 .sort small { font-size: 12px; font-weight: 500; color: var(--ink-3); }
+.since { width: 100%; margin-bottom: 6px; }
+.since span { flex: none; }
+.room .since select { flex: 1; min-width: 0; max-width: none; text-overflow: ellipsis; }
 .views { display: flex; flex-wrap: wrap; gap: 6px; }
 .values { display: grid; gap: 4px; margin: 8px 0; }
 .values div { display: flex; justify-content: space-between; gap: 10px; padding: 3px 8px; border-left: 3px solid transparent; }

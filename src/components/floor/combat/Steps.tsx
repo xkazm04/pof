@@ -3,7 +3,7 @@ import shared from '../story/Story.module.css';
 import type { ListName, Through } from './through';
 import s from './Combat.module.css';
 
-const WORDS: Readonly<Record<ListName, string>> = { different: 'Different in the test before', alive: 'Still alive when the time ran out' };
+const WORDS: Readonly<Record<ListName, string>> = { different: 'Different in the other test', alive: 'Still alive when the time ran out' };
 
 export function Steps({ through, onStep }: { through: Through; onStep: (dir: 1 | -1) => void }) {
   if (through.at < 0) return null;

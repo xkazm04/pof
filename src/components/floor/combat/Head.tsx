@@ -4,7 +4,7 @@
 import { useEffect, useId, useMemo, type RefObject } from 'react';
 import type { CombatSide, FloorCombat } from '@/lib/floor/model/combat';
 import shared from '../story/Story.module.css';
-import { count, day, type SortBy } from './model';
+import { count, runLabel, type SortBy } from './model';
 import type { Chosen } from './place';
 import { changeView, type CombatView } from './session';
 import type { Shown } from './useCombatShown';
@@ -52,8 +52,8 @@ export function Head({ combat, shown, view, gameId, text, onText, onPick, onFirs
         {combat.results.length > 1 && (
           <label className={s.sort}>
             <span>Test run</span>
-            <select value={result.id} onChange={(e) => changeView(gameId, { result: e.target.value, view: null, top: 0, left: 0 })}>
-              {combat.results.map((r) => <option key={r.id} value={r.id}>{r.ranAt ? day(r.ranAt.iso) : 'No date'}: {r.title}</option>)}
+            <select value={result.id} onChange={(e) => changeView(gameId, { result: e.target.value, view: null, base: null, top: 0, left: 0 })}>
+              {combat.results.map((r) => <option key={r.id} value={r.id}>{runLabel(r)}</option>)}
             </select>
           </label>
         )}

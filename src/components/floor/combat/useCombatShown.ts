@@ -1,7 +1,7 @@
 /** What of the answer is on screen: the test run, the way of measuring, and the weapons and enemies in the order asked for. */
 import { useMemo } from 'react';
 import type { CombatResult, CombatSide, CombatValue, FloorCombat } from '@/lib/floor/model/combat';
-import { comparedWith, type Compared, type PairChange, type ViewChanges } from './compare';
+import { comparisons, type Compared, type PairChange, type ViewChanges } from './compare';
 import { median, order, rank, scaleOf, type Scale } from './model';
 import type { Chosen } from './place';
 import type { CombatView } from './session';
@@ -9,7 +9,7 @@ import type { CombatView } from './session';
 export interface WeaponRow {
   side: CombatSide;
   values: readonly CombatValue[];
-  /** What is different in the test before, per enemy; absent when nothing in the grid is. */
+  /** What is different in the test compared with, per enemy; absent when nothing in the grid is. */
   changes?: readonly (PairChange | undefined)[];
 }
 export interface Shown {
@@ -22,7 +22,8 @@ export interface Shown {
   /** What each order is against, by name; `null` when by the middle value. */
   againstEnemy: string | null;
   againstWeapon: string | null;
-  /** The test on screen against the one before it, and the part of it for the way of measuring shown. */
+  /** The runs the owner can compare the shown one with, the comparison, and the part of it for the way of measuring shown. */
+  others: readonly CombatResult[];
   compared: Compared | 'unknown' | null;
   changes: ViewChanges | null;
 }
@@ -40,7 +41,7 @@ export function useCombatShown(combat: FloorCombat, v: CombatView, chosen: Chose
     [result, view, v.sortWeapons, eKey]);
   const across = useMemo(() => order(result.enemies.map((x) => x.name), v.sortEnemies, (i) => (wKey >= 0 ? rank(view.rows[wKey][i]) : median(view.rows.map((r) => r[i])))),
     [result, view, v.sortEnemies, wKey]);
-  const compared = useMemo(() => comparedWith(combat.results, result), [combat, result]);
+  const { others, with: compared } = useMemo(() => comparisons(combat.results, result, v.base), [combat, result, v.base]);
   const changes = compared && compared !== 'unknown' ? compared.views.get(view.id) ?? null : null;
   const rows = useMemo(() => {
     const at = new Map((changes?.changes ?? []).map((c) => [`${c.weapon}:${c.enemy}`, c]));
@@ -49,5 +50,5 @@ export function useCombatShown(combat: FloorCombat, v: CombatView, chosen: Chose
   const cols = useMemo(() => across.map((e) => result.enemies[e]), [result, across]);
   // Over every way of measuring: a shade means the same seconds from the front and from behind.
   const scale = useMemo(() => scaleOf(result.views.flatMap((x) => x.rows)), [result]);
-  return { result, view, rows, cols, scale, againstEnemy: eKey >= 0 ? result.enemies[eKey].name : null, againstWeapon: wKey >= 0 ? result.weapons[wKey].name : null, compared, changes };
+  return { result, view, rows, cols, scale, againstEnemy: eKey >= 0 ? result.enemies[eKey].name : null, againstWeapon: wKey >= 0 ? result.weapons[wKey].name : null, others, compared, changes };
 }

@@ -60,7 +60,7 @@ describe('the pairs still alive', () => {
 it('the pairs that are different come first, and the list the owner chose from is the one gone through', async () => {
   const c = await mountLab(both());
   await press('n');
-  expect([where(c), at()]).toEqual(['Different in the test before: 1 of 2', 'combat-lab/pair:w-1~e-0']);
+  expect([where(c), at()]).toEqual(['Different in the other test: 1 of 2', 'combat-lab/pair:w-1~e-0']);
   await press('n');
   expect(at()).toBe('combat-lab/pair:w-0~e-1');
   await press('Escape');

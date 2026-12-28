@@ -2,15 +2,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, within } from '@testing-library/react';
 import type { CombatResult, CombatValue } from '@/lib/floor/model/combat';
-import { changeWords, comparedWith, type Compared } from '@/components/floor/combat/compare';
+import { changeWords, comparisons, type Compared } from '@/components/floor/combat/compare';
 import { forgetCombatViews } from '@/components/floor/combat/session';
 import { thoughtMemory } from '@/components/floor/thoughts/thoughtMemory';
 import { bigCombat } from './bigCombat';
-import { button, cell, click, mountLab, tiny } from './mapRoom';
+import { button, cell, click, mountLab, phone, tiny } from './mapRoom';
 
 const test = (id: string, rows: CombatValue[][], ran: string | null, extra: Partial<CombatResult> = {}): CombatResult =>
   tiny(rows, { id, title: `Test ${id}`, ranAt: ran ? { iso: ran, from: 'file' } : null, ...extra }).results[0];
 const OLD = '2026-11-24T10:00:00.000Z', NEW = '2026-12-01T10:00:00.000Z';
+const comparedWith = (...a: Parameters<typeof comparisons>) => comparisons(...a).with;
 const found = (x: ReturnType<typeof comparedWith>): Compared => { if (!x || x === 'unknown') throw new Error(`no comparison: ${x}`); return x; };
 const ways = (now: CombatValue[][], was: CombatValue[][], limits: [number | null, number | null] = [30, 30]) => {
   const a = test('now', now, NEW, { limit: limits[0] }), b = test('was', was, OLD, { limit: limits[1] });
@@ -40,6 +41,23 @@ describe('which test is the one before', () => {
     const other = test('other', [[1]], OLD, { weapons: [{ id: 'spoon', name: 'Spoon' }] });
     expect(comparedWith([now, other], now)).toBeNull();
   });
+});
+
+describe('which test the owner picks', () => {
+  const now = test('now', [[1, 2], [3, 4]], NEW), old = test('old', [[1, 2], [3, 4]], OLD), older = test('older', [[1, 2], [3, 4]], '2026-11-01T10:00:00.000Z');
+  it('stands in place of the one before, also one without a date, or none', () => {
+    const undated = test('undated', [[9, 2], [3, 4]], null), later = test('later', [[1, 2], [3, 4]], '2026-12-05T10:00:00.000Z');
+    const other = test('other', [[1]], OLD, { weapons: [{ id: 'spoon', name: 'Spoon' }] });
+    const all = [later, now, old, older, undated, other];
+    // One known to be newer, and one without a pair of this test, are no choice.
+    expect(comparisons(all, now).others.map((r) => r.id)).toEqual(['old', 'older', 'undated']);
+    expect(found(comparedWith(all, now, 'older')).before.id).toBe('older');
+    expect(found(comparedWith(all, now, 'undated')).views.get('v')?.changes).toHaveLength(1);
+    expect(comparedWith(all, now, '')).toBeNull();
+    expect(comparisons(all, now, '').others).toHaveLength(3);
+  });
+
+  it('that is gone gives way to the one before', () => { expect(found(comparedWith([now, old, older], now, 'deleted')).before.id).toBe('old'); });
 });
 
 describe('what is different', () => {
@@ -88,8 +106,7 @@ describe('on the page', () => {
   it('lists the pairs with both numbers, marks them in the grid, and says the other way of measuring', async () => {
     const c = await mountLab(two());
     const part = c.querySelector('[data-role="combat-changed"]') as HTMLElement;
-    expect(part.textContent).toContain('Compared with the test of 24 November 2026');
-    expect(part.textContent).toContain('Test was');
+    expect(within(part).getByLabelText<HTMLSelectElement>('Compared with').selectedOptions[0].textContent).toBe('24 November 2026: Test was');
     expect([...part.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Alpha against Onefaster, was alive after 30 s10 s', 'Alpha against Twoslower, was 4 s5 s']);
     expect(part.textContent).toContain('Behind: none of 4 pairs');
     expect([cell(c, 0, 0).dataset.way, cell(c, 0, 1).dataset.way, cell(c, 1, 0).dataset.way]).toEqual(['faster', 'slower', undefined]);
@@ -98,9 +115,26 @@ describe('on the page', () => {
     thoughtMemory.change('smoke-run', { canHand: true });
     await click(part.querySelector('button') as HTMLElement);
     const pair = c.querySelector('[data-role="combat-pair"]') as HTMLElement;
-    expect(pair.querySelector('dl')?.textContent).toBe('Front10 secondswas alive after 30 sBehind2 secondsthe same before');
+    expect(pair.querySelector('dl')?.textContent).toBe('Front10 secondswas alive after 30 sBehind2 secondsthe same');
     await click(button(c, 'Tell an agent about this') as HTMLElement);
-    expect(thoughtMemory.of('smoke-run').text).toBe('The Combat lab says: Alpha against One, front: 10 seconds (test of 2026-12-01), before that alive after 30 s (test of 2026-11-24). ');
+    expect(thoughtMemory.of('smoke-run').text).toBe('The Combat lab says: Alpha against One, front: 10 seconds (test of 2026-12-01). In the test of 24 November 2026 it was alive after 30 s. ');
+  });
+
+  it('compares with nothing when asked, and the marks and the words go', async () => {
+    const c = await mountLab(two());
+    fireEvent.change(within(c as HTMLElement).getByLabelText('Compared with'), { target: { value: '' } });
+    expect(c.querySelector('[data-way], [data-changed], [data-role="key-changed"]')).toBeNull();
+    await click(cell(c, 0, 0));
+    expect(c.querySelector('[data-role="combat-pair"] dd small, [data-role="combat-before"], [data-role="combat-steps"]')).toBeNull();
+    await click(button(c, '\u2190 What to know') as HTMLElement);
+    fireEvent.change(within(c as HTMLElement).getByLabelText('Compared with'), { target: { value: 'was' } });
+    expect(cell(c, 0, 0).dataset.way).toBe('faster');
+  });
+
+  it('counts the pairs that are different for each one in the list of a phone', async () => {
+    phone();
+    const c = await mountLab(two());
+    expect([...c.querySelectorAll('[data-role="combat-list"] button')].map((x) => x.querySelector('small')?.textContent)).toEqual(['1 pair different', '1 pair different']);
   });
 
   it('says nothing of it on the oldest test, and that it can not tell when a date is missing', async () => {
@@ -108,9 +142,13 @@ describe('on the page', () => {
     fireEvent.change(within(c as HTMLElement).getByLabelText('Test run'), { target: { value: 'was' } });
     expect(c.querySelector('[data-role="combat-changed"], [data-way], [data-role="key-changed"]')).toBeNull();
     cleanup();
+    forgetCombatViews();
     const data = two();
     const d = await mountLab({ ...data, results: [data.results[0], { ...data.results[1], ranAt: null }] });
     expect(d.querySelector('[data-role="combat-changed"]')?.textContent).toContain('not known which test ran first');
     expect(d.querySelector('[data-way]')).toBeNull();
+    // The owner knows which one they mean.
+    fireEvent.change(within(d as HTMLElement).getByLabelText('Compared with'), { target: { value: 'was' } });
+    expect(cell(d, 0, 0).dataset.way).toBe('faster');
   });
 });

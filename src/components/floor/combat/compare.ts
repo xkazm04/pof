@@ -1,5 +1,5 @@
 /**
- * The test on screen against the one before it, pair by pair. Pure. It says a difference only where both files say enough: a pair one of them did not measure is not compared, and an enemy that stayed alive in one test only counts when the
+ * The test on screen against the one before it, or against the run the owner picks, pair by pair. Pure. It says a difference only where both files say enough: a pair one of them did not measure is not compared, and an enemy that stayed alive in one test only counts when the
  * other number lies within the time that fight was given. Which test ran first comes from their dates, never from a list's order.
  * Why two tests differ is not known here (the game was changed, or the test was set up otherwise), so no word claims it.
  */
@@ -7,7 +7,7 @@ import type { CombatResult, CombatValue } from '@/lib/floor/model/combat';
 import { cellWord, count, day, shortValue } from './model';
 
 export type Way = 'faster' | 'slower';
-/** One pair in the earlier test: what it said, in words, and what became of it. `unsure`: the two can not be compared. */
+/** One pair in the test compared with: what it said, in words, and what became of it. `unsure`: the two can not be compared. */
 export interface PairBefore { was: string; way: Way | 'same' | 'unsure' }
 export interface PairChange {
   weapon: number;
@@ -82,17 +82,26 @@ function compare(now: CombatResult, was: CombatResult): Compared | null {
 
 const pairsOf = (c: Compared): number => [...c.views.values()].reduce((n, v) => n + v.pairs, 0);
 
+export interface Comparisons {
+  /** The runs the owner can set the shown one against: every other with a pair of it, unless that one is known to be newer. */
+  others: readonly CombatResult[];
+  /** What is compared now; `'unknown'`: another test has the same pairs, and nobody can tell which ran first. `null`: nothing. */
+  with: Compared | 'unknown' | null;
+}
+
 /**
- * The test on screen against the one before it: the newest earlier one that shares at least half as many pairs as any earlier one,
- * so a short run of one weapon in between does not hide the full one. `'unknown'`: another test has the same pairs, and nobody
- * can tell which ran first. `null`: nothing to compare with.
+ * `choice`: the id of the run the owner picked, `''` for none, `null` for the test before this one: the newest earlier one that
+ * shares at least half as many pairs as any earlier one, so a short run of one weapon in between does not hide the full one.
  */
-export function comparedWith(results: readonly CombatResult[], shown: CombatResult): Compared | 'unknown' | null {
-  const others = results.filter((r) => r !== shown).flatMap((r) => { const c = compare(shown, r); return c ? [{ c, first: ranBefore(r, shown) }] : []; });
+export function comparisons(results: readonly CombatResult[], shown: CombatResult, choice: string | null = null): Comparisons {
+  const found = results.filter((r) => r !== shown).flatMap((r) => { const c = compare(shown, r); return c ? [{ c, first: ranBefore(r, shown) }] : []; })
+    .filter((o) => o.first !== false);
+  const others = found.map((o) => o.c.before), picked = found.find((o) => o.c.before.id === choice)?.c;
+  if (picked || choice === '') return { others, with: picked ?? null };
   const at = (c: Compared) => Date.parse(c.before.ranAt!.iso);
-  const earlier = others.filter((o) => o.first).map((o) => o.c).sort((a, b) => at(b) - at(a));
+  const earlier = found.filter((o) => o.first).map((o) => o.c).sort((a, b) => at(b) - at(a));
   const most = Math.max(0, ...earlier.map(pairsOf));
-  return earlier.find((c) => pairsOf(c) * 2 >= most) ?? (others.some((o) => o.first === null) ? 'unknown' : null);
+  return { others, with: earlier.find((c) => pairsOf(c) * 2 >= most) ?? (found.length ? 'unknown' : null) };
 }
 
 /* ------------------------------------------------------------------ in words */

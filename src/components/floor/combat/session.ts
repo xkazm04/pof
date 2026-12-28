@@ -11,6 +11,8 @@ export interface CombatView {
   result: string | null;
   /** The way of measuring; `null` = the first. */
   view: string | null;
+  /** The test run this one is compared with, by its id; `null` = the one before it, '' = none. */
+  base: string | null;
   sortWeapons: SortBy;
   sortEnemies: SortBy;
   /** The enemy the weapons are ordered against, and the weapon the enemies are; `null` = by the middle value. */
@@ -28,7 +30,7 @@ export interface CombatView {
   /** The lists of the pane shown in full. */
   full: Readonly<Record<string, boolean>>;
 }
-export const FRESH: CombatView = { result: null, view: null, sortWeapons: 'name', sortEnemies: 'name', againstEnemy: null, againstWeapon: null, by: 'enemy', top: 0, left: 0, tops: {}, through: null, full: {} };
+export const FRESH: CombatView = { result: null, view: null, base: null, sortWeapons: 'name', sortEnemies: 'name', againstEnemy: null, againstWeapon: null, by: 'enemy', top: 0, left: 0, tops: {}, through: null, full: {} };
 
 const views = new Map<string, CombatView>();
 const listeners = new Set<() => void>();
