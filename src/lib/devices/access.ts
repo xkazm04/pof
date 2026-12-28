@@ -41,7 +41,7 @@ export function sameOriginRequest(h: Headers): boolean {
 export const awayButApproved = (h: Headers): boolean => sameOriginRequest(h) && approvedDevice(h) !== null;
 
 /** Another device that was not approved: what it is told differs from what a local script is told. */
-export const lookOnly = (h: Headers): boolean => !isThisComputer(h) && approvedDevice(h) === null;
+export const notLetIn = (h: Headers): boolean => !isThisComputer(h) && approvedDevice(h) === null;
 
 export function deviceCookie(secret: string, https: boolean): string {
   return `${DEVICE_COOKIE}=${secret}; Path=/; Max-Age=${COOKIE_SECONDS}; HttpOnly; SameSite=Strict${https ? '; Secure' : ''}`;

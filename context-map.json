@@ -1095,6 +1095,7 @@
         "src/components/floor/shell/copies/client.ts",
         "src/components/floor/shell/currentGame.ts",
         "src/components/floor/shell/devices/DeviceBand.tsx",
+        "src/components/floor/shell/devices/DeviceGate.tsx",
         "src/components/floor/shell/devices/Devices.module.css",
         "src/components/floor/shell/devices/DevicesSection.tsx",
         "src/components/floor/shell/devices/OwnerAsks.tsx",
@@ -4195,6 +4196,7 @@
     "files": 3059,
     "files": 3058,
     "files": 3061,
+    "files": 3058,
     "groups": 5,
     "use_cases": 0
   },

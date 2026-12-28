@@ -6,7 +6,7 @@ import { VoiceRoom } from '@/components/voice/voiceRoom';
 import { VoiceGame } from '@/components/voice/voiceApi';
 import { rememberUnsaved } from '@/components/voice/castUnsaved';
 import { KEPT_CHARS, KEPT_ENTRIES, readKeptText, setKeptText } from '@/components/workroom/keptText';
-import { DEVICE_LOOK_ONLY } from '@/lib/devices/wire';
+import { DEVICE_NOT_ALLOWED } from '@/lib/devices/wire';
 import type { QueueEntry } from '@/lib/voice/types';
 
 const entry = (lineId: string, state: QueueEntry['state']): QueueEntry => ({
@@ -118,14 +118,14 @@ describe('the selected line', () => {
 });
 
 describe('what the room says', () => {
-  it('a device that may only look reads why, once, on every tab', async () => {
+  it('a device that is not let in reads why, once, on every tab, and is not told it can listen', async () => {
     stub();
-    gateRefused = DEVICE_LOOK_ONLY;
+    gateRefused = DEVICE_NOT_ALLOWED;
     room();
     await noteBox();
     const why = () => screen.getAllByTestId('cockpit-gate-note').map((n) => n.textContent);
-    expect(why()).toEqual([`You can not answer here yet. ${DEVICE_LOOK_ONLY} You can still listen.`]);
-    expect(document.body.textContent!.split(DEVICE_LOOK_ONLY)).toHaveLength(2);
+    expect(why()).toEqual([`You can not answer here yet. ${DEVICE_NOT_ALLOWED}`]);
+    expect(document.body.textContent!.split(DEVICE_NOT_ALLOWED)).toHaveLength(2);
     fireEvent.click(screen.getByRole('tab', { name: /^Cast$/ }));
     expect(why()).toHaveLength(1);
   });

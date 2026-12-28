@@ -7,7 +7,7 @@ import { useVoiceApi, VoiceGame } from '@/components/voice/voiceApi';
 import { GATE_TOKEN_REFUSED, OPERATOR_TOKEN_REFUSED, VOICE_GATE_HEADER, VOICE_GATE_RETRY_MS, VOICE_GATE_TTL_MS } from '@/lib/voice/gateHeader';
 import { requireOperator } from '@/lib/api-auth';
 import { gateRefusal } from '@/lib/voice/gate';
-import { DEVICE_LOOK_ONLY } from '@/lib/devices/wire';
+import { DEVICE_NOT_ALLOWED } from '@/lib/devices/wire';
 
 const reply = (body: unknown) => Promise.resolve({ json: () => Promise.resolve(body) });
 const good = (data: unknown) => reply({ success: true, data });
@@ -78,7 +78,7 @@ describe('a refused write', () => {
     expect(writes).toHaveLength(2);
   });
 
-  it.each([DEVICE_LOOK_ONLY, 'Human gate: verdicts are set only by a click', 'audition', 'Failed to fetch'])('is not sent again for: %s', async (refusal) => {
+  it.each([DEVICE_NOT_ALLOWED, 'Human gate: verdicts are set only by a click', 'audition', 'Failed to fetch'])('is not sent again for: %s', async (refusal) => {
     answers = [refusal];
     expect(await gatedPost('/x/w', {}, gate, 'old')).toEqual({ ok: false, error: refusal });
     expect([writes.length, minted]).toEqual([1, 0]);

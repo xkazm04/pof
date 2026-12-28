@@ -3,6 +3,7 @@
 .band:empty { display: none; }
 .line { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .code { font: 700 16px var(--font-label); letter-spacing: .1em; white-space: nowrap; }
+.bigCode { font: 700 44px/1.2 var(--font-label); letter-spacing: .12em; color: var(--ink) !important; user-select: text; }
 .button { min-height: 32px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: var(--radius-s); background: var(--paper); color: var(--ink); font: 650 13px var(--font-label); cursor: pointer; }
 .button:hover { border-color: var(--accent); color: var(--accent); }
 .button[aria-disabled="true"] { opacity: .5; cursor: default; }

@@ -1,7 +1,8 @@
 /**
  * `POST /api/games/[gameId]/files/stamps` `{ paths: string[] }` - the time and size of the media files an open page
  * shows, so it can see one replaced on disk (`floor/data/mediaWatch`). It writes nothing; it is a POST because a room
- * names hundreds of paths, so a device that may only look can ask too. The path rules are those of `files/media`; a file that may not be served is left out.
+ * names hundreds of paths, so it takes no page token: whoever may read (`src/proxy.ts`) may ask. The path rules are
+ * those of `files/media`; a file that may not be served is left out.
  */
 import type { NextRequest } from 'next/server';
 import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
