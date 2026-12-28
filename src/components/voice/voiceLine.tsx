@@ -47,7 +47,7 @@ export function VoiceLine({ sel, arrived, onChanged, ...act }: TakeActions & { s
           ? <pre style={{ whiteSpace: 'pre-wrap', fontSize: 14, fontFamily: 'var(--font-label)', maxHeight: 320, overflow: 'auto' }}>{d.bible}</pre>
           : <p style={{ color: 'var(--partial-ink)', fontSize: 14 }}>No voice bible at games/gtai/voices/{d.line.speaker}.md</p>}
       </details>
-      <VoiceGenerate line={sel} voices={d.voices} onGenerated={changed} />
+      <VoiceGenerate line={sel} text={d.line.text} voices={d.voices} onGenerated={changed} />
     </section>
   );
 }

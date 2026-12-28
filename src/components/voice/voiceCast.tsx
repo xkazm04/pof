@@ -7,10 +7,11 @@
 import { useState } from 'react';
 import { StatusTag } from '@/components/ui/StatusTag';
 import { MicroLabel } from '@/components/ui/MicroLabel';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { RoomButton } from '@/components/workroom/controls';
-import type { QueueEntry, VoiceRow } from '@/lib/voice/types';
+import type { EditCost, QueueEntry, VoiceRow } from '@/lib/voice/types';
 import { useVoiceApi } from './voiceApi';
-import { fmtMs } from './voiceRoomData';
+import { costWords, fmtMs, lines, useCastCosts } from './voiceRoomData';
 import { VoiceAudio } from './voiceAudio';
 import { VoiceProfile } from './voiceProfile';
 import { NO_CLONE_NOTE } from './noCloneNote';
@@ -21,8 +22,8 @@ export function speakersInOrder(queue: readonly QueueEntry[]): string[] {
   return [...new Set(queue.map((q) => q.speaker))];
 }
 
-/** `audition`: the page shows takes in this voice beside the card; one heard through counts as its preview does. */
-export function VoiceCard({ v, gate, audition, onChanged }: { v: VoiceRow; gate: string | null; audition?: 'heard' | 'unheard'; onChanged: () => void }) {
+/** `audition`: the page shows takes in this voice beside the card; one heard through counts as its preview does. `cost`: what casting it un-proves. */
+export function VoiceCard({ v, gate, audition, cost, onChanged }: { v: VoiceRow; gate: string | null; audition?: 'heard' | 'unheard'; cost?: EditCost; onChanged: () => void }) {
   const api = useVoiceApi();
   const [error, setError] = useState<string | null>(null);
   const cast = async () => {
@@ -36,7 +37,7 @@ export function VoiceCard({ v, gate, audition, onChanged }: { v: VoiceRow; gate:
   const mustListen = (!!preview || !!audition) && !heard && audition !== 'heard';
   return (
     <li data-testid="voice-candidate" data-voice={v.id} data-status={v.status}
-      style={{ listStyle: 'none', display: 'grid', gap: 4, padding: 6, border: `1px solid ${v.status === 'cast' ? 'var(--accent)' : 'var(--line)'}`, borderRadius: 6 }}>
+      style={{ listStyle: 'none', display: 'grid', alignContent: 'start', gap: 4, padding: 6, border: `1px solid ${v.status === 'cast' ? 'var(--accent)' : 'var(--line)'}`, borderRadius: 6 }}>
       <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
         <StatusTag level={v.status === 'cast' ? 'ok' : 'warn'} word={v.status} />
         <strong style={{ fontSize: 15 }}>{v.name}</strong>
@@ -55,14 +56,15 @@ export function VoiceCard({ v, gate, audition, onChanged }: { v: VoiceRow; gate:
         </details>
       )}
       {v.status === 'cast' && <VoiceProfile v={v} gate={gate} onChanged={onChanged} />}
-      {v.status !== 'cast' && <RoomButton testId="voice-cast-btn" disabled={!gate || mustListen} onClick={() => void cast()}>Cast this voice</RoomButton>}
+      {v.status !== 'cast' && costWords(cost) && <span data-testid="voice-cast-cost" style={{ fontSize: 14, color: 'var(--partial-ink)' }}>{costWords(cost)}</span>}
+      {v.status !== 'cast' && <RoomButton testId="voice-cast-btn" disabled={!gate || mustListen} onClick={() => void cast()}>{cost?.unproves ? `Cast it and un-prove ${lines(cost.unproves)}` : 'Cast this voice'}</RoomButton>}
       {v.status !== 'cast' && mustListen && <span style={{ fontSize: 14, color: 'var(--ink-3)' }}>Cast unlocks once you have played {!preview ? 'one of its auditions' : audition ? 'the preview or an audition' : 'the preview'} through.</span>}
       {error && <span role="alert" style={{ fontSize: 14, color: 'var(--signal-bad-ink)' }}>{error}</span>}
     </li>
   );
 }
 
-function SpeakerCast({ speaker, voices, gate, onChanged }: { speaker: string; voices: VoiceRow[]; gate: string | null; onChanged: () => void }) {
+function SpeakerCast({ speaker, voices, costs, gate, onChanged }: { speaker: string; voices: VoiceRow[]; costs: Record<string, EditCost>; gate: string | null; onChanged: () => void }) {
   const api = useVoiceApi();
   const [{ busy, msg }, start] = useRun(`design:${api.base}:${speaker}`);
   const design = () => start(async () => {
@@ -84,7 +86,7 @@ function SpeakerCast({ speaker, voices, gate, onChanged }: { speaker: string; vo
       {msg && <span role={msg.ok ? 'status' : 'alert'} style={{ fontSize: 14, color: msg.ok ? 'var(--signal-ok)' : 'var(--signal-bad-ink)' }}>{msg.text}</span>}
       {voices.length > 0 && (
         <ul style={{ margin: 0, padding: 0, display: 'grid', gap: 6, gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))' }}>
-          {voices.map((v) => <VoiceCard key={v.id} v={v} gate={gate} onChanged={onChanged} />)}
+          {voices.map((v) => <VoiceCard key={v.id} v={v} gate={gate} cost={costs[v.id]} onChanged={onChanged} />)}
         </ul>
       )}
     </section>
@@ -92,13 +94,16 @@ function SpeakerCast({ speaker, voices, gate, onChanged }: { speaker: string; vo
 }
 
 export function VoiceCast({ queue, voices, gate, onChanged }: { queue: QueueEntry[]; voices: VoiceRow[]; gate: string | null; onChanged: () => void }) {
+  const { read, reload } = useCastCosts();
+  const changed = () => { reload(); onChanged(); };
   return (
     <div data-testid="voice-cast" style={{ display: 'grid', gap: 9, alignContent: 'start' }}>
       <p data-testid="voice-gate-note" role="note" style={{ margin: 0, fontSize: 15, color: 'var(--ink)', padding: 6, borderLeft: '3px solid var(--partial-ink)' }}>
         {NO_CLONE_NOTE} Casting is your click here; nothing headless casts a voice.
       </p>
+      {read.kind === 'error' && <InlineErrorRetry dense message={`What a cast would un-prove is not known (${read.reason})`} onRetry={reload} />}
       {speakersInOrder(queue).map((s) => (
-        <SpeakerCast key={s} speaker={s} voices={voices.filter((v) => v.characterId === s)} gate={gate} onChanged={onChanged} />
+        <SpeakerCast key={s} speaker={s} voices={voices.filter((v) => v.characterId === s)} costs={read.kind === 'ready' ? read.data.casts : {}} gate={gate} onChanged={changed} />
       ))}
     </div>
   );

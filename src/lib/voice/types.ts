@@ -164,6 +164,9 @@ export interface VoiceChange {
   at: number;
 }
 
+/** What an edit of a voice does to the lines that are proven now. `chars`: the text of the ones it un-proves, once each. */
+export interface EditCost { unproves: number; proves: number; chars: number }
+
 export interface VerdictEvent {
   takeId: string;
   verdict: TakeVerdict;

@@ -3,7 +3,8 @@
 /**
  * "Generate k takes": a delivery direction, k (1-5), the voice (default: cast, else newest candidate)
  * and the model. eleven_v3 sends the direction as audio tags; multilingual_v2 records it but delivers
- * through the voice settings only. Generation adds pending takes; it never sets a verdict.
+ * through the voice settings only. Generation adds pending takes; it never sets a verdict. Before the paid press it says
+ * about how many characters it costs, and when no take of it could be approved.
  */
 import { useEffect, useRef, useState } from 'react';
 import { MicroLabel } from '@/components/ui/MicroLabel';
@@ -16,8 +17,18 @@ import { TAKE_MODELS, type LineKey } from './voiceRoomData';
 
 const SELECT = { fontSize: 15, padding: '4px 6px', border: '1px solid var(--line)', borderRadius: 4, background: 'var(--surface)', color: 'var(--ink)' };
 
-export function VoiceGenerate({ line, voices, onGenerated }: {
-  line: LineKey; voices: VoiceRow[]; onGenerated: () => void;
+/** Why no take of this press could be approved as things stand (`staleReason` decides it later), or null. */
+export function neverApproved(voices: readonly VoiceRow[], target: VoiceRow | undefined, model: string | null): string | null {
+  const cast = voices.find((v) => v.status === 'cast');
+  if (!target) return null;
+  if (!cast) return `These are auditions: nobody is cast for this speaker. They count once ${target.name} is cast.`;
+  if (target.id !== cast.id) return `No take of this can be approved: ${cast.name} is cast for this speaker, not ${target.name}.`;
+  const profile = cast.takeProfile;
+  return profile && model && model !== profile.model ? `No take of this can be approved: the take profile of ${cast.name} says ${profile.model}, not ${model}.` : null;
+}
+
+export function VoiceGenerate({ line, text, voices, onGenerated }: {
+  line: LineKey; text: string; voices: VoiceRow[]; onGenerated: () => void;
 }) {
   const api = useVoiceApi();
   const [direction, setDirection, clearDirection] = useKeptText(`direction:${api.base}:${line.questId}/${line.lineId}`);
@@ -35,6 +46,7 @@ export function VoiceGenerate({ line, voices, onGenerated }: {
 
   const target = voices.find((v) => v.id === voiceId) ?? voices.find((v) => v.status === 'cast') ?? [...voices].sort((a, b) => b.createdAt - a.createdAt)[0];
   const profile = target?.takeProfile ?? null;
+  const vain = neverApproved(voices, target, model);
   const run = () => start(async () => {
     const r = await api.post<{ takes: unknown[]; chars: number; stopped?: string }>('/takes', {
       ...line, n: k, direction, voiceId: voiceId || undefined, settings: model ? { model } : {},
@@ -70,10 +82,12 @@ export function VoiceGenerate({ line, voices, onGenerated }: {
           </select>
         </label>
         <RoomButton testId="voice-generate-run" disabled={busy || voices.length === 0} onClick={run}>
-          {busy ? 'Generating…' : `Generate ${k} takes`}
+          {busy ? 'Generating…' : `Generate ${k} ${k === 1 ? 'take' : 'takes'}`}
         </RoomButton>
+        <span data-testid="voice-generate-cost" style={{ fontSize: 14, color: 'var(--ink-3)', alignSelf: 'center' }}>about {text.length * k} characters</span>
       </div>
-      <span data-testid="voice-generate-profile" style={{ fontSize: 14, color: 'var(--ink-3)' }}>{profile ? `Takes default to ${target?.name}'s take profile: ${profile.model}, speed ${profile.speed}, stability ${profile.stability}, style ${profile.style}. A different model here overrides it (the take is then not current for that voice).` : 'No take profile on this voice: provider defaults.'}</span>
+      {vain && <span role="status" data-testid="voice-generate-vain" style={{ fontSize: 14, color: 'var(--partial-ink)' }}>{vain}</span>}
+      <span data-testid="voice-generate-profile" style={{ fontSize: 14, color: 'var(--ink-3)' }}>{profile ? `Takes default to ${target?.name}'s take profile: ${profile.model}, speed ${profile.speed}, stability ${profile.stability}, style ${profile.style}.` : 'No take profile on this voice: provider defaults.'}</span>
       {voices.length === 0 && <span style={{ fontSize: 14, color: 'var(--partial-ink)' }}>No voice for this speaker yet: design one in Cast first.</span>}
       {msg && <span role={msg.ok ? 'status' : 'alert'} style={{ fontSize: 14, color: msg.ok ? 'var(--signal-ok)' : 'var(--signal-bad-ink)' }}>{msg.text}</span>}
     </div>

@@ -2061,6 +2061,7 @@
         "src/lib/voice/castingView.ts",
         "src/lib/voice/conn.ts",
         "src/lib/voice/design.ts",
+        "src/lib/voice/editCost.ts",
         "src/lib/voice/exportQuest.ts",
         "src/lib/voice/gate.ts",
         "src/lib/voice/gateHeader.ts",
@@ -4179,6 +4180,7 @@
     "files": 3060,
     "files": 3061,
     "files": 3059,
+    "files": 3061,
     "groups": 5,
     "use_cases": 0
   },

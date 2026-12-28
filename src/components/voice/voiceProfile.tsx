@@ -3,14 +3,14 @@
 /**
  * A CAST voice's take profile (its render recipe: model, pace, stability, style). Set here by the owner's click
  * (gated with the page token, like Cast); Generate and `voice.mjs takes` default to it, and an approval is bound
- * to it: changing it un-proves the lines whose approved take was rendered with the old recipe.
+ * to it: changing it un-proves the lines whose approved take was rendered with the old recipe, and how many is said before the save.
  */
 import { useState } from 'react';
 import { MicroLabel } from '@/components/ui/MicroLabel';
 import { RoomButton } from '@/components/workroom/controls';
 import type { TakeProfile, VoiceRow } from '@/lib/voice/types';
 import { useVoiceApi } from './voiceApi';
-import { TAKE_MODELS } from './voiceRoomData';
+import { TAKE_MODELS, costWords, lines, useProfileCost } from './voiceRoomData';
 
 const FIELD = { speed: [0.7, 1.2, 0.05], stability: [0, 1, 0.05], style: [0, 1, 0.05] } as const;
 const DEFAULTS: TakeProfile = { model: 'eleven_v3', speed: 1, stability: 0.5, style: 0 };
@@ -19,6 +19,9 @@ export function VoiceProfile({ v, gate, onChanged }: { v: VoiceRow; gate: string
   const api = useVoiceApi();
   const [p, setP] = useState<TakeProfile>(v.takeProfile ?? DEFAULTS);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const edited = JSON.stringify(p) !== JSON.stringify(v.takeProfile ?? null);
+  const { read } = useProfileCost(v.id, edited ? p : undefined);
+  const cost = edited && read.kind === 'ready' ? read.data.cost : undefined;
   const save = async (profile: TakeProfile | null) => {
     setMsg(null);
     const r = await api.post<{ unproven: number }>('/voices/profile', { voiceId: v.id, profile }, gate);
@@ -42,9 +45,12 @@ export function VoiceProfile({ v, gate, onChanged }: { v: VoiceRow; gate: string
               onChange={(e) => setP({ ...p, [k]: Number(e.target.value) })} style={box} />
           </label>
         ))}
-        <RoomButton testId="voice-profile-save" disabled={!gate} onClick={() => void save(p)}>Save profile</RoomButton>
+        <RoomButton testId="voice-profile-save" disabled={!gate} onClick={() => void save(p)}>{cost?.unproves ? `Save and un-prove ${lines(cost.unproves)}` : 'Save profile'}</RoomButton>
         {v.takeProfile && <RoomButton testId="voice-profile-clear" disabled={!gate} onClick={() => void save(null)}>Clear</RoomButton>}
       </div>
+      <span role="status" data-testid="voice-profile-cost" style={{ fontSize: 14, color: 'var(--partial-ink)' }}>
+        {!edited ? '' : read.kind === 'error' ? `What this un-proves is not known (${read.reason})` : costWords(cost) ?? ''}
+      </span>
       {msg && <span role={msg.ok ? 'status' : 'alert'} style={{ fontSize: 14, color: msg.ok ? 'var(--signal-ok)' : 'var(--signal-bad-ink)' }}>{msg.text}</span>}
     </div>
   );

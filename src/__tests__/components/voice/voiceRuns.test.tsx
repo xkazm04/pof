@@ -11,12 +11,12 @@ const VOICE = { id: 'v1', characterId: 'rivet', name: 'Liam', providerVoiceId: '
 const posts: Array<(body: unknown) => void> = [];
 function stub() {
   posts.length = 0;
-  vi.stubGlobal('fetch', vi.fn(() => new Promise((res) => { posts.push((body) => res({ json: () => Promise.resolve(body) })); })));
+  vi.stubGlobal('fetch', vi.fn((_url: string, init?: RequestInit) => new Promise((res) => { if (init?.method === 'POST') posts.push((body) => res({ json: () => Promise.resolve(body) })); })));
 }
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); sessionStorage.clear(); });
 
 it.each([
-  ['voice-generate-run', () => <VoiceGenerate line={{ questId: 'q', lineId: 'l1' }} voices={[VOICE]} onGenerated={done} />,
+  ['voice-generate-run', () => <VoiceGenerate line={{ questId: 'q', lineId: 'l1' }} text="words" voices={[VOICE]} onGenerated={done} />,
     { takes: [{}], chars: 4 }, '1 takes generated · 4 chars'],
   ['voice-design', () => <VoiceCast queue={[{ speaker: 'rivet' } as QueueEntry]} voices={[]} gate="T" onChanged={done} />,
     { voices: [{}], chars: 9 }, '1 candidates designed · 9 chars'],

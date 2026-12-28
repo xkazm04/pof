@@ -294,6 +294,11 @@ them, line by line, in play order. The page itself is described in [ui-shell.md]
   setting to the voice's profile; an explicit override is recorded on the take (and, differing from the profile, makes
   that take `profile-changed`). `staleReason` compares the take's recipe to its voice's CURRENT profile (model exactly,
   speed/stability/style within 0.001); a null profile never invalidates, so a voice without one behaves as before.
+  **The cost is said before the press** (`editCost.ts`; `GET voice?view=cost`, read-only): how many approved lines a cast or a
+  profile edit un-proves, about how many characters one new take of each is, and how many approvals count again when an
+  earlier voice is cast back. It asks `lineState` about the voices as they would be, so it can not differ from what the
+  edit does. The Cast tab, the take profile and a casting round show it; Generate shows its own characters and says when
+  no take of it could be approved (another voice than the cast one, another model than the profile's).
   A profile edit therefore re-proves lines by regeneration only: a model change is a re-cast event (registry
   `game-dialogue-voice-pipeline`), a pace change a render change (`line-id-catalog-and-revision-diff`).
 - **Provider** (`src/lib/audio-gen/providers/elevenlabs-speech.ts`, the `tts` kind): `/v1/text-to-speech/{voice_id}`
@@ -319,7 +324,7 @@ them, line by line, in play order. The page itself is described in [ui-shell.md]
   write carries it. Typed text is kept per field in sessionStorage until the server takes it (`workroom/keptText.ts`),
   the selected line moves only by the owner's click, and a cast that could not be saved at the provider keeps saying
   so (`voice/castUnsaved.tsx`) until it is saved at the first take or dismissed.
-- **Routes** (`/api/games/gtai/voice`): `GET` (room state; `?view=status`; `?view=verdicts&since=<ms>`, the owner's
+- **Routes** (`/api/games/gtai/voice`): `GET` (room state; `?view=status`; `?view=cost`; `?view=verdicts&since=<ms>`, the owner's
   verdicts and notes with each take's line and direction, read-only), `lines` (one line + bible + takes),
   `takes` (generate k; the new takes are then read back in the background by `scripts/voice/readback.py`, one
   Python process per batch, offline HF cache, off under `NODE_ENV=test` and with `POF_VOICE_READBACK=0`),
