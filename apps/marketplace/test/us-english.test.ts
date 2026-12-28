@@ -21,6 +21,8 @@ const BRITISH = new RegExp(
     'grey(?:s|er|ish)?', 'cos(?:y|ier|iest)', '(?:snow)?plough[a-z]*', 'catalogues?', 'programmes?', 'jewellery', 'manoeuvre[a-z]*',
     'mould[a-z]*', 'sceptic[a-z]*', 'storeys?', 'tyres?', 'kerbs?', 'cheques?', 'pyjamas', 'skilful', 'fulfil', 'enrol',
     'learnt', 'dreamt', 'spelt', 'whilst', 'amongst', 'straight away', 'under way',
+    // Another thing to an American: a cot is a camp bed there, a baby sleeps in a crib.
+    'cots?',
   ].join('|')})\\b`,
   'gi',
 );
