@@ -318,6 +318,25 @@ describe('validation', () => {
     expect(decision(g, 'tech.engine')).toMatchObject({ state: 'blocked', answer: 'Godot', reason: 'Licence unclear' });
   });
 
+  it('a block outlives a question also when the decision has a draft, and only a new draft ends it', () => {
+    const g = freshGame();
+    onboard(g);
+    const dimension = 'look.art', leave = () => writeDecision(g, { dimension: 'vision.scope', action: 'ask' });
+    writeDecision(g, { dimension, action: 'propose', proposal: 'Riso print' });
+    writeDecision(g, { dimension, action: 'block', reason: 'Waits for the artist' });
+    writeDecision(g, { dimension, action: 'ask' });
+    leave();
+    expect(decision(g, dimension)).toMatchObject({ state: 'blocked', proposal: 'Riso print', reason: 'Waits for the artist' });
+    // What it waited for is not why the draft was right.
+    writeDecision(g, { dimension, action: 'ask' });
+    recordOwnerAction(g, { kind: 'answer', dimension, value: 'Riso print' });
+    expect(decision(g, dimension)).toMatchObject({ state: 'confirmed', answer: 'Riso print', reason: null });
+    writeDecision(g, { dimension: 'tech.engine', action: 'block', reason: 'Licence unclear' });
+    writeDecision(g, { dimension: 'tech.engine', action: 'ask', proposal: 'Godot', reason: 'The team knows it' });
+    leave();
+    expect(decision(g, 'tech.engine')).toMatchObject({ state: 'proposed', proposal: 'Godot', reason: 'The team knows it' });
+  });
+
   it('a confirmed answer that was asked again, then left for another question, is still confirmed', () => {
     const g = freshGame();
     onboard(g);
