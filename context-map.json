@@ -2659,6 +2659,7 @@
         "scripts/deletion-boundary.mjs",
         "scripts/dev-inspector/inject-source-loc.cjs",
         "scripts/dev-inspector/source-loc-loader.cjs",
+        "scripts/eslint/jsonCell.mjs",
         "scripts/eslint/noGluedAlpha.mjs",
         "scripts/eslint/writeLock.mjs",
         "scripts/extract_mixamo_token.py",
@@ -4185,6 +4186,7 @@
     "files": 3061,
     "files": 3062,
     "files": 3058,
+    "files": 3059,
     "groups": 5,
     "use_cases": 0
   },

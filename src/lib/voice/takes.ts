@@ -103,6 +103,10 @@ async function makeTakes(db: Database.Database, req: TakeRequest, deps: TakeDeps
   if (!(n >= 1 && n <= MAX_TAKES_PER_CALL)) return { ok: false, error: `n must be 1-${MAX_TAKES_PER_CALL}` };
   const voice = pickVoice(db, req.gameId, line.speaker, req.voiceId);
   if (!voice) return { ok: false, error: `no voice for ${line.speaker}: design one or add a stock candidate first` };
+  // Falling back to the default recipe here would spend money on takes the owner did not ask for.
+  if (voice.takeProfile && !(SPEECH_MODELS as readonly string[]).includes(voice.takeProfile.model)) {
+    return { ok: false, error: `the take profile of ${voice.name} can not be read; nothing was sent to the provider. Save the profile again on the Cast tab, then ask again` };
+  }
   // The voice's take profile is the default recipe; an explicit value overrides it and is recorded on the take.
   const settings = defaultSettings(withProfile(voice.takeProfile, req.settings));
   const direction = req.direction.trim();

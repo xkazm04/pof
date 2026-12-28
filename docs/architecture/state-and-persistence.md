@@ -45,8 +45,9 @@ Each module creates its own tables on first use:
   refuses it at once, without the busy wait. Slow work (files, git) is done before the transaction opens.
 - An event goes out after the commit: a write that changes what the Floor Plan shows publishes `status.changed` for the game
   (`publishStatusChanged`), and one that changed nothing stays quiet. A write inside another transaction says nothing; the outer one does.
-- **A JSON column is parsed with a guard** (`readJsonCell`, or a zod schema). A damaged row keeps its place in the list by its
-  id; it never empties the page.
+- **A JSON column is parsed with a guard** (`readJsonCell` or `storedJson`; the lint rule `poof/json-cell`). A damaged row keeps its
+  place in the list by its id, is logged once (`logDamaged`), never empties the page and never reads as better than it is: a voice whose
+  take profile is damaged proves no line and starts no paid take. Writing the row again repairs it.
 - **An unreadable store is not an empty one**: say so ([floor-plan.md](floor-plan.md), "A store that fails").
 - Times are stored as ISO UTC. Days, weeks and months are cut in one named zone by `src/lib/analytics/report-window.ts`, and
   windows are half open, so nothing is counted twice.

@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
-import { deleteStoryGraph, findStoryGraphs, type StoredStoryGraph } from '@/lib/story/story-db-conn';
+import { deleteStoryGraph, findStoryGraphs, graphNotRead, type StoredStoryGraph } from '@/lib/story/story-db-conn';
 
 type Ctx = { params: Promise<{ graphId: string }> };
 type Resolved = { ok: true; row: StoredStoryGraph } | { ok: false; response: ReturnType<typeof apiError> };
@@ -27,7 +27,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
     const { graphId } = await params;
     const r = resolve(req, graphId);
     if (!r.ok) return r.response;
-    return apiSuccess(r.row);
+    return r.row.graph ? apiSuccess(r.row) : apiError(graphNotRead(r.row), 409);
   } catch (e) {
     return apiFault(e, 'failed to read story graph');
   }

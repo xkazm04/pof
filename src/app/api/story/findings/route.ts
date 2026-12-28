@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
-import { findStoryGraphs } from '@/lib/story/story-db-conn';
+import { findStoryGraphs, graphNotRead } from '@/lib/story/story-db-conn';
 import { countFindings, timeStoryValidation } from '@/lib/story/validate';
 
 /**
@@ -24,6 +24,7 @@ export async function GET(req: NextRequest) {
       return apiError(`graph id ${graphId} exists in several projects (${projects}); pass ?project=`, 409);
     }
     const row = rows[0];
+    if (!row.graph) return apiError(graphNotRead(row), 409);
     const { findings, durationMs } = timeStoryValidation(row.graph);
     return apiSuccess({
       graphId: row.graphId,

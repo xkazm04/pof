@@ -4,7 +4,7 @@
  * (`./ownerNotices.ts`). Council preset runs are served by Poof and are not here. A read settles nothing.
  */
 import type Database from 'better-sqlite3';
-import { NOTICE_PREFIX, noticeWords, settleNotice } from './ownerNotices';
+import { NOTICE_PREFIX, noticeOptions, noticeWords, settleNotice } from './ownerNotices';
 import { settleRequest, type StudioResult } from './studio';
 import { getStudioDb, type ExplorationRow, type NoticeRow, type RequestRow } from './studioDb';
 
@@ -65,7 +65,7 @@ export function listStudioWaiting(gameId: string): StudioWaiting[] {
     const undone = (w: { with: string | null }) => w.with !== null && w.with !== n.change;
     const words = said.filter((w) => !undone(w)).map((w) => w.note);
     const earlier = said.filter(undone).map((w) => ({ note: w.note, when: w.with === 'parked' ? 'set-aside' as const : 'taken-up' as const }));
-    const marks = marksOf(db, n.exploration_id, new Set(JSON.parse(n.variant_ids) as string[]));
+    const marks = marksOf(db, n.exploration_id, new Set(noticeOptions(n)));
     items.push({
       id: n.id, kind: n.change === 'parked' ? 'set-aside' : n.change === 'resumed' ? 'taken-up' : 'feedback', createdAt: n.created_at,
       ...questionOf(db, n.exploration_id), ...(words.length ? { words } : {}), ...(earlier.length ? { earlier } : {}), ...(marks.length ? { marks } : {}),

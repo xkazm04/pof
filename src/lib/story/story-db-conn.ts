@@ -15,7 +15,8 @@
 
 import type Database from 'better-sqlite3';
 import { getDb } from '@/lib/db';
-import { addMissingColumns } from '@/lib/db-utils';
+import { addMissingColumns, readJsonCell } from '@/lib/db-utils';
+import { logDamaged } from '@/lib/game-status/damaged';
 import { err, ok, type Result } from '@/types/result';
 import type { StoryGraph } from '@/lib/story/types';
 import type { UnknownKind } from '@/lib/story/importer';
@@ -77,8 +78,13 @@ export interface StoryGraphSummary {
 }
 
 export interface StoredStoryGraph extends StoryGraphSummary {
-  graph: StoryGraph;
+  /** Null when the stored text can not be read ({@link graphNotRead}). */
+  graph: StoryGraph | null;
 }
+
+/** What a reader answers for a stored graph that can not be read: importing it once more repairs it. */
+export const graphNotRead = (g: StoryGraphSummary): string =>
+  `the stored story graph ${g.graphId} of ${g.project} can not be read; import it again, or delete it`;
 
 interface Row {
   id: string;
@@ -105,6 +111,13 @@ export function storyRowId(project: string, graphId: string): string {
   return `${project}::${graphId}`;
 }
 
+/** A stored JSON cell, null and logged when it can not be read: one damaged graph does not take the list with it. */
+function cellOf(r: Omit<Row, 'json'>, what: string, raw: string, wantArray: boolean): object | null {
+  const value = readJsonCell(raw, wantArray);
+  if (!value) logDamaged(r.project, `${what} of the story graph`, r.graph_id, raw);
+  return value;
+}
+
 function toSummary(r: Omit<Row, 'json'>): StoryGraphSummary {
   return {
     id: r.id,
@@ -116,7 +129,7 @@ function toSummary(r: Omit<Row, 'json'>): StoryGraphSummary {
     format: r.format,
     nodeCount: r.node_count,
     edgeCount: r.edge_count,
-    unknownKinds: JSON.parse(r.unknown_kinds) as UnknownKind[],
+    unknownKinds: (cellOf(r, 'unknown kinds', r.unknown_kinds, true) ?? []) as UnknownKind[],
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   };
@@ -138,7 +151,7 @@ export function findStoryGraphs(graphId: string, project?: string): StoredStoryG
       ? db.prepare('SELECT * FROM story_graphs WHERE graph_id = ? AND project = ?').all(graphId, project)
       : db.prepare('SELECT * FROM story_graphs WHERE graph_id = ? ORDER BY project').all(graphId)
   ) as Row[];
-  return rows.map((r) => ({ ...toSummary(r), graph: JSON.parse(r.json) as StoryGraph }));
+  return rows.map((r) => ({ ...toSummary(r), graph: cellOf(r, 'text', r.json, false) as StoryGraph | null }));
 }
 
 export type SaveStatus = 'created' | 'replaced' | 'unchanged';
@@ -157,8 +170,8 @@ export function saveStoryGraph(
   const db = getStoryDb();
   const now = Date.now();
   const outcome = db.transaction(() => {
-    const prev = db.prepare('SELECT id, revision, hash, created_at FROM story_graphs WHERE project = ? AND graph_id = ?').get(graph.project, graph.graphId) as
-      | Pick<Row, 'id' | 'revision' | 'hash' | 'created_at'>
+    const prev = db.prepare('SELECT id, revision, hash, created_at, json_valid(json) AND json_valid(unknown_kinds) AS readable FROM story_graphs WHERE project = ? AND graph_id = ?').get(graph.project, graph.graphId) as
+      | (Pick<Row, 'id' | 'revision' | 'hash' | 'created_at'> & { readable: number })
       | undefined;
     const plain = storyRowId(graph.project, graph.graphId);
     const taken = !prev && db.prepare('SELECT 1 FROM story_graphs WHERE id = ?').get(plain) !== undefined;
@@ -170,11 +183,14 @@ export function saveStoryGraph(
       });
     }
     if (prev && prev.revision === graph.revision) {
-      if (prev.hash === hash) return ok('unchanged' as const);
-      return err<SaveRefusal>({
-        kind: 'conflict',
-        message: `revision ${graph.revision} is already stored with different content (${prev.hash}); bump the revision`,
-      });
+      if (prev.hash !== hash) {
+        return err<SaveRefusal>({
+          kind: 'conflict',
+          message: `revision ${graph.revision} is already stored with different content (${prev.hash}); bump the revision`,
+        });
+      }
+      // The same revision again repairs a stored text that can no longer be read.
+      if (prev.readable) return ok('unchanged' as const);
     }
     db.prepare(
       `INSERT OR REPLACE INTO story_graphs

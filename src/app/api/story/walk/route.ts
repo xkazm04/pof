@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { apiError, apiSuccess, withRoute } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
-import { findStoryGraphs } from '@/lib/story/story-db-conn';
+import { findStoryGraphs, graphNotRead } from '@/lib/story/story-db-conn';
 import { DEFAULT_WALK_SAMPLES, MAX_WALK_SAMPLES, startWalkJob } from '@/lib/story/walk-jobs';
 
 const bodySchema = z.strictObject({
@@ -52,6 +52,7 @@ export const POST = withRoute(async (req: NextRequest) => {
     return apiError(`graph id ${graphId} exists in several projects (${projects}); pass project`, 409);
   }
   const row = rows[0];
+  if (!row.graph) return apiError(graphNotRead(row), 409);
   const job = startWalkJob(row.graph, { seed, samples, cohorts, graphHash: row.hash });
   return apiSuccess(
     { jobId: job.id, state: job.state, progress: job.progress, graphId: row.graphId, project: row.project, hash: row.hash, seed, samples },
