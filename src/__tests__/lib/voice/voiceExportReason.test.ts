@@ -60,6 +60,28 @@ describe('export reasons', () => {
     expect(ex.data.skipped.map((s) => s.code)).toEqual(['stale-approval']);
   });
 
+  it('a line the game does not have yet is not written: no file, no count, and the reason names it', async () => {
+    await approved();
+    const game = makeGameRoot('zulu', ['z2']);
+    const questFile = path.join(game, 'project', 'quests', 'zulu', 'quest.json');
+    const before = fs.readFileSync(questFile, 'utf8');
+    const ex = await exportQuest(db, 'gtai', 'zulu', game, writes);
+    if (!ex.ok) throw new Error(ex.error);
+    expect(ex.data.written).toEqual([]);
+    expect(ex.data.skipped.map((s) => [s.lineId, s.code])).toEqual([['z1', 'not-in-game'], ['z2', 'no-approval']]);
+    expect(fs.existsSync(path.join(game, 'project', 'assets', 'audio', 'voice', 'zulu', 'z1.ogg'))).toBe(false);
+    expect(fs.readFileSync(questFile, 'utf8')).toBe(before);
+    expect(exportNoteText(ex.data)).toContain('1 not written, the game\'s quest file has no such line yet: z1');
+  });
+
+  it('a quest file that can not be read stops the export before anything is written', async () => {
+    await approved();
+    const game = makeGameRoot('zulu', ['z1']);
+    fs.writeFileSync(path.join(game, 'project', 'quests', 'zulu', 'quest.json'), '{ half');
+    expect(await exportQuest(db, 'gtai', 'zulu', game, writes)).toEqual({ ok: false, error: expect.stringContaining('quest.json can not be read') });
+    expect(fs.existsSync(path.join(game, 'project', 'assets', 'audio', 'voice', 'zulu', 'z1.ogg'))).toBe(false);
+  });
+
   it('refuses a second export of the quest while one runs, and takes the next one after it', async () => {
     await approved();
     const game = makeGameRoot('zulu', ['z1']);

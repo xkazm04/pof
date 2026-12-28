@@ -8,7 +8,8 @@
  * of the line's speaker, the speaker's cast voice, and the voice's take profile). A model change is a re-cast
  * event (registry `game-dialogue-voice-pipeline`): changing the profile's model un-proves the lines rendered
  * with the old one, so what is exported always matches the voice's current recipe; a take that went stale is skipped with its reason. Unproven lines are not touched (a temp voice the audio lane set stays).
- * Nothing unproven is ever written: a line without a current approved take is skipped and listed.
+ * Nothing unproven is ever written: a line without a current approved take is skipped and listed. So is a proven line
+ * the game's quest file does not have yet: no line would play the file, so none is written and it is not counted.
  * Every written file is MASTERED to the game's voice target (`mastering.ts`: mono, loudnorm to the
  * `audio_mix.json` loudness) and measured after, so the report shows each line's level against it. The file
  * is a copy of the room's as-game master (`asGame.ts`), so what ships is exactly what the owner heard.
@@ -24,7 +25,7 @@ import { MASTER_TOLERANCE_LU, voiceMasterTarget, type VoiceMasterTarget } from '
 import { asGameFile } from '@/lib/voice/asGame';
 import type { Result } from '@/types/result';
 
-export type SkipCode = 'no-approval' | 'stale-approval' | 'write-failed' | 'convert-failed';
+export type SkipCode = 'no-approval' | 'stale-approval' | 'not-in-game' | 'write-failed' | 'convert-failed';
 
 export interface ExportReport {
   questId: string;
@@ -74,7 +75,9 @@ async function writeQuestLines(
   const takes = listTakes(db, gameId, questId);
   const mastering = voiceMasterTarget(gameRoot);
   const report: ExportReport = { questId, written: [], skipped: [], stale: [], mastering, questFile };
-  const inGame = exportedTakes(questFile);
+  const game = gameLines(questFile);
+  if (!game.ok) return game;
+  const inGame = game.data;
   const audioByLine = new Map<string, { path: string; takeId: string; voiceId: string; model: string }>();
   const ctx = voiceCtx(db, gameId);
   for (const line of lines) {
@@ -89,6 +92,10 @@ async function writeQuestLines(
       const playedTake = played ? mine.find((t) => t.id === played) : undefined;
       const playedWhy = playedTake ? staleReason(playedTake, line, ctx) : null;
       if (played) report.stale.push({ lineId: line.lineId, takeId: played, reason: `the game still plays take ${played.slice(0, 8)}, no longer proven here (${st.state}${playedWhy ? `: ${playedWhy}` : ''})` });
+      continue;
+    }
+    if (!inGame.has(line.lineId)) {
+      report.skipped.push({ lineId: line.lineId, code: 'not-in-game', reason: `proven, but the game's quest.json has no line ${line.lineId} yet: wire the line into the game, then export again` });
       continue;
     }
     const rel = `assets/audio/voice/${questId}/${line.lineId}.ogg`;
@@ -132,12 +139,12 @@ async function writeQuestLines(
   return { ok: true, data: report };
 }
 
-/** line id -> the take id an earlier Voice-room export left in the game (`audioTake.takeId`). */
-function exportedTakes(questFile: string): Map<string, string> {
+/** Every line the game's quest file has -> the take id an earlier Voice-room export left on it (`audioTake.takeId`), or null. */
+function gameLines(questFile: string): Result<Map<string, string | null>, string> {
   try {
     const q = JSON.parse(fs.readFileSync(questFile, 'utf8')) as { lines?: Array<{ id: string; audioTake?: { takeId?: unknown } }> };
-    return new Map((q.lines ?? []).flatMap((l) => (typeof l.audioTake?.takeId === 'string' ? [[l.id, l.audioTake.takeId] as [string, string]] : [])));
-  } catch {
-    return new Map();
+    return { ok: true, data: new Map((q.lines ?? []).map((l) => [l.id, typeof l.audioTake?.takeId === 'string' ? l.audioTake.takeId : null])) };
+  } catch (e) {
+    return { ok: false, error: `Nothing was exported: the game's quest.json can not be read. ${e instanceof Error ? e.message : String(e)}` };
   }
 }

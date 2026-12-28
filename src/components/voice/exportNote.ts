@@ -18,6 +18,7 @@ interface ReportRead {
 const WHY: Record<SkipCode, string> = {
   'no-approval': 'skipped, no approved take',
   'stale-approval': 'skipped, the approval is out of date',
+  'not-in-game': 'not written, the game\'s quest file has no such line yet',
   'write-failed': 'not written, the game holds the file or it can not be written',
   'convert-failed': 'not written, the take could not be converted',
 };

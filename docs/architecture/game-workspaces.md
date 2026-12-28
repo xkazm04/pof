@@ -356,7 +356,9 @@ them, line by line, in play order. The page itself is described in [ui-shell.md]
 - **Export** (`exportQuest`): only proven lines, mp3 to mastered Ogg Vorbis (ffmpeg; ElevenLabs has no ogg output) at
   `<gameRoot>/project/assets/audio/voice/<quest>/<line>.ogg`, and the game's
   `project/quests/<quest>/quest.json` line gets `audio: "res://…ogg"` (a String: the game's `quest_voice.gd` plays
-  `audio` only when it is a String) and `audioTake: { takeId, voiceId, model }` beside it. Unproven lines are not
+  `audio` only when it is a String) and `audioTake: { takeId, voiceId, model }` beside it. A proven line the
+  game's quest file does not have yet is reported (`not-in-game`) and no file is written for it; a quest file that can not
+  be read stops the export before anything is written. Unproven lines are not
   touched, so a temp voice the game's audio lane set stays until its line is proven here. A line an earlier
   export left in the game (`audioTake`) whose take is no longer proven (text edit, re-cast) is listed as
   `stale` in the report and left as is: what the game plays is the owner's call. The game root is
