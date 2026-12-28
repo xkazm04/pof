@@ -2,6 +2,7 @@
 import type { CombatResult, FloorCombat } from '@/lib/floor/model/combat';
 import shared from '../story/Story.module.css';
 import { Capped } from '../shared/Capped';
+import { Changed } from './Changed';
 import { Extras } from './Extras';
 import { alive, alivePairs, count, dateWords, runsWords } from './model';
 import type { Chosen } from './place';
@@ -34,6 +35,7 @@ export function Know({ combat, shown, gameId, onPick, warned }: { combat: FloorC
     <article data-role="combat-know">
       <h2>What to know</h2>
       {!warned && <Older result={result} />}
+      <Changed shown={shown} gameId={gameId} onPick={onPick} />
       <section className={shared.sec}>
         <h3>When and how it was measured</h3>
         <p>{result.title}</p>

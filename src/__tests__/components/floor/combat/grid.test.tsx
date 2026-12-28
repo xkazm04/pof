@@ -67,7 +67,7 @@ describe('the grid', () => {
     const older = { ...data.results[0], id: 'old', title: 'First try', ranAt: { iso: '2026-11-01T00:00:00.000Z', from: 'file' as const } };
     const c = await mountLab({ ...data, results: [data.results[0], older] });
     const run = within(c as HTMLElement).getByLabelText('Test run') as HTMLSelectElement;
-    expect([...run.options].map((o) => o.textContent)).toEqual(['Every weapon against every enemy (1 December 2026)', 'First try (1 November 2026)']);
+    expect([...run.options].map((o) => o.textContent)).toEqual(['1 December 2026: Every weapon against every enemy', '1 November 2026: First try']);
     const front = cell(c, 0, 0).getAttribute('aria-label');
     await click(button(c, 'From behind') as HTMLElement);
     expect(button(c, 'From behind')?.getAttribute('aria-pressed')).toBe('true');

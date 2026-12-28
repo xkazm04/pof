@@ -53,7 +53,7 @@ export function Head({ combat, shown, view, gameId, text, onText, onPick, onFirs
           <label className={s.sort}>
             <span>Test run</span>
             <select value={result.id} onChange={(e) => changeView(gameId, { result: e.target.value, view: null, top: 0, left: 0 })}>
-              {combat.results.map((r) => <option key={r.id} value={r.id}>{r.title} ({r.ranAt ? day(r.ranAt.iso) : 'no date'})</option>)}
+              {combat.results.map((r) => <option key={r.id} value={r.id}>{r.ranAt ? day(r.ranAt.iso) : 'No date'}: {r.title}</option>)}
             </select>
           </label>
         )}

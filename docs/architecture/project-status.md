@@ -178,6 +178,8 @@ typed into a call: an agent hands over a result file (`recordCombat`), Poof keep
 - **Older**: the weapon or enemy tables changed after the test ran. Where that can not be judged, nothing is claimed; a changed record
   claims nothing, since a record does not say whether its change could move a number. `unmeasured` names what the game has now and the test did not include.
 
+- **Before and after.** A run after a change to the game is a new file under a new id, never the old file rewritten: only then can the
+  Combat lab say what became faster or slower ([floor-plan.md](floor-plan.md), "Two test runs are compared"). Pairs are matched by id.
 - **What agents are told.** `poof_status_guide { topic: "combat" }` is the format with an example the writer takes
   (`tools/pof-mcp/src/tools/combatGuide.ts`); `poof_status_get { part: "combat" }` answers each test's counts, date, what may be old and
   what was not measured, and with `id` one weapon's or enemy's row, never the grid. `part: "rooms"` adds `readFromGame`: of quests,

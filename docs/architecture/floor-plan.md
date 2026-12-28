@@ -305,6 +305,12 @@ says what to know (a warning first when the tables changed), or the chosen pair,
 an agent (a record with `tell` is handed to "Send a thought" with the sentence of the cell, else the request is copied) and a
 link to copy. On 720 px an enemy or a weapon is chosen first and each step is pushed on history. Esc clears the search, then the
 choice, then leaves. The test run, the way of measuring, the orders and the scroll are kept for the session (`session.ts`).
+**Two test runs are compared** (`combat/compare.ts`, in the browser, from the grids the answer already holds). The test shown is set
+against the one that ran before it, by their dates: the pane says how many of the pairs measured in both are different and lists
+them with both numbers, the largest difference first; those cells carry an arrow, down for fewer seconds; a pair, a weapon's or
+enemy's list and the sentence for an agent say what it was. Nothing is claimed that the files do not hold: a pair one test left out
+is not compared, "alive" against a number only counts when the number lies within the time that fight was given, and without
+two dates the pane says that it is not known which ran first. Why they differ is not known, so no word says that the game changed.
 What is chosen opens at its name and seconds; what the owner comes back to (the list beside the grid, a phone's list) is
 where they left it (`usePaneScroll.ts`). On a phone the title and the search make room for what is chosen.
 `shell/useOwnPlace.ts` holds what the shell reads of the two places with a board of their own, and `floor/shared/` what they

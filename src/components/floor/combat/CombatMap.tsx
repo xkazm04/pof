@@ -10,6 +10,7 @@ import shared from '../story/Story.module.css';
 import type { FloorSource } from '../data/floorSource';
 import { Tip } from '../shared/Tip';
 import { usePhone } from '../shared/usePhone';
+import { testOf } from './compare';
 import { Grid } from './Grid';
 import { Head } from './Head';
 import { Key } from './Key';
@@ -65,7 +66,8 @@ export function CombatMap({ combat, source, gameId, chosen, onBack }: CombatMapP
         <div className={shared.body}>
           <div className={shared.boardWrap}>
             <Grid gameId={gameId} weapons={shown.rows} enemies={shown.cols} scale={shown.scale} limit={shown.result.limit} chosen={chosen} boardRef={boardRef} onPick={pick} />
-            <Key scale={shown.scale} limit={shown.result.limit} sorted={view.sortWeapons !== 'name' || view.sortEnemies !== 'name'} />
+            <Key scale={shown.scale} limit={shown.result.limit} sorted={view.sortWeapons !== 'name' || view.sortEnemies !== 'name'}
+              since={shown.compared && shown.compared !== 'unknown' && shown.changes?.changes.length ? testOf(shown.compared.before) : undefined} />
           </div>
           <aside className={shared.side} aria-label={chosen ? 'What is chosen' : 'What to know'} {...scroller}>{pane}</aside>
           <Tip boardRef={boardRef} selector='[role="gridcell"]' role="combat-tip" />

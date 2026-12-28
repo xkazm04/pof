@@ -4,6 +4,7 @@
 import shared from '../story/Story.module.css';
 import type { FloorSource } from '../data/floorSource';
 import { Actions } from './Actions';
+import { testOf } from './compare';
 import { dateWords, runsWords, sayValue } from './model';
 import type { Chosen } from './place';
 import { Ranked } from './Ranked';
@@ -18,15 +19,26 @@ export function PairPane({ shown, weapon, enemy, source, gameId, onPick }: {
   const w = result.weapons[weapon], e = result.enemies[enemy];
   const value = view.rows[weapon][enemy];
   const where = result.views.length > 1 ? `, ${view.label.toLowerCase()}` : '';
-  const sentence = `${w.name} against ${e.name}${where}: ${sayValue(value, result.limit)} (${result.ranAt ? `test of ${result.ranAt.iso.slice(0, 10)}` : 'test without a date'}).`;
+  const { compared } = shown, before = compared && compared !== 'unknown' ? compared : null;
+  const wasIn = (viewId: string) => before?.views.get(viewId)?.pair(weapon, enemy) ?? null;
+  const old = wasIn(view.id), any = result.views.some((v) => wasIn(v.id));
+  const then = before && old && old.way !== 'same' ? `, before that ${old.was} (test of ${before.before.ranAt?.iso.slice(0, 10)})` : '';
+  const sentence = `${w.name} against ${e.name}${where}: ${sayValue(value, result.limit)} (${result.ranAt ? `test of ${result.ranAt.iso.slice(0, 10)}` : 'test without a date'})${then}.`;
   return (
     <article data-role="combat-pair">
       <h2>{w.name} against {e.name}</h2>
       <dl className={s.values}>
-        {result.views.map((v) => (
-          <div key={v.id} data-shown={v.id === view.id || undefined}><dt>{result.views.length > 1 ? v.label : 'Time to kill'}</dt><dd>{sayValue(v.rows[weapon][enemy], result.limit)}</dd></div>
-        ))}
+        {result.views.map((v) => {
+          const b = wasIn(v.id);
+          return (
+            <div key={v.id} data-shown={v.id === view.id || undefined}>
+              <dt>{result.views.length > 1 ? v.label : 'Time to kill'}</dt>
+              <dd>{sayValue(v.rows[weapon][enemy], result.limit)}{b ? <small>{b.way === 'same' ? 'the same before' : `was ${b.was}`}</small> : null}</dd>
+            </div>
+          );
+        })}
       </dl>
+      {any && before ? <p data-role="combat-before">Before: {testOf(before.before)}, {'\u201C'}{before.before.title}{'\u201D'}.</p> : null}
       <p>{runsWords(result)}</p>
       <Read result={result} />
       <Older result={result} />

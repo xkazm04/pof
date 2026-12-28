@@ -5,10 +5,12 @@ import { count, ranked, shortValue, type Ranked as One } from './model';
 
 const FEW = 5;
 
-export function Ranked({ title, sides, values, limit, skip = -1, all = false, onPick }: {
+export function Ranked({ title, sides, values, limit, skip = -1, all = false, was, onPick }: {
   title: string; sides: readonly CombatSide[]; values: readonly CombatValue[]; limit: number | null;
   /** The one being told about, left out of its own comparison. */
-  skip?: number; all?: boolean; onPick: (i: number) => void;
+  skip?: number; all?: boolean;
+  /** What the test before said of one, when that is different. */
+  was?: (i: number) => string | undefined; onPick: (i: number) => void;
 }) {
   const { measured: every, missing } = ranked(values);
   const measured = every.filter((x) => x.i !== skip);
@@ -18,7 +20,7 @@ export function Ranked({ title, sides, values, limit, skip = -1, all = false, on
       {head ? <p className={shared.muted}>{head}</p> : null}
       {items.map((x) => (
         <button key={sides[x.i].id} type="button" className={shared.row} data-ranked={sides[x.i].id} onClick={() => onPick(x.i)}>
-          <span><b>{sides[x.i].name}</b><small>{shortValue(x.v, limit)}</small></span>
+          <span><b>{sides[x.i].name}</b><small>{shortValue(x.v, limit)}{was?.(x.i) ? `, was ${was(x.i)}` : ''}</small></span>
         </button>
       ))}
     </>
