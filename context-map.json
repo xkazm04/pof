@@ -2377,6 +2377,7 @@
         "src/components/floor/story/useStoryPlace.ts",
         "src/lib/floor/model/story.ts",
         "src/lib/floor/model/storyPlay.ts",
+        "src/lib/floor/read/story/actOrder.ts",
         "src/lib/floor/read/story/assemble.ts",
         "src/lib/floor/read/story/checks.ts",
         "src/lib/floor/read/story/choices.ts",
@@ -4187,6 +4188,7 @@
     "files": 3062,
     "files": 3058,
     "files": 3059,
+    "files": 3058,
     "groups": 5,
     "use_cases": 0
   },

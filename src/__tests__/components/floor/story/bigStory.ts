@@ -62,7 +62,7 @@ export function bigStory(size: number, gameId = 'smoke-run'): FloorStory {
   const lacks = (f: (q: StoryQuest) => boolean) => quests.filter(f).length;
   return {
     gameId, acts: ACTS.map((title, i) => ({ id: `a${i}`, title })), places: PLACES.map((name, i) => ({ id: `p${i}`, name })).filter((p) => lines.some((l) => l.place === p.id)), lines, quests, problems, ...(endings ? { endings } : {}),
-    notRecorded: { act: lacks((q) => q.act === null), place: lacks((q) => q.kind === 'quest' && q.place === null), line: lacks((q) => q.kind === 'quest' && q.line === null), needs: 0 },
+    notRecorded: { act: lacks((q) => q.act === null), place: lacks((q) => q.kind === 'quest' && q.place === null), line: lacks((q) => q.kind === 'quest' && q.line === null), needs: 0, order: 0 },
     sources: ['An invented story'], notes: [],
   };
 }

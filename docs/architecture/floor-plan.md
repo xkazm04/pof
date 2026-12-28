@@ -264,7 +264,8 @@ The Story map (`floor/story/`) draws `FloorStory` (`GET /api/games/[gameId]/floo
 one game from its records, its quest files or the shared catalog, its act plan or composed arc, and its imported story, with
 one list of problems that every number on the page counts. Acts stand across, places down (else storylines, else one row),
 the main story on top, one mark per quest, signed by its coverage state ("!" wrong itself, "?" waits for the owner, hatched
-when a quest before it is wrong). On the Story map the owner can play through an imported story (leads are marked on quests and listed apart from
+when a quest before it is wrong). Acts stand in the order of the act plan, else of the number in their names (`read/story/actOrder.ts`); an act with
+neither is counted as not recorded and never makes a need read as "a later act". On the Story map the owner can play through an imported story (leads are marked on quests and listed apart from
 problems) and add a story file; both writes send the page token. A chosen quest says what each of its choices changes, and the pane lists the
 endings of an imported story. It is built for 240 quests and tested at 800. A place opens into its storylines. **Names**, in the corner of the
 board, puts each quest's name beside its mark: on by itself up to 60 quests and on a phone (`namesShown` in `story/model.ts`), else the marks alone show the
