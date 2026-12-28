@@ -408,7 +408,8 @@ them, line by line, in play order. The page itself is described in [ui-shell.md]
   next" opens the next line that waits, says what was proven and puts the focus on its own "Hear" button. The other takes
   of a proven line stay unjudged: nothing is rejected that the owner did not reject. When no take waits, the same step
   goes to the next speaker who can be cast; the page says how many lines wait for a verdict, for a voice (and whose) and
-  for takes (`leftToDo` in `voiceQueue.tsx`). **Cast on the line** (`castHere.tsx`): a line whose speaker has no cast voice
+  for takes (`leftToDo` in `voiceQueue.tsx`), and the Hall says how many wait for a verdict in one line that leads here
+  (`read/hall/takes.ts`). **Cast on the line** (`castHere.tsx`): a line whose speaker has no cast voice
   shows that speaker's candidates, or a way to ask for voices when there is none to hear. Hearing the preview or an
   audition through unlocks Cast, and the auditions in that voice count at once, with no new render. A re-cast stays on
   the Cast tab. **Hear the scene** (`voiceScene.tsx`): the story lines of the open line's beat play in play order, as the

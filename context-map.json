@@ -821,6 +821,7 @@
         "src/components/floor/hall/Rail.module.css",
         "src/components/floor/hall/ReplyBar.tsx",
         "src/components/floor/hall/StudioMatter.tsx",
+        "src/components/floor/hall/TakeLine.tsx",
         "src/components/floor/hall/Thought.module.css",
         "src/components/floor/hall/ThoughtItems.tsx",
         "src/components/floor/hall/ThoughtMatter.tsx",
@@ -861,6 +862,7 @@
         "src/lib/floor/read/hall/holes.ts",
         "src/lib/floor/read/hall/index.ts",
         "src/lib/floor/read/hall/operations.ts",
+        "src/lib/floor/read/hall/takes.ts",
         "src/lib/floor/read/hall/voice.ts"
       ],
       "group": "Floor Plan",
@@ -4191,7 +4193,7 @@
   },
   "stats": {
     "contexts": 35,
-    "files": 3084,
+    "files": 3086,
     "groups": 5,
     "use_cases": 0
   },

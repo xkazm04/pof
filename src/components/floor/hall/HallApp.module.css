@@ -12,7 +12,7 @@
   --rail: clamp(280px, 21.8vw, 370px); --pad: clamp(20px, 2.4vw, 48px);
   position: relative; height: 100%; min-height: 0; display: grid; isolation: isolate;
   grid-template-columns: var(--rail) minmax(0, 1fr);
-  /* Four named rows, the line of story holes among them (no height without one): every part names its row. */
+  /* Four named rows, the line of what else waits among them (no height without one): every part names its row. */
   grid-template-rows: [head] clamp(72px, 9vh, 94px) [line] auto [body] minmax(0, 1fr) [foot] 40px;
   background: var(--base); color: var(--t);
   font: 400 15px/1.45 var(--font-ui); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; letter-spacing: normal;
@@ -69,11 +69,12 @@
 
 .status { display: grid; place-items: center; place-content: center; gap: 12px; grid-column: 1 / -1; grid-row: 1 / -1; color: var(--muted); font: 600 15px var(--lab); }
 
-/* The line about story holes: a row of its own under the head, so it covers nothing. */
-.holes { grid-column: 1 / -1; grid-row: line; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 14px; min-width: 0;
+/* What waits outside the queue (story holes, recordings): a row of its own under the head, so it covers nothing. */
+.alsoRow { grid-column: 1 / -1; grid-row: line; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 40px; min-width: 0;
   padding: 0 var(--pad); border-bottom: var(--edge); background: var(--soft); font: 600 14px/1.4 var(--lab); }
-.holes a { display: inline-flex; align-items: center; min-height: 36px; color: var(--deep); text-decoration: underline; }
-.holes a:focus-visible { outline: 3px solid var(--a); outline-offset: -3px; }
+.also { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 14px; min-width: 0; }
+.also a { display: inline-flex; align-items: center; min-height: 36px; color: var(--deep); text-decoration: underline; }
+.also a:focus-visible { outline: 3px solid var(--a); outline-offset: -3px; }
 
 @media (max-height: 840px) {
   .root { grid-template-rows: [head] 65px [line] auto [body] minmax(0, 1fr) [foot] 34px; }
@@ -97,8 +98,8 @@
 .root[data-pane] > .head { flex-wrap: wrap; }
 .root[data-pane] > .foot { padding: 0 12px; }
 /* The matter alone has no line: it is read with the list and on an empty queue. */
-.root[data-pane='matter'] > .holes { display: none; }
-.root[data-pane] .holes a { min-height: 44px; }
+.root[data-pane='matter'] > .alsoRow { display: none; }
+.root[data-pane] .also a { min-height: 44px; }
 .root[data-pane] .brand { flex: 1 1 0; width: auto; min-width: 0; height: 58px; padding: 4px 8px 4px 14px; }
 .root[data-pane] .brandSub { margin-top: 3px; }
 .root[data-pane] .tabs { order: 3; flex: 1 0 100%; height: 44px; padding: 0 6px; gap: 0; }

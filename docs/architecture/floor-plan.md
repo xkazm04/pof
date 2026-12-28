@@ -262,6 +262,8 @@ pane shows at a time, the holes, the board or the chosen entry (`lore/onePane.ts
 so Back and Esc step out and the address still names only the selection. A chosen hole, row or event and a full record
 carry `TellLore`; the copied request stays only where a thought can not be sent. The Hall shows one line, "3 story holes
 need you" (`hall/HoleLine.tsx`), for open decisions and unapproved holes: it is no Hall item and counts nowhere else.
+Beside it stands "30 recorded lines wait for your verdict" with the way to the Voice page (`hall/TakeLine.tsx`,
+`read/hall/takes.ts`): the number of that page's own queue, and no Hall item either. An empty queue says what else waits.
 
 The Story map (`floor/story/`) draws `FloorStory` (`GET /api/games/[gameId]/floor/story`, `read/story/`): every quest of
 one game from its records, its quest files or the shared catalog, its act plan or composed arc, and its imported story, with

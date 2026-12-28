@@ -16,6 +16,7 @@ import { buildOperations } from './operations';
 import { buildCouncil, settleCouncil } from './council';
 import { buildAgents, type AgentsOpts } from './agents';
 import { buildHoles } from './holes';
+import { buildTakes } from './takes';
 
 export interface HallOpts extends AgentsOpts {
   /** The Studio file area (tests); default `~/.pof/games/<id>/explore`. */
@@ -81,6 +82,7 @@ export function buildHall(game: FloorGame, opts: HallOpts = {}): FloorHall {
   const council = buildCouncil(game);
   const agents = buildAgents(game, { ...opts, areaIds });
   const holes = buildHoles(game);
+  const takes = buildTakes(game);
   const used = new Set([...dec.used, ...ex.used, ...voice.used, ...ops.used, ...council.used, ...agents.used]);
   const sources = Object.fromEntries([...used].sort().filter((k) => HALL_SOURCES[k]).map((k) => [k, HALL_SOURCES[k]]));
   return {
@@ -93,6 +95,7 @@ export function buildHall(game: FloorGame, opts: HallOpts = {}): FloorHall {
     explorations: ex.explorations,
     voice: voice.voice,
     ...(holes ? { holes } : {}),
+    ...(takes ? { takes } : {}),
     operations: [...ops.operations, ...council.operations],
     agents: agents.agents,
     sources,

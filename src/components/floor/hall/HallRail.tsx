@@ -31,8 +31,8 @@ export interface RailProps {
   onSeen: () => void;
   /** The stale checks a recheck can still be asked for, and the way to ask for all of them. */
   rechecks: number;
-  /** Story holes wait outside the queue (`HoleLine`). */
-  holesWait?: boolean;
+  /** Something waits outside the queue: story holes (`HoleLine`) or recordings (`TakeLine`). */
+  alsoWaits?: boolean;
   sending: boolean;
   onRechecks: () => void;
   /** The listed questions nobody drafted, and the way to leave several of them to the agent at once. */
@@ -53,7 +53,7 @@ function Thumb({ e, picture }: { e: Entry; picture: RailProps['picture'] }) {
 
 const hasDraft = (q: Draft | undefined) => !!q && (!!q.pick || !!q.note.trim() || Object.keys(q.marks).length > 0 || Object.values(q.notes).some((n) => n.trim()));
 
-export function HallRail({ docket: d, view: v, rail, active, done, drafts, areas, searchRef, picture, onView, onRow, onWithAgents, onSession, news, onSeen, rechecks, holesWait, sending, onRechecks, undrafted, onLeave }: RailProps) {
+export function HallRail({ docket: d, view: v, rail, active, done, drafts, areas, searchRef, picture, onView, onRow, onWithAgents, onSession, news, onSeen, rechecks, alsoWaits, sending, onRechecks, undrafted, onLeave }: RailProps) {
   const doneSet = new Set(done.keys());
   const cats = categoriesOf(d, v.tab, doneSet, areas);
   const filters = filterNames(d, v, news);
@@ -149,7 +149,7 @@ export function HallRail({ docket: d, view: v, rail, active, done, drafts, areas
         )) : (
           <div className={css.none}>
             <Icon name="inbox" size={30} />
-            <strong>{v.search ? 'No results' : !isDefaultView(v) ? 'Nothing here' : holesWait ? 'Nothing else in the queue' : 'All caught up'}</strong>
+            <strong>{v.search ? 'No results' : !isDefaultView(v) ? 'Nothing here' : alsoWaits ? 'Nothing else in the queue' : 'All caught up'}</strong>
             {isDefaultView(v)
               ? <button type="button" className={`${ui.btn} ${ui.bordered}`} onClick={onSession}>View session</button>
               : <button type="button" className={`${ui.btn} ${ui.bordered}`} onClick={() => onView({ filter: 'all', area: '', search: '' })}>Clear filters</button>}
