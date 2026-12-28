@@ -1,9 +1,10 @@
-// The site is written in US English, sample games included, and without em dashes. Every page's source (comments
-// taken out) and every data field a visitor can read is held to it. The art prompts in the data (`screen`, `scene`)
-// are a record of what was asked for and are never shown, so they are not read here.
+// The site is written in US English, sample games included, and without em dashes. Every text in a page's source and
+// every data field a visitor can read is held to it; the names a programmer gives (`cancelled`) are not text. The art
+// prompts in the data (`screen`, `scene`) are a record of what was asked for and are never shown, so they are not read here.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { getGames, getGenres } from '@m/data/load';
 import { getShowcase } from '@m/data/showcase';
@@ -13,7 +14,8 @@ const APP = fileURLToPath(new URL('..', import.meta.url));
 const BRITISH = new RegExp(
   `\\b(?:${[
     '[a-z]*(?:armour|behaviour|colour|favour|flavour|harbour|honour|humour|labour|neighbour|parlour|rumour|saviour|vapour)[a-z]*',
-    '(?:analy|apologi|categori|customi|finali|memori|minimi|maximi|optimi|organi|personali|prioriti|reali|recogni|speciali|styli|summari|visuali)s(?:ed?|es|ers?|ing|ations?)',
+    // "analyses" is left out: it is the American plural of "analysis" as well as a British verb.
+    'analys(?:ed?|ers?|ing)', '(?:apologi|categori|customi|finali|memori|minimi|maximi|optimi|organi|personali|prioriti|reali|recogni|speciali|styli|summari|visuali)s(?:ed?|es|ers?|ing|ations?)',
     '(?:cancel|counsel|duel|label|level|marvel|model|quarrel|signal|travel|tunnel)l(?:ed|ers?|ing|ists?|ors?)',
     'councillors?', 'centre[ds]?', 'theatres?', '(?:kilo|centi|milli)?metres?', 'licence[ds]?', 'defence', 'offence',
     'grey(?:s|er|ish)?', 'cos(?:y|ier|iest)', '(?:snow)?plough[a-z]*', 'catalogues?', 'programmes?', 'jewellery', 'manoeuvre[a-z]*',
@@ -26,8 +28,21 @@ const BRITISH = new RegExp(
 /** What in a text is not US English, or is an em dash. */
 const faults = (text: string): string[] => [...(text.match(BRITISH) ?? []), ...(text.match(/—/g) ?? [])];
 
-/** A source file without its comments (`https://` is not one: a line comment follows a space or starts the line). */
-const withoutComments = (src: string): string => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
+/** A shader is a string too, with comments of its own. A line comment follows a space or starts the line, `https://` does not. */
+const withoutComments = (text: string): string => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
+
+/** The texts of a source file: its strings and the words between its tags. Not its comments, names, keys and imports. */
+function textsOf(file: string, src: string): string[] {
+  const out: string[] = [];
+  const visit = (n: ts.Node): void => {
+    if (ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) return;
+    const name = n.parent && ts.isPropertyAssignment(n.parent) && n.parent.name === n;
+    if (!name && (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) || ts.isTemplateHead(n) || ts.isTemplateMiddleOrTemplateTail(n) || ts.isJsxText(n))) out.push(withoutComments(n.text));
+    ts.forEachChild(n, visit);
+  };
+  visit(ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS));
+  return out;
+}
 
 function sources(dir: string): string[] {
   return fs.readdirSync(path.join(APP, dir), { withFileTypes: true }).flatMap((e) => {
@@ -37,16 +52,25 @@ function sources(dir: string): string[] {
 }
 
 describe('US English on every page', () => {
-  it('knows a British spelling when it sees one, and leaves the American one and a comment alone', () => {
+  it('knows a British spelling when it sees one, and leaves the American one alone', () => {
     expect(faults('Stylised art of a grey harbour — cosy, with travellers')).toEqual(['Stylised', 'grey', 'harbour', 'cosy', 'travellers', '—']);
     expect(faults('Stylized art of a gray harbor: cozy, with travelers. A promise, a surprise, the dialogue.')).toEqual([]);
-    expect(withoutComments("// a colour\nconst url = 'https://example.org'; // grey\n/* cosy */ 'kept'")).toBe("\nconst url = 'https://example.org'; \n 'kept'");
+    expect(faults('Two analyses, analyzed. A cancellation.')).toEqual([]);
+    expect(faults('Analysed by an analyser, cancelled')).toEqual(['Analysed', 'analyser', 'cancelled']);
+  });
+
+  it('reads the texts of a source, and not its comments, names, keys and imports', () => {
+    const src = `import a from './grey'; // a colour
+      let cancelled = false; const tags = { cosy: 'one', 'creepy-cosy': 'two' };
+      /* harbour */ export const X = () => <p title="three">four {\`five \${cancelled} six\`} 'https://example.org'</p>;`;
+    expect(textsOf('x.tsx', src).map((t) => t.trim())).toEqual(['one', 'two', 'three', 'four', 'five', 'six', "'https://example.org'"]);
+    expect(textsOf('x.tsx', '<p>It was cancelled in <b>grey</b></p>').flatMap(faults)).toEqual(['cancelled', 'grey']);
   });
 
   it('in the source of every page', () => {
     const files = [...sources('app'), ...sources('src')];
     expect(files.length).toBeGreaterThan(80);
-    const found = files.flatMap((f) => faults(withoutComments(fs.readFileSync(path.join(APP, f), 'utf8'))).map((w) => `${f}: ${w}`));
+    const found = files.flatMap((f) => faults(textsOf(f, fs.readFileSync(path.join(APP, f), 'utf8')).join('\n')).map((w) => `${f}: ${w}`));
     expect(found).toEqual([]);
   });
 
