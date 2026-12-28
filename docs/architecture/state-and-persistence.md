@@ -6,7 +6,8 @@ record.
 ## The database
 
 `~/.pof/pof.db`, or the path in `POF_DB_PATH`. `getDb()` (`src/lib/db.ts`) is the only place that opens it for the app;
-`src/__tests__/lib/db-containment.test.ts` holds that. It opens in WAL mode (and warns when SQLite applied another), switches foreign keys on,
+`src/__tests__/lib/db-containment.test.ts` holds that. It opens in WAL mode (and warns when SQLite applied another), flushes every commit to the disk (`synchronous = FULL`: an answer the
+page called saved survives a power cut), switches foreign keys on,
 and publishes the connection only after every statement of the start has succeeded, so a failed start is tried again.
 
 Each module creates its own tables on first use:

@@ -93,6 +93,10 @@ function bootstrap(conn: Database.Database): void {
   if (journalMode !== 'wal') {
     logger.warn(`[db] journal_mode requested WAL but SQLite applied "${journalMode}" for ${DB_PATH}`);
   }
+  // Every commit is on the disk before it is answered. This build of SQLite lowers that by itself for a file in WAL, and
+  // then a power cut or a crash of the system loses the last answers the owner gave and saw saved; they are kept nowhere
+  // else. It costs about half a millisecond a commit. The setting belongs to the connection, never to the file.
+  conn.pragma('synchronous = FULL');
   // Enforce foreign keys for the whole shared connection (SQLite defaults them OFF, per
   // connection). Without this, declared `REFERENCES ... ON DELETE CASCADE` clauses are
   // decorative — deletes leak orphan child rows and inserts can reference nonexistent
