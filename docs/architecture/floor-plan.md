@@ -453,6 +453,10 @@ The Hall writes the owner's decisions (through the status, Studio and thought do
   problem that asks the owner takes Let the agent decide after its own choices. Nothing is sent before Confirm or Enter. A
   question left to the agent is with the agent until the agent settles the click, also after a reload; it comes back when the
   agent drafts, could not do it, or did not read the click in time.
+- **Several questions nobody drafted can be left to the agent at once** ("Leave open questions to the agent" over the list,
+  `LeaveDialog`): the dialog names every one the list shows, except those the owner began to answer. Ticked at first is what
+  an agent works out or drafts anyway (`who` is not `ask`) and rests on nothing unsettled. Each ticked one is its own write
+  through the same door, one after the other, as with the rechecks (`useHallController.ts`, `sendEach`).
 - **What came since the owner last looked is marked "New" in For you and can be listed alone** (`hall/arrived.ts`, read through
   `lib/floor/doorSeen.ts`; per browser and game): a new question, a new draft or round on an old one, or one that came back.
   The first visit marks nothing. A mark stays until the owner opened the item and went on, or pressed "Mark all as seen"; on a

@@ -35,6 +35,9 @@ export interface RailProps {
   holesWait?: boolean;
   sending: boolean;
   onRechecks: () => void;
+  /** The listed questions nobody drafted, and the way to leave several of them to the agent at once. */
+  undrafted: number;
+  onLeave: () => void;
 }
 
 function Thumb({ e, picture }: { e: Entry; picture: RailProps['picture'] }) {
@@ -50,7 +53,7 @@ function Thumb({ e, picture }: { e: Entry; picture: RailProps['picture'] }) {
 
 const hasDraft = (q: Draft | undefined) => !!q && (!!q.pick || !!q.note.trim() || Object.keys(q.marks).length > 0 || Object.values(q.notes).some((n) => n.trim()));
 
-export function HallRail({ docket: d, view: v, rail, active, done, drafts, areas, searchRef, picture, onView, onRow, onWithAgents, onSession, news, onSeen, rechecks, holesWait, sending, onRechecks }: RailProps) {
+export function HallRail({ docket: d, view: v, rail, active, done, drafts, areas, searchRef, picture, onView, onRow, onWithAgents, onSession, news, onSeen, rechecks, holesWait, sending, onRechecks, undrafted, onLeave }: RailProps) {
   const doneSet = new Set(done.keys());
   const cats = categoriesOf(d, v.tab, doneSet, areas);
   const filters = filterNames(d, v, news);
@@ -111,6 +114,13 @@ export function HallRail({ docket: d, view: v, rail, active, done, drafts, areas
         <div className={css.bulk}>
           <button type="button" className={`${ui.btn} ${ui.bordered}`} data-testid="hall-rechecks" disabled={sending} onClick={onRechecks}>
             <Icon name="reset" size={16} /> Request {count(rechecks, 'recheck')}
+          </button>
+        </div>
+      ) : null}
+      {undrafted > 1 ? (
+        <div className={css.bulk}>
+          <button type="button" className={`${ui.btn} ${ui.bordered}`} data-testid="hall-leave" disabled={sending} onClick={onLeave}>
+            <Icon name="agent" size={16} /> Leave open questions to the agent
           </button>
         </div>
       ) : null}
