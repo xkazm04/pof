@@ -26,7 +26,7 @@ import path from 'node:path';
 import type Database from 'better-sqlite3';
 import { logger } from '@/lib/logger';
 import { publishStatusChanged } from '@/lib/game-status/events';
-import { withoutMakers } from '@/lib/council/blind';
+import { hideMakers } from '@/lib/council/makerNames';
 import { labelFor } from '@/lib/council/presets';
 import type { CouncilRun, CouncilRunInput, OutputKind } from '@/lib/council/types';
 import { isWellFormedGameId } from '@/lib/games/types';
@@ -640,8 +640,6 @@ function landRun(row: CouncilRunRow, run: CouncilRun, now: Date): { state: 'land
   /** An option keeps its seat's letter: the run's card says "Seat A failed, seat B finished" beside it. */
   const labels: string[] = [];
   const errors: string[] = [];
-  /** Beside a blind round no error may say whose it is. */
-  const said = () => (errors.length ? (row.blind === 1 ? withoutMakers(errors.join('; '), run.seats) : errors.join('; ')) : '');
   for (const o of run.outputs) {
     // A stopped seat's kept work (`partial`) lands too, named unfinished: it was paid for and the owner can still judge it.
     const unfinished = o.state === 'failed' && o.partial === true;
@@ -664,12 +662,12 @@ function landRun(row: CouncilRunRow, run: CouncilRun, now: Date): { state: 'land
       ...(seat ? { source: { seat: seat.label, model: seat.model, ...(seat.effort ? { effort: seat.effort } : {}) } } : {}),
     });
   }
-  if (variants.length === 0) return { state: 'failed', note: `the council run ${run.state} with no usable output${errors.length ? `: ${said()}` : ''}` };
+  if (variants.length === 0) return { state: 'failed', note: `the council run ${run.state} with no usable output${errors.length ? `: ${errors.join('; ')}` : ''}` };
   const r = addRound(row.game_id, row.exploration_id, {
     direction: row.direction, by: 'council', blind: row.blind === 1, councilRunId: run.id, variants: variants.slice(0, VARIANTS_MAX),
   }, { now, roundId: row.round_id, labels });
   if (!r.ok) return { state: 'failed', note: r.error };
-  return { state: 'landed', ...(errors.length ? { note: `some seats failed: ${said()}` } : {}) };
+  return { state: 'landed', ...(errors.length ? { note: `some seats failed: ${errors.join('; ')}` } : {}) };
 }
 
 /** Turn every finished Studio-origin council run of a game into its round. Never throws. */
@@ -719,13 +717,18 @@ export function syncRounds(gameId: string, now: Date = new Date()): number {
   return landed;
 }
 
-/** Studio council runs of a game: running ones first, then the most recent settled ones (capped). */
+/**
+ * Studio council runs of a game: running ones first, then the most recent settled ones (capped). The note says why a
+ * seat failed in its program's words, so it names no model while the round's makers are hidden.
+ */
 export function listCouncilRuns(gameId: string, limit = 20): StudioCouncilRun[] {
-  const rows = getStudioDb().prepare(`SELECT * FROM studio_council_runs WHERE game_id = ?
-    ORDER BY (state = 'running') DESC, created_at DESC LIMIT ?`).all(gameId, limit) as CouncilRunRow[];
+  const rows = getStudioDb().prepare(`SELECT c.*, e.state AS question FROM studio_council_runs c
+    LEFT JOIN studio_explorations e ON e.id = c.exploration_id WHERE c.game_id = ?
+    ORDER BY (c.state = 'running') DESC, c.created_at DESC LIMIT ?`).all(gameId, limit) as (CouncilRunRow & { question: string | null })[];
+  const hidden = (r: (typeof rows)[number]) => r.blind === 1 && !makersRevealed(r.question ?? 'exploring');
   return rows.map((r) => ({
     runId: r.run_id, explorationId: r.exploration_id, roundId: r.round_id, direction: r.direction,
-    state: r.state as StudioCouncilRun['state'], createdAt: r.created_at, ...(r.note ? { note: r.note } : {}),
+    state: r.state as StudioCouncilRun['state'], createdAt: r.created_at, ...(r.note ? { note: hidden(r) ? hideMakers(r.note) : r.note } : {}),
   }));
 }
 

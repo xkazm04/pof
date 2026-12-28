@@ -27,7 +27,7 @@ import { checkOutDir, checkRefs, fileAreaRoot } from '@/lib/council/area';
 import {
   failOpenOutputs, insertRun, outDirUsed, readRun, readRuns, runOwnerPid, setRevealed, updateOutput, updateRunState, type OutputPatch,
 } from '@/lib/council/councilDb';
-import { withoutMakers } from '@/lib/council/blind';
+import { hideMakers } from '@/lib/council/makerNames';
 import { SEAT_EFFORTS, SUPPORTED_CLIS, labelFor } from '@/lib/council/presets';
 import { attemptJob, judgeJob, parseScores, sourceItem, synthesisJob, type SourceItem } from '@/lib/council/prompts';
 import { acquireSlot, pidAlive } from '@/lib/council/slots';
@@ -469,7 +469,7 @@ export function presentRun(run: CouncilRun, reveal = false): CouncilRun {
     ...run,
     seats: [],
     // `log` is dropped too: the transcript names the model.
-    outputs: run.outputs.map(({ log: _log, ...o }) => ({ ...o, seatId: '', ...(o.error !== undefined ? { error: withoutMakers(o.error, run.seats) } : {}) })),
+    outputs: run.outputs.map(({ log: _log, ...o }) => ({ ...o, seatId: '', ...(o.error !== undefined ? { error: hideMakers(o.error, run.seats) } : {}) })),
   };
 }
 

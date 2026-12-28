@@ -14,11 +14,11 @@ import {
 } from '@/lib/council/runner';
 import { insertRun } from '@/lib/council/councilDb';
 import { attemptJob, parseScores } from '@/lib/council/prompts';
+import { hideMakers } from '@/lib/council/makerNames';
 import { capText } from '@/lib/council/seatLog';
-import { withoutMakers } from '@/lib/council/blind';
 import { listOutputFiles } from '@/lib/council/seats/common';
 import { claudeSeat } from '@/lib/council/seats/claude';
-import { seatsFrom } from '@/lib/council/presets';
+import { COUNCIL_PRESETS, seatsFrom } from '@/lib/council/presets';
 import type { SeatAdapter, SeatAdapters } from '@/lib/council/seats/types';
 import type { CouncilRun, CouncilRunInput, Seat } from '@/lib/council/types';
 import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
@@ -112,8 +112,8 @@ describe('council runner: attempts', () => {
 describe('council runner: blind until reveal', () => {
   it('an error names no maker, in full or in part, and loses no other word', () => {
     const seats = [{ model: 'claude-opus-5-5', label: 'F' }, { model: 'x-nova-2', label: 'Nova 2 high' }];
-    expect(withoutMakers('claude exited 1: Opus 5.5 is full, use claude-opus-5-5 or NOVA; Sol is fine for that', seats))
-      .toBe('<seat> exited 1: <seat> is full, use <seat> or <seat>; <seat> is fine for that');
+    expect(hideMakers('claude exited 1: Opus 5.5 is full, use claude-opus-5-5 or NOVA; Sol is Fine for that', seats))
+      .toBe('<seat> exited 1: <seat> is full, use <seat> or <seat>; <seat> is Fine for that');
   });
 
   it('hides seat identity on every read until reveal', async () => {
@@ -137,6 +137,28 @@ describe('council runner: blind until reveal', () => {
     expect(after.revealedAt).toBeTruthy();
     expect(after.seats.map((s) => s.model)).toEqual(['fake-claude-1', 'fake-codex-2']);
     expect(after.outputs.map((o) => o.seatId)).toEqual(['s1', 's2']);
+  });
+});
+
+describe('council runner: errors of a blind run', () => {
+  // What the two programs print when a seat of a shipped preset fails; none may say which model it was.
+  const SAID: [string, string][] = [
+    ['claude: Claude Fable 5.2 usage limit reached, resets 11pm', '<seat> usage limit reached, resets 11pm'],
+    ['Opus 5.5 is at capacity', '<seat> is at capacity'],
+    ['Astra is not available on your plan', '<seat> is not available on your plan'],
+    ['GPT-6.1 Sol is at capacity. Try GPT-6.3 Astra.', '<seat> is at capacity. Try <seat>.'],
+    ['claude-opus-5-5-20260901 is not available', '<seat> is not available'],
+    ['model gpt-6.3-astra is not supported when using Codex with a ChatGPT account', 'model <seat> is not supported when using <seat> with a <seat> account'],
+    ['codex exited 1: solution not found', '<seat> exited 1: solution not found'],
+  ];
+  it.each(COUNCIL_PRESETS.map((p) => [p.id, p.seats] as const))('%s: a failed seat names no model', async (_id, seats) => {
+    for (const [said, shown] of SAID) {
+      configure({ run: async () => ({ ok: false, error: said }) });
+      const started = startRun(input({ blind: true, seats: seatsFrom(seats) }));
+      await waitForRun(started.id);
+      expect((getRun(started.id) as CouncilRun).outputs.map((o) => o.error)).toEqual([shown, shown]);
+      expect((getRun(started.id, { reveal: true }) as CouncilRun).outputs[0].error).toBe(said);
+    }
   });
 });
 

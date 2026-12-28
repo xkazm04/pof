@@ -391,6 +391,25 @@ describe('submit', () => {
     expect(listCouncilRuns(g)[0].note).toMatch(/B: timeout after 40 min/);
   });
 
+  it('the note of a blind run names no model until the pick, then says it all', () => {
+    const g = freshGame();
+    onboard(g);
+    const ex = openWithRound(g);
+    const runs = runningRuns();
+    const { councilRunId } = must(submit(g, { explorationId: ex.id, verdicts: [], more: { direction: 'Say why', preset: PRESET, kind: 'text' } }));
+    const run = runs.get(councilRunId as string) as CouncilRun;
+    runs.set(run.id, {
+      ...run, state: 'done', outputs: [
+        { id: 'o1', runId: run.id, seatId: 's1', label: 'A', state: 'failed', kind: 'text', error: 'claude: Claude Fable 5.2 usage limit reached' },
+        { id: 'o2', runId: run.id, seatId: 's2', label: 'B', state: 'done', kind: 'text', text: 'Bones' },
+      ],
+    });
+    const round = listExplorations(g)[0].rounds[1];
+    expect(listCouncilRuns(g)[0].note).toBe('some seats failed: A: <seat> usage limit reached');
+    must(submit(g, { explorationId: ex.id, verdicts: [], pickVariantId: round.variants[0].id }));
+    expect(listCouncilRuns(g)[0].note).toBe('some seats failed: A: claude: Claude Fable 5.2 usage limit reached');
+  });
+
   it('a council answer on one long line is kept whole in the body', () => {
     const g = freshGame();
     onboard(g);

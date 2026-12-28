@@ -140,8 +140,9 @@ Studio always agree.
 - **A long transcript keeps its end.** Of what a CLI prints, the first 1 MB and the last 3 MB are held (`runChild` in
   `standard/packages/bridge`): the result is the last line, and a page that took many steps prints far more than that.
 - **A blind run tells no seat from another**: the order of a preset's seats is drawn (Studio and `POST /api/council/runs`;
-  explicitly listed seats keep the caller's order), and errors, also in the note of a Studio run, lose model and maker
-  names (`council/blind.ts`).
+  explicitly listed seats keep the caller's order), and errors lose model and maker names (`makerNames.ts`: "Fable 5.2
+  usage limit reached" is read as "the model usage limit reached"), also in the `note` of the Studio's `councilRuns`
+  until the pick. The wording that is left can still hint at a program.
 - `/api/council/presets`, `/api/council/runs` (POST start, GET list), `/api/council/runs/[runId]`
   (GET, DELETE cancel), `/api/council/runs/[runId]/reveal`; pof-mcp `council` group
   (`pof_council_presets`, `_run`, `_runs`, `_get`, `_cancel_seat`). Stop (both DELETE/POST cancel routes) takes the
