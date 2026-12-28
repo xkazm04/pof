@@ -178,6 +178,15 @@ function stateBeforeAsk(db: Database.Database, d: DecisionRow): DecisionRow['sta
   return was === 'na' ? 'na' : 'open';
 }
 
+/**
+ * The stored reason, when it still holds for `words`. A reason is why ONE wording was drafted or chosen (the draft's
+ * while there is one), so it goes when the words do: the agent's case for its own draft is not why the owner answered
+ * something else. Why a decision was not needed, or what it waited for, ends with that state.
+ */
+function keptReason(cur: DecisionRow, words: string): string | null {
+  return cur.state !== 'na' && cur.state !== 'blocked' && words === (cur.proposal ?? cur.answer) ? cur.reason : null;
+}
+
 function saveDecision(db: Database.Database, row: DecisionRow, at: string): void {
   db.prepare(`INSERT INTO gs_decisions (game_id, dimension, state, answer, proposal, reason, source, decided_by, decided_at, updated_at)
     VALUES (@game_id, @dimension, @state, @answer, @proposal, @reason, @source, @decided_by, @decided_at, @updated_at)
@@ -286,32 +295,33 @@ export function writeDecision(gameId: string, input: DecisionWrite, opts: WriteO
           saveDecision(db, { ...p, state: back }, at);
           extra.push({ who, kind: 'decision-reopened', dimension: p.dimension, from: 'asked', to: back, what: `No longer asked: ${labelOf(p.dimension)}` });
         }
-        Object.assign(next, { state: 'asked', proposal: proposal ?? cur.proposal, reason: reason ?? cur.reason });
+        // Asking again without a new draft changes nothing about why.
+        Object.assign(next, { state: 'asked', proposal: proposal ?? cur.proposal, reason: reason ?? (proposal === undefined ? cur.reason : keptReason(cur, proposal)) });
         line = { who, kind: 'decision-asked', dimension, from: cur.state, to: 'asked', what: `Asked: ${label}` };
         break;
       }
       case 'propose': {
         const p = proposal ?? value ?? refuse('proposal is required');
-        Object.assign(next, { state: 'proposed', proposal: p, reason: reason ?? cur.reason });
+        Object.assign(next, { state: 'proposed', proposal: p, reason: reason ?? keptReason(cur, p) });
         line = { who, kind: 'decision-proposed', dimension, to: p, what: `Proposed: ${label}` };
         break;
       }
       case 'confirm': {
         const a = value ?? cur.proposal ?? refuse('value is required (there is no proposal to confirm)');
-        Object.assign(next, { state: 'confirmed', answer: a, proposal: null, reason: reason ?? cur.reason, decided_by: who, decided_at: at });
+        Object.assign(next, { state: 'confirmed', answer: a, proposal: null, reason: reason ?? keptReason(cur, a), decided_by: who, decided_at: at });
         line = { who, kind: 'decision-confirmed', dimension, from: cur.answer, to: a, what: `Confirmed: ${label}` };
         break;
       }
       case 'change': {
         const a = value ?? refuse('value is required');
         // A changed answer is no longer the one the evidence proved.
-        Object.assign(next, { state: 'confirmed', answer: a, proposal: null, reason: reason ?? cur.reason, decided_by: who, decided_at: at });
+        Object.assign(next, { state: 'confirmed', answer: a, proposal: null, reason: reason ?? keptReason(cur, a), decided_by: who, decided_at: at });
         line = { who, kind: 'decision-changed', dimension, from: cur.answer, to: a, what: `Changed decision: ${label}` };
         break;
       }
       case 'lock': {
         const a = value ?? cur.answer ?? cur.proposal ?? refuse('value is required (nothing to lock)');
-        Object.assign(next, { state: 'locked', answer: a, proposal: null, decided_by: who, decided_at: at });
+        Object.assign(next, { state: 'locked', answer: a, proposal: null, reason: reason ?? keptReason(cur, a), decided_by: who, decided_at: at });
         line = { who, kind: 'decision-locked', dimension, from: cur.answer, to: a, what: `Locked: ${label}` };
         break;
       }
@@ -837,13 +847,13 @@ export function recordOwnerAction(gameId: string, input: OwnerAction, opts: Writ
       if (kind === 'answer') {
         const a = value ?? refuse('value (the answer) is required');
         // The owner may re-answer a decision they locked; it stays locked.
-        Object.assign(next, { state: cur.state === 'locked' ? 'locked' : 'confirmed', answer: a, proposal: null, decided_by: DECIDED_BY_OWNER, decided_at: at });
+        Object.assign(next, { state: cur.state === 'locked' ? 'locked' : 'confirmed', answer: a, proposal: null, reason: keptReason(cur, a), decided_by: DECIDED_BY_OWNER, decided_at: at });
         Object.assign(payload, { value: a, applied: `Answered: ${a}` });
         line = { who: DECIDED_BY_OWNER, kind: 'owner-action', dimension, from: cur.answer, to: a, what: `You answered: ${label}` };
       } else if (kind === 'decide-for-me') {
         if (cur.state === 'locked') refuse(`${dimension} is locked; move it to confirmed first`, 409);
         if (cur.proposal) {
-          Object.assign(next, { state: 'confirmed', answer: cur.proposal, proposal: null, decided_by: DECIDED_BY_AGENT, decided_at: at });
+          Object.assign(next, { state: 'confirmed', answer: cur.proposal, proposal: null, reason: keptReason(cur, cur.proposal), decided_by: DECIDED_BY_AGENT, decided_at: at });
           Object.assign(payload, { applied: `Accepted the proposal: ${cur.proposal}` });
           line = { who: DECIDED_BY_OWNER, kind: 'owner-action', dimension, from: cur.answer, to: cur.proposal, what: `You let Claude Code decide: ${label}` };
         } else {
@@ -852,7 +862,7 @@ export function recordOwnerAction(gameId: string, input: OwnerAction, opts: Writ
         }
       } else {
         const to = (OWNER_MOVES as readonly string[]).includes(value ?? '') ? value as (typeof OWNER_MOVES)[number] : refuse(`value must be one of: ${OWNER_MOVES.join(', ')}`);
-        if (to === 'open') Object.assign(next, { state: 'open', answer: null, proposal: null, decided_by: null, decided_at: null });
+        if (to === 'open') Object.assign(next, { state: 'open', answer: null, proposal: null, reason: null, decided_by: null, decided_at: null });
         else if (to === 'na') Object.assign(next, { state: 'na', answer: null, proposal: null, reason: 'Marked not needed by you', decided_by: DECIDED_BY_OWNER, decided_at: at });
         else {
           const read = text(input.draft, 'draft');
@@ -860,7 +870,7 @@ export function recordOwnerAction(gameId: string, input: OwnerAction, opts: Writ
           // A draft on a decision that already had an answer replaces it: confirming a proposed decision confirms the draft.
           const drafted = read !== undefined || cur.state === 'proposed' ? cur.proposal : null;
           const a = drafted ?? cur.answer ?? cur.proposal ?? refuse(`${dimension} has no answer or proposal to ${to === 'locked' ? 'lock' : 'confirm'}`, 409);
-          Object.assign(next, { state: to, answer: a, proposal: null, decided_by: DECIDED_BY_OWNER, decided_at: at });
+          Object.assign(next, { state: to, answer: a, proposal: null, reason: keptReason(cur, a), decided_by: DECIDED_BY_OWNER, decided_at: at });
         }
         Object.assign(payload, { applied: `Moved from ${cur.state} to ${to}` });
         line = { who: DECIDED_BY_OWNER, kind: 'owner-action', dimension, from: cur.state, to, what: `You moved ${label} to ${to}` };
