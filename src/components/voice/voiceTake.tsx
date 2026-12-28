@@ -5,7 +5,7 @@
  * folded, how it was made (what was sent, settings, level, cost, read-back). The verdict is sent ONLY from these
  * click handlers, with the page's gate token; without a token the buttons are disabled and the room says why, once.
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StatusTag } from '@/components/ui/StatusTag';
 import { MicroLabel } from '@/components/ui/MicroLabel';
 import { RoomButton, RoomTextarea } from '@/components/workroom/controls';
@@ -42,6 +42,9 @@ export function VoiceTake({ take, n, voiceName, playing, gate, heard, onHeard, o
   const v = VERDICT[take.verdict];
   const rb = { ...readbackStateOf(take), readbackWer: take.readbackWer };
 
+  /** The take is on the page. A late answer must not move an owner who went to another line meanwhile. */
+  const here = useRef(true);
+  useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
   const judge = async (verdict: 'approved' | 'rejected', said: string, then?: () => void) => {
     setBusy(true);
     setError(null);
@@ -50,7 +53,7 @@ export function VoiceTake({ take, n, voiceName, playing, gate, heard, onHeard, o
     if (!r.ok) { setError(r.error); return; }
     clearNote(said);
     onChanged();
-    then?.();
+    if (here.current) then?.();
   };
 
   // An audition (the speaker has no cast voice) can be heard and rejected, never approved: cast first.

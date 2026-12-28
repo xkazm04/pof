@@ -20,11 +20,15 @@ const VOICES = [{ id: 'v1', characterId: 'rivet', name: 'Liam', providerVoiceId:
 let queue: QueueEntry[];
 let takes: Record<string, ReturnType<typeof take>[]>;
 let sent: Array<{ takeId: string; verdict: string }>;
+/** Set: a verdict is answered only when the returned function is called. */
+let held: Promise<void> | null;
+const hold = () => { let go = () => {}; held = new Promise<void>((r) => { go = r; }); return () => go(); };
 
 beforeEach(() => {
   queue = [entry('a1', 'no-takes', 0), entry('a2', 'awaiting-verdict', 3), entry('a3', 'awaiting-verdict', 1)];
   takes = { a1: [], a2: [take('a2', 3), take('a2', 2), take('a2', 1)], a3: [take('a3', 1)] };
   sent = [];
+  held = null;
   const good = (data: unknown) => Promise.resolve({ json: () => Promise.resolve({ success: true, data }) });
   vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
     if (url.endsWith('/voice/gate')) return good({ token: 'T' });
@@ -38,7 +42,7 @@ beforeEach(() => {
       const line = b.takeId.split('-')[0];
       takes[line] = takes[line].map((t) => (t.id === b.takeId ? { ...t, verdict: b.verdict } : t));
       if (b.verdict === 'approved') queue = queue.map((e) => (e.lineId === line ? { ...e, state: 'proven' } : e));
-      return good({ take: null });
+      return held ? held.then(() => good({ take: null })) : good({ take: null });
     }
     return good({ status: { proven: 0, total: queue.length, chars: 0, next: [queue[0]], quests: [] }, queue: [...queue], voices: VOICES });
   }));
@@ -145,6 +149,22 @@ describe('judging the waiting takes', () => {
     fireEvent.click(button('a3-t1', 'voice-approve'));
     await waitFor(() => expect(sent).toHaveLength(2));
     expect(openLine()).toBe('a3');
+  });
+
+  it('an answer that comes after the owner went to another line does not move them', async () => {
+    queue.push(entry('a4', 'awaiting-verdict', 1));
+    takes.a4 = [take('a4', 1)];
+    room();
+    await waitFor(() => expect(openLine()).toBe('a2'));
+    await ready();
+    playThrough(audioOf('a2-t2'));
+    const answer = hold();
+    fireEvent.click(button('a2-t2', 'voice-approve-next'));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    fireEvent.click(screen.getAllByTestId('voice-queue-line')[3]);
+    await waitFor(() => expect(openLine()).toBe('a4'));
+    await act(async () => { answer(); await new Promise((r) => setTimeout(r, 30)); });
+    expect(openLine()).toBe('a4');
   });
 
   it('takes that arrive while the owner writes leave the keyboard in the field', async () => {
