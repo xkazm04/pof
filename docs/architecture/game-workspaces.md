@@ -400,7 +400,9 @@ them, line by line, in play order. The page itself is described in [ui-shell.md]
   accepted, anything else is refused, named in the report, and that voice exports untreated.
 - **UI:** `/voice?g=<game>` (`src/components/voice/`; its frame is shared with `/art`): Queue (grouped by quest,
   progress per quest, Export: one run per quest, the note names each skipped line under its reason, `exportNote.ts`), Line (text, speaker, takes as players, then the bible and generate k takes with a direction), Cast
-  (voices with previews, cast, design from the bible). **One pass over the waiting takes** (`voiceTakes.tsx`): the page opens on the first line
+  (voices with previews, cast, design from the bible). In a wide window the queue scrolls in itself beside the open line;
+  in a narrow one the two stack. A line the owner opens is brought into the window in both, and the jumps stay over its
+  takes (`voiceQueueTab.tsx`). **One pass over the waiting takes** (`voiceTakes.tsx`): the page opens on the first line
   that waits for a verdict; "Hear the N waiting takes" plays them one after another through their own players
   (`clipRun.ts`: a pause, another clip or a clip that does not load ends the run, and a failed one is named); "Approve and
   next" opens the next line that waits, says what was proven and puts the focus on its own "Hear" button. The other takes

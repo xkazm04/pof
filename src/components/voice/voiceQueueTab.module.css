@@ -1,0 +1,22 @@
+/* The queue beside the open line. In a wide window the queue scrolls in itself and stays beside the line, so a row far down opens its line
+   in sight. In a narrow one the two stack, and the room brings the picked line up. The bar over the line stays while its takes scroll. */
+.cols { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 1.7fr); gap: 16px; align-items: start; }
+.queue { position: sticky; top: 12px; min-width: 0; max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain; padding: 2px 6px 2px 2px; }
+.column { min-width: 0; display: grid; gap: 6px; align-content: start; }
+.bar { position: sticky; top: 0; z-index: 1; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; padding: 6px 0; background: var(--surface); }
+.said { margin-right: auto; font-size: 14px; color: var(--signal-ok); }
+.line { min-width: 0; }
+/* What is brought up, or reached with the keyboard, does not stop under the bar. */
+.line, .column :is(button, textarea, select, summary, audio) { scroll-margin-top: 48px; }
+.back { display: none; margin-right: auto; }
+.jump { font-size: 14px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 4px; background: transparent; color: var(--ink); cursor: pointer; }
+.jump:disabled { color: var(--ink-3); cursor: default; }
+@media (max-width: 860px) {
+  .cols { grid-template-columns: minmax(0, 1fr); }
+  .queue { position: static; max-height: none; overflow: visible; }
+  .back { display: inline-block; }
+  /* Room to bring the line to the top of the window while it is still being read. */
+  .line { min-height: 100dvh; }
+  .line, .column :is(button, textarea, select, summary, audio) { scroll-margin-top: 90px; }
+  .jump:disabled { display: none; }
+}
