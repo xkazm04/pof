@@ -33,10 +33,12 @@ export const newDraftAt = (round: number): Draft => ({
 });
 /** An ask the owner answers in their own words: it offers no choices. */
 export const isOpenAsk = (e: Entry) => e.kind === 'op' && !e.choices.length && e.op?.kind === 'ask' && e.op.open && e.op.needs === 'answer';
+/** The agent asks again what the owner answered before, and put up no draft: only new words answer it. */
+const askedAgain = (e: Entry) => e.kind === 'decision' && !e.exploration && e.decision?.state === 'asked' && !!e.decision.answer && !e.decision.proposal;
 export const newDraft = (e: Entry): Draft => ({
   // A thought's draft is written for one part: `round` keeps which.
   ...newDraftAt(isThought(e) ? thoughtView(e).partIndex : e.rounds.at(-1)?.n ?? e.voiceRounds.at(-1)?.n ?? 0),
-  ...(isOpenAsk(e) ? { mode: 'own' as const } : {}),
+  ...(isOpenAsk(e) || askedAgain(e) ? { mode: 'own' as const } : {}),
 });
 
 /**
@@ -183,6 +185,7 @@ export function planOf(e: Entry, q: Draft): ReplyPlan {
         : `Enter records that this game does not need ${label}. You can still answer it later.`) + withNote };
   }
   if (q.mode === 'own' || isPlainAnswer(e)) {
+    if (!note && askedAgain(e)) return none('Save answer', `The agent asks about ${label} again. Write your answer; the one above stays until then.`);
     if (!note) return none('Save answer', wordlessOf(e).length && q.mode !== 'own' ? 'Write your answer first, or choose 1 or 2.' : 'Write your answer first.');
     if (open) return { label: 'Save my answer', valid: true, write: { door: 'studio/submit', body: submitBody(e, q, { override: note }), says: '' },
       says: `Enter writes your own answer to ${label} and picks it.` };
@@ -231,6 +234,7 @@ export function planOf(e: Entry, q: Draft): ReplyPlan {
     return { label: 'Confirm draft', valid: true, write: { door: 'status/actions', body, says: '' },
       says: `Enter confirms the agent's draft as your answer to ${label}.${withNote}` };
   }
+  if (askedAgain(e)) return none('Confirm', `The agent asks about ${label} again. Choose "My answer" to write one.`);
   if (!ex && dec?.answer && !dec.settled) {
     return none('Confirm', `${label} is answered, and an open problem stops it. There is nothing to confirm here; "My answer" replaces the answer.`);
   }

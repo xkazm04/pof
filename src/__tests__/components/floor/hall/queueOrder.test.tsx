@@ -76,6 +76,18 @@ describe('an answered decision an open problem stops', () => {
   });
 });
 
+describe('an answered decision the agent asks about again', () => {
+  const rows: [string, Partial<HallDecision>][] = [['ship.team', { state: 'asked', stateLabel: 'Asked', answer: 'One person' }], ['play.genre', draft]];
+
+  it('waits for the owner, first of all, and takes new words', () => {
+    const d = docket(rows), e = d.byId.get('castra-clausa:ship.team')!;
+    expect(queueOf(d, NONE).map((x) => [x.name, x.bucket])).toEqual([['ship.team', 'Asked now'], ['play.genre', 'Drafts to confirm']]);
+    expect(finalPlan(e, newDraft(e))).toMatchObject({ write: null, says: expect.stringMatching(/asks about ship\.team again\. Write your answer/) });
+    expect(finalPlan(e, { ...newDraft(e), note: 'Two people' }).write).toMatchObject({ body: { kind: 'answer', dimension: 'ship.team', value: 'Two people' } });
+    expect(finalPlan(e, { ...newDraft(e), mode: 'pick' }).says).not.toMatch(/problem/);
+  });
+});
+
 it('a decision that depends on another names it, with a way to it', () => {
   const d = docket([['vision.pitch', { ...draft, label: 'Pitch', unblocks: ['play.loop'] }], ['play.loop', { ...draft, label: 'Core loop', dependsOn: ['vision.pitch'], blockedBy: ['vision.pitch'] }]]);
   const jumps: string[] = [];

@@ -226,8 +226,9 @@ export function buildDocket(hall: FloorHall, l0: FloorL0 | null): Docket {
       ? [clips ? count(clips, 'clip') : last.variants.some((b) => b.cover) ? count(last.variants.length, 'option') : count(last.variants.length, 'draft'), `Round ${last.n}`, away, marked ? 'Marks saved, still waits' : undefined].filter(Boolean).join(' · ')
       : `${d.areaLabel} · ${state}`;
     // A question without options waits for the agent, unless a draft waits for the owner; a reopen waits once it has some.
-    // Answered, and held by an open problem: nothing here is left to confirm. A problem the owner must decide is its own item.
-    const stopped = !d.settled && !draft && !choosing && !!d.answer;
+    // Answered, and held by an open problem: nothing here is left to confirm. A problem the owner must decide is its own
+    // item. One the agent asks again has an answer too, and waits for another.
+    const stopped = d.state === 'blocked' && !draft && !choosing && !!d.answer;
     const waits = empty ? draft : reopen ? !away : !d.settled && !aside && !away && !stopped;
     const waiting = fresh || waits, holds = waiting ? held.get(d.dimension) : undefined;
     const bucket = fresh ? 'New rounds' : aside ? 'Set aside' : reopen && !empty && !away ? 'Asked to reopen' : away || stopped || noOptions || (reopen && empty) ? 'With the agent' : d.settled ? 'Settled' : d.blockedBy.length ? 'Depends on a decision' : choosing && !empty ? 'Choose an option' : d.state === 'asked' ? 'Asked now' : draft ? 'Drafts to confirm' : 'Open question';

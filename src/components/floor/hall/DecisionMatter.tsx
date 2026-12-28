@@ -50,7 +50,7 @@ export function DecisionMatter(p: MatterProps) {
   const says = wordless === 'agent' ? 'What the agent should know (optional)' : wordless === 'na' ? 'Why this game does not need it (optional)' : 'Your answer';
   const draft = draftOf(dec);
   const text = draft ?? dec.answer ?? dec.reason;
-  const label = draft ? 'Agent proposal' : plain ? (isReadOnly(e, q) ? 'With the agent' : dec.reason ? dec.stateLabel : says) : dec.stateLabel;
+  const label = draft ? 'Agent proposal' : plain ? (isReadOnly(e, q) ? 'With the agent' : dec.reason ? dec.stateLabel : says) : dec.state === 'asked' ? 'Recorded answer' : dec.stateLabel;
   const inArea = !dec.unblocks.length && !dec.dependsOn.length ? d.decisions.filter((x) => x !== e && x.area === e.area).slice(0, 3) : [];
   return (
     <>
