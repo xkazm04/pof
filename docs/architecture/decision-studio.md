@@ -135,7 +135,8 @@ Studio always agree.
   restart marks orphaned runs failed (what an open image or page seat had written is kept, marked `partial`), and leaves a run another live server on the same database works on (`owner_pid`). Every run spends the owner's subscriptions.
 - **Refused before anything starts**: an image brief with a `claude` working seat (it can not make images; no preset in
   code makes pictures for that reason), and an `outDir` a run already had or whose seat folders hold files (an old file
-  would pass as a new result). A CLI that ends in an error after writing its file fails the seat and keeps the file as
+  would pass as a new result), and a reference file whose name says it holds secrets (`.env`, a key, a credentials file),
+  because a reference is sent to the models. A CLI that ends in an error after writing its file fails the seat and keeps the file as
   unfinished.
 - **A long transcript keeps its end.** Of what a CLI prints, the first 1 MB and the last 3 MB are held (`runChild` in
   `standard/packages/bridge`): the result is the last line, and a page that took many steps prints far more than that.

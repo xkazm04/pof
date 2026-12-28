@@ -12,6 +12,7 @@ import {
   DEFAULT_RUN_TIMEOUT_MS, SEAT_TIMEOUT_MS, cancelRun, cancelSeat, configureCouncilRunner, getRun, judgedFor, listRuns, revealRun, runPids,
   seatPids, startRun, tryStartRun, waitForRun,
 } from '@/lib/council/runner';
+import { checkRefs } from '@/lib/council/area';
 import { insertRun } from '@/lib/council/councilDb';
 import { attemptJob, parseScores } from '@/lib/council/prompts';
 import { hideMakers } from '@/lib/council/makerNames';
@@ -254,6 +255,25 @@ describe('council runner: outDir confinement', () => {
       expect(r.ok, bad).toBe(false);
     }
     expect(tryStartRun({ ...input(), outDir: undefined }).ok).toBe(false);
+  });
+
+  it('refuses a ref whose name says it holds secrets, by itself, in such a folder or behind another name', () => {
+    const gameDir = path.join(BASE, 'a-game');
+    const put = (rel: string) => { const p = path.join(gameDir, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, 'KEY=1'); return p; };
+    const secrets = ['.env', 'config/service-account.json', '.ssh/notes.txt'].map(put);
+    // A folder link needs no rights on Windows, a file link does.
+    fs.symlinkSync(path.join(gameDir, '.ssh'), path.join(gameDir, 'docs-link'), 'junction');
+    for (const f of [...secrets, path.join(gameDir, 'docs-link', 'notes.txt')]) {
+      expect(checkRefs([f], [gameDir])).toEqual({ ok: false, error: `brief.refs: ${f} is not sent to a model: its name says it holds secrets` });
+    }
+    if (process.platform === 'win32') expect(checkRefs([`${secrets[0]}::$DATA`], [gameDir]).ok).toBe(false);
+    const notes = put('docs/environment.md');
+    expect(checkRefs([notes], [gameDir])).toEqual({ ok: true, data: [notes] });
+    // Where the game itself lies says nothing about its files.
+    const inside = path.join(gameDir, '.docker', 'game');
+    fs.mkdirSync(inside, { recursive: true });
+    fs.writeFileSync(path.join(inside, 'brief.md'), 'x');
+    expect(checkRefs([path.join(inside, 'brief.md')], [inside]).ok).toBe(true);
   });
 
   it('refuses refs outside the area and the known game folders', () => {
