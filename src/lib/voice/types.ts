@@ -189,6 +189,8 @@ export interface QueueEntry extends QueueLine {
   takes: number;
   pending: number;
   approvedTakeId: string | null;
+  /** The newest current take that waits for a verdict, also on a line that is proven; null when none does. */
+  waitingTakeId: string | null;
   /** Takes of this line that are auditions (the speaker has no cast voice): heard, never proven. */
   auditions: number;
   /** Current takes a screen flags: read-back over READBACK_FLAG_WER or a pause over SILENCE_FLAG_MS. */

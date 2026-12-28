@@ -2041,6 +2041,7 @@
         "src/components/voice/voiceQueue.tsx",
         "src/components/voice/voiceRoom.tsx",
         "src/components/voice/voiceRoomData.ts",
+        "src/components/voice/voiceScene.tsx",
         "src/components/voice/voiceTake.tsx",
         "src/components/voice/voiceTakes.tsx",
         "src/lib/audio-dir.ts",
@@ -4181,6 +4182,7 @@
     "files": 3061,
     "files": 3059,
     "files": 3061,
+    "files": 3062,
     "groups": 5,
     "use_cases": 0
   },

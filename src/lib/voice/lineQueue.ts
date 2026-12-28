@@ -148,7 +148,7 @@ export function queueEntries(db: Database.Database, gameId: string, lines: reado
   return lines.map((l) => {
     const all = byLine.get(`${l.questId}/${l.lineId}`) ?? [];
     const current = all.filter((t) => isCurrent(t, l, ctx));
-    return { ...l, ...lineState(l, all, ctx), takes: current.length, auditions: all.filter((t) => staleReason(t, l, ctx) === 'audition').length, flagged: current.filter(isFlagged).length, unscreened: current.filter(isUnscreened).length };
+    return { ...l, ...lineState(l, all, ctx), waitingTakeId: current.findLast((t) => t.verdict === 'pending')?.id ?? null, takes: current.length, auditions: all.filter((t) => staleReason(t, l, ctx) === 'audition').length, flagged: current.filter(isFlagged).length, unscreened: current.filter(isUnscreened).length };
   });
 }
 

@@ -18,7 +18,7 @@ const entry = (questId: string, lineId: string, questOrder: number, lineOrder: n
   gameId: 'gtai', questId, lineId, speaker: 'rivet', text: `${lineId} text`, textHash: 'h', purpose: ['funny'], questOrder, lineOrder,
   lineClass: lineId === 'a1' ? 'bark' : 'story', when: lineId === 'a1' ? ['static-whisper-burst'] : [],
   beatId: 'b1', beatTitle: 'Line Stopped', beatSummary: 'Rivet hides in a dumpster while the heat drains.',
-  present: true, syncedAt: 0, state, takes: state === 'no-takes' ? 0 : 1, pending: state === 'awaiting-verdict' ? 1 : 0, approvedTakeId: null,
+  present: true, syncedAt: 0, state, takes: state === 'no-takes' ? 0 : 1, pending: state === 'awaiting-verdict' ? 1 : 0, approvedTakeId: null, waitingTakeId: null,
   auditions: 0, unscreened: 0, flagged: lineId === 'a1' ? 1 : 0,
 });
 

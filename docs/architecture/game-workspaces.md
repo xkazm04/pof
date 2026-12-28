@@ -394,7 +394,10 @@ them, line by line, in play order. The page itself is described in [ui-shell.md]
   for takes (`leftToDo` in `voiceQueue.tsx`). **Cast on the line** (`castHere.tsx`): a line whose speaker has no cast voice
   shows that speaker's candidates, or a way to ask for voices when there is none to hear. Hearing the preview or an
   audition through unlocks Cast, and the auditions in that voice count at once, with no new render. A re-cast stays on
-  the Cast tab. Players are native `<audio controls>` (`voiceAudio.tsx`); a
+  the Cast tab. **Hear the scene** (`voiceScene.tsx`): the story lines of the open line's beat play in play order, as the
+  game plays them, each with its approved take, else the newest one that waits for a verdict (`waitingTakeId`). A line with
+  nothing to hear stays in the list with its reason; barks fire on their own tags, so they stand apart and play alone. It
+  judges nothing: a take heard there counts as heard on its line. Players are native `<audio controls>` (`voiceAudio.tsx`); a
   source that fails to load says why instead of looking silent. A take plays **as the game plays it** by default
   (`audio?takeId=&as=game`, `asGame.ts`: the export master, rendered once per take and target into
   `<voiceDir>/as-game/`), so the owner judges the level and device filter the player hears and compares takes

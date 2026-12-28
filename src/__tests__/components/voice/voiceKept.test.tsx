@@ -11,7 +11,7 @@ import type { QueueEntry } from '@/lib/voice/types';
 
 const entry = (lineId: string, state: QueueEntry['state']): QueueEntry => ({
   gameId: 'gtai', questId: 'q', lineId, speaker: 'rivet', text: `${lineId} text`, textHash: 'h', purpose: [], questOrder: 0, lineOrder: 0, lineClass: 'story', when: [],
-  beatId: null, beatTitle: null, beatSummary: null, present: true, syncedAt: 0, state, takes: 1, pending: 1, approvedTakeId: null, auditions: 0, unscreened: 0, flagged: 0,
+  beatId: null, beatTitle: null, beatSummary: null, present: true, syncedAt: 0, state, takes: 1, pending: 1, approvedTakeId: null, waitingTakeId: null, auditions: 0, unscreened: 0, flagged: 0,
 });
 const take = (lineId: string) => ({
   id: `take-${lineId}`, voiceId: 'v1', textHash: 'h', direction: '', sentText: 's', settings: { model: 'eleven_v3', stability: 0.5, similarityBoost: 0.75, style: 0, speed: 1 },
