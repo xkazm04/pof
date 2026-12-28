@@ -845,6 +845,7 @@
         "src/components/floor/hall/useHall.ts",
         "src/components/floor/hall/useHallController.ts",
         "src/components/floor/hall/useHallKeys.ts",
+        "src/components/floor/hall/useNow.ts",
         "src/components/floor/hall/useOptionDetail.ts",
         "src/components/floor/hall/visibleText.ts",
         "src/components/floor/hall/voiceReply.ts",
@@ -4168,7 +4169,7 @@
   },
   "stats": {
     "contexts": 35,
-    "files": 3059,
+    "files": 3060,
     "groups": 5,
     "use_cases": 0
   },

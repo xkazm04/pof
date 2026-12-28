@@ -49,7 +49,8 @@ Rules the store keeps (`thoughtStore.ts`):
 - **The Daily run entry mirrors the thought** (`writeWork` from `productionWrites.ts`, inside the same transaction,
   with its own `work-logged` line skipped): `running` and `applying` -> `running` (note "Working on: <part>",
   "Applying: ..."); `review` ("Waiting for your review: <part>"), `stuck`, `interrupted` -> `paused`; `done` -> `done`; `failed`
-  and `cancelled` -> `failed` ("Cancelled by you"). A `thoughtProgress` note lands on the run's note.
+  and `cancelled` -> `failed` ("Cancelled by you"). A `thoughtProgress` note lands on the run's note, and the thought's page in the Hall shows it with its age, beside how
+  long the part has been worked (`thoughtNow` in `floor/read/hall/operations.ts`).
 - **Turns reset** to 0 whenever the thought moves to another part or a part is sent back; each part's budget is its
   `budgetTurns`, else `RECIPE_DEFAULT_BUDGET` (`partBudget`).
 - **History** uses the four thought kinds, in the owner's words: `thought-sent` ("Thought sent: ..."), `thought-part`
@@ -93,10 +94,10 @@ Answers: `{ thought, next?, runner? }`.
 
 For a `session` thought the "Then the runner" column does not happen (no `runner` in the answer): the store has queued
 the news in the inbox, and Resume sets the thought `running` again, or `applying` when its last part is approved
-(`resumeSessionThought`). A `running` or `applying` session thought resumes too once the session has read every message
-(no pending item; `canTellSessionAgain` in `thoughtPending.ts`), for a session that read one and vanished: its state and
+(`resumeSessionThought`). A `running` or `applying` session thought resumes too once the session has read the last message
+(`canTellSessionAgain` in `thoughtPending.ts`: no pending item, or something touched the thought after it was queued), for a session that read one and vanished: its state and
 parts stay as they are, `resumed` is queued ("Told your session again: ...") and the history gets a line. With a message
-still pending: 409 "your session has not read the last message yet".
+still unread: 409 "your session has not read the last message yet".
 
 ## Records handed over
 

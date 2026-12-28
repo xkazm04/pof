@@ -13,7 +13,7 @@ import { ProblemActionSchema, RecipeSchema, THOUGHT_ENDED, type ThoughtItem, typ
 import { APPLY_FAILED_MARK, applyStopOf } from '@/lib/dispatch/apply';
 import { commandsMark, gateClick, mergeBranchOf } from '@/lib/dispatch/gateCommands';
 import { findThoughtFile, thoughtFolders } from '@/lib/dispatch/thoughtFiles';
-import { canTellSessionAgain } from '@/lib/dispatch/thoughtPending';
+import { canTellSessionAgain, waitsUnread } from '@/lib/dispatch/thoughtPending';
 import { checkKey } from '@/lib/game-status/proof';
 import { wireDimension } from '@/lib/game-status/snapshot';
 import { INBOX_TTL_MS, SUPERSEDED_NOTE } from '@/lib/game-status/writes';
@@ -81,10 +81,25 @@ function reviewItems(game: FloorGame, t: ThoughtRow, json: string): Record<strin
 }
 
 /**
+ * What a thought that is being worked has to show for it: since when, and the last thing its worker reported. A change
+ * of part writes the run's note at the part's own time, so a later note is the worker's (`thoughtProgress`). The
+ * checks and the merge touch no part: the run's time is their start, or for a session its last word on them.
+ */
+function thoughtNow(db: FloorGame['db'], t: ThoughtRow, parts: readonly ThoughtPartRow[]): Record<string, unknown> | undefined {
+  const part = parts.find((x) => x.idx === t.part_index);
+  if (!part || (t.state !== 'running' && t.state !== 'applying')) return undefined;
+  const run = hasTable(db, 'gs_work') ? db.prepare('SELECT note, updated_at FROM gs_work WHERE game_id = ? AND id = ?').get(t.game_id, t.work_run_id) as Pick<WorkRow, 'note' | 'updated_at'> | undefined : undefined;
+  const said = run && str(run.note) ? { note: trunc(run.note, 400), at: run.updated_at } : undefined;
+  if (t.state === 'applying') return t.worker === 'session' ? said : run && { since: run.updated_at };
+  return { since: part.updated_at, ...(said && said.at > part.updated_at ? said : {}) };
+}
+
+/**
  * What the owner's review of a thought needs. Items are sent only for a part that can be answered now (waiting for
  * review, or approved and stopped in apply), so the text of the other parts does not travel with the Hall.
  */
-function thoughtReview(game: FloorGame, t: ThoughtRow, parts: readonly ThoughtPartRow[], unread: boolean): Record<string, unknown> {
+function thoughtReview(game: FloorGame, t: ThoughtRow, parts: readonly ThoughtPartRow[]): Record<string, unknown> {
+  const unread = hasTable(game.db, 'gs_inbox') && waitsUnread(game.db, t as Parameters<typeof waitsUnread>[1]);
   const current = parts.find((x) => x.idx === t.part_index);
   const canSendBack = t.state === 'stuck' && current?.state === 'approved' && current.idx === parts.at(-1)?.idx && applyStopOf(t.reason) !== null;
   // Poof adds the failure under the owner's words on such a send-back; both count against one limit.
@@ -94,6 +109,7 @@ function thoughtReview(game: FloorGame, t: ThoughtRow, parts: readonly ThoughtPa
     worker: t.worker === 'session' ? 'session' : 'poof',
     // A session thought's worker learns of it from the inbox; until it reads the item, nobody is on it.
     unread: unread || undefined,
+    now: unread ? undefined : thoughtNow(game.db, t, parts),
     parts: parts.map((x) => {
       const [own, failed] = (x.note ?? '').split(APPLY_FAILED_MARK);
       const answerable = x === current && (t.state === 'review' || canSendBack);
@@ -208,7 +224,6 @@ export function buildOperations(game: FloorGame): { operations: HallOperation[];
       used.add('db:gs_problems');
     }
   }
-  const unread = new Set<string>();
   if (hasTable(db, 'gs_inbox')) {
     const states = thoughtStates(db, g);
     const clicks = db.prepare('SELECT * FROM gs_inbox WHERE game_id = ? ORDER BY created_at, rowid').all(g) as InboxRow[];
@@ -219,7 +234,6 @@ export function buildOperations(game: FloorGame): { operations: HallOperation[];
       if (!read) logDamaged(g, 'owner answer', q.id, q.payload_json);
       const pending = q.state === 'pending';
       const thought = thoughtOf(q);
-      if (thought && pending) unread.add(thought);
       const replaced = q.settled_note === SUPERSEDED_NOTE || latest.get(`thought:${thought}`) !== q.id;
       const done = thought ? thoughtItemNote(q, states.get(thought), replaced) : q.state === 'failed' ? dealtWith(q, latest) : undefined;
       const failedLive = q.state === 'failed' && !done;
@@ -280,7 +294,7 @@ export function buildOperations(game: FloorGame): { operations: HallOperation[];
         ...(open ? thoughtWait(t.state, t.reason, parts) : { needs: 'none' }), open, status: t.state,
         reason: t.state === 'failed' || t.state === 'cancelled' ? trunc(str(t.reason), 4000) : undefined,
         recipe: recipe ? compact({ title: trunc(str(recipe.title), 600), summary: trunc(str(recipe.summary), 4000) }) : undefined,
-        ...thoughtReview(game, t, parts, unread.has(t.id)),
+        ...thoughtReview(game, t, parts),
         handed: handedView(game, t.records_json),
         runs: open ? thoughtRuns(game, t, parts) : undefined,
         // The resume route's own rule: a session that read every message and went quiet can be told again.

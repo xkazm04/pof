@@ -78,8 +78,8 @@ export const UI_TIMEOUTS = {
   deviceIdleExpiry: 90 * 24 * 60 * 60 * 1000,
   /** The last use of an approved device is written at most this often. */
   deviceSeenEvery: 60_000,
-  /** How often the Hall recounts how long a council seat has been working. */
-  councilClockTick: 30_000,
+  /** How often the Hall recounts how long a council seat or a thought's part has been working. */
+  hallClockTick: 30_000,
   /** How long after a server start the first safe copy of the database is made, so the start does not wait for it. */
   copyStartDelay: 5000,
   /** How often a running Poof looks whether a day has passed since the last safe copy. */

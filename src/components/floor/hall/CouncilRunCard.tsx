@@ -2,28 +2,15 @@
  * One council run as it stands: what happened and what the owner can do, each seat in words, Stop for the run and for
  * one seat (two presses, each saying what is kept), and what was used. A blind run names its models as a set only.
  */
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { CouncilRunView } from '@/lib/council/view';
 import { stopCouncil } from '@/lib/floor/hallWrites';
-import { UI_TIMEOUTS } from '@/lib/constants';
 import { invalidateFloor } from '../data/floorSource';
 import { isWorking, runWords, seatUsage, seatWords, startedByWords, usageWords, resultWord } from './councilModel';
 import { sampleAsked } from '../shell/sample';
+import { useNow } from './useNow';
 import ui from './ui.module.css';
 import c from './Council.module.css';
-
-/** The time, recounted while something is working. */
-function useNow(running: boolean): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!running) return;
-    const tick = () => setNow(Date.now());
-    const first = setTimeout(tick, 0);
-    const t = setInterval(tick, UI_TIMEOUTS.councilClockTick);
-    return () => { clearTimeout(first); clearInterval(t); };
-  }, [running]);
-  return now;
-}
 
 const KEPT_RUN = 'Finished seats are kept. A page or picture already written is kept as unfinished; an answer still being written is lost. What was used stays used.';
 const KEPT_SEAT = 'The other seats go on. A page or picture it already wrote is kept as unfinished; an answer still being written is lost.';

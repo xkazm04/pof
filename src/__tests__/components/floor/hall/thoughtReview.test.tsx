@@ -21,7 +21,7 @@ import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { logWork } from '@/lib/game-status/productionWrites';
 import { ensureStatusTables } from '@/lib/game-status/statusDb';
 import { setMeta } from '@/lib/game-status/writes';
-import { resumeSessionThought, reviewThought } from '@/lib/dispatch/thoughtStore';
+import { resumeSessionThought, reviewThought, thoughtProgress } from '@/lib/dispatch/thoughtStore';
 import { APPLY_FAILED_MARK } from '@/lib/dispatch/apply';
 import { commandsMark } from '@/lib/dispatch/gateCommands';
 import { UI_TIMEOUTS } from '@/lib/constants';
@@ -248,6 +248,50 @@ it('a session thought says who works it and that the item is unread', async () =
   expect(c.textContent).toContain('Worked by your own session');
   expect(c.textContent).toContain('Sent to your session; it has not read it yet.');
   expect(says(c)).toContain('Your session has not read it yet.');
+});
+
+const nowSays = (c: HTMLElement) => c.querySelector('[data-role="hall-thought-now"]')?.textContent ?? '';
+/** The part began and the thought's run last said something this many minutes ago. */
+function worked(part: number, run: number, note: string) {
+  const now = Date.now(); // read once: a change of part stamps both rows with one time
+  const minutesAgo = (n: number) => new Date(now - n * 60_000).toISOString();
+  db.prepare('UPDATE gs_thought_parts SET updated_at = ?').run(minutesAgo(part));
+  db.prepare('UPDATE gs_work SET note = ?, updated_at = ?').run(note, minutesAgo(run));
+}
+
+it('a thought being worked says for how long, and what its agent reported last', async () => {
+  seed('running', 0, [{ title: 'Concept', state: 'running' }]);
+  worked(125, 125, 'Working on: Concept');
+  let c = await open();
+  expect(nowSays(c)).toBe("NowConcept has been worked on for 2 h 5 min.No word from Poof's agent yet.");
+  cleanup();
+  worked(125, 12, 'Two of three pictures are done');
+  c = await open();
+  expect(nowSays(c)).toBe('NowConcept has been worked on for 2 h 5 min.Two of three pictures are done12 min ago');
+  cleanup();
+  db.prepare("UPDATE gs_thoughts SET state = 'applying'").run();
+  worked(3000, 4, 'Applying: Sir Aldric');
+  c = await open();
+  expect(nowSays(c)).toBe('NowThe checks and the merge have been running for 4 min.');
+  cleanup();
+  db.prepare("UPDATE gs_thoughts SET state = 'stuck'").run();
+  expect(sent().now).toBeUndefined();
+});
+
+it('a session that works without having acked its message is not called unread, and can be told again', async () => {
+  seed('running', 0, [{ title: 'Concept', state: 'running' }]);
+  db.prepare("UPDATE gs_thoughts SET worker = 'session'").run();
+  db.prepare("INSERT INTO gs_inbox (game_id, id, kind, payload_json, state, created_at, expires_at) VALUES (?, 'ib-1', 'thought', ?, 'pending', ?, ?)")
+    .run(G, JSON.stringify({ thoughtId: T, event: 'sent', applied: 'Sent' }), AT, '2026-12-28T12:00:00.000Z');
+  expect(sent()).toMatchObject({ unread: true });
+  expect(sent().now).toBeUndefined();
+  expect(thoughtProgress(G, { thoughtId: T, note: 'Lore written' }, { db, now: new Date(NOW.getTime() + 60_000) }).ok).toBe(true);
+  expect(sent()).toMatchObject({ tellAgain: true, now: { since: AT, note: 'Lore written' } });
+  const c = await open();
+  expect(c.textContent).not.toContain('it has not read it yet');
+  expect(nowSays(c)).toContain('Lore written');
+  expect(resumeSessionThought(G, T, { db, now: new Date(NOW.getTime() + 120_000) }).ok).toBe(true);
+  expect(sent()).toMatchObject({ unread: true });
 });
 
 it('a session thought whose messages were all read can be told again, and does not wait for the owner', async () => {

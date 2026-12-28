@@ -20,6 +20,8 @@ export interface ThoughtRuns {
 export interface ThoughtView {
   runs?: ThoughtRuns;
   id: string; state: string; live: boolean; partIndex: number; worker: 'session' | 'poof'; branch?: string;
+  /** While it is worked: since when, and what its worker said last. */
+  now?: { since?: string; note?: string; at?: string };
   canSendBack: boolean; noteMax: number; unread: boolean; tellAgain: boolean; parts: ThoughtPartView[]; current?: ThoughtPartView;
 }
 
@@ -69,11 +71,13 @@ export function thoughtView(e: Entry): ThoughtView {
     note: atStr(p, 'note'), applyFailed: atStr(p, 'applyFailed'), items: atArr(p, 'items').map((i) => itemOf(e, i)),
   }));
   const partIndex = atNum(op, 'partIndex') ?? 0;
+  const now = at(op, 'now');
   const worker = atStr(op, 'worker') === 'session' ? 'session' : 'poof';
   return {
     runs: runsOf(at(op, 'runs'), worker, bool(at(op, 'tellAgain')) ?? false),
     id: e.id.slice(e.id.lastIndexOf(':') + 1), state: String(op?.status ?? ''), live: !!op?.open, partIndex,
     worker, branch: atStr(op, 'branch'),
+    now: now ? { since: atStr(now, 'since'), note: atStr(now, 'note'), at: atStr(now, 'at') } : undefined,
     unread: bool(at(op, 'unread')) ?? false, tellAgain: bool(at(op, 'tellAgain')) ?? false, canSendBack: bool(at(op, 'canSendBack')) ?? false, noteMax: atNum(op, 'noteMax') ?? 2000,
     parts, current: parts.find((p) => p.index === partIndex),
   };
