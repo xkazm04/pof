@@ -1,7 +1,7 @@
 /**
  * The one spawn door of Poof Bridge. Every CLI child goes through `runChild`: prompt on stdin,
  * a private empty working directory, an environment with the metering keys removed, a bounded
- * output buffer, and a reaper. Cancelling the signal kills the child's whole process tree by its
+ * output buffer (the start and the end of what it printed), and a reaper. Cancelling the signal kills the child's whole process tree by its
  * own PID (`taskkill /PID <pid> /T /F` on Windows, the process group elsewhere); nothing is ever
  * killed by image name.
  *
@@ -16,7 +16,9 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 
 const IS_WINDOWS = process.platform === 'win32';
-const MAX_OUTPUT_CHARS = 4 * 1024 * 1024;
+/** Of an over-long stream the start and the end are kept, the end being the larger part: the CLIs print their result last. */
+const OUTPUT_HEAD_CHARS = 1024 * 1024;
+const OUTPUT_TAIL_CHARS = 3 * 1024 * 1024;
 
 export interface ChildSpec {
   command: string;
@@ -137,6 +139,35 @@ export async function withTempDir<T>(fn: (dir: string) => Promise<T>): Promise<T
   }
 }
 
+/**
+ * One output stream, bounded. Cutting its end instead would lose the result line of a long run (an agent that reads
+ * pictures or edits a large page prints many MB), and work that was finished and paid for would read as failed.
+ */
+function boundedOutput(): { add: (d: string) => void; text: () => string } {
+  let head = '';
+  let tail = '';
+  let cut = 0;
+  const trim = (): void => {
+    if (tail.length <= OUTPUT_TAIL_CHARS) return;
+    cut += tail.length - OUTPUT_TAIL_CHARS;
+    tail = tail.slice(-OUTPUT_TAIL_CHARS);
+  };
+  return {
+    add(d) {
+      const room = OUTPUT_HEAD_CHARS - head.length;
+      if (room > 0) head += d.slice(0, room);
+      if (d.length <= room) return;
+      tail += d.slice(Math.max(0, room));
+      // Trimmed now and then, not at every chunk.
+      if (tail.length > 2 * OUTPUT_TAIL_CHARS) trim();
+    },
+    text() {
+      trim();
+      return cut === 0 ? head + tail : `${head}\n[... ${String(cut)} characters cut ...]\n${tail}`;
+    },
+  };
+}
+
 export function runChild(spec: ChildSpec): Promise<ChildResult> {
   return new Promise((resolve) => {
     if (spec.signal.aborted) {
@@ -158,8 +189,8 @@ export function runChild(spec: ChildSpec): Promise<ChildResult> {
           detached: true,
           stdio: ['pipe', 'pipe', 'pipe'],
         });
-    let stdout = '';
-    let stderr = '';
+    const stdout = boundedOutput();
+    const stderr = boundedOutput();
     let aborted = false;
     let settled = false;
     let killing: Promise<void> = Promise.resolve();
@@ -177,15 +208,11 @@ export function runChild(spec: ChildSpec): Promise<ChildResult> {
     if (child.pid !== undefined) spec.onSpawn?.(child.pid);
     child.stdout.setEncoding('utf8');
     child.stderr.setEncoding('utf8');
-    child.stdout.on('data', (d: string) => {
-      if (stdout.length < MAX_OUTPUT_CHARS) stdout += d;
-    });
-    child.stderr.on('data', (d: string) => {
-      if (stderr.length < MAX_OUTPUT_CHARS) stderr += d;
-    });
+    child.stdout.on('data', (d: string) => { stdout.add(d); });
+    child.stderr.on('data', (d: string) => { stderr.add(d); });
     child.stdin.on('error', () => undefined); // a child that exits before reading stdin
-    child.on('error', (e) => finish({ code: null, stdout, stderr, aborted, spawnError: e.message }));
-    child.on('close', (code) => finish({ code: aborted ? null : code, stdout, stderr, aborted }));
+    child.on('error', (e) => finish({ code: null, stdout: stdout.text(), stderr: stderr.text(), aborted, spawnError: e.message }));
+    child.on('close', (code) => finish({ code: aborted ? null : code, stdout: stdout.text(), stderr: stderr.text(), aborted }));
     child.stdin.end(spec.stdin ?? '');
   });
 }

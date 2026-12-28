@@ -131,6 +131,8 @@ Studio always agree.
   code makes pictures for that reason), and an `outDir` a run already had or whose seat folders hold files (an old file
   would pass as a new result). A CLI that ends in an error after writing its file fails the seat and keeps the file as
   unfinished.
+- **A long transcript keeps its end.** Of what a CLI prints, the first 1 MB and the last 3 MB are held (`runChild` in
+  `standard/packages/bridge`): the result is the last line, and a page that took many steps prints far more than that.
 - **A blind run tells no seat from another**: the order of a preset's seats is drawn (Studio and `POST /api/council/runs`;
   explicitly listed seats keep the caller's order), and errors lose model and maker names.
 - `/api/council/presets`, `/api/council/runs` (POST start, GET list), `/api/council/runs/[runId]`

@@ -61,6 +61,22 @@ describe('a CLI that ends in an error after writing its file', () => {
   });
 });
 
+describe('a page that took a long session', () => {
+  it('is finished, not unfinished: the result a CLI prints last is read after many MB of transcript', async () => {
+    const js = path.join(BASE, 'long.cjs');
+    fs.writeFileSync(js, `require('fs').writeFileSync('index.html', 'x');
+      const line = JSON.stringify({ type: 'user', data: 'x'.repeat(60000) }) + '\\n';
+      process.stdout.write(line.repeat(100));
+      process.stdout.write(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'A calm page', usage: { input_tokens: 9, output_tokens: 4 } }) + '\\n');`);
+    const bin = path.join(BASE, process.platform === 'win32' ? 'long.cmd' : 'long');
+    fs.writeFileSync(bin, process.platform === 'win32' ? `@"${process.execPath}" "${js}" %*\r\n` : `#!/bin/sh\nexec "${process.execPath}" "${js}" "$@"\n`, { mode: 0o755 });
+    configureCouncilRunner({ adapters: { claude: claudeSeat(bin) }, areaRoot: AREA, refRoots: () => [], slotDir: path.join(BASE, 'slots') });
+    const run = (await waitForRun(startRun(input(game(), { brief: { prompt: 'A page.', kind: 'spike' }, seats: [{ id: 's1', cli: 'claude', model: 'fake-1', label: 'F' }] })).id)) as CouncilRun;
+    expect(run.outputs[0]).toMatchObject({ state: 'done', text: 'A calm page', files: ['s1/index.html'], usage: { inputTokens: 9, outputTokens: 4 } });
+    expect(run.outputs[0].partial).toBeUndefined();
+  });
+});
+
 describe('a restart', () => {
   it('keeps what an open seat had written, as unfinished', () => {
     const g = game();
