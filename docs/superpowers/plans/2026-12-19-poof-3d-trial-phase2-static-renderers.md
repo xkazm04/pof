@@ -1,5 +1,7 @@
 # Poof 3D Trial, Phase 2: Three Static Renderers on the Cooked World Implementation Plan
 
+> **Retired 2026-12-22.** Poof's own 3D engine was removed in favour of Godot; this document is history. See "No 3D engine" in `docs/architecture/standard.md`.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Make all three executors draw the cooked 1 km world from one TypeScript runtime that streams it, and prove against an independent reference that nothing required is missing in twelve fixed views, across 100 cell transitions and while resources arrive late, fail or become obsolete.
