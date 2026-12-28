@@ -31,6 +31,9 @@ Each module creates its own tables on first use:
 
 - **A new column on a module's own table**: `addMissingColumns(db, table, { name: declaration })` (`src/lib/db-utils.ts`). It looks again
   under the write lock, because another process may be adding the same column.
+- **Every other test starts from an empty file and cannot see a forgotten one.** `src/__tests__/lib/core-database/older-database.test.ts` upgrades a
+  database made of the first shape of every table (`first-shapes.sql` beside it) and compares it with a new one. A new table adds one line
+  there, which the test prints; the lines that are there never change.
 - **A one-off rebuild in `db.ts`**: raise `SCHEMA_VERSION` and put the step behind `needsMigrations`. The whole upgrade is one
   IMMEDIATE transaction; whoever waits for the lock finds the work done.
 - Never drop a table or a column that holds the owner's rows without an export.
