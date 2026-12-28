@@ -15,8 +15,11 @@ import { useGamesList } from '@/stores/gamesListStore';
 import type { FloorL0 } from '@/lib/floor/types';
 import type { HallWaiting } from './types';
 
-/** The room Poof fills with nobody writing: What changed, from the history of the game's folder. */
-const FILLED_BY_POOF: ReadonlySet<string> = new Set(['game-history']);
+/**
+ * The rooms Poof fills with nobody writing: Tech from the results of the game's own checks, What changed from its folder's
+ * history, and what the models cost. A metric an agent reports stands in Tech too, but it is taken only for a game with a status, whose plan has a `readiness`.
+ */
+const FILLED_BY_POOF: ReadonlySet<string> = new Set(['tech', 'game-history', 'llm-cost']);
 
 /** Nobody wrote about the game: no problem, decision or word, no room but those Poof fills itself, and no agent at work on it. */
 export function planIsBlank(l0: FloorL0): boolean {

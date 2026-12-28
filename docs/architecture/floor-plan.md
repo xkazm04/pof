@@ -556,8 +556,9 @@ check of one of the room's decisions whose newest result fails and which the own
 (`read/gates.ts`, the rule the Hall's operations use). A decision no room lists has its check in the Hall only.
 
 A game whose plan and Hall were both read and hold nothing says so (`plan/NewGame.tsx`), with the request for its agent
-(`CopyRequest` of the home page, naming the game's folder). It leaves with the first fact somebody wrote. "What changed", which
-Poof fills by itself, does not end it. A failed read never shows it.
+(`CopyRequest` of the home page, naming the game's folder). It leaves with the first fact somebody wrote. The rooms Poof fills by
+itself do not end it: Tech with the results of the game's own checks, "What changed" and what the models cost. A failed read never
+shows it.
 
 ## Keys and Find
 

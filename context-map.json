@@ -232,6 +232,7 @@
         "src/components/floor/rooms/useRoomData.ts",
         "src/components/floor/rooms/useRoomKeys.ts",
         "src/lib/floor/model/l1.ts",
+        "src/lib/floor/read/gameHistory.ts",
         "src/lib/floor/read/l1/catalog.ts",
         "src/lib/floor/read/l1/catalogFacets.ts",
         "src/lib/floor/read/l1/combat.ts",
@@ -2523,6 +2524,7 @@
         "src/lib/copies/start.ts",
         "src/lib/copies/types.ts",
         "src/lib/db-changes.ts",
+        "src/lib/db-tables.ts",
         "src/lib/db-utils.ts",
         "src/lib/db.ts",
         "src/lib/devices/access.ts",
@@ -4195,7 +4197,7 @@
   },
   "stats": {
     "contexts": 35,
-    "files": 3088,
+    "files": 3090,
     "groups": 5,
     "use_cases": 0
   },
