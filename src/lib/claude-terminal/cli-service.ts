@@ -109,6 +109,9 @@ export interface CLIExecution {
   reported?: ReportedRun;
   /** Set by {@link abortExecution} so the spend row is stamped 'aborted'. */
   aborted?: boolean;
+  timedOut?: boolean;
+  /** The run was started with `--resume`. */
+  resumed?: boolean;
 }
 
 /** The last result decides how the run ended. The CLI's cost is a running total; its usage and duration are each result's own. */
@@ -216,6 +219,7 @@ function recordExecutionSpend(execution: CLIExecution): void {
       taskLabel: attr.taskLabel ?? null,
       sessionKey: attr.sessionKey ?? null,
       costUsd,
+      ...(execution.sessionId ? { session: { id: execution.sessionId, resumed: execution.resumed === true, saved: !execution.aborted && !execution.timedOut } } : {}),
       tokensIn: usage.inputTokens,
       tokensOut: usage.outputTokens,
       cacheReadTokens: usage.cacheReadTokens,
@@ -328,6 +332,7 @@ export function startExecution(
     events: [],
     logFilePath,
     attribution: options?.attribution,
+    resumed: !!resumeSessionId,
   };
 
   activeExecutions.set(executionId, execution);
@@ -510,6 +515,7 @@ export function startExecution(
         // kill the tree or claude's node.exe keeps running past the timeout.
         killProcessTree(childProcess, execution.startTime);
         execution.status = 'error';
+        execution.timedOut = true;
         const timeoutMinutes = UI_TIMEOUTS.cliExecutionTimeout / 60000;
         emitEvent({ type: 'error', data: { message: `Execution timed out after ${timeoutMinutes} minutes`, timedOut: true }, timestamp: Date.now() });
       }

@@ -45,6 +45,33 @@ describe('cli-spend-db', () => {
     expect(checklist?.avgCostUsd).toBeCloseTo(0.25, 5);
   });
 
+  describe('the turns of one Claude session', () => {
+    /** The totals Claude Code 2.1.358 reported for a new run and the ones that resumed it (0.42 USD a request). */
+    const turn = (total: number, resumed: boolean, saved = true, id = 's-1') =>
+      recordSpend({ taskType: 'thought-part', costUsd: total, tokensIn: 1, tokensOut: 1, session: { id, resumed, saved } }).costUsd;
+
+    it('each costs what it added, and together they cost what the session did', () => {
+      expect(turn(0.42, false)).toBeCloseTo(0.42, 6);
+      expect(turn(0.84, true)).toBeCloseTo(0.42, 6);
+      expect(turn(5, false, true, 's-other')).toBeCloseTo(5, 6); // another session in between
+      expect(turn(1.26, true)).toBeCloseTo(0.42, 6);
+      expect(getSpendDashboard().totalCostUsd).toBeCloseTo(6.26, 6);
+    });
+
+    it('a stopped run is not in the total the next one starts from', () => {
+      turn(1.68, false);
+      expect(turn(2.94, true, false)).toBeCloseTo(1.26, 6); // stopped: the session still holds 1.68
+      expect(turn(2.1, true)).toBeCloseTo(0.42, 6);
+      expect(turn(2.52, true)).toBeCloseTo(0.42, 6);
+    });
+
+    it('a run without a cost, or a session that counts from zero again, takes nothing away', () => {
+      turn(1, false);
+      expect(turn(0, true)).toBe(0);
+      expect(turn(0.3, true)).toBeCloseTo(0.3, 6);
+    });
+  });
+
   it('echoes the enforced UTC day/month windows on the budget status', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {

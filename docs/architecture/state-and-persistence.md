@@ -121,6 +121,9 @@ Every one of them may be blocked or empty: the page then starts from the server'
 
 ## What runs cost
 
-`startExecution` writes one row to `cli_spend` when a run ends: tokens, cost, how it ended and what it was for. The model spend room
+`startExecution` writes one row to `cli_spend` when a run ends: tokens, cost, how it ended and what it was for. A run that resumes
+a session reports the cost of the whole session, so the row keeps that total (`session_id`, `session_total_usd`) and its `cost_usd`
+is only what the run added. A run that was stopped keeps no total, as the session itself does not. (Rows from before
+2026-12-28 hold the reported totals: the later turns of a thought are counted too high there.) The model spend room
 of the Floor Plan reads the ledger (`src/lib/floor/read/l1/spend.ts`). Budget periods are UTC days and months
 (`src/lib/cli-spend/budgetPreview.ts`). Council runs use the owner's subscriptions and are not in it.

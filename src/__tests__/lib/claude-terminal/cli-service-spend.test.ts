@@ -107,6 +107,20 @@ describe('cli-service — server-side spend recording', () => {
     expect(recordSpend).toHaveBeenCalledWith(expect.objectContaining({ status: 'completed', costUsd: 1.5, tokensIn: 11, tokensOut: 7, durationMs: 2234 }));
   });
 
+  it('says which session a run belongs to, whether it resumed it and whether the session kept its total', () => {
+    const sessionOf = (resume: string | undefined, stop: boolean) => {
+      const id = startExecution(TMP, 'p', resume);
+      const proc = spawn.mock.results.at(-1)!.value as ReturnType<typeof makeFakeProc>;
+      proc.stdout.emit('data', Buffer.from(resultLine()));
+      if (stop) abortExecution(id);
+      proc.emit('close', stop ? 1 : 0);
+      return recordSpend.mock.calls.at(-1)![0].session;
+    };
+    expect(sessionOf(undefined, false)).toEqual({ id: 's1', resumed: false, saved: true });
+    expect(sessionOf('s1', false)).toEqual({ id: 's1', resumed: true, saved: true });
+    expect(sessionOf('s1', true)).toEqual({ id: 's1', resumed: true, saved: false });
+  });
+
   it('aborted: an aborted run records an aborted row', () => {
     const id = startExecution(TMP, 'p', undefined, undefined, { attribution: { taskType: 'module-scan' } });
     const proc = spawn.mock.results[0].value as ReturnType<typeof makeFakeProc>;
