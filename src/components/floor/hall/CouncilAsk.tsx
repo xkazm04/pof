@@ -15,7 +15,7 @@ import { hallMemory, isSending, useHallMemory } from './hallMemory';
 import { resultWord } from './councilModel';
 import { count, hallDate } from './format';
 import type { Entry } from './docket';
-import type { Draft } from './reply';
+import { draftsAfter, type Draft } from './reply';
 import ui from './ui.module.css';
 import c from './Council.module.css';
 
@@ -84,12 +84,14 @@ export function CouncilAsk({ gameId, e, q, onClose }: { gameId: string; e: Entry
     if (sampleAsked()) { setSaid('Not started: this page shows sample data.'); return; }
     const body = { explorationId: e.exploration.id, verdicts: verdictsOf(e, q), more: { direction: direction.trim(), preset: chosen.id, kind } };
     const says = `Ask the council ${chosen.label} for a new round`;
-    const key = hallMemory.of(gameId).log.length + 1;
+    const was = hallMemory.of(gameId), key = was.log.length + 1, sent = was.drafts[e.id];
     hallMemory.change(gameId, (k) => ({ ...k, log: [{ key, entryId: e.id, name: e.name, action: 'Ask a council', says, decides: false, status: 'sending', at: new Date().toISOString(), stays: true }, ...k.log] }));
-    const r = await sendHallWrite(gameId, { door: 'studio/submit', body, says });
+    const w = { door: 'studio/submit' as const, body, says };
+    const r = await sendHallWrite(gameId, w);
     const lost = !r.ok && r.error === UNANSWERED;
     hallMemory.change(gameId, (k) => ({
-      ...k,
+      // The reply bar must not go on offering the same words as a new round: Enter would ask for it twice.
+      drafts: r.ok ? draftsAfter(k.drafts, e.id, sent, w) : k.drafts,
       log: k.log.map((x) => (x.key === key ? { ...x, status: r.ok ? 'recorded' as const : lost ? 'unanswered' as const : 'refused' as const, result: r.ok ? r.data.summary : r.error, warning: r.ok ? r.data.warning : undefined } : x)),
     }));
     if (r.ok || lost) invalidateFloor(gameId);

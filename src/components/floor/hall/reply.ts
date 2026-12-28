@@ -49,12 +49,23 @@ export function unsentOf(q: Draft, w: HallWrite): Draft | undefined {
   const sent = w.door === 'studio/handoff' ? [] : w.door === 'voice/casting' ? [w.body.note] : w.door === 'thoughts' ? [w.move === 'review' ? w.body.note : undefined] : w.door === 'status/actions'
     ? [w.body.note, w.body.kind === 'answer' ? w.body.value : undefined]
     : [w.body.note, w.body.override, w.body.more?.direction];
-  const note = sent.includes(q.note.trim()) ? '' : q.note;
+  // A council's direction starts as the note and may have been added to before it was sent.
+  const grown = w.door === 'studio/submit' && !!w.body.more?.direction.includes(q.note.trim());
+  const note = grown || sent.includes(q.note.trim()) ? '' : q.note;
   // Only the Studio door takes the notes on single options.
   const carried = new Set(w.door === 'studio/submit' ? w.body.verdicts.map((v) => v.variantId)
     : w.door === 'voice/casting' ? w.body.verdicts.map((v) => v.voiceId) : []);
   const notes = Object.fromEntries(Object.entries(q.notes).filter(([id, n]) => n.trim() && !carried.has(id)));
   return note.trim() || Object.keys(notes).length ? { ...newDraftAt(q.round), note, notes } : undefined;
+}
+
+/** The drafts once `w` is recorded: `sent` (the draft it was made from) goes, unless it was changed on the way. */
+export function draftsAfter(drafts: Readonly<Record<string, Draft>>, entryId: string, sent: Draft | undefined, w: HallWrite): Record<string, Draft> {
+  const out = { ...drafts };
+  if (!sent || out[entryId] !== sent) return out;
+  const left = unsentOf(sent, w);
+  if (left) out[entryId] = left; else delete out[entryId];
+  return out;
 }
 
 export interface ReplyPlan {

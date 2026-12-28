@@ -541,6 +541,13 @@ export function listRuns(opts: { origin?: string; limit?: number } = {}): Counci
   return readRuns(opts).map((r) => presentRun(settleOrphan(r)));
 }
 
+/** What a cancel answers: the run as it stands, or that its seats belong to another server and still work. */
+function afterCancel(id: string): Result<CouncilRun, string> {
+  const run = getRun(id);
+  if (run && ownedElsewhere(run)) return { ok: false, error: `council run ${id} is worked on by another Poof server on this machine; cancel it there` };
+  return run ? { ok: true, data: run } : { ok: false, error: `no council run ${id}` };
+}
+
 /** Cancel a live run: kills every child by PID and waits for the kills. A finished run is returned unchanged. */
 export async function cancelRun(id: string): Promise<Result<CouncilRun, string>> {
   const active = registry().get(id);
@@ -549,9 +556,7 @@ export async function cancelRun(id: string): Promise<Result<CouncilRun, string>>
     active.controller.abort();
     await active.done;
   }
-  const run = getRun(id);
-  if (run && ownedElsewhere(run)) return { ok: false, error: `council run ${id} is worked on by another Poof server on this machine; cancel it there` };
-  return run ? { ok: true, data: run } : { ok: false, error: `no council run ${id}` };
+  return afterCancel(id);
 }
 
 /**
@@ -560,7 +565,7 @@ export async function cancelRun(id: string): Promise<Result<CouncilRun, string>>
  * seat's abort reaches `runChild`'s reaper) before this answers. The output ends `failed` with
  * `error: 'cancelled: <reason>'`, keeping a spike/image seat's work so far as a `partial` output.
  * `seat` is the seat id (`s2`) or the output's label (`B`, for blind runs). A seat that already finished, or a
- * run that is no longer live, is answered unchanged.
+ * run that is no longer live, is answered unchanged; a seat another Poof server works on is an error, as for `cancelRun`.
  */
 export async function cancelSeat(runId: string, seat: string, reason?: string): Promise<Result<CouncilRun, string>> {
   const why = (reason ?? '').trim().slice(0, MAX_REASON) || DEFAULT_CANCEL_REASON;
@@ -568,14 +573,14 @@ export async function cancelSeat(runId: string, seat: string, reason?: string): 
   if (!stored) return { ok: false, error: `no council run ${runId}` };
   const output = stored.outputs.find((o) => o.seatId === seat) ?? stored.outputs.find((o) => o.label === seat);
   if (!output) return { ok: false, error: `council run ${runId} has no seat or output label "${seat}"` };
+  if (output.state !== 'pending' && output.state !== 'running') return { ok: true, data: getRun(runId) ?? stored };
   const live = registry().get(runId)?.seats.get(output.seatId);
-  if (live && (output.state === 'pending' || output.state === 'running')) {
+  if (live) {
     live.cancelReason ??= why;
     live.controller.abort();
     await live.done;
   }
-  const run = getRun(runId);
-  return run ? { ok: true, data: run } : { ok: false, error: `no council run ${runId}` };
+  return afterCancel(runId);
 }
 
 /** The PIDs one seat of a live run has spawned (for diagnostics and tests). */

@@ -153,7 +153,8 @@ Studio always agree.
   the owner reads each model and effort, the number of CLI runs, what comes back, the longest it can run, whose accounts
   it uses, what each seat reads, that no price is known beforehand, and what earlier runs of the same seats reported. No preset is chosen for
   them and the start takes a second press. It goes through `studio/submit` with `more.preset` and the page's token, so
-  an agent gets 403.
+  an agent gets 403. A started council takes its direction, marks and notes out of the reply bar, which would otherwise
+  offer them again as a new round for the agent; the page then opens the council's round by itself.
 - **What can work** (`lib/council/facts.ts`, `GET /api/council/presets?facts=1`). A preset is not offered for a kind a
   seat can not make, or with a CLI that is missing or signed out. That is read from `claude auth status` and
   `codex login status` (`cliStatus.ts`), never from a model call; an unreadable answer is offered and said as unchecked.

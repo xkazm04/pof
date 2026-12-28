@@ -175,6 +175,9 @@ describe('council runner: judge', () => {
   it('a judge whose answer scores an output it was not given fails', () => {
     expect(parseScores({ scores: { x: { score: 5, reason: '' }, y: { score: 5, reason: '' } } }, ['x']).ok).toBe(false);
     expect(parseScores({ scores: { x: { score: 11, reason: '' } } }, ['x']).ok).toBe(false);
+    // A score that was not given is no 0, the worst one.
+    for (const score of [null, '', ' ', false, true, [], undefined]) expect(parseScores({ scores: { x: { score, reason: 'r' } } }, ['x']).ok).toBe(false);
+    expect(parseScores({ scores: { x: { score: 0, reason: 'r' }, y: { score: '7.5', reason: 'r' } } }, ['x', 'y'])).toMatchObject({ ok: true, data: { x: { score: 0 }, y: { score: 7.5 } } });
     expect(parseScores({ scores: { x: { score: 4, reason: 'r' } } }, ['x'])).toEqual({ ok: true, data: { x: { score: 4, reason: 'r' } } });
   });
 });
@@ -279,6 +282,10 @@ describe('council runner: timeouts and restarts', () => {
     const stop = await cancelRun(other);
     expect(stop.ok).toBe(false);
     if (!stop.ok) expect(stop.error).toMatch(/another Poof server/);
+    // Nor is one of its seats: "ok" here would tell the owner that a seat stopped which goes on spending.
+    const seat = await cancelSeat(other, 'A');
+    expect(seat.ok ? 'said to be stopped' : seat.error).toMatch(/another Poof server/);
+    expect(getRun(other)?.outputs[0].state).toBe('running');
     // A process id used again by something else does not keep a run alive for ever.
     expect(getRun(add('old', process.ppid, new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString()))?.state).toBe('failed');
     expect(getRun(add('mine', process.pid))?.state).toBe('failed');

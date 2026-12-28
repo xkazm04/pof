@@ -105,6 +105,27 @@ it('reads the terms, chooses nothing by itself, and starts only on the second pr
   expect(c.textContent).toMatch(/Session · 1 write recorded/);
 });
 
+it('a started council takes the words and marks it was given out of the reply bar, and nothing else', async () => {
+  const c = await open(fixtureSource);
+  const bar = () => $<HTMLTextAreaElement>(c, '[data-role="hall-reply-bar"] textarea');
+  fireEvent.change($(c, 'select[aria-label="Response type"]'), { target: { value: 'ask' } });
+  fireEvent.change(bar(), { target: { value: 'Say it in one breath' } });
+  await openForm(c);
+  await waitFor(() => expect(c.querySelector('input[name="council-preset"]')).not.toBeNull());
+  // Added to in the form: still the same words.
+  fireEvent.change($(c, '[data-role="hall-council-ask"] textarea'), { target: { value: 'Say it in one breath, please' } });
+  fireEvent.click($(c, 'input[name="council-preset"]'));
+  vi.useFakeTimers({ toFake: ['Date'] });
+  fireEvent.click($(c, '[data-testid="hall-council-review"]'));
+  vi.setSystemTime(Date.now() + 2000);
+  await act(async () => { fireEvent.click($(c, '[data-testid="hall-council-start"]')); });
+  await waitFor(() => expect(posted()).toHaveLength(1));
+  await waitFor(() => expect(c.querySelector('[data-role="hall-council-ask"]')).toBeNull());
+  expect(bar()?.value ?? '').toBe('');
+  expect($(c, '[data-role="hall-reply-bar"]').textContent).not.toContain('Request new round');
+  expect(hallMemory.of(G).drafts).toEqual({});
+});
+
 it('a preset that can not make the asked kind says why and can not be chosen', async () => {
   const c = await open(fixtureSource);
   fireEvent.change($(c, 'select[aria-label="Response type"]'), { target: { value: 'ask' } });
