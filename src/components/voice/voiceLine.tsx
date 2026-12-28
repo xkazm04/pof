@@ -1,20 +1,17 @@
 'use client';
 
-/** The selected line: text, speaker, the speaker's voice bible (collapsible), its takes and the generate form. */
+/** The selected line: text and speaker, its takes, then the speaker's voice bible (collapsible) and the paid generate form. */
 import { MicroLabel } from '@/components/ui/MicroLabel';
 import { StatusTag } from '@/components/ui/StatusTag';
 import { LoadingRow } from '@/components/ui/LoadingRow';
 import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
-import type { GateState } from '@/components/workroom/gate';
 import { LINE_STATE } from './voiceQueue';
-import { VoiceTake } from './voiceTake';
+import { VoiceTakes, type TakeActions } from './voiceTakes';
 import { VoiceGenerate } from './voiceGenerate';
 import { VoiceLineContext } from './voiceLineContext';
 import { useLineDetail, type LineKey } from './voiceRoomData';
 
-export function VoiceLine({ sel, gate, onChanged }: {
-  sel: LineKey | null; gate: GateState; onChanged: () => void;
-}) {
+export function VoiceLine({ sel, arrived, onChanged, ...act }: TakeActions & { sel: LineKey | null; arrived: boolean }) {
   const { read, reload } = useLineDetail(sel);
   if (!sel) return <p data-testid="voice-line" style={{ color: 'var(--ink-3)' }}>Pick a line from the queue.</p>;
   if (read.kind === 'loading') return <LoadingRow variant="inline" label="Reading the line…" />;
@@ -36,6 +33,7 @@ export function VoiceLine({ sel, gate, onChanged }: {
         {d.line.purpose.length > 0 && <MicroLabel mono tone="muted">purpose: {d.line.purpose.join(', ')}</MicroLabel>}
         <VoiceLineContext line={d.line} />
       </header>
+      <VoiceTakes {...act} takes={d.takes} nameOf={nameOf} arrived={arrived} onChanged={changed} />
       <details data-testid="voice-bible">
         <summary style={{ cursor: 'pointer', fontSize: 15, color: 'var(--ink)' }}>Voice bible: {d.line.speaker}</summary>
         {d.bible
@@ -43,14 +41,6 @@ export function VoiceLine({ sel, gate, onChanged }: {
           : <p style={{ color: 'var(--partial-ink)', fontSize: 14 }}>No voice bible at games/gtai/voices/{d.line.speaker}.md</p>}
       </details>
       <VoiceGenerate line={sel} voices={d.voices} onGenerated={changed} />
-      <MicroLabel mono uppercase tone="muted">Takes ({d.takes.length})</MicroLabel>
-      {d.takes.length === 0
-        ? <p style={{ color: 'var(--ink-3)', fontSize: 15 }}>No takes yet for this line.</p>
-        : (
-          <ul style={{ margin: 0, padding: 0, display: 'grid', gap: 6 }}>
-            {d.takes.map((take) => <VoiceTake key={take.id} take={take} voiceName={nameOf(take.voiceId)} gate={gate} onChanged={changed} />)}
-          </ul>
-        )}
     </section>
   );
 }

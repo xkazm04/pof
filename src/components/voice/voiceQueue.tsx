@@ -88,7 +88,7 @@ export function VoiceQueue({ queue, quests, selected, onSelect, onExport, export
                         <MicroLabel mono tone="muted">{l.speaker}</MicroLabel>
                         <StatusTag level={s.level} word={s.word} />
                         {l.lineClass === 'bark' && <span data-testid="voice-line-class"><MicroLabel mono tone="muted">bark</MicroLabel></span>}
-                        {l.takes > 0 && <MicroLabel mono tone="muted">{l.takes} takes{l.pending ? ` · ${l.pending} pending` : ''}</MicroLabel>}
+                        {l.takes > 0 && <MicroLabel mono tone="muted">{l.takes} {l.takes === 1 ? 'take' : 'takes'}{l.pending && l.state !== 'proven' ? ` · ${l.pending} pending` : ''}</MicroLabel>}
                         {l.auditions > 0 && <span data-testid="voice-line-audition"><StatusTag level="warn" word={`${l.auditions} audition${l.auditions === 1 ? '' : 's'}`} /></span>}
                         {l.unscreened > 0 && <span data-testid="voice-line-unscreened"><StatusTag level="warn" word={`${l.unscreened} unscreened`} /></span>}
                         {l.flagged > 0 && <span data-testid="voice-line-flagged"><StatusTag level="warn" word={`${l.flagged} flagged`} /></span>}

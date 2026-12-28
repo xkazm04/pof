@@ -2023,6 +2023,7 @@
         "src/components/voice/castingRoster.tsx",
         "src/components/voice/castingRoundPanel.tsx",
         "src/components/voice/castingRow.tsx",
+        "src/components/voice/clipRun.ts",
         "src/components/voice/exportNote.ts",
         "src/components/voice/noCloneNote.ts",
         "src/components/voice/runs.ts",
@@ -2040,6 +2041,7 @@
         "src/components/voice/voiceRoom.tsx",
         "src/components/voice/voiceRoomData.ts",
         "src/components/voice/voiceTake.tsx",
+        "src/components/voice/voiceTakes.tsx",
         "src/lib/audio-dir.ts",
         "src/lib/audio-gen/errors.ts",
         "src/lib/audio-gen/providers/elevenLabsFetch.ts",
@@ -4175,6 +4177,7 @@
     "contexts": 35,
     "files": 3060,
     "files": 3061,
+    "files": 3059,
     "groups": 5,
     "use_cases": 0
   },

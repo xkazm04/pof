@@ -4,9 +4,9 @@
  * The Voice room (lane pof-voice): the owner listens and judges here while the `/gta --voice` CLI
  * generates takes. Queue (lines in play order) beside the selected line; Cast (voices per character).
  * Human gated: verdicts and casting are clicks in this page, carrying its gate token. The selected line changes only by
- * the owner's click, and is kept for a reload of the tab.
+ * the owner's click ("Approve and next" is one), and is kept for a reload of the tab.
  */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { TabBar } from '@/components/ui/TabBar';
 import { MicroLabel } from '@/components/ui/MicroLabel';
 import { LoadingRow } from '@/components/ui/LoadingRow';
@@ -50,12 +50,23 @@ export function VoiceRoom({ cast }: { cast: string | null }) {
   const [picked, setPicked] = useState<LineKey | null>(() => keptLine(lineKey));
   useEffect(() => { if (picked) setKeptText(lineKey, JSON.stringify(picked)); }, [lineKey, picked]);
   const { notes, run } = useExport();
+  const [heard, setHeard] = useState<ReadonlySet<string>>(new Set());
+  const onHeard = useCallback((id: string) => setHeard((was) => (was.has(id) ? was : new Set(was).add(id))), []);
+  /** The owner came to this line by a "next" press: the keyboard goes on there, and `said` tells what that press did. */
+  const [arrived, setArrived] = useState(false);
+  const [said, setSaid] = useState('');
+  const open = (k: LineKey, by: 'next' | 'pick', done = '') => {
+    setPicked({ questId: k.questId, lineId: k.lineId });
+    setArrived(by === 'next');
+    setSaid(done);
+  };
 
   const data = read.kind === 'ready' ? read.data : null;
-  // The first visit opens the next line to judge; from then on only a click moves it.
-  const first = data?.status.next[0] ?? data?.queue[0];
+  // The first visit opens the first line that waits for a verdict, else the first unproven one; from then on only a click moves it.
+  const first = data && (nextToJudge(data.queue, null) ?? data.status.next[0] ?? data.queue[0]);
   if (!picked && first) setPicked({ questId: first.questId, lineId: first.lineId });
   const sel = picked;
+  const next = data ? nextToJudge(data.queue, sel) : null;
   const gone = !!data && !!sel && !data.queue.some((e) => e.questId === sel.questId && e.lineId === sel.lineId);
 
   return (
@@ -74,13 +85,14 @@ export function VoiceRoom({ cast }: { cast: string | null }) {
       {data && tab === 'queue' && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'start' }}>
           <div style={{ flex: '1 1 300px', minWidth: 0 }}>
-            <VoiceQueue queue={data.queue} quests={data.status.quests} selected={sel} onSelect={setPicked} onExport={(q) => void run(q)} exportNotes={notes} />
+            <VoiceQueue queue={data.queue} quests={data.status.quests} selected={sel} onSelect={(k) => open(k, 'pick')} onExport={(q) => void run(q)} exportNotes={notes} />
           </div>
           <div style={{ flex: '2 1 420px', minWidth: 0, display: 'grid', gap: 6, alignContent: 'start' }}>
-            <NextToJudge queue={data.queue} sel={sel} onSelect={setPicked} />
+            <NextToJudge queue={data.queue} next={next} said={said} onNext={(k) => open(k, 'next')} />
             {gone
               ? <p role="status" data-testid="voice-line-gone" style={{ color: 'var(--partial-ink)', fontSize: 15 }}>The line {sel.lineId} of {sel.questId} is no longer in the queue. Pick another line, or use Next to judge.</p>
-              : <VoiceLine sel={sel} gate={gate} onChanged={reload} />}
+              : <VoiceLine sel={sel} arrived={arrived} gate={gate} heard={heard} onHeard={onHeard} onChanged={reload}
+                  onNext={next && sel ? () => open(next, 'next', `${sel.lineId} is proven.`) : null} />}
           </div>
         </div>
       )}
@@ -100,15 +112,15 @@ function keptLine(key: string): LineKey | null {
   }
 }
 
-/** Jump to the next line whose takes wait for a verdict (fewer clicks per verdict, not fewer verdicts). */
-function NextToJudge({ queue, sel, onSelect }: { queue: QueueEntry[]; sel: LineKey | null; onSelect: (k: LineKey) => void }) {
+/** Jump to the next line whose takes wait for a verdict (fewer clicks per verdict, not fewer verdicts). `said`: what the last press did. */
+function NextToJudge({ queue, next, said, onNext }: { queue: QueueEntry[]; next: QueueEntry | null; said: string; onNext: (k: LineKey) => void }) {
   const waiting = queue.filter((e) => e.state === 'awaiting-verdict').length;
-  const next = nextToJudge(queue, sel);
   return (
     <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+      <span role="status" data-testid="voice-just-judged" style={{ marginRight: 'auto', fontSize: 14, color: 'var(--signal-ok)' }}>{said}</span>
       <MicroLabel mono tone="muted">{waiting} {waiting === 1 ? 'line waits' : 'lines wait'} for your verdict</MicroLabel>
       <button type="button" className="focus-ring" data-testid="voice-next-to-judge" disabled={!next}
-        onClick={() => next && onSelect({ questId: next.questId, lineId: next.lineId })}
+        onClick={() => next && onNext(next)}
         style={{ fontSize: 14, padding: '2px 8px', border: '1px solid var(--line)', borderRadius: 4, background: 'transparent', color: next ? 'var(--ink)' : 'var(--ink-3)', cursor: next ? 'pointer' : 'default' }}>
         {next ? `Next to judge: ${next.lineId} →` : 'Nothing else waiting'}
       </button>

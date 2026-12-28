@@ -307,9 +307,12 @@ them, line by line, in play order. The page itself is described in [ui-shell.md]
   browser fetch and signed with a per-process secret (10 minutes). The CLI and agent tools are refused 403
   (`src/__tests__/api/voice-gate.test.ts`). The limit is written down: a local process that forges browser
   headers passes; the gate stops accidents and the agent path, not an adversary. In the page, **Approve unlocks
-  only after the take has been played through** (80 %, `voiceAudio.tsx` `HEARD_FRACTION`): a UI guard against
+  only after the take has been played through as the game plays it** (80 % of it really played, `wasHeard` in
+  `voiceAudio.tsx`: moving the position is not hearing; the provider original does not count, because export writes the
+  game's version, and a take that can not be made as the game plays it stays locked with that reason): a UI guard against
   approving unheard audio (registry `hitl-approval`, rubber-stamping), not part of the server gate; Reject stays open.
-  Cast works the same way for a voice with a preview (a stock voice has none and is judged by its takes).
+  A take that was heard stays so while the page is open. Cast works the same way for a voice with a preview (a stock
+  voice has none and is judged by its takes).
   The page (`src/components/workroom/gate.ts`) renews its token at half-life and on focus or
   visibility, keeps a still-good one when a renewal fails, and sends a write once more, with a new token, only when it
   was refused for the token alone (`GATE_TOKEN_REFUSED`, `OPERATOR_TOKEN_REFUSED` in `gateHeader.ts`). Every Voice
@@ -376,9 +379,12 @@ them, line by line, in play order. The page itself is described in [ui-shell.md]
   tone filters (`TREATMENT_FILTERS`: highpass, lowpass, bandpass, equalizer, acompressor, volume) are
   accepted, anything else is refused, named in the report, and that voice exports untreated.
 - **UI:** `/voice?g=<game>` (`src/components/voice/`; its frame is shared with `/art`): Queue (grouped by quest,
-  progress per quest, Export: one run per quest, the note names each skipped line under its reason, `exportNote.ts`), Line (text, speaker, bible, takes as players, approve or reject with a note,
-  generate k takes with a direction; "Next to judge" jumps to the next line whose takes wait for a verdict), Cast
-  (voices with previews, cast, design from the bible). Players are native `<audio controls>` (`voiceAudio.tsx`); a
+  progress per quest, Export: one run per quest, the note names each skipped line under its reason, `exportNote.ts`), Line (text, speaker, takes as players, then the bible and generate k takes with a direction), Cast
+  (voices with previews, cast, design from the bible). **One pass over the waiting takes** (`voiceTakes.tsx`): the page opens on the first line
+  that waits for a verdict; "Hear the N waiting takes" plays them one after another through their own players
+  (`clipRun.ts`: a pause, another clip or a clip that does not load ends the run, and a failed one is named); "Approve and
+  next" opens the next line that waits, says what was proven and puts the focus on its own "Hear" button. The other takes
+  of a proven line stay unjudged: nothing is rejected that the owner did not reject. Players are native `<audio controls>` (`voiceAudio.tsx`); a
   source that fails to load says why instead of looking silent. A take plays **as the game plays it** by default
   (`audio?takeId=&as=game`, `asGame.ts`: the export master, rendered once per take and target into
   `<voiceDir>/as-game/`), so the owner judges the level and device filter the player hears and compares takes

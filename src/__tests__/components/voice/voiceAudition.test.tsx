@@ -29,7 +29,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe('audition in the room', () => {
   it('labels the take an audition and disables Approve with the reason (Reject stays available)', () => {
-    render(<VoiceGame gameId="gtai"><VoiceTake take={TAKE} voiceName="Chris" gate={{ token: 'TOKEN', error: null }} onChanged={() => {}} /></VoiceGame>);
+    render(<VoiceGame gameId="gtai"><VoiceTake take={TAKE} n={1} voiceName="Chris" gate={{ token: 'TOKEN', error: null }} heard onHeard={() => {}} onChanged={() => {}} onNext={null} /></VoiceGame>);
     expect(screen.getByTestId('voice-take-audition').textContent).toContain('audition');
     expect((screen.getByTestId('voice-approve') as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByTestId('voice-reject') as HTMLButtonElement).disabled).toBe(false);
