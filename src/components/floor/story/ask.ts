@@ -8,8 +8,9 @@ export const askForFacts = (gameId: string, what: readonly string[], order = fal
 export const askForQuests = (gameId: string): string =>
   `In Poof, the game "${gameId}" has no quest recorded yet. Record every quest and story scene: its title, the act it belongs to, the place it happens in, its storyline, what has to be done before it, and what happens in it. Take them from the game's own documents and files, name the source of each, and leave out what they do not say.`;
 
-export const askAboutQuest = (gameId: string, title: string): string =>
-  `${START(gameId)} About the quest "${title}": `;
+/** `wrong`: what the map says is wrong with it, when anything is. */
+export const askAboutQuest = (gameId: string, title: string, wrong = ''): string =>
+  `${START(gameId)} About the quest "${title}": ${wrong && `${wrong} `}`;
 
 export const askAboutProblem = (gameId: string, say: string): string =>
   `${START(gameId)} It reports this problem: ${say} Look into it in the game's own files and fix it, or say why it is right as it is.`;

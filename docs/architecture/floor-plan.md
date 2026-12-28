@@ -279,10 +279,11 @@ act by act (`Listed.tsx`), on a phone in the board's place. What the search find
 field. A chosen quest of the list says its number in it and goes on to the next (`useSteps.ts`); closing it returns to the list where it was left
 (`usePane.ts`). Open places, the filter, Names, the scroll and a phone's
 act are kept for the session (`session.ts`). On 720 px one act shows at a time and the chosen quest is its own pane, pushed on
-history. A quest with `tell` is handed to "Send a thought" (from a problem with its sentence written in); otherwise the request
-is copied. A quest, beat or act page links back (`OnStoryMap.tsx`, matched by the quest's `page`). The board is one tab stop:
-arrows walk the row and go to the nearest mark above or below, F searches, N and Shift+N step through the quests of the filter, without one through
-the quests a problem starts at, Esc lets go of the quest, then the filter, then leaves.
+history; a filter brings up the first act that has some of it, and the strip counts them for each act. A quest with `tell` is handed to "Send a thought" with what the map says is wrong written in (the
+problem pressed, why it can not be reached, its leads); otherwise the request is copied. Such a sentence is the page's (`says` of a
+`RecordTarget`): it goes when the thought is about something else, and never replaces words the owner wrote. A quest, beat or act page links back (`OnStoryMap.tsx`, matched by the quest's `page`). The board is one tab stop:
+arrows walk the row and go to the nearest mark above or below, F searches, N and Shift+N step through the quests of the filter, without one through the quests a problem starts at, from the chosen one, Esc lets
+go of the quest, then the filter, then leaves.
 
 The Combat lab (`floor/combat/`) reads `GET /api/games/[gameId]/floor/combat`: how long each weapon took to kill each enemy as
 the game measured it, with "still alive" and "not measured" kept apart from a number, the date of the run, and whether the

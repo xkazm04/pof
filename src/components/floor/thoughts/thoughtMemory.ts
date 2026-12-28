@@ -45,6 +45,8 @@ export interface RecordTarget {
   /** What can be pointed at on the page: the address says which one is chosen. */
   parts?: PagePart[];
   lore?: Handed['lore'];
+  /** What the page says about it (a problem, a number): a composer without words of the owner opens with this. */
+  says?: string;
 }
 
 export const chosenOf = (h: Handed) => h.items.filter((i) => !h.out.has(i.id));
@@ -98,6 +100,9 @@ const kept = new Map<string, ThoughtKept>();
 const listeners = new Set<() => void>();
 /** The record on screen, per game. Outside the kept state: opening a page draws nothing new. */
 const looking = new Map<string, RecordTarget>();
+/** The sentence a page put in the composer, per game. While it is unchanged it is not the owner's, and never outlives its record. */
+const pageWords = new Map<string, string>();
+const ownWords = (gameId: string, k: ThoughtKept): string => (k.text === pageWords.get(gameId) ? '' : k.text);
 
 /** The step the address names, when the record has it. */
 function stepShown(steps: readonly string[]): { slug: string; name: string } | undefined {
@@ -132,9 +137,9 @@ export const thoughtMemory = {
     if (KEPT_FIELDS.some((f) => f in patch)) keep(gameId, next);
     for (const cb of listeners) cb();
   },
-  /** A room hands its listed records over: they replace any kept ones, the words stay, and the composer opens. */
+  /** A room hands its listed records over: they replace any kept ones, the owner's words stay, and the composer opens. */
   handOver(gameId: string, handed: Omit<Handed, 'out'>): void {
-    thoughtMemory.change(gameId, { records: { ...handed, out: new Set() }, other: null, kind: null, asked: true, error: null });
+    thoughtMemory.change(gameId, { text: ownWords(gameId, thoughtMemory.of(gameId)), records: { ...handed, out: new Set() }, other: null, kind: null, asked: true, error: null });
   },
   /** The record page on screen says which record it is; `null` when it is left. */
   look(gameId: string, target: RecordTarget | null): void {
@@ -146,7 +151,7 @@ export const thoughtMemory = {
   },
   /**
    * The composer is about to open over a record: the thought is about that record. A list the owner took and has not
-   * sent is kept beside it as the other choice, never dropped. The words stay.
+   * sent is kept beside it as the other choice, never dropped. The owner's words stay; what another page said goes.
    */
   attachOpen(gameId: string): void {
     const t = looking.get(gameId);
@@ -160,7 +165,9 @@ export const thoughtMemory = {
     };
     const same = k.records?.room === t.room && k.records.items.length === 1 && k.records.items[0].id === t.id;
     const list = [k.records, k.other].find((h) => h && h.from !== 'page' && !(h.items.length === 1 && h.items[0].id === t.id)) ?? null;
-    thoughtMemory.change(gameId, { records, other: list, error: null, ...(same ? {} : { kind: null }) });
+    const own = ownWords(gameId, k), text = own.trim() || !t.says ? own : `${t.says} `;
+    if (text && text !== own) pageWords.set(gameId, text); else pageWords.delete(gameId);
+    thoughtMemory.change(gameId, { text, records, other: list, error: null, ...(same ? {} : { kind: null }) });
   },
   /** The button on a record's page: attach the record and open the composer. */
   tell(gameId: string): void {
@@ -190,7 +197,7 @@ export const thoughtMemory = {
     return r.ok;
   },
   /** The page goes away and comes back: only what the tab keeps is left (tests). */
-  reload(): void { kept.clear(); looking.clear(); for (const cb of listeners) cb(); },
+  reload(): void { kept.clear(); looking.clear(); pageWords.clear(); for (const cb of listeners) cb(); },
   /** Everything, for every game (tests: one visit per test). */
   forget(): void { for (const id of kept.keys()) writeTab(STORE + id, null); thoughtMemory.reload(); },
 };
