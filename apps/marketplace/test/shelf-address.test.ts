@@ -24,6 +24,17 @@ describe('the store’s address', () => {
     expect(readAddress('?genre=racing&type=decision-story', catalog, tags).type).toBe('web-action');
   });
 
+  it('keeps the old links: a tag that is spelled another way now still filters', () => {
+    expect(readAddress('?tag=cosy', catalog, tags)).toEqual({ tag: 'cozy', open: true });
+    const every = new Set(games.flatMap((g) => g.tags));
+    for (const [was, now] of [['cosy', 'cozy'], ['creepy-cosy', 'creepy-cozy'], ['colourful', 'colorful'], ['defence', 'defense'], ['favours', 'favors'], ['flatshare', 'roommates'],
+      ['funfair', 'carnival'], ['harbour', 'harbor'], ['honour', 'honor'], ['labour', 'labor'], ['sledge', 'sled'], ['theatre', 'theater']] as const) {
+      expect(every.has(was)).toBe(false);
+      expect(every.has(now)).toBe(true);
+      expect(readAddress(`?tag=${was}`, catalog, tags)).toEqual(readAddress(`?tag=${now}`, catalog, tags));
+    }
+  });
+
   it('never carries the 18+ choice, nor a tag that only adult games have', () => {
     expect(writeAddress('', { audience: 'adult' }, tags)).toBe('');
     expect(readAddress('?audience=adult', catalog, tags)).toEqual({});
