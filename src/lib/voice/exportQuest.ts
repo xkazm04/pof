@@ -23,6 +23,7 @@ import { lineState, staleReason, voiceCtx, whyNotProven } from '@/lib/voice/line
 import { convertToOgg, measureAudio } from '@/lib/voice/storage';
 import { MASTER_TOLERANCE_LU, voiceMasterTarget, type VoiceMasterTarget } from '@/lib/voice/mastering';
 import { asGameFile } from '@/lib/voice/asGame';
+import { gameLines, gameQuestFile, readGameQuest } from '@/lib/voice/gameQuest';
 import type { Result } from '@/types/result';
 
 export type SkipCode = 'no-approval' | 'stale-approval' | 'not-in-game' | 'write-failed' | 'convert-failed';
@@ -56,7 +57,7 @@ export async function exportQuest(
   db: Database.Database, gameId: string, questId: string, gameRoot: string, deps: ExportDeps = DEFAULT_DEPS,
 ): Promise<Result<ExportReport, string>> {
   if (!/^[a-z0-9-]+$/.test(questId)) return { ok: false, error: `bad quest id ${questId}` };
-  const questFile = path.join(gameRoot, 'project', 'quests', questId, 'quest.json');
+  const questFile = gameQuestFile(gameRoot, questId);
   if (!fs.existsSync(questFile)) return { ok: false, error: `the game has no ${path.relative(gameRoot, questFile)}` };
   if (running.has(questFile)) return { ok: false, error: `An export of ${questId} is already running. Wait for it to finish, then press Export again.` };
   running.add(questFile);
@@ -75,9 +76,9 @@ async function writeQuestLines(
   const takes = listTakes(db, gameId, questId);
   const mastering = voiceMasterTarget(gameRoot);
   const report: ExportReport = { questId, written: [], skipped: [], stale: [], mastering, questFile };
-  const game = gameLines(questFile);
-  if (!game.ok) return game;
-  const inGame = game.data;
+  const before = readGameQuest(questFile);
+  if (!before.ok) return { ok: false, error: `Nothing was exported: the game's quest.json can not be read. ${before.error} Repair it, then press Export again.` };
+  const inGame = gameLines(before.data.doc);
   const audioByLine = new Map<string, { path: string; takeId: string; voiceId: string; model: string }>();
   const ctx = voiceCtx(db, gameId);
   for (const line of lines) {
@@ -118,33 +119,25 @@ async function writeQuestLines(
     report.written.push({ lineId: line.lineId, path: `res://${rel}`, takeId: take.id, lufs, onLevel, ...(treatment ? { treatment } : {}) });
   }
   if (audioByLine.size > 0) {
-    const raw = fs.readFileSync(questFile, 'utf8');
-    const q = JSON.parse(raw) as { lines?: Array<{ id: string; audio?: unknown; audioTake?: unknown }> };
-    for (const l of q.lines ?? []) {
+    // Read again: the lines took a while, and what the game's own side wrote meanwhile stays.
+    const now = readGameQuest(questFile);
+    const unsaved = (why: string) => ({ ok: false as const, error: `${report.written.length} line files were written, but quest.json could not be updated. ${why} Press Export again.` });
+    if (!now.ok) return unsaved(now.error);
+    const { doc: q, eol } = now.data;
+    for (const l of q.lines) {
       const a = audioByLine.get(l.id);
       if (!a) continue;
       l.audio = a.path;
       l.audioTake = { takeId: a.takeId, voiceId: a.voiceId, model: a.model };
     }
-    const eol = raw.includes('\r\n') ? '\r\n' : '\n';
     const tmp = `${questFile}.${process.pid}.${randomUUID()}.tmp`; // the game's own file: replaced whole, never left half-written
     try {
       fs.writeFileSync(tmp, JSON.stringify(q, null, 2).replace(/\n/g, eol) + eol);
       fs.renameSync(tmp, questFile);
     } catch (e) {
       fs.rmSync(tmp, { force: true });
-      return { ok: false, error: `${report.written.length} line files were written, but quest.json could not be updated (the game may hold it). Press Export again. ${e instanceof Error ? e.message : String(e)}` };
+      return unsaved(`The game may hold it (${e instanceof Error ? e.message : String(e)}).`);
     }
   }
   return { ok: true, data: report };
-}
-
-/** Every line the game's quest file has -> the take id an earlier Voice-room export left on it (`audioTake.takeId`), or null. */
-function gameLines(questFile: string): Result<Map<string, string | null>, string> {
-  try {
-    const q = JSON.parse(fs.readFileSync(questFile, 'utf8')) as { lines?: Array<{ id: string; audioTake?: { takeId?: unknown } }> };
-    return { ok: true, data: new Map((q.lines ?? []).map((l) => [l.id, typeof l.audioTake?.takeId === 'string' ? l.audioTake.takeId : null])) };
-  } catch (e) {
-    return { ok: false, error: `Nothing was exported: the game's quest.json can not be read. ${e instanceof Error ? e.message : String(e)}` };
-  }
 }

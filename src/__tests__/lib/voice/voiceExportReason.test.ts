@@ -82,6 +82,39 @@ describe('export reasons', () => {
     expect(fs.existsSync(path.join(game, 'project', 'assets', 'audio', 'voice', 'zulu', 'z1.ogg'))).toBe(false);
   });
 
+  it('a byte order mark is no damage, and the file keeps its line endings', async () => {
+    const take = await approved();
+    const game = makeGameRoot('zulu', ['z1', 'z2']);
+    const questFile = path.join(game, 'project', 'quests', 'zulu', 'quest.json');
+    fs.writeFileSync(questFile, `\uFEFF${fs.readFileSync(questFile, 'utf8').replace(/\r?\n/g, '\r\n')}`);
+    const ex = await exportQuest(db, 'gtai', 'zulu', game, writes);
+    expect(ex.ok && ex.data.written.map((w) => w.lineId)).toEqual(['z1']);
+    const after = fs.readFileSync(questFile, 'utf8');
+    expect(JSON.parse(after).lines[0].audioTake.takeId).toBe(take);
+    expect(after.replace(/\r\n/g, '')).not.toContain('\n');
+  });
+
+  it('a file without a list of lines is refused in plain words, before anything is written', async () => {
+    await approved();
+    const game = makeGameRoot('zulu', ['z1']);
+    fs.writeFileSync(path.join(game, 'project', 'quests', 'zulu', 'quest.json'), '{"id":"zulu"}');
+    expect(await exportQuest(db, 'gtai', 'zulu', game, writes)).toEqual({ ok: false, error: expect.stringContaining('Something is missing or written wrongly in a line.') });
+    expect(fs.existsSync(path.join(game, 'project', 'assets', 'audio', 'voice', 'zulu', 'z1.ogg'))).toBe(false);
+  });
+
+  it('keeps what the game wrote into the file while the lines were made', async () => {
+    await approved();
+    const game = makeGameRoot('zulu', ['z1']);
+    const questFile = path.join(game, 'project', 'quests', 'zulu', 'quest.json');
+    const ex = await exportQuest(db, 'gtai', 'zulu', game, { convert: async (s, d, t) => {
+      fs.writeFileSync(questFile, JSON.stringify({ ...JSON.parse(fs.readFileSync(questFile, 'utf8')), note: 'mine' }));
+      return writes.convert(s, d, t);
+    }, measureLufs: async () => null });
+    expect(ex.ok).toBe(true);
+    const after = JSON.parse(fs.readFileSync(questFile, 'utf8'));
+    expect([after.note, after.lines[0].audio]).toEqual(['mine', 'res://assets/audio/voice/zulu/z1.ogg']);
+  });
+
   it('refuses a second export of the quest while one runs, and takes the next one after it', async () => {
     await approved();
     const game = makeGameRoot('zulu', ['z1']);
