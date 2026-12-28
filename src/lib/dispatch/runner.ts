@@ -188,7 +188,7 @@ function release(ctx: RunCtx): void {
   ctx.resolveDone();
 }
 
-/** Take the lock, apply the opening patch (if any), run `job` in the background. */
+/** Take the lock, look for the tools a turn needs, apply the opening patch (if any), run `job` in the background. */
 function admit(t: Thought, gameId: string, job: RunCtx['job'], open: ThoughtPatch | null, why: LaterTurn): Result<{ started: true }, string> {
   const ctx = lock(gameId, t.id, job);
   const holder = deps.claim(gameId, t.id);
@@ -197,6 +197,9 @@ function admit(t: Thought, gameId: string, job: RunCtx['job'], open: ThoughtPatc
     try { deps.beat(gameId, t.id); } catch (e) { logger.warn('[dispatch] could not renew the claim on the thought', e); }
   }, UI_TIMEOUTS.thoughtOwnerBeat);
   ctx.beating.unref?.();
+  // Asked before anything is made or spent: a session without Poof's tools can hand nothing in, whatever it does.
+  const tools = job === 'turns' ? deps.mcpConfigPath() : null;
+  if (tools && !tools.ok) { stuck(ctx, tools.error); release(ctx); return err(tools.error); }
   if (open) {
     const p = deps.patchThought(gameId, t.id, open);
     if (!p.ok) { release(ctx); return err(`could not start the thought: ${p.error}`); }

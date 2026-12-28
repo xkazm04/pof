@@ -277,14 +277,18 @@ For `poof` thoughts only. `src/lib/dispatch/runner.ts` runs them; `thoughtWorktr
   on that run and acted on when it ends, so it is never refused or lost.
   `liveThoughtTurns(gameId?)` counts live runs (an apply counts as one). No cap: each part's `budgetTurns`
   (default `RECIPE_DEFAULT_BUDGET` = 40) is the bound.
+- **No tools, no run.** A session without pof-mcp can hand nothing in and would spend its whole budget of turns. So the
+  door asks for the built tools (`pofMcpConfigForTurn`) before it makes a worktree or starts a session, and again before
+  each turn. Missing: the thought is `stuck`, the reason names the folder and the two commands that build them, the route
+  answers it as `runner`, and Resume runs the thought once they are there.
 - **Worktree.** `<game root>-wt/thought-<id>` on branch `thought/<id>`, cut from the game's main branch (the
   built-in game's configured `base`, else `main`, else `master`, else the main checkout's branch). Any game: `gameRootFor` covers built-in and
   `pof.game.json` games. A kept branch with no worktree gets one again; an existing worktree is reused.
   It is locked (`git worktree add --lock`) until the checkout, the submodules and the prep files are all in. One found still
   locked so was cut short: no agent worked in it, and it is made again. A failed preparation removes what it left.
 - **A turn.** Prepare the worktree, snapshot the fence (`thoughtFence.ts`: the game's main checkout's uncommitted changes and the worktree's branch only; not the Poof repo, which parallel sessions edit, and not the game's HEAD, which other thoughts' merges move), build the brief, spawn with cli-service
-  `startExecution`: cwd = worktree, `--resume <sessionId>` after the first turn, the MCP config of `dispatch/pofMcpConfig.ts` (pof-mcp only,
-  `--strict-mcp-config`), logs in `~/.pof/dispatch/logs` (beside the DB, never in the worktree), model from
+  `startExecution`: cwd = worktree, `--resume <sessionId>` after the first turn, the MCP config of `dispatch/pofMcpConfig.ts` (pof-mcp only, the one built in
+  this Poof's `tools/pof-mcp`, or in the main checkout when Poof runs from a git worktree; `--strict-mcp-config`), logs in `~/.pof/dispatch/logs` (beside the DB, never in the worktree), model from
   `thoughtModel()` (Opus at medium effort, unless `model_policy` holds another choice). The session id is saved on `init`; `turns + 1` before each spawn.
 - **After a turn.** (A recipe Poof saved in the game folder during the turn is not a breach: `isSavedRecipe`.) Fence breach -> `stuck` with the paths named + problem `thought-fence` (dimension `ship.agents`).
   The session's conversation is gone (Claude Code deletes old ones, and a part can wait for weeks) -> its id is dropped,

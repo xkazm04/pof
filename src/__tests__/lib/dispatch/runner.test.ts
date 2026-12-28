@@ -109,6 +109,29 @@ describe('thought runner: turns', () => {
     expect(liveThoughtTurns()).toBe(0);
   });
 
+  it('starts no session while Poof\u2019s tools are missing: the owner hears why at once, and Resume runs it once they are there', async () => {
+    const store = new FakeStore();
+    const t = store.add(RECIPE, { partIndex: 1 });
+    const exec = wire(store, () => { store.submit(t.id); });
+    let built = false;
+    const restoreTools = setRunnerDeps({ mcpConfigPath: () => (built ? { ok: true, data: 'C:/fake/mcp.json' } : { ok: false, error: 'the tools are not built' }) });
+    try {
+      for (const go of [() => startThought(GAME, t.id), () => continueThought(GAME, t.id, 'resume')]) {
+        expect(go()).toEqual({ ok: false, error: 'the tools are not built' });
+        expect(liveThoughtTurns()).toBe(0);
+        expect(store.get(t.id).thought).toMatchObject({ state: 'stuck', reason: 'the tools are not built' });
+      }
+      expect(exec.spawns).toHaveLength(0);
+      expect(fs.existsSync(path.join(`${repos.game}-wt`, `thought-${t.id}`))).toBe(false);
+
+      built = true;
+      expect(continueThought(GAME, t.id, 'resume').ok).toBe(true);
+      await settled(t.id);
+      expect(exec.spawns).toHaveLength(1);
+      expect(store.get(t.id).thought.state).toBe('review');
+    } finally { restoreTools(); }
+  });
+
   it('a fence breach (the main checkout changed) stops the thought and opens a problem', async () => {
     const store = new FakeStore();
     const t = store.add(RECIPE, { partIndex: 1 });

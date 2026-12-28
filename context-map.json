@@ -1401,6 +1401,7 @@
         "plugins/poof/codex/poof-start/SKILL.md",
         "plugins/poof/skills/poof-start/SKILL.md",
         "plugins/poof/test/plugin.test.mjs",
+        "scripts/pof-mcp.mjs",
         "tools/pof-mcp/README.md",
         "tools/pof-mcp/TOOLS-REFERENCE.md",
         "tools/pof-mcp/hooks/README.md",
