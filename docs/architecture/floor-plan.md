@@ -122,6 +122,8 @@ proven says why (`unproven`: a failing check, no readable file, a changed file).
 - **A folder that could not be searched is unknown with its reason**, never missing and never 0 (`notSearchable` in
   `read/l2/projectFiles.ts`): sounds, pictures, quest and dialogue lines alike. A search that found nothing says which files it
   could not read (`read/l2/assetUses.ts`, `soundGaps`). A Unity asset is also searched by the guid in its `.meta`.
+- **The checks a game runs on itself** stand first in Tech, read from the files its tools write, with the version of the game each
+  ran on ([game-workspaces.md](game-workspaces.md), "Evidence a game writes"). An older pass never has the mark of a pass.
 - **Measured over time.** Tech keeps the readings of one indicator together across devices and draws a line only from two or
   more dated readings, placed by time. Vision shows the stored launch date and milestones, counted from the day of reading.
   The inventory, characters and acts rooms name who last wrote the whole production record.

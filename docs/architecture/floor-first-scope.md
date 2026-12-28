@@ -60,6 +60,7 @@ The second column includes what followed the owner's answers of the same day (de
 | 4 | `96e7088aa`, then what it left without a caller: `b3b9c6d6a`, `578602283`, `f5e1f2570`, `614aae646`, `c1b7af15a` |
 | C | `ac1c889b2` |
 | B3, first slice | `ade41beca`, `1d900efc6` |
+| B3, second slice (2026-12-28): the checks a game runs on itself, in the room Tech | `src/lib/floor/read/ownChecks.ts` |
 | Decisions 4 and 6 | `819079013` |
 | Decision 5 | `17406e8b9`, `3e7f598c8`, `1dcf1fede` |
 | B1 | `acfb1f877`, `0754fb454` |
@@ -71,7 +72,7 @@ The second column includes what followed the owner's answers of the same day (de
 - **`GlbViewer` went in wave 1**, although the plan kept it. B1 did not take it back: its viewer is new (`src/components/floor/media/model/`) and uses `three` alone, so `@react-three/fiber` and `drei` left with it (45 packages).
 - **The Night room went.** No page takes the owner's verdict on a night's results. The `/gta` skill asks in the chat and writes `verdicts.json`
   itself. These answers belong in the Hall: part of B2.
-- **`build-health`, `evidence/readEvidence.ts` and `whereItStands.ts` stay** without a page. They are the readers B3 starts from.
+- **`build-health` and `whereItStands.ts` stay** without a page. They are readers B3 starts from; `evidence/readEvidence.ts` has reached the room Tech.
 - **No table was dropped.** About 15 tables that `db.ts` creates have no reader and no writer now. They are wave 5.
 
 **Measured on two games** with `node scripts/floor/walk.mjs <game>`, which opens every page at 1440 and 390 px and writes nothing:
@@ -125,7 +126,7 @@ so Track C waits for something nobody can do.
 |---|---|---|---|
 | **B1** (done) | **See 3D and video.** `.glb` and `.mp4` on a record, with turntable and compare | A `.glb` had no media type and a video was dropped. `.blend` and `.uasset` cannot be drawn, so the agent keeps a preview in Poof's folder ([project-status.md](project-status.md), "What Poof can show of a file"). Not done: a 3D model among the variants of a Studio question in the Hall | M |
 | **B2** | **Direct and review from the Hall.** Send a thought, see its parts, approve, send back, resume | routes and store exist, no component calls them; the Hall says "This cannot be answered from the Hall yet" (`hall/reply.ts:105`). Port from `f0c1cc1ad`. First step, a bug: the Hall reads `recipe.parts`, the server sends `parts` beside it | XL, in four parts |
-| **B3** | **Poof reads the game itself.** Engine and version, new and changed files, commits, test reports, build size; a drafted `pof.game.json` | all seven kinds of facts are typed in by an agent. Three readers exist and never reach the Floor Plan (`whereItStands.ts`, `evidence/readEvidence.ts`, `godot/buildHealth.ts`, which refuses registered games) | L |
+| **B3** | **Poof reads the game itself.** Engine and version, new and changed files, commits, test reports, build size; a drafted `pof.game.json` | all seven kinds of facts are typed in by an agent. Test reports are read since 2026-12-28 (`evidence/gameChecks.ts`). Two readers exist and never reach the Floor Plan (`whereItStands.ts`, and `godot/buildHealth.ts`, which refuses registered games) | L |
 | **B4** | **Is it still true?** Keep hash and commit with each asset and check; mark what changed since | first slice landed: see "B4, the first slice" below | M |
 | **B5** | **Time and trend.** Launch date, milestones, earlier values of a metric, licences | stored, and no page reads them | M |
 | **B6** | **A small agent surface.** One brief (what is decided, what is next, what waits for the owner) and one report (what I made, with its files), beside the calls that exist | an agent assembles this from several reads and writes today | M |

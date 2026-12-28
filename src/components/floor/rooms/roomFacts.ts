@@ -84,6 +84,7 @@ export function figuresOf({ home, shown, idx, dialogue, voice, lines, sum }: Fig
     return [fig(n, plural(n, 'entry', 'entries')), ...(idx.fs.length ? [fig(idx.gaps, 'incomplete')] : []), ...said];
   }
   if (shown.node === 'llm-cost') return 'The studio\u2019s spend, with this game\u2019s known share';
+  if (shown.checks && !shown.cards?.length && !shown.facts?.length) return 'What the game\u2019s own checks say';
   // Nothing left to count and something lost: no word that sounds like a measurement.
   if (sum?.area.damage && !shown.cards?.length && !shown.facts?.length) return 'Not counted';
   if (sum && UNMEASURED.has(sum.state)) {
@@ -91,6 +92,6 @@ export function figuresOf({ home, shown, idx, dialogue, voice, lines, sum }: Fig
     const n = decisionsOf(shown).length;
     if (n) return [fig(n, plural(n, 'decision', 'decisions'))];
   }
-  if (sum?.state === 'measured') return shown.cards?.length && !shown.facts?.some((f) => f.kind === 'stack') ? 'Design decisions' : 'Build evidence & decisions';
+  if (sum?.state === 'measured') return shown.cards?.length && !shown.checks && !shown.facts?.some((f) => f.kind === 'stack') ? 'Design decisions' : 'Build evidence & decisions';
   return plainNote(shown.partial) || plainNote(undamaged(sum)) || (sum?.honest.word ?? '');
 }

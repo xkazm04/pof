@@ -47,7 +47,7 @@ export function ReportView({ collection, unmeasured, info, onInfo, q, onQuery, s
   const all = useMemo(() => leadFirst(collection.node, decisionsOf(collection)), [collection]);
   const query = norm(useDeferredValue(q));
   const list = all.filter((d) => matches(d, query, info));
-  const tech = collection.node === 'tech' && Boolean(collection.facts?.length);
+  const tech = collection.node === 'tech' && Boolean(collection.facts?.length || collection.checks);
   const spend = collection.node === 'llm-cost';
   const few = !tech && !spend && all.length > 0 && all.length <= FEW;
   const reset = () => { onQuery(''); onInfo('all'); };
@@ -67,12 +67,12 @@ export function ReportView({ collection, unmeasured, info, onInfo, q, onQuery, s
   else body = <DecisionPane rows={rows} all={all} list={list} />;
 
   // Everything the room had to say is in the band above: no search over nothing.
-  if (!all.length && !collection.facts?.length && !collection.lists?.length) return <div ref={root} className={s.content} data-testid="room-report" />;
+  if (!all.length && !collection.facts?.length && !collection.lists?.length && !collection.checks) return <div ref={root} className={s.content} data-testid="room-report" />;
 
   return (
     <div ref={root} className={s.content} data-testid="room-report">
       <div className={c.controls}>
-        {!few && <RoomSearch value={q} placeholder={spend ? 'Search tasks and days' : tech ? 'Search indicators and decisions' : 'Search decisions'} onChange={onQuery} inputRef={searchRef} />}
+        {!few && <RoomSearch value={q} placeholder={spend ? 'Search tasks and days' : tech ? 'Search checks, indicators and decisions' : 'Search decisions'} onChange={onQuery} inputRef={searchRef} />}
         {info !== 'all' && <button type="button" className={c.ftag} onClick={() => onInfo('all')}>{word}<Icon name="close" /></button>}
         {all.length > 0 && !tech && !spend && <Tally list={all} />}
       </div>

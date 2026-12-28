@@ -84,7 +84,8 @@
         "src/lib/floor/read/l0/roomDimensions.ts",
         "src/lib/floor/read/l0/sharedCatalog.ts",
         "src/lib/floor/read/l0/snapshotAreas.ts",
-        "src/lib/floor/read/l0/structure.ts"
+        "src/lib/floor/read/l0/structure.ts",
+        "src/lib/floor/read/l0/techArea.ts"
       ],
       "group": "Floor Plan",
       "group_id": "751e2083-a70a-5689-a0b4-4c3a3bfd6a29",
@@ -201,6 +202,7 @@
         "src/components/floor/rooms/rail/RoomRail.tsx",
         "src/components/floor/rooms/rail/rail.module.css",
         "src/components/floor/rooms/report/DecisionViews.tsx",
+        "src/components/floor/rooms/report/GameChecks.tsx",
         "src/components/floor/rooms/report/LaunchPlan.tsx",
         "src/components/floor/rooms/report/ReportView.tsx",
         "src/components/floor/rooms/report/SpendView.tsx",
@@ -709,6 +711,7 @@
         "src/lib/floor/read/l2/written.ts",
         "src/lib/floor/read/l2/zone.ts",
         "src/lib/floor/read/linkTargets.ts",
+        "src/lib/floor/read/ownChecks.ts",
         "src/lib/floor/read/recordsAnswer.ts",
         "src/lib/records/catalogs.json",
         "src/lib/records/store.ts",
@@ -1891,6 +1894,7 @@
         "src/lib/games/decisions/decisionTypes.ts",
         "src/lib/games/decisions/decisionsConfig.ts",
         "src/lib/games/decisions/readDecisions.ts",
+        "src/lib/games/evidence/gameChecks.ts",
         "src/lib/games/evidence/readEvidence.ts",
         "src/lib/games/gameList.ts",
         "src/lib/games/gameRoot.ts",
@@ -4190,6 +4194,7 @@
     "files": 3058,
     "files": 3059,
     "files": 3058,
+    "files": 3061,
     "groups": 5,
     "use_cases": 0
   },

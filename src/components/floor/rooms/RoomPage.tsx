@@ -97,7 +97,7 @@ export default function RoomPage({ source, gameId, room, onOpen, onBack, onRoom,
   }, [source, gameId, shown]);
   const openRecord = useCallback((kind: string, key: string) => onOpen(shown, kind, key), [onOpen, shown]);
   const c = data?.collection;
-  const body = Boolean(c && (c.rows.length || c.facts?.length || c.lists?.length || c.cards?.length));
+  const body = Boolean(c && (c.rows.length || c.facts?.length || c.lists?.length || c.cards?.length || c.checks));
   const troubles = roomTroubles({
     gameId, room: shown, l0, sum, sums: rp?.sums ?? [], hall: data?.hall ?? null, collections: [data?.collection ?? null, data?.guest ?? null],
     linkOf: (node, id) => data?.index[node]?.[id]?.[0] ?? null,

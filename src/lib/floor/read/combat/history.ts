@@ -17,7 +17,7 @@ const kept = new Map<string, { stamp: string; iso: string | null }>();
 interface Repo { top: string; gitDir: string }
 
 /** The checkout `root` lies in (`.git` is a file in a worktree). */
-function repoOf(root: string): Repo | undefined {
+export function repoOf(root: string): Repo | undefined {
   for (let top = path.resolve(root); ; top = path.dirname(top)) {
     const at = path.join(top, '.git');
     const st = fs.statSync(at, { throwIfNoEntry: false });

@@ -28,6 +28,7 @@ import { buildL1 } from '../l1';
 import { moneyRows } from '../l1/moneyFlows';
 import { MODEL_DECISIONS } from '../l1/spend';
 import { DECISION_ROOMS } from '../l1/snapshot';
+import { ownChecks } from '../ownChecks';
 import { openOf } from '../proof/open';
 import { asItem, type L2Entry } from './entry';
 import type { L2Family, L2IndexEntry } from './family';
@@ -39,7 +40,7 @@ const KIND = 'dimension';
 function cardRooms(game: FloorGame, snap: StatusSnapshot): [string, readonly string[]][] {
   const taken = new Set(snap.production?.inventory.map((i) => i.id) ?? []);
   const rooms = Object.entries(DECISION_ROOMS).filter(([room]) => !(room === 'economy' && moneyRows(game).length));
-  if (snap.production?.metrics.length) rooms.push(['tech', ['tech']]);
+  if (snap.production?.metrics.length || ownChecks(game).length) rooms.push(['tech', ['tech']]);
   rooms.push(['llm-cost', MODEL_DECISIONS]);
   return rooms.filter(([room]) => !taken.has(room));
 }

@@ -103,6 +103,26 @@ export const TimelineSchema = z.strictObject({
   milestones: z.array(MilestoneSchema).min(1).optional(),
 });
 
+/** The newest result of one check the game runs on itself, read from the file its tool wrote. */
+export const GameCheckSchema = z.strictObject({
+  key: Id,
+  label: ShortText,
+  /** Absent = the file can not be read as a result; `why` says why. */
+  result: z.enum(['passed', 'failed']).optional(),
+  why: Text.optional(),
+  /** Which version of the game it ran on: the one it is at, one it has moved on from, one not in its history, or not known. */
+  on: z.enum(['now', 'older', 'elsewhere', 'unknown']).optional(),
+  /** Commits made since, for `older`. */
+  behind: Count.optional(),
+  commit: ShortText.optional(),
+  at: z.string().max(40).optional(),
+  said: Text.optional(),
+  counts: z.strictObject({ passed: Count, failed: Count, skipped: Count }).optional(),
+  /** Relative to the game's folder. */
+  file: z.string().min(1).max(600),
+});
+export type GameCheckLine = z.infer<typeof GameCheckSchema>;
+
 export const FloorL1Schema = z.strictObject({
   gameId: Id,
   /** The L0 area id the room opens from. */
@@ -129,6 +149,8 @@ export const FloorL1Schema = z.strictObject({
   facts: z.array(FactSchema).optional(),
   lists: z.array(z.strictObject({ title: ShortText, items: z.array(Text), source: Text })).optional(),
   cards: z.array(CardSchema).optional(),
+  /** The checks the game runs on itself, worst first; `left` = how many more there are. */
+  checks: z.strictObject({ items: z.array(GameCheckSchema).min(1), left: Count.optional() }).optional(),
   note: Text.optional(),
   /** The rows are another game's (a shared catalog): the sentence that says so, shown at the top of the room. */
   shared: Text.optional(),

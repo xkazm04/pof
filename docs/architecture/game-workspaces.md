@@ -111,7 +111,19 @@ A game's own tools run its checks and write one JSON file per check; Poof dates 
 
 `GET /api/games/gtai/build-health` gives the same for every kind of a Godot game at once (`src/lib/games/godot/`: lint, unit and scenario tests, parity, selftest, bench, export
 audit, achievements), with a total and the bench limits (`p99CpuMs`, `low1Fps`, `worstSwapMs`). `?lane=<id>` reads a lane's worktree.
-It answers for built-in games only. **No page shows either reader yet**; they are feature B3 of [floor-first-scope.md](floor-first-scope.md).
+It answers for built-in games only, and no page shows it.
+
+**The room Tech shows the newest result of every check** (`src/lib/games/evidence/gameChecks.ts`, `src/lib/floor/read/ownChecks.ts`), of any game with a folder, also when no
+agent has reported on it. The rules of the room differ from the verdicts above in one point, because a page has to say more than one word:
+
+- **A result carries the version it is about**: the commit the game is at, "N commits ago", one that is not in its history, or not known. Only a pass at the
+  current commit is a pass; an older one reads "Passed then" and has not the mark of a pass.
+- **A failure stands until the same check passes**, also after new commits, as a failing check of a decision does. It counts on the plan's tile and in the
+  room's band, and the band says how many results are not about the game as it is now.
+- **A file is a check when it names an evidence format** in its first 4 KB. Everything else in the folder (telemetry, pictures) is left alone. A check that can not be
+  read keeps its place with the reason.
+- **A check of the same name as a reported pass or fail** (`recordMetric`) stands for both on the tile.
+- Git is asked again when a file, `HEAD` or its log moved. When git gives no answer in time the version is not known, and the next read asks again.
 
 ## Where a game stands, and its lanes
 

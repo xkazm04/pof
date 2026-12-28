@@ -67,8 +67,8 @@ function roomCollection(game: FloorGame, room: string, area: FloorL0Area | undef
     if (inv) return inventoryCollection(game, inv, area);
     if (room === 'characters') { const c = charactersCollection(game, snap, area); if (c) return c; }
     if (room === 'acts') { const c = actsCollection(game, snap, area, questRows(game)); if (c) return c; }
-    if (room === 'tech') { const c = techInfo(game, snap, area); if (c) return c; }
   }
+  if (room === 'tech') { const c = techInfo(game, snap, area); if (c) return c; }
   if (room === 'quests') { const c = questsCollection(game, title ?? 'Quests'); if (c) return c; }
   if (room === 'dialogue') { const c = dialogueCollection(game, title); if (c) return c; }
   if (room === 'achievements') { const c = achievementsCollection(game, snap?.production?.achievements, area); if (c) return c; }
