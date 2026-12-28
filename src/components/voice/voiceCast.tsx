@@ -21,7 +21,8 @@ export function speakersInOrder(queue: readonly QueueEntry[]): string[] {
   return [...new Set(queue.map((q) => q.speaker))];
 }
 
-function VoiceCard({ v, gate, onChanged }: { v: VoiceRow; gate: string | null; onChanged: () => void }) {
+/** `audition`: the page shows takes in this voice beside the card; one heard through counts as its preview does. */
+export function VoiceCard({ v, gate, audition, onChanged }: { v: VoiceRow; gate: string | null; audition?: 'heard' | 'unheard'; onChanged: () => void }) {
   const api = useVoiceApi();
   const [error, setError] = useState<string | null>(null);
   const cast = async () => {
@@ -30,9 +31,9 @@ function VoiceCard({ v, gate, onChanged }: { v: VoiceRow; gate: string | null; o
     if (r.ok) onChanged(); else setError(r.error);
   };
   const preview = v.previews[0];
-  // With a preview, casting unlocks once it was played through (as Approve does for a take): no unheard cast.
+  // With a preview or an audition, casting unlocks once one was played through (as Approve does for a take): no unheard cast.
   const [heard, setHeard] = useState(false);
-  const mustListen = !!preview && !heard;
+  const mustListen = (!!preview || !!audition) && !heard && audition !== 'heard';
   return (
     <li data-testid="voice-candidate" data-voice={v.id} data-status={v.status}
       style={{ listStyle: 'none', display: 'grid', gap: 4, padding: 6, border: `1px solid ${v.status === 'cast' ? 'var(--accent)' : 'var(--line)'}`, borderRadius: 6 }}>
@@ -55,7 +56,7 @@ function VoiceCard({ v, gate, onChanged }: { v: VoiceRow; gate: string | null; o
       )}
       {v.status === 'cast' && <VoiceProfile v={v} gate={gate} onChanged={onChanged} />}
       {v.status !== 'cast' && <RoomButton testId="voice-cast-btn" disabled={!gate || mustListen} onClick={() => void cast()}>Cast this voice</RoomButton>}
-      {v.status !== 'cast' && mustListen && <span style={{ fontSize: 14, color: 'var(--ink-3)' }}>Cast unlocks once you have played the preview through.</span>}
+      {v.status !== 'cast' && mustListen && <span style={{ fontSize: 14, color: 'var(--ink-3)' }}>Cast unlocks once you have played {!preview ? 'one of its auditions' : audition ? 'the preview or an audition' : 'the preview'} through.</span>}
       {error && <span role="alert" style={{ fontSize: 14, color: 'var(--signal-bad-ink)' }}>{error}</span>}
     </li>
   );

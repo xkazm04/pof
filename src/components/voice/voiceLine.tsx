@@ -1,12 +1,13 @@
 'use client';
 
-/** The selected line: text and speaker, its takes, then the speaker's voice bible (collapsible) and the paid generate form. */
+/** The selected line: text and speaker, a voice for a speaker who has none (`castHere.tsx`), its takes, then the speaker's voice bible (collapsible) and the paid generate form. */
 import { MicroLabel } from '@/components/ui/MicroLabel';
 import { StatusTag } from '@/components/ui/StatusTag';
 import { LoadingRow } from '@/components/ui/LoadingRow';
 import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { LINE_STATE } from './voiceQueue';
 import { VoiceTakes, type TakeActions } from './voiceTakes';
+import { CastHere } from './castHere';
 import { VoiceGenerate } from './voiceGenerate';
 import { VoiceLineContext } from './voiceLineContext';
 import { useLineDetail, type LineKey } from './voiceRoomData';
@@ -20,6 +21,7 @@ export function VoiceLine({ sel, arrived, onChanged, ...act }: TakeActions & { s
   const s = LINE_STATE[d.line.state];
   const nameOf = (voiceId: string) => d.voices.find((v) => v.id === voiceId)?.name ?? voiceId.slice(0, 8);
   const changed = () => { reload(); onChanged(); };
+  const uncast = !d.voices.some((v) => v.status === 'cast');
   return (
     <section data-testid="voice-line" data-line={d.line.lineId} style={{ display: 'grid', gap: 9, alignContent: 'start', minWidth: 0 }}>
       {read.stale && <InlineErrorRetry dense message={`This line may be out of date (${read.stale})`} onRetry={reload} />}
@@ -33,6 +35,11 @@ export function VoiceLine({ sel, arrived, onChanged, ...act }: TakeActions & { s
         {d.line.purpose.length > 0 && <MicroLabel mono tone="muted">purpose: {d.line.purpose.join(', ')}</MicroLabel>}
         <VoiceLineContext line={d.line} />
       </header>
+      {uncast && (
+        <CastHere speaker={d.line.speaker} voices={d.voices} gate={act.gate.token} onChanged={changed} focus={arrived && !d.line.auditions}
+          auditions={new Map([...d.takes].filter((t) => t.reason === 'audition').sort((a, b) => Number(act.heard.has(a.id)) - Number(act.heard.has(b.id)))
+            .map((t) => [t.voiceId, act.heard.has(t.id) ? 'heard' : 'unheard'] as const))} />
+      )}
       <VoiceTakes {...act} takes={d.takes} nameOf={nameOf} arrived={arrived} onChanged={changed} />
       <details data-testid="voice-bible">
         <summary style={{ cursor: 'pointer', fontSize: 15, color: 'var(--ink)' }}>Voice bible: {d.line.speaker}</summary>

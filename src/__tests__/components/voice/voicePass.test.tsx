@@ -15,6 +15,7 @@ const take = (lineId: string, n: number, verdict: TakeVerdict = 'pending') => ({
   id: `${lineId}-t${n}`, voiceId: 'v1', textHash: 'h', direction: 'dry', sentText: 's', settings: { model: 'eleven_v3', stability: 0.5, similarityBoost: 0.75, style: 0, speed: 1 },
   durationMs: 1000, loudnessLufs: -18, chars: 1, verdict, verdictNote: null, stale: false, reason: null, maxSilenceMs: 0, readbackText: null, readbackWer: null, createdAt: n,
 });
+const VOICES = [{ id: 'v1', characterId: 'rivet', name: 'Liam', providerVoiceId: 'p1', source: 'designed', status: 'cast', previews: [], createdAt: 0 }];
 let queue: QueueEntry[];
 let takes: Record<string, ReturnType<typeof take>[]>;
 let sent: Array<{ takeId: string; verdict: string }>;
@@ -28,7 +29,7 @@ beforeEach(() => {
     if (url.endsWith('/voice/gate')) return good({ token: 'T' });
     if (url.includes('/voice/lines?')) {
       const id = new URL(url, 'http://x').searchParams.get('lineId')!;
-      return good({ line: queue.find((e) => e.lineId === id), bible: null, takes: takes[id], history: [], voices: [] });
+      return good({ line: queue.find((e) => e.lineId === id), bible: null, takes: takes[id], history: [], voices: VOICES });
     }
     if (url.endsWith('/verdict')) {
       const b = JSON.parse(String(init?.body)) as { takeId: string; verdict: 'approved' | 'rejected' };
@@ -38,7 +39,7 @@ beforeEach(() => {
       if (b.verdict === 'approved') queue = queue.map((e) => (e.lineId === line ? { ...e, state: 'proven' } : e));
       return good({ take: null });
     }
-    return good({ status: { proven: 0, total: queue.length, chars: 0, next: [queue[0]], quests: [] }, queue: [...queue], voices: [] });
+    return good({ status: { proven: 0, total: queue.length, chars: 0, next: [queue[0]], quests: [] }, queue: [...queue], voices: VOICES });
   }));
   fakePlayback();
 });

@@ -61,11 +61,11 @@ export function VoiceTake({ take, n, voiceName, playing, gate, heard, onHeard, o
   const open = take.verdict !== 'approved' && (!take.stale || audition);
   return (
     <li data-testid="voice-take" data-take={take.id} data-verdict={take.verdict} aria-label={`Take ${n}`}
-      style={{ listStyle: 'none', display: 'grid', gap: 6, padding: 9, border: `1px solid ${playing ? 'var(--accent)' : 'var(--line)'}`, background: playing ? 'var(--tint)' : undefined, borderRadius: 6, opacity: take.stale ? 0.7 : 1 }}>
+      style={{ listStyle: 'none', display: 'grid', gap: 6, padding: 9, border: `1px solid ${playing ? 'var(--accent)' : 'var(--line)'}`, background: playing ? 'var(--tint)' : undefined, borderRadius: 6, opacity: take.stale && !audition ? 0.7 : 1 }}>
       <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
         <strong style={{ fontSize: 15 }}>Take {n}</strong>
         <StatusTag level={v.level} word={v.word} />
-        {audition && <span data-testid="voice-take-audition"><StatusTag level="warn" word="audition" /></span>}
+        {audition && <span data-testid="voice-take-audition"><StatusTag level="warn" word={`audition: ${voiceName}`} /></span>}
         {take.reason && !audition && <StatusTag level="bad" word={STALE_REASON_WORDS[take.reason]} />}
         <MicroLabel mono tone="muted">{fmtMs(take.durationMs)}</MicroLabel>
         <span data-testid="voice-readback" data-readback={rb.readbackStatus}>
@@ -82,8 +82,8 @@ export function VoiceTake({ take, n, voiceName, playing, gate, heard, onHeard, o
             fallbackNote="Could not master it as the game plays it: playing the provider original (not at the game's level). Approve stays locked, because export could not write this take either."
             label={`Take ${n}${raw ? ', as delivered' : ', as the game plays it'}`} onHeard={(played) => { if (!raw && played === 'src') onHeard(); }} />
         </div>
-        {open && onNext && <RoomButton testId="voice-approve-next" disabled={!canApprove} onClick={() => void judge('approved', note, onNext)}>Approve and next</RoomButton>}
-        {open && <RoomButton testId="voice-approve" quiet={!!onNext} disabled={!canApprove} onClick={() => void judge('approved', note)}>Approve</RoomButton>}
+        {open && onNext && !audition && <RoomButton testId="voice-approve-next" disabled={!canApprove} onClick={() => void judge('approved', note, onNext)}>Approve and next</RoomButton>}
+        {open && <RoomButton testId="voice-approve" quiet={!!onNext || audition} disabled={!canApprove} onClick={() => void judge('approved', note)}>Approve</RoomButton>}
         {open && <RoomButton testId="voice-reject" quiet disabled={!canJudge} onClick={() => void judge('rejected', note)}>Reject</RoomButton>}
         {take.verdict === 'approved' && <RoomButton testId="voice-unapprove" quiet disabled={!canJudge} onClick={() => void judge('rejected', '')}>Reject this approved take</RoomButton>}
       </div>
@@ -92,7 +92,7 @@ export function VoiceTake({ take, n, voiceName, playing, gate, heard, onHeard, o
           <RoomTextarea rows={1} value={note} onChange={setNote} label="Verdict note" maxLength={2000} placeholder="What works, what to change next round" testId="voice-verdict-note" />
         </div>
       )}
-      {audition && <span data-testid="voice-audition-note" style={{ fontSize: 14, color: 'var(--partial-ink)' }}>{STALE_REASON_WORDS.audition}. Cast this speaker&apos;s voice on the Cast tab, then approve a take in it.</span>}
+      {audition && <span data-testid="voice-audition-note" style={{ fontSize: 14, color: 'var(--partial-ink)' }}>Approve unlocks once {voiceName} is cast: this speaker has no cast voice yet.</span>}
       <div style={{ display: 'flex', columnGap: 15, rowGap: 4, flexWrap: 'wrap', alignItems: 'baseline', fontSize: 14, color: 'var(--ink-3)' }}>
         <span style={{ fontSize: 15, color: 'var(--ink)' }}><strong>Direction:</strong> {take.direction || <em style={{ color: 'var(--ink-3)' }}>none</em>}</span>
         <button type="button" className="focus-ring" data-testid="voice-take-listen-mode" onClick={() => setRaw((r) => !r)} aria-pressed={raw}

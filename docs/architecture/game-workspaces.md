@@ -384,7 +384,12 @@ them, line by line, in play order. The page itself is described in [ui-shell.md]
   that waits for a verdict; "Hear the N waiting takes" plays them one after another through their own players
   (`clipRun.ts`: a pause, another clip or a clip that does not load ends the run, and a failed one is named); "Approve and
   next" opens the next line that waits, says what was proven and puts the focus on its own "Hear" button. The other takes
-  of a proven line stay unjudged: nothing is rejected that the owner did not reject. Players are native `<audio controls>` (`voiceAudio.tsx`); a
+  of a proven line stay unjudged: nothing is rejected that the owner did not reject. When no take waits, the same step
+  goes to the next speaker who can be cast; the page says how many lines wait for a verdict, for a voice (and whose) and
+  for takes (`leftToDo` in `voiceQueue.tsx`). **Cast on the line** (`castHere.tsx`): a line whose speaker has no cast voice
+  shows that speaker's candidates, or a way to ask for voices when there is none to hear. Hearing the preview or an
+  audition through unlocks Cast, and the auditions in that voice count at once, with no new render. A re-cast stays on
+  the Cast tab. Players are native `<audio controls>` (`voiceAudio.tsx`); a
   source that fails to load says why instead of looking silent. A take plays **as the game plays it** by default
   (`audio?takeId=&as=game`, `asGame.ts`: the export master, rendered once per take and target into
   `<voiceDir>/as-game/`), so the owner judges the level and device filter the player hears and compares takes

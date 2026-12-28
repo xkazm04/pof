@@ -8,7 +8,7 @@ import { StatusTag } from '@/components/ui/StatusTag';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { MeterBar } from '@/components/ui/MeterBar';
 import { MicroLabel } from '@/components/ui/MicroLabel';
-import type { LineState, QueueEntry, QuestProgress } from '@/lib/voice/types';
+import type { LineState, QueueEntry, QuestProgress, VoiceRow } from '@/lib/voice/types';
 import type { StatusLevel } from '@/lib/status-token';
 import type { LineKey } from './voiceRoomData';
 import type { ExportNote } from './exportNote';
@@ -36,6 +36,30 @@ export function nextToJudge(entries: readonly QueueEntry[], sel: LineKey | null)
   const waiting = (e: QueueEntry) => e.state === 'awaiting-verdict';
   const at = sel ? entries.findIndex((e) => e.questId === sel.questId && e.lineId === sel.lineId) : -1;
   return [...entries.slice(at + 1), ...entries.slice(0, at + 1)].find((e) => waiting(e) && !(sel && e.questId === sel.questId && e.lineId === sel.lineId)) ?? null;
+}
+
+const castSpeakers = (voices: readonly VoiceRow[]) => new Set(voices.filter((v) => v.status === 'cast').map((v) => v.characterId));
+
+/**
+ * The next line AFTER `sel` (wrapping) where the owner can cast a voice: one line for each speaker who has none cast
+ * and one to hear, a line with auditions first. Not the speaker of the open line. Null when nobody can be cast.
+ */
+export function nextToCast(entries: readonly QueueEntry[], voices: readonly VoiceRow[], sel: LineKey | null): QueueEntry | null {
+  const cast = castSpeakers(voices);
+  const at = sel ? entries.findIndex((e) => e.questId === sel.questId && e.lineId === sel.lineId) : -1;
+  const stops = new Set([...new Set(voices.map((v) => v.characterId))].filter((s) => !cast.has(s) && s !== entries[at]?.speaker).map((s) => {
+    const lines = entries.filter((e) => e.speaker === s);
+    return lines.find((e) => e.auditions > 0) ?? lines[0];
+  }));
+  return [...entries.slice(at + 1), ...entries.slice(0, at + 1)].find((e) => stops.has(e)) ?? null;
+}
+
+/** What the unproven lines wait for: your verdict, a voice for their speaker, or (cast, nothing to judge) takes. */
+export function leftToDo(entries: readonly QueueEntry[], voices: readonly VoiceRow[]): { judge: number; voice: number; speakers: string[]; takes: number } {
+  const cast = castSpeakers(voices);
+  const open = entries.filter((e) => e.state !== 'proven' && e.state !== 'awaiting-verdict');
+  const mute = open.filter((e) => !cast.has(e.speaker));
+  return { judge: entries.filter((e) => e.state === 'awaiting-verdict').length, voice: mute.length, speakers: [...new Set(mute.map((e) => e.speaker))], takes: open.length - mute.length };
 }
 
 export function VoiceQueue({ queue, quests, selected, onSelect, onExport, exportNotes }: {

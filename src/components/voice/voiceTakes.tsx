@@ -12,9 +12,11 @@ import type { TakeView } from '@/lib/voice/room';
 import { useClipRun, type Clip } from './clipRun';
 import { VoiceTake } from './voiceTake';
 
-const waits = (t: TakeView): boolean => t.verdict === 'pending' && !t.stale;
+/** An audition is no take of the line yet, but it is what the speaker's voice is chosen by. */
+const audition = (t: TakeView): boolean => t.reason === 'audition';
+const waits = (t: TakeView): boolean => t.verdict === 'pending' && (!t.stale || audition(t));
 /** The approved take, then what waits, then what was judged, then what no longer counts. */
-const rank = (t: TakeView): number => (t.stale ? 3 : t.verdict === 'approved' ? 0 : t.verdict === 'pending' ? 1 : 2);
+const rank = (t: TakeView): number => (t.stale && !audition(t) ? 3 : t.verdict === 'approved' ? 0 : t.verdict === 'pending' ? 1 : 2);
 
 export interface TakeActions {
   gate: GateState;
@@ -41,13 +43,14 @@ export function VoiceTakes({ takes, nameOf, arrived, ...act }: TakeActions & { t
     }));
   };
   const playing = state.kind === 'playing';
+  const what = waiting.some(audition) ? 'audition' : 'waiting take';
   return (
     <div style={{ display: 'grid', gap: 6 }}>
       <div style={{ display: 'flex', gap: 9, alignItems: 'center', flexWrap: 'wrap', minHeight: 36 }}>
         <MicroLabel mono uppercase tone="muted">Takes ({takes.length})</MicroLabel>
         {waiting.length > 0 && (
           <RoomButton key={arrived ? 'arrived' : 'here'} testId="voice-hear-waiting" autoFocus={arrived} onClick={playing ? stop : hear}>
-            {playing ? 'Stop' : waiting.length === 1 ? 'Hear the waiting take' : `Hear the ${waiting.length} waiting takes`}
+            {playing ? 'Stop' : waiting.length === 1 ? `Hear the ${what}` : `Hear the ${waiting.length} ${what}s`}
           </RoomButton>
         )}
         <span role="status" data-testid="voice-hearing" style={{ fontSize: 14, color: 'var(--ink-3)' }}>

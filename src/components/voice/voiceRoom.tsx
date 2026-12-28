@@ -11,8 +11,8 @@ import { TabBar } from '@/components/ui/TabBar';
 import { MicroLabel } from '@/components/ui/MicroLabel';
 import { LoadingRow } from '@/components/ui/LoadingRow';
 import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
-import type { QueueEntry } from '@/lib/voice/types';
-import { VoiceQueue, nextToJudge } from './voiceQueue';
+import type { QueueEntry, VoiceRow } from '@/lib/voice/types';
+import { VoiceQueue, leftToDo, nextToCast, nextToJudge } from './voiceQueue';
 import { useExport } from './exportNote';
 import { VoiceLine } from './voiceLine';
 import { VoiceCast } from './voiceCast';
@@ -62,11 +62,13 @@ export function VoiceRoom({ cast }: { cast: string | null }) {
   };
 
   const data = read.kind === 'ready' ? read.data : null;
-  // The first visit opens the first line that waits for a verdict, else the first unproven one; from then on only a click moves it.
-  const first = data && (nextToJudge(data.queue, null) ?? data.status.next[0] ?? data.queue[0]);
+  /** What the owner can settle by ear now: a line that waits for a verdict, then a speaker to cast. */
+  const nextStop = (from: LineKey | null) => data && (nextToJudge(data.queue, from) ?? nextToCast(data.queue, data.voices, from));
+  // The first visit opens the first of those, else the first unproven line; from then on only a click moves it.
+  const first = data && (nextStop(null) ?? data.status.next[0] ?? data.queue[0]);
   if (!picked && first) setPicked({ questId: first.questId, lineId: first.lineId });
   const sel = picked;
-  const next = data ? nextToJudge(data.queue, sel) : null;
+  const next = nextStop(sel);
   const gone = !!data && !!sel && !data.queue.some((e) => e.questId === sel.questId && e.lineId === sel.lineId);
 
   return (
@@ -88,7 +90,7 @@ export function VoiceRoom({ cast }: { cast: string | null }) {
             <VoiceQueue queue={data.queue} quests={data.status.quests} selected={sel} onSelect={(k) => open(k, 'pick')} onExport={(q) => void run(q)} exportNotes={notes} />
           </div>
           <div style={{ flex: '2 1 420px', minWidth: 0, display: 'grid', gap: 6, alignContent: 'start' }}>
-            <NextToJudge queue={data.queue} next={next} said={said} onNext={(k) => open(k, 'next')} />
+            <NextToJudge queue={data.queue} voices={data.voices} next={next} said={said} onNext={(k) => open(k, 'next')} />
             {gone
               ? <p role="status" data-testid="voice-line-gone" style={{ color: 'var(--partial-ink)', fontSize: 15 }}>The line {sel.lineId} of {sel.questId} is no longer in the queue. Pick another line, or use Next to judge.</p>
               : <VoiceLine sel={sel} arrived={arrived} gate={gate} heard={heard} onHeard={onHeard} onChanged={reload}
@@ -112,17 +114,23 @@ function keptLine(key: string): LineKey | null {
   }
 }
 
-/** Jump to the next line whose takes wait for a verdict (fewer clicks per verdict, not fewer verdicts). `said`: what the last press did. */
-function NextToJudge({ queue, next, said, onNext }: { queue: QueueEntry[]; next: QueueEntry | null; said: string; onNext: (k: LineKey) => void }) {
-  const waiting = queue.filter((e) => e.state === 'awaiting-verdict').length;
+/**
+ * Jump to the next line whose takes wait for a verdict, then to the next speaker to cast (fewer clicks per verdict, not
+ * fewer verdicts), and what the rest waits for. `said`: what the last press did.
+ */
+function NextToJudge({ queue, voices, next, said, onNext }: { queue: QueueEntry[]; voices: VoiceRow[]; next: QueueEntry | null; said: string; onNext: (k: LineKey) => void }) {
+  const left = leftToDo(queue, voices);
+  const names = left.speakers.length > 3 ? `${left.speakers.slice(0, 3).join(', ')} and ${left.speakers.length - 3} more` : left.speakers.join(', ');
   return (
     <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
       <span role="status" data-testid="voice-just-judged" style={{ marginRight: 'auto', fontSize: 14, color: 'var(--signal-ok)' }}>{said}</span>
-      <MicroLabel mono tone="muted">{waiting} {waiting === 1 ? 'line waits' : 'lines wait'} for your verdict</MicroLabel>
+      <span data-testid="voice-left"><MicroLabel mono tone="muted">
+        {left.judge} {left.judge === 1 ? 'line waits' : 'lines wait'} for your verdict{left.voice ? ` · ${left.voice} ${left.voice === 1 ? 'waits' : 'wait'} for a voice (${names})` : ''}{left.takes ? ` · ${left.takes} ${left.takes === 1 ? 'needs' : 'need'} takes` : ''}
+      </MicroLabel></span>
       <button type="button" className="focus-ring" data-testid="voice-next-to-judge" disabled={!next}
         onClick={() => next && onNext(next)}
         style={{ fontSize: 14, padding: '2px 8px', border: '1px solid var(--line)', borderRadius: 4, background: 'transparent', color: next ? 'var(--ink)' : 'var(--ink-3)', cursor: next ? 'pointer' : 'default' }}>
-        {next ? `Next to judge: ${next.lineId} →` : 'Nothing else waiting'}
+        {!next ? 'Nothing else waits for you' : next.state === 'awaiting-verdict' ? `Next to judge: ${next.lineId} →` : `Next to cast: ${next.speaker} →`}
       </button>
     </div>
   );

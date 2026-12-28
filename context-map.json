@@ -2013,6 +2013,7 @@
         "src/app/api/games/[gameId]/voice/voices/route.ts",
         "src/app/voice/page.tsx",
         "src/components/voice/VoicePage.tsx",
+        "src/components/voice/castHere.tsx",
         "src/components/voice/castUnsaved.tsx",
         "src/components/voice/castingBibleText.tsx",
         "src/components/voice/castingDemandPanel.tsx",
