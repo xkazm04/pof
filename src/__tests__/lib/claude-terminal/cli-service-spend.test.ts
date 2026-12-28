@@ -94,6 +94,19 @@ describe('cli-service — server-side spend recording', () => {
     expect(recordSpend.mock.calls[0][0]).toMatchObject({ status: 'completed' });
   });
 
+  it('a run that works on in the background after its result is one row: the last cost, the tokens of every result', () => {
+    startExecution(TMP, 'p', undefined, undefined, { attribution: { taskType: 'thought-part' } });
+    const proc = spawn.mock.results[0].value as ReturnType<typeof makeFakeProc>;
+
+    proc.stdout.emit('data', Buffer.from(resultLine()));
+    expect(recordSpend).not.toHaveBeenCalled(); // not over yet
+    proc.stdout.emit('data', Buffer.from(resultLine({ total_cost_usd: 1.5, duration_ms: 1000, usage: { input_tokens: 1, output_tokens: 2 } })));
+    proc.emit('close', 0);
+
+    expect(recordSpend).toHaveBeenCalledTimes(1);
+    expect(recordSpend).toHaveBeenCalledWith(expect.objectContaining({ status: 'completed', costUsd: 1.5, tokensIn: 11, tokensOut: 7, durationMs: 2234 }));
+  });
+
   it('aborted: an aborted run records an aborted row', () => {
     const id = startExecution(TMP, 'p', undefined, undefined, { attribution: { taskType: 'module-scan' } });
     const proc = spawn.mock.results[0].value as ReturnType<typeof makeFakeProc>;

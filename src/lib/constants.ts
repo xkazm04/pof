@@ -90,6 +90,8 @@ export const UI_TIMEOUTS = {
   copyMaxAge: 24 * 60 * 60 * 1000,
   /** How often a running thought's Poof writes that it still runs it. */
   thoughtOwnerBeat: 60_000,
+  /** How long a thought's session may still close by itself once the owner has answered the part it handed in. */
+  thoughtCloseGrace: 5_000,
   /** After this long without that, another Poof takes the thought for dead even if the process id looks alive. */
   thoughtOwnerStale: 5 * 60_000,
   /** The age at which a restore's lock no longer counts, whatever program has its process id now. */

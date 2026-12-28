@@ -155,6 +155,7 @@ export function buildThoughtFirstPrompt(ctx: BriefContext): string {
     `- At milestones send a heartbeat: \`poof_status_write { gameId: "${ctx.gameId}", op: "thoughtProgress", thoughtId: "${t.id}", note }\` (one line, what is done and what is next).`,
     '- Hand the part in with `submitPart` as above. Until you do, Poof gives you another turn; when the turns run out the thought stops and the owner is asked.',
     '- Use your own subagents (the Task tool) for independent items, so they are made in parallel.',
+    '- Stop every server or watch you started before you end a turn: Poof goes on only when your session has closed.',
     '',
     '## Where you work (a fence check runs after every turn)',
     `- Work only inside this worktree: ${ctx.worktree}, on branch \`${ctx.branch}\` (cut from \`${ctx.mainBranch}\`). Commit your changes on the current branch as you go.`,

@@ -2,7 +2,8 @@
  * Server-only: runs thoughts. One admission door (`startThought` / `continueThought`) starts every run and counts the
  * live ones; there is no cap (owner, 2026-12-19): each part's turn budget is the bound. A thought runs in its own game
  * worktree on branch `thought/<id>`, one resumable Claude session per thought (`claude -p --resume`, permissions off,
- * pof-mcp only), the fence checked after every turn. After a turn settles the runner reads the thought: the part was
+ * pof-mcp only), the fence checked after every turn. A turn ends when its session's process has closed, not at its
+ * result: the session goes on after it with what it left in the background. Then the runner reads the thought: the part was
  * submitted for review -> wait; an auto part was approved -> the next part; not submitted -> another turn until the
  * budget, then `stuck`. After the last approval: the apply step (the recipe's gates in the worktree, merge to the
  * game's main branch when green, else `stuck` with the branch and worktree kept and a problem opened; Resume applies
@@ -69,6 +70,8 @@ export interface RunnerDeps {
   problemStatus: (gameId: string, problemId: string) => 'open' | 'fixed' | undefined;
   fixProblem: (gameId: string, input: { id: string; by?: string; note?: string }) => WriteResult<{ id: string; historyId: number }>;
   abortExecution: (executionId: string) => boolean;
+  /** How long a session may still close by itself once its part is answered, in ms. */
+  closeGrace: () => number;
   /** Call `cb` once when the execution's process closes (a clean exit with no result line emits no event). */
   onExecutionClose: (executionId: string, cb: () => void) => void;
   /** The execution's process, kept so a restarted Poof can find it. Undefined when it did not start. */
@@ -102,6 +105,7 @@ function defaultDeps(): RunnerDeps {
     fixProblem,
     startExecution: (cwd, prompt, resume, onEvent, opts) => cliStart(cwd, prompt, resume, onEvent, opts),
     abortExecution: cliAbort,
+    closeGrace: () => UI_TIMEOUTS.thoughtCloseGrace,
     onExecutionClose: (id, cb) => { getExecution(id)?.process?.once('close', () => setImmediate(cb)); },
     executionProcess: (id) => {
       const e = getExecution(id);
@@ -142,6 +146,10 @@ interface RunCtx {
   stopping: boolean;
   /** The owner answered while this run's session was still closing: what `release` continues with. */
   next?: OwnerAnswer;
+  /** The live turn gave a result; its process may still work on in the background. */
+  resulted?: boolean;
+  /** Ends that process: set once its part is answered too. */
+  closing?: ReturnType<typeof setTimeout>;
   /** An apply: `stop` ends its running check; once `merging`, it can no longer be stopped. */
   stop: AbortController;
   merging?: boolean;
@@ -239,6 +247,7 @@ export function continueThought(gameId: string, thoughtId: string, why: OwnerAns
   const live = runs.get(keyOf(gameId, thoughtId));
   if (live?.job === 'turns' && !live.stopping && why !== 'resume') {
     live.next = why;
+    endAnswered(live);
     return ok({ started: true });
   }
   const d = doorThought(gameId, thoughtId);
@@ -347,10 +356,28 @@ const failure = (what: string, data: Record<string, unknown>): TurnOutcome => ({
   ok: false, error: typeof data.detail === 'string' && data.detail ? `${what}: ${data.detail}` : what, conversationGone: data.conversationGone === true,
 });
 
+/** The part is answered and the session gave its result: a server it left running must not keep the answer waiting. */
+function endAnswered(ctx: RunCtx): void {
+  const { executionId } = ctx;
+  if (!ctx.next || !ctx.resulted || !executionId || ctx.closing) return;
+  ctx.closing = setTimeout(() => {
+    if (ctx.executionId === executionId && deps.abortExecution(executionId)) logger.warn(`[dispatch] ${ctx.thoughtId}: ended what the session left running, its part is answered`);
+  }, deps.closeGrace());
+}
+
 function runOneTurn(ctx: RunCtx, cwd: string, prompt: string, resume: string | undefined, label: string, mcpConfigPath: string): Promise<TurnOutcome> {
   return new Promise((resolve) => {
     let finished = false;
-    const finish = (o: TurnOutcome) => { if (!finished) { finished = true; resolve(o); } };
+    /** What the last result said: the turn's outcome once the process has closed. */
+    let last: TurnOutcome | undefined;
+    ctx.resulted = false;
+    const finish = (o: TurnOutcome) => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(ctx.closing);
+      ctx.closing = undefined;
+      resolve(o);
+    };
     const onEvent = (e: CLIExecutionEvent) => {
       if ((e.type === 'init' || e.type === 'result') && !e.data.conversationGone) {
         const sid = e.data.sessionId;
@@ -359,8 +386,11 @@ function runOneTurn(ctx: RunCtx, cwd: string, prompt: string, resume: string | u
           deps.patchThought(ctx.gameId, ctx.thoughtId, { sessionId: sid });
         }
       }
-      if (e.type === 'result') finish(e.data.isError === true ? failure('the session reported an error result', e.data) : { ok: true });
-      else if (e.type === 'error') finish(failure(String(e.data.message ?? 'unknown error'), e.data));
+      if (e.type === 'result') {
+        last = e.data.isError === true ? failure('the session reported an error result', e.data) : { ok: true };
+        ctx.resulted = true;
+        endAnswered(ctx);
+      } else if (e.type === 'error') finish(last ?? failure(String(e.data.message ?? 'unknown error'), e.data));
     };
     let executionId: string;
     try {
@@ -376,7 +406,7 @@ function runOneTurn(ctx: RunCtx, cwd: string, prompt: string, resume: string | u
     const proc = deps.executionProcess(executionId);
     if (proc) deps.patchThought(ctx.gameId, ctx.thoughtId, { process: proc });
     if (ctx.stopping) deps.abortExecution(executionId);
-    deps.onExecutionClose(executionId, () => finish(ctx.stopping ? { ok: false, error: 'stopped' } : { ok: false, error: 'the session ended without a result' }));
+    deps.onExecutionClose(executionId, () => finish(last ?? { ok: false, error: ctx.stopping ? 'stopped' : 'the session ended without a result' }));
   });
 }
 

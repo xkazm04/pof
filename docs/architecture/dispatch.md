@@ -274,7 +274,8 @@ For `poof` thoughts only. `src/lib/dispatch/runner.ts` runs them; `thoughtWorktr
 - **One door.** `startThought` / `continueThought(why)` are the only entry points. The door registers the run
   synchronously (before any await), so a second call for the same thought refuses ("a turn is already running").
   An owner's answer (approve, send back) that arrives while the session that handed the part in is still closing is kept
-  on that run and acted on when it ends, so it is never refused or lost.
+  on that run and acted on when it ends, so it is never refused or lost. Once that session has given its result it gets 5
+  more seconds to close, then what it left running (a server, a watch) is ended: the answer does not wait for it.
   `liveThoughtTurns(gameId?)` counts live runs (an apply counts as one). No cap: each part's `budgetTurns`
   (default `RECIPE_DEFAULT_BUDGET` = 40) is the bound.
 - **No tools, no run.** A session without pof-mcp can hand nothing in and would spend its whole budget of turns. So the
@@ -290,6 +291,11 @@ For `poof` thoughts only. `src/lib/dispatch/runner.ts` runs them; `thoughtWorktr
   `startExecution`: cwd = worktree, `--resume <sessionId>` after the first turn, the MCP config of `dispatch/pofMcpConfig.ts` (pof-mcp only, the one built in
   this Poof's `tools/pof-mcp`, or in the main checkout when Poof runs from a git worktree; `--strict-mcp-config`), logs in `~/.pof/dispatch/logs` (beside the DB, never in the worktree), model from
   `thoughtModel()` (Opus at medium effort, unless `model_policy` holds another choice). The session id is saved on `init`; `turns + 1` before each spawn.
+- **The end of a turn** is the end of its session's process, not its first result. A session that leaves subagents or
+  commands in the background gives a result, goes on when they report and gives another; the last one counts. Only then
+  the fence is checked and the next turn starts, so a thought never has two sessions in its worktree. The brief tells the
+  agent to stop its servers before it ends a turn; one it forgets holds the turn until the owner answers the part, or
+  until the run's 100 minutes are over.
 - **After a turn.** (A recipe Poof saved in the game folder during the turn is not a breach: `isSavedRecipe`.) Fence breach -> `stuck` with the paths named + problem `thought-fence` (dimension `ship.agents`).
   The session's conversation is gone (Claude Code deletes old ones, and a part can wait for weeks) -> its id is dropped,
   the turn is not counted and a new session starts at once with the whole brief, the approved parts and picks, the

@@ -166,18 +166,37 @@ export class FakeStore {
 
 export interface Spawn { cwd: string; prompt: string; resume?: string; opts: StartExecutionOptions }
 /** Mutate the store, write files; `hang` = never emit a result. */
-/** What a turn does before it ends. `error` = the session ends with an error result (an object: what the CLI said of it). A promise is awaited first. */
-export type TurnScript = (turn: number, spawn: Spawn) => void | 'hang' | 'error' | RunFailure | Promise<void>;
+/**
+ * What a turn does before it ends. `error` = the session ends with an error result (an object: what the CLI said of it);
+ * `background` = it gives its result and its process works on (the test ends it with `result` and `close`). A promise is
+ * awaited first.
+ */
+export type TurnScript = (turn: number, spawn: Spawn) => void | 'hang' | 'error' | 'background' | RunFailure | Promise<void>;
 
 export class FakeExecutor {
   spawns: Spawn[] = [];
   /** The id a started session reports, and the conversations that were deleted since. */
   sessionId = 's-1';
   gone = new Set<string>();
+  /** The turns whose process was stopped, in order. */
+  aborted: number[] = [];
   private closers = new Map<string, () => void>();
+  private emitters = new Map<number, (type: CLIExecutionEvent['type'], data: Record<string, unknown>) => void>();
   constructor(private script: TurnScript) {}
 
-  deps(): Pick<RunnerDeps, 'startExecution' | 'abortExecution' | 'onExecutionClose' | 'mcpConfigPath' | 'logDir' | 'modelChoice' | 'gameTitle' | 'defaultRecipe' | 'listGameIds'> {
+  /** How many results the turns gave so far. */
+  results = 0;
+
+  /** One more result of a turn whose process still runs. */
+  result(turn: number, data: Record<string, unknown> = {}): void {
+    this.results++;
+    this.emitters.get(turn)?.('result', { sessionId: this.sessionId, ...data });
+  }
+
+  /** The turn's process ends. */
+  close(turn: number): void { this.closers.get(`exec-${turn}`)?.(); }
+
+  deps(): Pick<RunnerDeps, 'startExecution' | 'abortExecution' | 'closeGrace' | 'onExecutionClose' | 'mcpConfigPath' | 'logDir' | 'modelChoice' | 'gameTitle' | 'defaultRecipe' | 'listGameIds'> {
     return {
       startExecution: (cwd, prompt, resume, onEvent, opts) => {
         const spawn: Spawn = { cwd, prompt, ...(resume ? { resume } : {}), opts };
@@ -185,17 +204,24 @@ export class FakeExecutor {
         const turn = this.spawns.length;
         const id = `exec-${turn}`;
         const ev = (type: CLIExecutionEvent['type'], data: Record<string, unknown>) => onEvent({ type, data, timestamp: Date.now() });
+        this.emitters.set(turn, ev);
         setImmediate(async () => {
           // What the CLI does for a conversation it does not find: no `init`, no work, one error result.
-          if (resume && this.gone.has(resume)) { ev('result', { sessionId: resume, isError: true, detail: `No conversation found with session ID: ${resume}`, conversationGone: true }); return; }
+          if (resume && this.gone.has(resume)) {
+            this.result(turn, { sessionId: resume, isError: true, detail: `No conversation found with session ID: ${resume}`, conversationGone: true });
+            setImmediate(() => this.close(turn));
+            return;
+          }
           ev('init', { sessionId: this.sessionId });
           const end = await this.script(turn, spawn);
           if (end === 'hang') return;
-          ev('result', { sessionId: this.sessionId, ...(end === 'error' ? { isError: true } : typeof end === 'object' ? { isError: true, ...end } : {}) });
+          this.result(turn, end === 'error' ? { isError: true } : typeof end === 'object' ? { isError: true, ...end } : {});
+          if (end !== 'background') setImmediate(() => this.close(turn));
         });
         return id;
       },
-      abortExecution: (id) => { const c = this.closers.get(id); if (c) setImmediate(c); return true; },
+      abortExecution: (id) => { this.aborted.push(Number(id.slice('exec-'.length))); const c = this.closers.get(id); if (c) setImmediate(c); return true; },
+      closeGrace: () => 0,
       onExecutionClose: (id, cb) => { this.closers.set(id, cb); },
       mcpConfigPath: () => ({ ok: true, data: 'C:/fake/mcp.json' }),
       logDir: () => 'C:/fake/logs',

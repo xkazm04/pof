@@ -101,13 +101,18 @@ export interface CLIExecution {
   logFilePath?: string;
   /** Best-known spend attribution for this spawn (see {@link SpawnAttribution}). */
   attribution?: SpawnAttribution;
-  /** Set once the terminal spend row has been persisted — guards single-record. */
+  /** Set once the run's spend row has been persisted: one per run. */
   spendRecorded?: boolean;
   /** Token usage each assistant message reported: what is known of a run that ends without its result. */
   seenUsage?: Map<string, NormalizedUsage>;
+  /** What the run's results reported. Work left in the background makes a run give a second result, or more. */
+  reported?: ReportedRun;
   /** Set by {@link abortExecution} so the spend row is stamped 'aborted'. */
   aborted?: boolean;
 }
+
+/** The last result decides how the run ended. The CLI's cost is a running total; its usage and duration are each result's own. */
+interface ReportedRun { isError: boolean; costUsd: number; durationMs: number; usage: NormalizedUsage }
 
 const globalForExecutions = globalThis as unknown as {
   cliActiveExecutions: Map<string, CLIExecution> | undefined;
@@ -162,35 +167,48 @@ export function extractToolUses(msg: CLIAssistantMessage): Array<{ id: string; n
   return blocksOf(msg).filter(c => c.type === 'tool_use').map(c => ({ id: c.id || '', name: c.name || '', input: c.input || {} }));
 }
 
-/** The usage seen on the way, one figure per message (the CLI repeats a message once per content block). */
-function seenTotals(execution: CLIExecution): NormalizedUsage {
+function addUsage(list: Iterable<NormalizedUsage>): NormalizedUsage {
   const out: NormalizedUsage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheCreationTokens: 0 };
-  for (const u of execution.seenUsage?.values() ?? []) {
+  for (const u of list) {
     for (const k of Object.keys(out) as (keyof NormalizedUsage)[]) out[k] += u[k];
   }
   return out;
 }
 
+/** The usage seen on the way, one figure per message (the CLI repeats a message once per content block). */
+const seenTotals = (execution: CLIExecution) => addUsage(execution.seenUsage?.values() ?? []);
+
+function noteResult(execution: CLIExecution, data: CLIExecutionEvent['data']): void {
+  const before = execution.reported;
+  const usage = data.usage as NormalizedUsage | undefined;
+  const cost = typeof data.costUsd === 'number' ? data.costUsd : 0;
+  execution.reported = {
+    isError: data.isError === true,
+    costUsd: cost || (before?.costUsd ?? 0), // the last result of a crash may carry 0
+    durationMs: (typeof data.durationMs === 'number' ? data.durationMs : 0) + (before?.durationMs ?? 0),
+    usage: addUsage([before?.usage, usage].filter((u) => u !== undefined)),
+  };
+}
+
 /**
- * Persist one execution's spend from its terminal event. Records for EVERY spawn
+ * Persist one execution's spend, when it is over. Records for EVERY spawn
  * — completed, failed, aborted, or synthetic — with best-known attribution and
  * status. A run that ends without its result (stopped, killed) has no cost: 0 is stored,
  * read as "not known" (`spendShare.ts`), with the tokens its messages reported on the way. Never throws (spend recording must not break
  * a run's completion path).
  */
-function recordExecutionSpend(execution: CLIExecution, event: CLIExecutionEvent): void {
+function recordExecutionSpend(execution: CLIExecution): void {
+  if (execution.spendRecorded) return;
+  execution.spendRecorded = true;
   try {
     const attr = execution.attribution ?? {};
-    const isResult = event.type === 'result';
-    const isError = isResult ? event.data.isError === true : true;
+    const { reported } = execution;
     const status: 'completed' | 'failed' | 'aborted' =
-      execution.aborted ? 'aborted' : isResult && !isError ? 'completed' : 'failed';
+      execution.aborted ? 'aborted' : reported && !reported.isError ? 'completed' : 'failed';
 
-    const reported = isResult ? (event.data.usage as NormalizedUsage | undefined) : undefined;
-    const usage = reported?.outputTokens ? reported : seenTotals(execution);
-    const costUsd = isResult && typeof event.data.costUsd === 'number' ? event.data.costUsd : 0;
-    const evDuration = isResult && typeof event.data.durationMs === 'number' ? event.data.durationMs : 0;
-    const durationMs = evDuration > 0 ? evDuration : Date.now() - execution.startTime;
+    const usage = reported?.usage.outputTokens ? reported.usage : seenTotals(execution);
+    const costUsd = reported?.costUsd ?? 0;
+    const durationMs = reported?.durationMs || Date.now() - execution.startTime;
 
     recordSpend({
       moduleId: attr.moduleId,
@@ -337,13 +355,11 @@ export function startExecution(
 
   const emitEvent = (event: CLIExecutionEvent) => {
     execution.events.push(event);
+    if (event.type === 'result') noteResult(execution, event.data);
     notifyCaller(event);
-    // Persist the run's spend the moment it terminates — result OR error — so the
-    // ledger counts EVERY spawn, failed and aborted ones too. Guarded to record exactly once per execution.
-    if (!execution.spendRecorded && (event.type === 'result' || event.type === 'error')) {
-      execution.spendRecorded = true;
-      recordExecutionSpend(execution, event);
-    }
+    // An error event is always the end. A result is not: the run may go on with what it left in the background,
+    // so a run that gave one is recorded when its process closes.
+    if (event.type === 'error') recordExecutionSpend(execution);
   };
 
   logMessage('=== Claude Terminal Execution Started ===');
@@ -477,6 +493,7 @@ export function startExecution(
           emitEvent({ type: 'error', data: { message: 'The session ended without a result', noResult: true }, timestamp: Date.now() });
         }
       }
+      recordExecutionSpend(execution);
     });
 
     childProcess.on('error', (err: Error) => {

@@ -9,6 +9,7 @@ import {
   BUDGET_REASON, INTERRUPTED_REASON, continueThought, liveThoughtTurns, markInterruptedThoughts, setRunnerDeps,
   startThought, stopThought, thoughtRunSettled,
 } from '@/lib/dispatch/runner';
+import { runGit } from '@/lib/dispatch/git';
 import { saveGameRecipe } from '@/lib/dispatch/recipes';
 import { FakeExecutor, FakeStore, GAME, RECIPE, makeRepos, pathsDeps, type Repos, type TurnScript } from './dispatchFixture';
 
@@ -33,6 +34,17 @@ async function settled(id: string): Promise<void> {
 /** Until no run of the thought is live (a run may hand over to the next one). */
 async function allSettled(id: string): Promise<void> {
   for (let p = thoughtRunSettled(GAME, id); p; p = thoughtRunSettled(GAME, id)) await p;
+}
+
+/** Until the first turn gave its result, and a little longer: a turn that ends there runs git for the fence at once. */
+async function firstResult(exec: FakeExecutor): Promise<{ gitAfter: number }> {
+  let calls = 0;
+  const back = setRunnerDeps({ git: (cwd, args) => { calls++; return runGit(cwd, args); } });
+  while (exec.results === 0) await new Promise((r) => setTimeout(r, 5));
+  const before = calls;
+  await new Promise((r) => setTimeout(r, 50));
+  back();
+  return { gitAfter: calls - before };
 }
 
 describe('thought runner: turns', () => {
@@ -321,6 +333,59 @@ describe('thought runner: turns', () => {
     expect(continueThought(GAME, t.id, 'resume').ok).toBe(true);
     await allSettled(t.id);
     expect(store.get(t.id).thought.state).toBe('done');
+  });
+
+  it('a turn lasts until its session has closed: the next one waits for what it left in the background', async () => {
+    const store = new FakeStore();
+    const t = store.add(RECIPE, { partIndex: 1 });
+    const exec = wire(store, (turn) => { if (turn === 1) return 'background'; store.submit(t.id); });
+    expect(startThought(GAME, t.id).ok).toBe(true);
+    // Its first result is out, its subagents still write in the worktree: no fence check, no second session beside it.
+    expect(await firstResult(exec)).toEqual({ gitAfter: 0 });
+    expect(liveThoughtTurns(GAME)).toBe(1);
+    exec.result(1);
+    exec.close(1);
+    await settled(t.id);
+    expect(exec.spawns).toHaveLength(2);
+    expect(store.get(t.id).thought.state).toBe('review');
+  });
+
+  it('the last result is the turn\u2019s: work in the background that ends in an error stops the thought', async () => {
+    const store = new FakeStore();
+    const t = store.add(RECIPE, { partIndex: 1 });
+    const exec = wire(store, () => 'background');
+    expect(startThought(GAME, t.id).ok).toBe(true);
+    await firstResult(exec);
+    exec.result(1, { isError: true });
+    exec.close(1);
+    await settled(t.id);
+    expect(exec.spawns).toHaveLength(1);
+    expect(store.get(t.id).thought.state).toBe('stuck');
+  });
+
+  it('an answered part ends what its session left running, before or after the result', async () => {
+    for (const early of [true, false]) {
+      const store = new FakeStore();
+      const t = store.add(RECIPE, { partIndex: 1 });
+      const answer = () => { store.approve(t.id); expect(continueThought(GAME, t.id, 'approved').ok).toBe(true); };
+      const exec = wire(store, (turn) => {
+        store.submit(t.id);
+        if (turn > 1) return;
+        if (early) answer();
+        return 'background'; // a server nobody stops
+      });
+      expect(startThought(GAME, t.id).ok).toBe(true);
+      await firstResult(exec);
+      if (!early) {
+        expect(exec.aborted).toEqual([]); // nobody has answered: it may go on
+        answer();
+      }
+      await allSettled(t.id);
+      expect(exec.aborted).toEqual([1]);
+      expect(exec.spawns).toHaveLength(2);
+      expect(exec.spawns[1].prompt).toContain('`voice-line` "Voice line"');
+      restoreDeps?.();
+    }
   });
 
   it('stopThought aborts the live turn and keeps the worktree', async () => {

@@ -27,10 +27,13 @@ stream-json output. The thought runner is its one caller.
 - **Events**: `init`, `text`, `tool_use`, `tool_result`, `result`, `error`. An exit with code 0 and no result is an error.
   A failed run says why (`runFailure`, `result-metrics.ts`): `detail` holds the CLI's own words, or the last it printed, and
   `conversationGone` is set when the session to resume is no longer on this computer (Claude Code deletes old ones).
+  A `result` is not the end: a run that left work in the background goes on and gives another. The run is over when its
+  process closes.
 - **It ends** after 100 minutes at the latest (`UI_TIMEOUTS.cliExecutionTimeout`), or with `abortExecution`; both stop the whole
   process tree (`src/lib/process-tree-kill.ts`, on Windows `killTree` of `@pof-std/bridge` with the run's start time, so a
   process that was just starting is ended too).
-- **It costs one row** in `cli_spend`, whatever the end was ([state-and-persistence.md](state-and-persistence.md)). A run
+- **It costs one row** in `cli_spend`, whatever the end was ([state-and-persistence.md](state-and-persistence.md)),
+  written when it is over: the cost of its last result, the tokens and working time of all its results. A run
   that ends without its result (stopped, killed) has no cost: it stores 0, read as "not known", with the tokens its
   messages reported before it stopped. A run names its game only as a thought's part (`sessionKey` `<game>/<thought>`);
   `spendShare.ts` counts a game's known share from that and gives no game any part of the rest.
