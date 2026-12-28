@@ -11,6 +11,7 @@ Poof shows a person the state of the games they make with AI agents, and takes t
 | [architecture/ui-shell.md](architecture/ui-shell.md) | The five pages, how one leads back to another, the work rooms, styling and shared components |
 | [architecture/floor-plan.md](architecture/floor-plan.md) | **How the Floor Plan works**: plan (L0), rooms (L1), records (L2), lore and the Hall; the data path and its caches, addresses, keys, how to add a kind of record |
 | [architecture/project-status.md](architecture/project-status.md) | The facts behind it: decisions, problems, evidence, the game's own records, assets and whose files they are, production and work; the snapshot and its rules, every write, the inbox, the routes, the agent's tools |
+| [architecture/design-rules.md](architecture/design-rules.md) | Rules of the game's design that Poof checks over all its records: the shape of a rule, the check, the routes, the agent's side and the pages |
 | [architecture/game-workspaces.md](architecture/game-workspaces.md) | What a game is to Poof, how one of any engine is registered (`pof.game.json`), its folder and its evidence files; quest packages, voice, art rounds, the combat lab |
 | [architecture/decision-studio.md](architecture/decision-studio.md) | Explorations with rounds of variants, the owner's pick in the Hall, and the council of models that makes variants |
 | [architecture/dispatch.md](architecture/dispatch.md) | Thoughts: the owner's direction, worked by an agent in its own worktree by a recipe, reviewed, then merged |
