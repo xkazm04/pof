@@ -28,6 +28,13 @@ All three CLI families are installed and on PATH on this machine:
 on `init`, or the vault silently falls back to `<repo>/.contest`. This has happened twice (2026-10-04 and
 2026-11-01), so it is promoted from the spark log to here.
 
+**After every `collect`, grep the blinded copies for `[redacted]` and diff each hit against the seat's original.**
+Collect always redacts the bare word "codex", and in this repo it is also product content and a data identifier: the
+staged node id `codex` (Codex / lore) and the owner's provider list. Restore those uses in `judging/entries/` by copying
+the original file, and never re-run `collect` afterwards without repeating this step. Promoted from the improvement log
+after it bit twice: 2026-12-17 (blanked copy) and 2026-12-19 floorplan-l0-map (B/1 crashed with "redacted is not
+defined" until restored).
+
 So a clean cross-family panel IS available (Codex + Grok judging Claude-built variants satisfies
 "no judge shares a family with every participant, and two judges never share one family with each
 other"). The owner may still choose `--review owner` and skip the panel; when they do, say in the
@@ -80,3 +87,13 @@ Judge these harder here than a generic rubric would:
 - 2026-10-04 (storymap): first contest in this repo. The brief deliberately named **axes a design may
   differ on** instead of example designs, after the skill's own lesson that listing example bets made
   eight of nine variants build exactly those.
+- 2026-12-14 (pof-games-overview): staged data by **loading the app's own TS modules** instead of re-typing
+  them: Node 24 strips types natively, and a small `module.register` hook maps `@/` to `src/`, adds `.ts`, and
+  serves `.json` as a module. A stub for `pipeline-registry` captured all 35 pipelines (359 steps), and
+  `campaignMapOf(loadLedger(root))` reproduced `GET /api/games/gtai/story` with no dev server. The scripts are
+  kept in the arena under `.contest/arena/pof-games-overview/staging-tools/`. Collect redacted the catalog id `codex` inside the seats' JS; restore
+  the originals after a signature scan.
+- 2026-12-17 (poof-what-scroll / shelf polish): a phone audit that compares `scrollWidth` with `innerWidth` under `is_mobile` misses Chrome's zoom-out: horizontal overflow makes the browser zoom out and `innerWidth` grows with it, so also assert `innerWidth == viewport width`; a grid column that holds a horizontal scroller needs `minmax(0,1fr)` (restored 2026-12-19 after the LFS migrate overwrote the working copy).
+- 2026-12-17 poof-what-scroll-r2: collect redacted the bare vendor word "Codex" 19 times where it was PRODUCT CONTENT (the owner's provider list, "ask your agent" copy), blanking a fact the owner asked for. When the brief itself names a vendor as material, diff each [redacted] against the source after collect and restore content uses in the blind copies (safe when every seat uses the word).
+- 2026-12-17 poof-what-scroll-r2: `router` returns early for a refinement round (`if (root.parent) return`), so a refine child has only the UNBLINDED gallery; the host promised the owner a router path that did not exist. Hand-write a blinded router.html for refine rounds (links to judging/entries only) until the instrument does.
+- 2026-12-19 floorplan-l0-map: the "codex" redaction struck again, this time in code (a data id), crashing a blinded copy; promoted to a rule above the Engines note. Also: a scripted game-switch probe must click by data attribute or press the advertised number keys; matching buttons by game title hit the wrong element in two of six variants and reported a false "switch ok".
