@@ -66,6 +66,15 @@ it('lists the undrafted ones, ticks what an agent works out anyway, and sends th
   expect([...c.querySelectorAll('[data-role="hall-docket-item"]')].map((r) => r.getAttribute('data-entry'))).toEqual([id('drafted'), id('b'), id('later')]);
 });
 
+it('what the agent asked or blocked starts unticked and says so', async () => {
+  const c = await open({ plain: {}, asked: { state: 'asked' }, stuck: { state: 'blocked', reason: 'No budget is named' } });
+  fireEvent.click(leave(c)!);
+  expect(['plain', 'asked', 'stuck'].map((n) => tick(n).checked)).toEqual([true, false, false]);
+  expect(tick('asked').closest('label')!.textContent).toContain('The agent asks you this');
+  expect(tick('stuck').closest('label')!.textContent).toContain('Blocked: No budget is named');
+  expect(send().textContent).toBe('Leave 1 to the agent');
+});
+
 it('with nothing ticked there is nothing to send', async () => {
   const c = await open({ a: {}, b: {} });
   fireEvent.click(leave(c)!);

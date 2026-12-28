@@ -131,10 +131,12 @@ export function AgentsDialog({ hall, d, agentArt, onJump, onClose }: { hall: Flo
  * anyway (`who`) and rests on nothing unsettled. A question that arrives while the list is open is never ticked.
  */
 export function LeaveDialog({ items, onSend, onClose }: { items: readonly Entry[]; onSend: (ids: ReadonlySet<string>) => void; onClose: () => void }) {
-  const [on, setOn] = useState<ReadonlySet<string>>(() => new Set(items.filter((e) => e.decision?.who !== 'ask' && !e.decision?.blockedBy.length).map((e) => e.id)));
+  // Ticked at first is only what nobody put to the owner: what the agent asked, or blocked, came to them for a reason.
+  const [on, setOn] = useState<ReadonlySet<string>>(() => new Set(items.filter((e) => e.decision?.state === 'open' && e.decision.who !== 'ask' && !e.decision.blockedBy.length).map((e) => e.id)));
   const flip = (id: string) => { const next = new Set(on); if (!next.delete(id)) next.add(id); setOn(next); };
   const n = items.filter((e) => on.has(e.id)).length;
-  const why = (e: Entry) => (e.decision?.blockedBy.length ? 'Depends on an unsettled decision' : e.decision?.who === 'ask' ? 'Usually yours to answer' : e.sub);
+  const why = (e: Entry) => (e.decision?.state === 'asked' ? 'The agent asks you this' : e.decision?.state === 'blocked' ? `Blocked${e.decision.reason ? `: ${e.decision.reason}` : ''}`
+    : e.decision?.blockedBy.length ? 'Depends on an unsettled decision' : e.decision?.who === 'ask' ? 'Usually yours to answer' : e.sub);
   return (
     <HallDialog title="Leave open questions to the agent" onClose={onClose} testId="hall-leave-confirm">
       <p>The agent works out an answer to each ticked question and records it as its own. You can change any of them later; what no agent takes up in time comes back to you.</p>
