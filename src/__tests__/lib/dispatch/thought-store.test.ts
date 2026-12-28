@@ -144,6 +144,38 @@ describe('submitPart', () => {
     expect(getRunState(G, t.id, { db })?.turns).toBe(0);
   });
 
+  describe("from a run of Poof's that outlived a restart", () => {
+    const anims: ThoughtItem = { id: 'anims', label: 'Animation set', type: 'file' };
+    /** On the auto part; Poof restarted, and the session it had started goes on. */
+    function interrupted() {
+      recipes.game.set('character', CHARACTER);
+      const t = must(createThought(G, { kind: 'character', text: 'A knight', worker: 'poof' }, o(0))).thought;
+      must(submitPart(G, { thoughtId: t.id, partIndex: 0, items: [lore, art] }, o(1)));
+      must(reviewThought(G, t.id, { action: 'pick', partIndex: 0, itemId: 'art', variantId: 'v2' }, o(2)));
+      must(reviewThought(G, t.id, { action: 'approve', partIndex: 0 }, o(3)));
+      must(patchThought(G, t.id, { state: 'interrupted', reason: 'Poof restarted while this thought ran' }, o(4)));
+      return t;
+    }
+
+    it('an auto part is kept, and the thought still waits for Resume: no run is there to go on', () => {
+      const t = interrupted();
+      const r = must(submitPart(G, { thoughtId: t.id, partIndex: 1, items: [anims] }, o(5)));
+      expect(r.next).toBe('wait');
+      expect(r.thought).toMatchObject({ state: 'interrupted', partIndex: 2, reason: 'Poof restarted while this thought ran' });
+      expect(r.thought.parts.map((p) => p.state)).toEqual(['approved', 'approved', 'running']);
+      expect(history('thought-part').at(-1)?.what).toBe('Part done: Rig and animations, next In the game when you press Resume (A knight)');
+      expect(buildSnapshot(G, at(6), { db })?.work?.[0]).toMatchObject({ state: 'paused' });
+    });
+
+    it('a review part goes to the owner, and the old reason goes', () => {
+      const t = interrupted();
+      must(submitPart(G, { thoughtId: t.id, partIndex: 1, items: [anims] }, o(5)));
+      const r = must(submitPart(G, { thoughtId: t.id, partIndex: 2, items: [{ id: 'code', label: 'Code', type: 'file' }] }, o(6)));
+      expect(r.thought.state).toBe('review');
+      expect(r.thought.reason).toBeUndefined();
+    });
+  });
+
   it('refuses unknown, missing or mistyped items, the wrong part, and a part under review; nothing changes', () => {
     const t = sendCharacter();
     const before = dump();

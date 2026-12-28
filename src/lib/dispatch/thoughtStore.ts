@@ -466,7 +466,10 @@ function workedPart(db: Database.Database, gameId: string, thoughtId: string, pa
   return { row, part };
 }
 
-/** Agent op `submitPart`: the current part's items; a `review` part -> `review` (thought `review`), an `auto` part -> `approved` and the next part `running`. */
+/**
+ * Agent op `submitPart`: the current part's items; a `review` part -> `review` (thought `review`), an `auto` part ->
+ * `approved` and the next part `running` (`continue`; an interrupted `poof` thought stays interrupted: `wait`).
+ */
 export function submitPart(gameId: string, body: SubmitPartBody, opts: WriteOpts = {}): WriteResult<{ thought: Thought; next: NextStep }> {
   return run(gameId, opts, (db, at) => {
     const b = parsed(SubmitPartBodySchema, body);
@@ -494,7 +497,7 @@ export function submitPart(gameId: string, body: SubmitPartBody, opts: WriteOpts
     const name = title ?? row.title;
     if (spec.gate === 'review') {
       setPart(db, gameId, row.id, part.idx, { state: 'review', items: b.items }, at);
-      setRow(db, row, { state: 'review', title }, at);
+      setRow(db, row, { state: 'review', title, reason: null }, at);
       mirror(db, gameId, row, 'review', `Waiting for your review: ${part.title}`, at);
       appendHistory(db, gameId, at, { who, kind: 'thought-part', from: part.state, to: 'review', what: `Part ready for your review: ${labels(b.items)} (${name})` });
       return { value: { thought: assemble(db, gameId, row.id), next: 'wait' as NextStep }, changed: true };
@@ -504,10 +507,14 @@ export function submitPart(gameId: string, body: SubmitPartBody, opts: WriteOpts
     if (!next) refuse(`part ${part.idx} runs on by itself but no part follows it (a recipe must end in review)`, 500);
     setPart(db, gameId, row.id, part.idx, { state: 'approved', items: b.items }, at);
     setPart(db, gameId, row.id, nextIndex, { state: 'running' }, at);
-    setRow(db, row, { state: 'running', part_index: nextIndex, turns: 0, title }, at);
-    mirror(db, gameId, row, 'running', `Working on: ${next.title}`, at);
-    appendHistory(db, gameId, at, { who, kind: 'thought-part', from: part.state, to: 'approved', what: `Part done: ${part.title}, next ${next.title} (${name})` });
-    return { value: { thought: assemble(db, gameId, row.id), next: 'continue' as NextStep }, changed: true };
+    // A session of Poof's own run that outlived a restart: its part is kept, but no run is there to start the next one,
+    // and a thought that reads `running` can not be resumed. It keeps waiting for the owner's Resume.
+    const orphan = row.worker !== 'session' && row.state !== 'running';
+    const state = orphan ? row.state as ThoughtState : 'running';
+    setRow(db, row, { state, part_index: nextIndex, turns: 0, title, ...(orphan ? {} : { reason: null }) }, at);
+    mirror(db, gameId, row, state, orphan ? `Waits for Resume, next is: ${next.title}` : `Working on: ${next.title}`, at);
+    appendHistory(db, gameId, at, { who, kind: 'thought-part', from: part.state, to: 'approved', what: `Part done: ${part.title}, next ${next.title}${orphan ? ' when you press Resume' : ''} (${name})` });
+    return { value: { thought: assemble(db, gameId, row.id), next: (orphan ? 'wait' : 'continue') as NextStep }, changed: true };
   });
 }
 
