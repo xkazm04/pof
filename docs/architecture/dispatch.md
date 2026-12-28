@@ -119,7 +119,7 @@ drawn on staged data or in a room with no records.
 | `report` | Room | The brief says |
 | --- | --- | --- |
 | `records` | the game's own collection | `setRecords` with only these ids (nothing else changes), the steps by id |
-| `assets` | Asset files | `importAssets`, which rewrites each sent asset whole: give every field |
+| `assets` | Asset files | `importAssets` with only these ids, each with its name: a field left out stays, an empty text clears it |
 | `inventory`, `characters`, `acts`, `achievements`, `economy` | a part of the production record | `setProduction` replaces that part whole: read it first, change only these, send all of it with `basedOn` |
 | `none` | read from the game's files or Poof's stores (quests, dialogue, combat, catalogs) | no status write; name the ids in the thought's items |
 | `lore` | Lore, entries and holes | `changeLore` with only these ("An entry of the lore") |
