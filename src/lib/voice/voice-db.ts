@@ -4,7 +4,8 @@
  * (history: who was cast, and which take profile a voice had, before each change).
  */
 import type Database from 'better-sqlite3';
-import { addMissingColumns, readJsonCell } from '@/lib/db-utils';
+import { addMissingColumns } from '@/lib/db-tables';
+import { readJsonCell } from '@/lib/db-utils';
 import { logDamaged, storedJson } from '@/lib/game-status/damaged';
 import { announceVoice } from '@/lib/voice/announce';
 import { readbackStateOf } from '@/lib/voice/readbackState';

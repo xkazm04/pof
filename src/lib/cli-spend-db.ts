@@ -9,18 +9,14 @@
 
 import type Database from 'better-sqlite3';
 import { getDb } from './db';
-import { addMissingColumns } from './db-utils';
+import { addMissingColumns, tablesOf } from './db-tables';
 import type { SpendRecord, SpendGroupStat, DailySpend, BudgetConfig, BudgetStatus, SpendDashboard } from '@/types/cli-spend';
 import { dayKey, monthKey } from '@/lib/analytics/report-window';
 import { budgetPeriods, ENFORCED_BUDGET_ZONE } from '@/lib/cli-spend/budgetPreview';
 
 // ── Schema bootstrap ─────────────────────────────────────────────────────────
 
-let cliSpendEnsuredDb: Database.Database | null = null;
-
-export function ensureCliSpendTables(): void {
-  const db = getDb();
-  if (cliSpendEnsuredDb === db) return;
+function createSpendTables(db: Database.Database): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS cli_spend (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -56,8 +52,9 @@ export function ensureCliSpendTables(): void {
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     )
   `);
-  cliSpendEnsuredDb = db;
 }
+
+export const ensureCliSpendTables = tablesOf(createSpendTables);
 
 // ── Row mapping ──────────────────────────────────────────────────────────────
 

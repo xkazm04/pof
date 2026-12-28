@@ -6,7 +6,7 @@ import { logger } from '@/lib/logger';
 import { normalizeProjectId } from '@/lib/project-id';
 import { watchReads } from '@/lib/db-changes';
 import { applyPendingRestore } from '@/lib/copies/apply';
-import { makeCopyNow } from '@/lib/copies/make';
+import { copyBeforeChange } from '@/lib/copies/beforeChange';
 
 // POF_DB_PATH overrides the SQLite location — used by the vitest containment floor, the
 // Playwright e2e and the pof-mcp integration suite to run against a throwaway DB instead of
@@ -113,19 +113,12 @@ function bootstrap(conn: Database.Database): void {
     applySchema(conn, false);
     return;
   }
-  copyBeforeUpgrade(conn);
+  if (conn.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' LIMIT 1").get()) copyBeforeChange(conn, openSqliteFile);
   // An upgrade looks at the columns and then adds the missing ones. Scripts and the command-line
   // harness open this file too, so it holds the write lock from the first look to the version stamp, and asks for the
   // version again once it has the lock: whoever came second finds the work done. The migrations'
   // own transactions become savepoints inside this one.
   conn.transaction(() => applySchema(conn, isBehind())).immediate();
-}
-
-/** A safe copy before the schema of a database that holds something is changed. A failed one does not stop the start. */
-function copyBeforeUpgrade(conn: Database.Database): void {
-  if (!conn.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' LIMIT 1").get()) return;
-  const r = makeCopyNow(conn, { dbPath: DB_PATH, reason: 'before-migration', open: openSqliteFile });
-  if (!r.ok) logger.warn(`[db] before the schema upgrade: ${r.error}`);
 }
 
 function applySchema(conn: Database.Database, needsMigrations: boolean): void {

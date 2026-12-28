@@ -2513,6 +2513,7 @@
         "src/lib/api-utils.ts",
         "src/lib/constants.ts",
         "src/lib/copies/apply.ts",
+        "src/lib/copies/beforeChange.ts",
         "src/lib/copies/check.ts",
         "src/lib/copies/folder.ts",
         "src/lib/copies/make.ts",
@@ -4194,7 +4195,7 @@
   },
   "stats": {
     "contexts": 35,
-    "files": 3087,
+    "files": 3088,
     "groups": 5,
     "use_cases": 0
   },

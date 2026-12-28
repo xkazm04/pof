@@ -20,7 +20,6 @@ const OWNERS: Record<string, () => Promise<unknown>> = {
   'council/councilDb.ts': async () => (await import('@/lib/council/councilDb')).getCouncilDb(),
   'decision-studio/studioDb.ts': async () => (await import('@/lib/decision-studio/studioDb')).getStudioDb(),
   'devices/devicesDb.ts': async () => (await import('@/lib/devices/devicesDb')).listDevices(),
-  'dispatch/thoughtDbOwner.ts': async () => (await import('@/lib/dispatch/thoughtDbOwner')).heldElsewhere('no-game', 'no-thought'),
   'game-status/statusDb.ts': async () => (await import('@/lib/game-status/statusDb')).getStatusDb(),
   'games/registered/registeredDb.ts': async () => (await import('@/lib/games/registered/registeredDb')).getRegisteredGamesDb(),
   'story/story-db-conn.ts': async () => (await import('@/lib/story/story-db-conn')).getStoryDb(),
@@ -69,7 +68,7 @@ afterAll(() => fs.rmSync(DIR, { recursive: true, force: true }));
 describe('a database made by the first Poof', () => {
   it('is opened here by every module that makes a table or adds a column', () => {
     const makers = fs.globSync('**/*.ts', { cwd: 'src/lib' }).map((f) => f.replaceAll('\\', '/'))
-      .filter((f) => f !== 'db-utils.ts' && /CREATE TABLE|addMissingColumns\(/.test(fs.readFileSync(path.join('src/lib', f), 'utf8')));
+      .filter((f) => f !== 'db-tables.ts' && /CREATE TABLE|addMissingColumns\(/.test(fs.readFileSync(path.join('src/lib', f), 'utf8')));
     expect(makers.sort()).toEqual(Object.keys(OWNERS).sort());
   });
 

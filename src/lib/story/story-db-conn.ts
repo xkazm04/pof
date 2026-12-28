@@ -14,15 +14,13 @@
  */
 
 import type Database from 'better-sqlite3';
-import { getDb } from '@/lib/db';
-import { addMissingColumns, readJsonCell } from '@/lib/db-utils';
+import { addMissingColumns, tablesOf } from '@/lib/db-tables';
+import { readJsonCell } from '@/lib/db-utils';
 import { logDamaged } from '@/lib/game-status/damaged';
 import { err, ok, type Result } from '@/types/result';
 import type { StoryGraph } from '@/lib/story/types';
 import type { UnknownKind } from '@/lib/story/importer';
 import { canonicalStoryGraph } from '@/lib/story/canonical';
-
-let ready = false;
 
 /** Columns added after the first shape. Each is `name -> DDL type`. */
 const LATER_COLUMNS: Record<string, string> = {
@@ -51,14 +49,7 @@ function ensureStoryTables(db: Database.Database): void {
   addMissingColumns(db, 'story_graphs', LATER_COLUMNS);
 }
 
-export function getStoryDb(): Database.Database {
-  const db = getDb();
-  if (!ready) {
-    ensureStoryTables(db);
-    ready = true;
-  }
-  return db;
-}
+export const getStoryDb = tablesOf(ensureStoryTables);
 
 /* --------------------------------------------------------------- repository */
 

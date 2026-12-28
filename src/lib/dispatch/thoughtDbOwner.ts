@@ -4,10 +4,8 @@
  * bounded age. A thought has no fixed longest duration, so the age is that of the owner's last beat: a process id the
  * system gave out again stops counting `thoughtOwnerStale` after the dead owner's last beat.
  */
-import type Database from 'better-sqlite3';
 import { UI_TIMEOUTS } from '@/lib/constants';
 import { pidAlive } from '@/lib/council/slots';
-import { addMissingColumns } from '@/lib/db-utils';
 import { getStatusDb } from '@/lib/game-status/statusDb';
 
 export interface Holder {
@@ -20,17 +18,6 @@ export interface Holder {
   beat: number;
 }
 
-let ready: Database.Database | null = null;
-
-function ownerDb(): Database.Database {
-  const db = getStatusDb();
-  if (ready !== db) {
-    addMissingColumns(db, 'gs_thoughts', { owner: 'TEXT' });
-    ready = db;
-  }
-  return db;
-}
-
 const mine = (now: number): string => JSON.stringify({
   pid: process.pid, since: Math.round(Date.now() - process.uptime() * 1000),
   ...(process.env.PORT ? { port: process.env.PORT } : {}), beat: now,
@@ -38,7 +25,7 @@ const mine = (now: number): string => JSON.stringify({
 
 /** The other live Poof that runs this thought, or null. */
 export function heldElsewhere(gameId: string, thoughtId: string, now = Date.now()): Holder | null {
-  const row = ownerDb().prepare('SELECT owner FROM gs_thoughts WHERE game_id = ? AND id = ?').get(gameId, thoughtId) as { owner: string | null } | undefined;
+  const row = getStatusDb().prepare('SELECT owner FROM gs_thoughts WHERE game_id = ? AND id = ?').get(gameId, thoughtId) as { owner: string | null } | undefined;
   if (!row?.owner) return null;
   let h: Holder;
   try { h = JSON.parse(row.owner) as Holder; } catch { return null; }
@@ -48,7 +35,7 @@ export function heldElsewhere(gameId: string, thoughtId: string, now = Date.now(
 
 /** Take the thought for this process; the holder instead when another live Poof has it. Look and write are one step. */
 export function claimThought(gameId: string, thoughtId: string, now = Date.now()): Holder | null {
-  const db = ownerDb();
+  const db = getStatusDb();
   return db.transaction(() => {
     const other = heldElsewhere(gameId, thoughtId, now);
     if (!other) db.prepare('UPDATE gs_thoughts SET owner = ? WHERE game_id = ? AND id = ?').run(mine(now), gameId, thoughtId);
@@ -57,12 +44,12 @@ export function claimThought(gameId: string, thoughtId: string, now = Date.now()
 }
 
 export function beatThought(gameId: string, thoughtId: string, now = Date.now()): void {
-  ownerDb().prepare("UPDATE gs_thoughts SET owner = ? WHERE game_id = ? AND id = ? AND json_extract(owner, '$.pid') = ?")
+  getStatusDb().prepare("UPDATE gs_thoughts SET owner = ? WHERE game_id = ? AND id = ? AND json_extract(owner, '$.pid') = ?")
     .run(mine(now), gameId, thoughtId, process.pid);
 }
 
 export function releaseThought(gameId: string, thoughtId: string): void {
-  ownerDb().prepare("UPDATE gs_thoughts SET owner = NULL WHERE game_id = ? AND id = ? AND json_extract(owner, '$.pid') = ?")
+  getStatusDb().prepare("UPDATE gs_thoughts SET owner = NULL WHERE game_id = ? AND id = ? AND json_extract(owner, '$.pid') = ?")
     .run(gameId, thoughtId, process.pid);
 }
 

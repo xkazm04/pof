@@ -10,7 +10,8 @@ record.
 page called saved survives a power cut), switches foreign keys on,
 and publishes the connection only after every statement of the start has succeeded, so a failed start is tried again.
 
-Each module creates its own tables on first use:
+Each module creates its own tables on first use, through `tablesOf(ensure)` (`src/lib/db-tables.ts`): it runs `ensure` once for every
+connection, and again when its first run was inside a transaction, because a rollback takes new tables with it.
 
 | Tables | Owner |
 |---|---|
@@ -30,8 +31,10 @@ Each module creates its own tables on first use:
 
 ### Changing a table
 
-- **A new column on a module's own table**: `addMissingColumns(db, table, { name: declaration })` (`src/lib/db-utils.ts`). It looks again
-  under the write lock, because another process may be adding the same column.
+- **A new column on a module's own table**: `addMissingColumns(db, table, { name: declaration })` (`src/lib/db-tables.ts`). It looks again
+  under the write lock, because another process may be adding the same column, and a table with rows gets a safe copy first.
+- **A step that rewrites rows of a module's own table**: call `beforeTableChange(db)` once you know there is something to
+  change, before the transaction. It keeps the safe copy; all steps of one start share it.
 - **Every other test starts from an empty file and cannot see a forgotten one.** `src/__tests__/lib/core-database/older-database.test.ts` upgrades a
   database made of the first shape of every table (`first-shapes.sql` beside it) and compares it with a new one. A new table adds one line
   there, which the test prints; the lines that are there never change.
@@ -63,7 +66,7 @@ checked with `integrity_check` and only then given its name, `pof-<time>-<reason
 | When | Who |
 |---|---|
 | shortly after a server start, then once a day, only when the data changed | `startSafeCopies()` (`start.ts`) |
-| before a schema upgrade | `getDb()` |
+| before an upgrade changes tables that hold something | `copyBeforeChange` (`beforeChange.ts`), called by `getDb()` for the tables of `db.ts` and by `db-tables.ts` for the others; once per connection |
 | before a restore, when asked for and again when done | `service.ts`, `apply.ts` |
 | on "Copy now" | `POST /api/copies` |
 
