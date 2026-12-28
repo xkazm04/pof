@@ -4,7 +4,7 @@
  * A line's takes, the ones that can still decide it first, and one press that plays every take waiting for a verdict
  * in turn. Each unlocks its own Approve by its own playing. A take keeps its number: the first one made is take 1.
  */
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { MicroLabel } from '@/components/ui/MicroLabel';
 import { RoomButton } from '@/components/workroom/controls';
 import type { GateState } from '@/components/workroom/gate';
@@ -35,6 +35,8 @@ export function VoiceTakes({ takes, nameOf, arrived, ...act }: TakeActions & { t
   const number = new Map(takes.map((t, i) => [t.id, takes.length - i]));
   const shown = [...takes].sort((a, b) => rank(a) - rank(b));
   const waiting = shown.filter(waits);
+  /** Takes also arrive by themselves, long after the press that led here: the keyboard goes to those that were there. */
+  const [atOnce] = useState(waiting.length > 0);
   const hear = () => {
     const cards = [...(list.current?.children ?? [])] as HTMLElement[];
     start(waiting.flatMap((t): Clip[] => {
@@ -49,7 +51,7 @@ export function VoiceTakes({ takes, nameOf, arrived, ...act }: TakeActions & { t
       <div style={{ display: 'flex', gap: 9, alignItems: 'center', flexWrap: 'wrap', minHeight: 36 }}>
         <MicroLabel mono uppercase tone="muted">Takes ({takes.length})</MicroLabel>
         {waiting.length > 0 && (
-          <RoomButton key={arrived ? 'arrived' : 'here'} testId="voice-hear-waiting" autoFocus={arrived} onClick={playing ? stop : hear}>
+          <RoomButton testId="voice-hear-waiting" autoFocus={arrived && atOnce} onClick={playing ? stop : hear}>
             {playing ? 'Stop' : waiting.length === 1 ? `Hear the ${what}` : `Hear the ${waiting.length} ${what}s`}
           </RoomButton>
         )}

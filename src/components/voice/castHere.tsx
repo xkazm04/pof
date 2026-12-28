@@ -6,7 +6,7 @@
  * render. Casting another voice over one that is cast stays on the Cast tab.
  */
 import { useEffect, useRef } from 'react';
-import { RoomButton } from '@/components/workroom/controls';
+import { RoomButton, typingNow } from '@/components/workroom/controls';
 import type { VoiceRow } from '@/lib/voice/types';
 import { openCasting } from './voiceAddress';
 import { VoiceCard } from './voiceCast';
@@ -19,7 +19,7 @@ export function CastHere({ speaker, voices, auditions, gate, focus, onChanged }:
   speaker: string; voices: readonly VoiceRow[]; auditions: ReadonlyMap<string, 'heard' | 'unheard'>; gate: string | null; focus: boolean; onChanged: () => void;
 }) {
   const box = useRef<HTMLElement | null>(null);
-  useEffect(() => { if (focus) box.current?.focus(); }, [focus]);
+  useEffect(() => { if (focus && !typingNow()) box.current?.focus(); }, [focus]);
   const newest = [...voices].sort((a, b) => b.createdAt - a.createdAt);
   return (
     <section ref={box} tabIndex={-1} data-testid="voice-cast-here" aria-label={`Cast a voice for ${speaker}`}

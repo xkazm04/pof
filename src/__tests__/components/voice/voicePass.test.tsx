@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { VoiceRoom } from '@/components/voice/voiceRoom';
 import { VoiceGame } from '@/components/voice/voiceApi';
+import { UI_TIMEOUTS } from '@/lib/constants';
 import type { QueueEntry, TakeVerdict } from '@/lib/voice/types';
 import { fakePlayback, playThrough, played } from './audioFixture';
 
@@ -144,6 +145,25 @@ describe('judging the waiting takes', () => {
     fireEvent.click(button('a3-t1', 'voice-approve'));
     await waitFor(() => expect(sent).toHaveLength(2));
     expect(openLine()).toBe('a3');
+  });
+
+  it('takes that arrive while the owner writes leave the keyboard in the field', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      // The line the owner goes to has no takes yet; they come while the direction is being written.
+      room();
+      await waitFor(() => expect(openLine()).toBe('a2'));
+      takes.a3 = [];
+      fireEvent.click(screen.getByTestId('voice-next-to-judge'));
+      await waitFor(() => expect(openLine()).toBe('a3'));
+      expect(screen.queryByTestId('voice-hear-waiting')).toBeNull();
+      const field = screen.getByTestId('voice-generate').querySelector('textarea, input') as HTMLElement;
+      field.focus();
+      takes.a3 = [take('a3', 1)];
+      act(() => { vi.advanceTimersByTime(UI_TIMEOUTS.voiceRoomPoll); });
+      await waitFor(() => expect(screen.queryByTestId('voice-hear-waiting')).not.toBeNull());
+      expect(document.activeElement).toBe(field);
+    } finally { vi.useRealTimers(); }
   });
 
   it('a take that was heard stays heard when the owner looks at another line and comes back', async () => {
