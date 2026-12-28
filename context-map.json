@@ -1689,6 +1689,7 @@
         "src/lib/codex-exec/meter.ts",
         "src/lib/codex-exec/routing.ts",
         "src/lib/council/area.ts",
+        "src/lib/council/blind.ts",
         "src/lib/council/cliStatus.ts",
         "src/lib/council/councilDb.ts",
         "src/lib/council/facts.ts",
@@ -4198,7 +4199,7 @@
   },
   "stats": {
     "contexts": 35,
-    "files": 3091,
+    "files": 3092,
     "groups": 5,
     "use_cases": 0
   },

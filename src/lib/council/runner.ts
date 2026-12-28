@@ -27,6 +27,7 @@ import { checkOutDir, checkRefs, fileAreaRoot } from '@/lib/council/area';
 import {
   failOpenOutputs, insertRun, outDirUsed, readRun, readRuns, runOwnerPid, setRevealed, updateOutput, updateRunState, type OutputPatch,
 } from '@/lib/council/councilDb';
+import { withoutMakers } from '@/lib/council/blind';
 import { SEAT_EFFORTS, SUPPORTED_CLIS, labelFor } from '@/lib/council/presets';
 import { attemptJob, judgeJob, parseScores, sourceItem, synthesisJob, type SourceItem } from '@/lib/council/prompts';
 import { acquireSlot, pidAlive } from '@/lib/council/slots';
@@ -461,15 +462,6 @@ function settleOrphan(run: CouncilRun): CouncilRun {
   return readRun(run.id) ?? run;
 }
 
-/** Words that name a model or its maker: an error text says them though no seat is named. */
-const MAKER_WORDS = /\b(claude|codex|anthropic|openai|chatgpt|gpt)\b/gi;
-
-function scrub(text: string, seats: readonly Seat[]): string {
-  let out = text;
-  for (const s of seats) for (const word of [s.model, s.label]) if (word) out = out.split(word).join('<seat>');
-  return out.replace(MAKER_WORDS, '<seat>');
-}
-
 /** The run as a reader may see it: while blind and not revealed, no seat identity at all. */
 export function presentRun(run: CouncilRun, reveal = false): CouncilRun {
   if (!run.blind || run.revealedAt !== undefined || reveal) return run;
@@ -477,7 +469,7 @@ export function presentRun(run: CouncilRun, reveal = false): CouncilRun {
     ...run,
     seats: [],
     // `log` is dropped too: the transcript names the model.
-    outputs: run.outputs.map(({ log: _log, ...o }) => ({ ...o, seatId: '', ...(o.error !== undefined ? { error: scrub(o.error, run.seats) } : {}) })),
+    outputs: run.outputs.map(({ log: _log, ...o }) => ({ ...o, seatId: '', ...(o.error !== undefined ? { error: withoutMakers(o.error, run.seats) } : {}) })),
   };
 }
 

@@ -77,7 +77,9 @@ Studio always agree.
   item for the agent.
 - `GET /api/games/[gameId]/studio` lists explorations and pending requests, and lands finished
   studio-origin council runs as rounds (`syncRounds`). A seat that was stopped with work on disk (`partial`) lands as a
-  variant whose summary starts with "Unfinished:".
+  variant whose summary starts with "Unfinished:". An option keeps the letter of its seat, so with seat A failed the
+  round's one option is B. A seat with nothing usable is left out and named in the run's note, never the whole round.
+  The summary is the answer's first line without its Markdown, since a pick makes it the decision's answer.
 - **Notes and answers**: `StudioSubmit.note` travels with any submit, stored as
   `Exploration.ownerNote` (latest wins, history in `studio_notes`), appended to the answer on a pick
   and added to the council prompt on "more"; a note with no pick queues a `studio_requests` row whose
@@ -138,7 +140,8 @@ Studio always agree.
 - **A long transcript keeps its end.** Of what a CLI prints, the first 1 MB and the last 3 MB are held (`runChild` in
   `standard/packages/bridge`): the result is the last line, and a page that took many steps prints far more than that.
 - **A blind run tells no seat from another**: the order of a preset's seats is drawn (Studio and `POST /api/council/runs`;
-  explicitly listed seats keep the caller's order), and errors lose model and maker names.
+  explicitly listed seats keep the caller's order), and errors, also in the note of a Studio run, lose model and maker
+  names (`council/blind.ts`).
 - `/api/council/presets`, `/api/council/runs` (POST start, GET list), `/api/council/runs/[runId]`
   (GET, DELETE cancel), `/api/council/runs/[runId]/reveal`; pof-mcp `council` group
   (`pof_council_presets`, `_run`, `_runs`, `_get`, `_cancel_seat`). Stop (both DELETE/POST cancel routes) takes the

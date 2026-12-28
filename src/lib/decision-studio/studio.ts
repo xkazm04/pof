@@ -26,6 +26,7 @@ import path from 'node:path';
 import type Database from 'better-sqlite3';
 import { logger } from '@/lib/logger';
 import { publishStatusChanged } from '@/lib/game-status/events';
+import { withoutMakers } from '@/lib/council/blind';
 import { labelFor } from '@/lib/council/presets';
 import type { CouncilRun, CouncilRunInput, OutputKind } from '@/lib/council/types';
 import { isWellFormedGameId } from '@/lib/games/types';
@@ -270,7 +271,7 @@ function insertRound(
  * (copied into `<round>/<label>/`). `opts.roundId` is for a council round whose folder was reserved at start.
  */
 export function addRound(
-  gameId: string, explorationId: string, input: RoundInput, opts: { now?: Date; roundId?: string } = {},
+  gameId: string, explorationId: string, input: RoundInput, opts: { now?: Date; roundId?: string; labels?: readonly string[] } = {},
 ): StudioResult<Exploration> & { leftOut?: string[] } {
   let createdDir: string | null = null;
   /** `<option>/<file>` of a copied folder that its name marks as a secret. */
@@ -287,7 +288,7 @@ export function addRound(
     const councilRunId = str(input.councilRunId, 'councilRunId', 200);
     if (!Array.isArray(input.variants) || input.variants.length === 0) refuse('variants must be a non-empty list');
     if (input.variants.length > VARIANTS_MAX) refuse(`at most ${VARIANTS_MAX} variants per round`);
-    const variants = input.variants.map((v, i) => ({ ...cleanVariant(v, i), label: labelFor(i) }));
+    const variants = input.variants.map((v, i) => ({ ...cleanVariant(v, i), label: opts.labels?.[i] ?? labelFor(i) }));
 
     const roundId = opts.roundId ?? newId('r');
     const dir = roundDir(gameId, ex.id, roundId);
@@ -621,11 +622,26 @@ function outputFiles(dir: string, seatId: string, files: readonly string[] | und
     .filter((f) => fileInsideDir(dir, f));
 }
 
+/** The one line an option is called by, and a pick's recorded answer: a seat's Markdown is not part of either. */
+function plainLine(text: string): string | undefined {
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.replace(/^\s*(?:(?:#{1,6}|>|[-*+]|\d{1,2}[.)])\s+)+/, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/\*\*|__|`/g, '').replace(/(^|[\s(])[*_](\S(?:.*?\S)?)[*_](?=$|[\s).,;:!?])/g, '$1$2').trim();
+    // A rule or a fence is no answer.
+    if (/[\p{L}\p{N}]/u.test(line)) return line;
+  }
+  return undefined;
+}
+
 function landRun(row: CouncilRunRow, run: CouncilRun, now: Date): { state: 'landed' | 'failed'; note?: string } {
   const dir = roundDir(row.game_id, row.exploration_id, row.round_id);
   const seats = new Map(run.seats.map((s) => [s.id, s]));
   const variants: VariantInput[] = [];
+  /** An option keeps its seat's letter: the run's card says "Seat A failed, seat B finished" beside it. */
+  const labels: string[] = [];
   const errors: string[] = [];
+  /** Beside a blind round no error may say whose it is. */
+  const said = () => (errors.length ? (row.blind === 1 ? withoutMakers(errors.join('; '), run.seats) : errors.join('; ')) : '');
   for (const o of run.outputs) {
     // A stopped seat's kept work (`partial`) lands too, named unfinished: it was paid for and the owner can still judge it.
     const unfinished = o.state === 'failed' && o.partial === true;
@@ -634,9 +650,13 @@ function landRun(row: CouncilRunRow, run: CouncilRun, now: Date): { state: 'land
     const seat = seats.get(o.seatId);
     const files = outputFiles(dir, o.seatId, o.files);
     const text = (o.text ?? '').trim();
-    const first = text.split(/\r?\n/).find((l) => l.trim())?.trim();
-    const summary = (unfinished ? `Unfinished: ${first ?? 'this seat was stopped before it was done'}` : first ?? `Variant ${o.label}`).slice(0, SUMMARY_MAX);
+    const first = plainLine(text);
+    const whole = unfinished ? `Unfinished: ${first ?? 'this seat was stopped before it was done'}` : first ?? `Variant ${o.label}`;
+    const summary = whole.length > SUMMARY_MAX ? `${whole.slice(0, SUMMARY_MAX - 1).trimEnd()}…` : whole;
+    // One seat's broken work must not take the others' with it: `addRound` refuses the whole round.
     if (o.kind !== 'text' && files.length === 0) { errors.push(`${o.label}: no files on disk`); continue; }
+    if (o.kind === 'spike' && !/\.html?$/i.test(files[0])) { errors.push(`${o.label}: no page to open`); continue; }
+    labels.push(o.label);
     variants.push({
       kind: o.kind, summary,
       ...(text && text !== summary ? { body: text.slice(0, BODY_MAX) } : {}),
@@ -644,12 +664,12 @@ function landRun(row: CouncilRunRow, run: CouncilRun, now: Date): { state: 'land
       ...(seat ? { source: { seat: seat.label, model: seat.model, ...(seat.effort ? { effort: seat.effort } : {}) } } : {}),
     });
   }
-  if (variants.length === 0) return { state: 'failed', note: `the council run ${run.state} with no usable output${errors.length ? `: ${errors.join('; ')}` : ''}` };
+  if (variants.length === 0) return { state: 'failed', note: `the council run ${run.state} with no usable output${errors.length ? `: ${said()}` : ''}` };
   const r = addRound(row.game_id, row.exploration_id, {
     direction: row.direction, by: 'council', blind: row.blind === 1, councilRunId: run.id, variants: variants.slice(0, VARIANTS_MAX),
-  }, { now, roundId: row.round_id });
+  }, { now, roundId: row.round_id, labels });
   if (!r.ok) return { state: 'failed', note: r.error };
-  return { state: 'landed', ...(errors.length ? { note: `some seats failed: ${errors.join('; ')}` } : {}) };
+  return { state: 'landed', ...(errors.length ? { note: `some seats failed: ${said()}` } : {}) };
 }
 
 /** Turn every finished Studio-origin council run of a game into its round. Never throws. */
@@ -659,7 +679,9 @@ export function syncRounds(gameId: string, now: Date = new Date()): number {
   try {
     const db = getStudioDb();
     const rows = db.prepare(`SELECT * FROM studio_council_runs WHERE game_id = ? AND state = 'running'`).all(gameId) as CouncilRunRow[];
-    const settle = db.prepare('UPDATE studio_council_runs SET state = ?, note = ?, settled_at = ? WHERE run_id = ?');
+    // Another Poof server on this database may land the same run: whoever comes second changes nothing.
+    const settle = db.prepare(`UPDATE studio_council_runs SET state = ?, note = ?, settled_at = ? WHERE run_id = ? AND state = 'running'`);
+    const open = db.prepare(`SELECT 1 FROM studio_council_runs WHERE run_id = ? AND state = 'running'`);
     for (const row of rows) {
       let run: CouncilRun | null;
       try { run = readCouncilRun(row.run_id); } catch (e) {
@@ -671,16 +693,20 @@ export function syncRounds(gameId: string, now: Date = new Date()): number {
       try {
         // The round and its settled row are one write, so a run is never landed and then called failed.
         const out = db.transaction(() => {
+          if (!open.get(row.run_id)) return null;
           const o = landRun(row, run, now);
           settle.run(o.state, o.note ?? null, now.toISOString(), row.run_id);
           return o;
         }).immediate();
+        if (!out) continue;
         settled += 1;
         if (out.state === 'landed') landed += 1;
       } catch (e) {
         // One run that cannot be landed must not hold back the ones after it, nor block its decision for ever.
         const why = e instanceof Error ? e.message : String(e);
         logger.warn(`[decision-studio] council run ${row.run_id} could not be landed: ${why}`);
+        // Another writer held the database: nothing is wrong with the run, and the next read lands it.
+        if (String((e as { code?: unknown } | null)?.code ?? '').startsWith('SQLITE_BUSY')) continue;
         settle.run('failed', `could not be landed: ${why}`, now.toISOString(), row.run_id);
         settled += 1;
       }

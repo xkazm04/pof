@@ -15,6 +15,7 @@ import {
 import { insertRun } from '@/lib/council/councilDb';
 import { attemptJob, parseScores } from '@/lib/council/prompts';
 import { capText } from '@/lib/council/seatLog';
+import { withoutMakers } from '@/lib/council/blind';
 import { listOutputFiles } from '@/lib/council/seats/common';
 import { claudeSeat } from '@/lib/council/seats/claude';
 import { seatsFrom } from '@/lib/council/presets';
@@ -109,6 +110,12 @@ describe('council runner: attempts', () => {
 });
 
 describe('council runner: blind until reveal', () => {
+  it('an error names no maker, in full or in part, and loses no other word', () => {
+    const seats = [{ model: 'claude-opus-5-5', label: 'F' }, { model: 'x-nova-2', label: 'Nova 2 high' }];
+    expect(withoutMakers('claude exited 1: Opus 5.5 is full, use claude-opus-5-5 or NOVA; Sol is fine for that', seats))
+      .toBe('<seat> exited 1: <seat> is full, use <seat> or <seat>; <seat> is fine for that');
+  });
+
   it('hides seat identity on every read until reveal', async () => {
     configure({ run: async () => ({ ok: false, error: 'fake-claude-1 refused' }) });
     const started = startRun(input({ blind: true }));
