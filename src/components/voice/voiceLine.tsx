@@ -12,7 +12,8 @@ import { VoiceGenerate } from './voiceGenerate';
 import { VoiceLineContext } from './voiceLineContext';
 import { useLineDetail, type LineKey } from './voiceRoomData';
 
-export function VoiceLine({ sel, arrived, onChanged, ...act }: TakeActions & { sel: LineKey | null; arrived: boolean }) {
+/** `onScene`: plays the scene this line is in; null when it is in none, or that one is already open. */
+export function VoiceLine({ sel, arrived, onChanged, onScene, ...act }: TakeActions & { sel: LineKey | null; arrived: boolean; onScene: (() => void) | null }) {
   const { read, reload } = useLineDetail(sel);
   if (!sel) return <p data-testid="voice-line" style={{ color: 'var(--ink-3)' }}>Pick a line from the queue.</p>;
   if (read.kind === 'loading') return <LoadingRow variant="inline" label="Reading the line…" />;
@@ -33,7 +34,7 @@ export function VoiceLine({ sel, arrived, onChanged, ...act }: TakeActions & { s
         <strong style={{ fontFamily: 'var(--font-label)', color: 'var(--ink)' }}>{d.line.speaker}</strong>
         <blockquote style={{ margin: 0, fontSize: 16, color: 'var(--ink)', lineHeight: 1.5 }}>{d.line.text}</blockquote>
         {d.line.purpose.length > 0 && <MicroLabel mono tone="muted">purpose: {d.line.purpose.join(', ')}</MicroLabel>}
-        <VoiceLineContext line={d.line} />
+        <VoiceLineContext line={d.line} onScene={onScene} />
       </header>
       {uncast && (
         <CastHere speaker={d.line.speaker} voices={d.voices} gate={act.gate.token} onChanged={changed} focus={arrived && !d.line.auditions}

@@ -56,10 +56,10 @@ export function VoiceRoom({ cast }: { cast: string | null }) {
   /** The owner came to this line by a "next" press: the keyboard goes on there, and `said` tells what that press did. */
   const [arrived, setArrived] = useState(false);
   const [said, setSaid] = useState('');
-  /** The scene that is open to be heard, and how many times that was pressed. It closes when the owner goes to another scene. */
-  const [heardScene, setHeardScene] = useState<{ key: string; press: number } | null>(null);
+  /** The scene that is open to be heard. It closes when the owner goes to another scene. */
+  const [heardScene, setHeardScene] = useState<string | null>(null);
   const lineRef = useRef<HTMLDivElement>(null);
-  /** The open scene stands above the line: opening a line from it brings the line, and the keyboard, into view. */
+  /** The open scene stands above the line: opening a line from it, or closing it, brings the line and the keyboard into view. */
   const [fromScene, setFromScene] = useState(0);
   useEffect(() => {
     if (!fromScene) return;
@@ -68,7 +68,7 @@ export function VoiceRoom({ cast }: { cast: string | null }) {
   }, [fromScene]);
   const openFromScene = (k: LineKey) => { open(k, 'pick'); setFromScene((n) => n + 1); };
   const open = (k: LineKey, by: 'next' | 'pick', done = '') => {
-    if (heardScene && sceneAt(k)?.key !== heardScene.key) setHeardScene(null);
+    if (heardScene && sceneAt(k)?.key !== heardScene) setHeardScene(null);
     setPicked({ questId: k.questId, lineId: k.lineId });
     setArrived(by === 'next');
     setSaid(done);
@@ -105,15 +105,15 @@ export function VoiceRoom({ cast }: { cast: string | null }) {
             <VoiceQueue queue={data.queue} quests={data.status.quests} selected={sel} onSelect={(k) => open(k, 'pick')} onExport={(q) => void run(q)} exportNotes={notes} />
           </div>
           <div style={{ flex: '2 1 420px', minWidth: 0, display: 'grid', gap: 6, alignContent: 'start' }}>
-            <NextToJudge queue={data.queue} voices={data.voices} next={next} said={said} onNext={(k) => open(k, 'next')}
-              onScene={scene ? () => setHeardScene((was) => ({ key: scene.key, press: (was?.press ?? 0) + 1 })) : null} />
-            {scene && heardScene?.key === scene.key && (
-              <VoiceScene key={scene.key} scene={scene} press={heardScene.press} sel={sel} onHeard={onHeard} onOpen={openFromScene} onClose={() => setHeardScene(null)} />
+            <NextToJudge queue={data.queue} voices={data.voices} next={next} said={said} onNext={(k) => open(k, 'next')} />
+            {scene && heardScene === scene.key && (
+              <VoiceScene key={scene.key} scene={scene} sel={sel} onHeard={onHeard} onOpen={openFromScene} onClose={() => { setHeardScene(null); setFromScene((n) => n + 1); }} />
             )}
             <div ref={lineRef} tabIndex={-1} className="focus-ring" style={{ minWidth: 0, scrollMarginTop: 12 }}>
             {gone
               ? <p role="status" data-testid="voice-line-gone" style={{ color: 'var(--partial-ink)', fontSize: 15 }}>The line {sel.lineId} of {sel.questId} is no longer in the queue. Pick another line, or use Next to judge.</p>
               : <VoiceLine sel={sel} arrived={arrived} gate={gate} heard={heard} onHeard={onHeard} onChanged={reload}
+                  onScene={scene && heardScene !== scene.key ? () => setHeardScene(scene.key) : null}
                   onNext={next && sel ? () => open(next, 'next', `${sel.lineId} is proven.`) : null} />}
             </div>
           </div>
@@ -135,15 +135,11 @@ function keptLine(key: string): LineKey | null {
   }
 }
 
-const SMALL = { fontSize: 14, padding: '2px 8px', border: '1px solid var(--line)', borderRadius: 4, background: 'transparent' };
-
 /**
  * Jump to the next line whose takes wait for a verdict, then to the next speaker to cast (fewer clicks per verdict, not
- * fewer verdicts), and what the rest waits for. `said`: what the last press did. `onScene`: plays the open line's scene.
+ * fewer verdicts), and what the rest waits for. `said`: what the last press did.
  */
-function NextToJudge({ queue, voices, next, said, onNext, onScene }: {
-  queue: QueueEntry[]; voices: VoiceRow[]; next: QueueEntry | null; said: string; onNext: (k: LineKey) => void; onScene: (() => void) | null;
-}) {
+function NextToJudge({ queue, voices, next, said, onNext }: { queue: QueueEntry[]; voices: VoiceRow[]; next: QueueEntry | null; said: string; onNext: (k: LineKey) => void }) {
   const left = leftToDo(queue, voices);
   const names = left.speakers.length > 3 ? `${left.speakers.slice(0, 3).join(', ')} and ${left.speakers.length - 3} more` : left.speakers.join(', ');
   return (
@@ -152,10 +148,9 @@ function NextToJudge({ queue, voices, next, said, onNext, onScene }: {
       <span data-testid="voice-left"><MicroLabel mono tone="muted">
         {left.judge} {left.judge === 1 ? 'line waits' : 'lines wait'} for your verdict{left.voice ? ` · ${left.voice} ${left.voice === 1 ? 'waits' : 'wait'} for a voice (${names})` : ''}{left.takes ? ` · ${left.takes} ${left.takes === 1 ? 'needs' : 'need'} takes` : ''}
       </MicroLabel></span>
-      {onScene && <button type="button" className="focus-ring" data-testid="voice-hear-scene" onClick={onScene} style={{ ...SMALL, color: 'var(--ink)', cursor: 'pointer' }}>Hear the scene</button>}
       <button type="button" className="focus-ring" data-testid="voice-next-to-judge" disabled={!next}
         onClick={() => next && onNext(next)}
-        style={{ ...SMALL, color: next ? 'var(--ink)' : 'var(--ink-3)', cursor: next ? 'pointer' : 'default' }}>
+        style={{ fontSize: 14, padding: '2px 8px', border: '1px solid var(--line)', borderRadius: 4, background: 'transparent', color: next ? 'var(--ink)' : 'var(--ink-3)', cursor: next ? 'pointer' : 'default' }}>
         {!next ? 'Nothing else waits for you' : next.state === 'awaiting-verdict' ? `Next to judge: ${next.lineId} →` : `Next to cast: ${next.speaker} →`}
       </button>
     </div>

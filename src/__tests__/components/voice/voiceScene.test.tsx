@@ -35,7 +35,8 @@ describe('what a scene plays', () => {
     ]);
     expect(s.barks.map((l) => [l.entry.lineId, l.takeId])).toEqual([['bark', 'tb']]);
   });
-  it('is nothing for a line no beat lists', () => {
+  it('is nothing for a line no beat lists, and for a beat of barks only', () => {
+    expect(sceneOf([entry('b', { lineClass: 'bark' })], CAST, { questId: 'q', lineId: 'b' })).toBeNull();
     expect(sceneOf([entry('x', { beatId: null })], CAST, { questId: 'q', lineId: 'x' })).toBeNull();
     expect(sceneOf(QUEUE, CAST, { questId: 'q', lineId: 'gone' })).toBeNull();
   });
@@ -62,7 +63,9 @@ describe('hearing it', () => {
   const open = async () => {
     render(<VoiceGame gameId="gtai"><VoiceRoom cast={null} /></VoiceGame>);
     await waitFor(() => expect(screen.getByTestId('voice-line').getAttribute('data-line')).toBe('s2'));
-    fireEvent.click(screen.getByTestId('voice-hear-scene'));
+    fireEvent.click(await screen.findByTestId('voice-hear-scene'));
+    expect(document.activeElement).toBe(screen.getByTestId('voice-scene-play'));
+    expect(screen.queryByTestId('voice-hear-scene')).toBeNull();
   };
   const playing = () => screen.getAllByTestId('voice-scene-line').filter((r) => r.querySelector('audio') && !r.querySelector('audio')!.paused).map((r) => r.getAttribute('data-line'));
 
@@ -107,5 +110,6 @@ describe('hearing it', () => {
     expect(document.activeElement?.contains(screen.getByTestId('voice-scene'))).toBe(false);
     fireEvent.click(screen.getByTestId('voice-scene-close'));
     expect(screen.queryByTestId('voice-scene')).toBeNull();
+    expect(document.activeElement?.contains(screen.getByTestId('voice-hear-scene'))).toBe(true);
   });
 });

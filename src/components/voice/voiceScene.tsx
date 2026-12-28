@@ -21,7 +21,7 @@ export interface Scene { key: string; title: string; story: SceneLine[]; barks: 
 
 export const sceneKey = (e: Pick<QueueEntry, 'questId' | 'beatId'>): string => `${e.questId}/${e.beatId}`;
 
-/** The scene the line at `at` is in; null when no beat of the quest lists that line. */
+/** The scene the line at `at` is in; null when no beat of the quest lists that line, or its beat has only barks (they have no order). */
 export function sceneOf(queue: readonly QueueEntry[], voices: readonly VoiceRow[], at: LineKey | null): Scene | null {
   const line = at && queue.find((e) => e.questId === at.questId && e.lineId === at.lineId);
   if (!line?.beatId) return null;
@@ -31,12 +31,13 @@ export function sceneOf(queue: readonly QueueEntry[], voices: readonly VoiceRow[
     const why = takeId ? null : !cast.has(entry.speaker) ? `${entry.speaker} has no cast voice` : entry.state === 'all-rejected' ? 'every take was rejected' : 'no current take';
     return { entry, takeId, approved: entry.approvedTakeId !== null, why };
   });
-  return { key: sceneKey(line), title: line.beatTitle ?? line.beatId, story: lines.filter((l) => l.entry.lineClass === 'story'), barks: lines.filter((l) => l.entry.lineClass === 'bark') };
+  const story = lines.filter((l) => l.entry.lineClass === 'story');
+  return story.length === 0 ? null : { key: sceneKey(line), title: line.beatTitle ?? line.beatId, story, barks: lines.filter((l) => l.entry.lineClass === 'bark') };
 }
 
-/** `press`: counts the presses of "Hear the scene"; each one plays it from the start. */
-export function VoiceScene({ scene, press, sel, onHeard, onOpen, onClose }: {
-  scene: Scene; press: number; sel: LineKey | null; onHeard: (takeId: string) => void; onOpen: (k: LineKey) => void; onClose: () => void;
+/** It plays from the start when it opens, and takes the keyboard there: the button that opened it is gone. */
+export function VoiceScene({ scene, sel, onHeard, onOpen, onClose }: {
+  scene: Scene; sel: LineKey | null; onHeard: (takeId: string) => void; onOpen: (k: LineKey) => void; onClose: () => void;
 }) {
   const { takeAudio } = useVoiceApi();
   const { state, start, stop } = useClipRun();
@@ -45,9 +46,8 @@ export function VoiceScene({ scene, press, sel, onHeard, onOpen, onClose }: {
     const el = sounds.current.get(l.entry.lineId);
     return el ? [{ name: l.entry.lineId, el }] : [];
   }));
-  const fromTheStart = useRef(() => {});
-  useEffect(() => { fromTheStart.current = () => play(scene.story); });
-  useEffect(() => { fromTheStart.current(); }, [press]);
+  const atOpen = useRef(() => play(scene.story));
+  useEffect(() => atOpen.current(), []);
 
   const audible = scene.story.filter((l) => l.takeId).length;
   const playing = state.kind === 'playing' ? state.name : null;
@@ -81,18 +81,18 @@ export function VoiceScene({ scene, press, sel, onHeard, onOpen, onClose }: {
       <div style={{ display: 'flex', gap: 9, alignItems: 'center', flexWrap: 'wrap' }}>
         <strong style={{ fontFamily: 'var(--font-label)' }}>Scene: {scene.title}</strong>
         <span style={{ fontSize: 14, color: 'var(--ink-3)' }}>
-          {scene.story.length === 0 ? 'Only barks here: none plays in order.' : `${audible} of ${scene.story.length} story lines can be heard, in play order. The game sets its own pauses between them.`}
+          {audible} of {scene.story.length} story lines can be heard, in play order. The game sets its own pauses between them.
         </span>
         <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
-          {audible > 0 && <RoomButton quiet testId="voice-scene-play" onClick={() => (playing ? stop() : play(scene.story))}>{playing ? 'Stop' : 'Play again'}</RoomButton>}
-          <RoomButton quiet testId="voice-scene-close" onClick={onClose}>Close the scene</RoomButton>
+          {audible > 0 && <RoomButton quiet autoFocus testId="voice-scene-play" onClick={() => (playing ? stop() : play(scene.story))}>{playing ? 'Stop' : 'Play again'}</RoomButton>}
+          <RoomButton quiet autoFocus={audible === 0} testId="voice-scene-close" onClick={onClose}>Close the scene</RoomButton>
         </span>
       </div>
       <span role="status" data-testid="voice-scene-now" style={{ fontSize: 14, color: 'var(--ink-3)' }}>
         {state.kind === 'playing' ? `Playing ${state.name}${state.of > 1 ? ` (${state.n} of ${state.of})` : ''}` : state.kind === 'failed' ? `Stopped: ${state.name} could not be played as the game plays it.` : ''}
       </span>
       <ol style={{ margin: 0, padding: 0, display: 'grid', gap: 2 }}>{scene.story.map((l, i) => row(l, scene.story.slice(i)))}</ol>
-      {scene.barks.length > 0 && scene.story.length > 0 && <MicroLabel mono uppercase tone="muted">Barks: fire in play, not in this order</MicroLabel>}
+      {scene.barks.length > 0 && <MicroLabel mono uppercase tone="muted">Barks: fire in play, not in this order</MicroLabel>}
       {scene.barks.length > 0 && <ul style={{ margin: 0, padding: 0, display: 'grid', gap: 2 }}>{scene.barks.map((l) => row(l, null))}</ul>}
     </section>
   );
