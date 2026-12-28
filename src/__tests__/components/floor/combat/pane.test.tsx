@@ -71,6 +71,28 @@ describe('a chosen pair, weapon or enemy', () => {
     expect(thoughtMemory.of('smoke-run').text).toBe('mine');
   });
 
+  it('hands over the second pair with its own sentence, not the first one\u2019s, also by the key', async () => {
+    const c = await mountLab(bigCombat(3, 3));
+    thoughtMemory.change('smoke-run', { canHand: true });
+    const chosen = () => c.querySelector('[data-role="combat-pair"] h2')?.textContent ?? '';
+    await click(cell(c, 0, 0));
+    await click(button(c, 'Tell an agent about this') as HTMLElement);
+    const first = chosen();
+    expect(thoughtMemory.of('smoke-run').text).toContain(first);
+    await click(cell(c, 1, 2));
+    // What `t` and the "+" menu do.
+    thoughtMemory.attachOpen('smoke-run');
+    const kept = thoughtMemory.of('smoke-run');
+    expect(chosen()).not.toBe(first);
+    expect(kept.text).toContain(chosen());
+    expect(kept.text).not.toContain(first);
+    expect(chosen().startsWith(kept.records?.items[0].name ?? 'none')).toBe(true);
+    thoughtMemory.change('smoke-run', { text: `${kept.text}Make it 5 seconds.` });
+    await click(cell(c, 2, 1));
+    await click(button(c, 'Tell an agent about this') as HTMLElement);
+    expect(thoughtMemory.of('smoke-run').text).toMatch(/Make it 5 seconds\.$/);
+  });
+
   it('tells a weapon against the enemies', async () => {
     const c = await mountLab(bigCombat(3, 14));
     await click(cell(c, 0, -1));

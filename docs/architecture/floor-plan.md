@@ -516,7 +516,10 @@ A record page can send a thought about that record ('Tell an agent about this', 
 - **The composer** is a modal dialog: the words (4,000 characters, the count shown only near the limit), the kind, and
   who works it: the owner's own session (default) or Poof's hidden run, each with what happens, and one line that says
   what Send will do. A room that draws exactly one kind (`THOUGHT_KIND_ROOM`: Characters, Story, Tech) preselects it;
-  elsewhere it is Other. Nothing is added to the owner's words. A page on staged demo data says why it cannot send.
+  elsewhere it is Other. Nothing is added to the owner's words. Where there are none, a page can write in what it shows
+  and the record does not say (`RecordTarget.says`: the Combat lab's pair with its seconds, a problem of the Story map),
+  by its button, `T` or `+` alike; that sentence goes when the thought turns to something else. A page on staged demo data
+  says why it cannot send.
 - **Records can go with it** ([dispatch.md](dispatch.md), "Records handed over"): a room's "Hand 40 to an agent" opens
   this same composer with the listed records, the filter in words and a tick on each ("All", "None", "Remove the
   records"). They stay with the unsent words and are shown the next time the composer is opened.

@@ -151,7 +151,7 @@ export const thoughtMemory = {
   },
   /**
    * The composer is about to open over a record: the thought is about that record. A list the owner took and has not
-   * sent is kept beside it as the other choice, never dropped. The owner's words stay; what another page said goes.
+   * sent is kept beside it as the other choice, never dropped. The owner's words stay; what a page said of another record goes.
    */
   attachOpen(gameId: string): void {
     const t = looking.get(gameId);
@@ -165,7 +165,9 @@ export const thoughtMemory = {
     };
     const same = k.records?.room === t.room && k.records.items.length === 1 && k.records.items[0].id === t.id;
     const list = [k.records, k.other].find((h) => h && h.from !== 'page' && !(h.items.length === 1 && h.items[0].id === t.id)) ?? null;
-    const own = ownWords(k), said = own.trim() || !t.says ? null : `${t.says} `;
+    // A page that says nothing leaves what another page said of this same record; a sentence of another record goes.
+    const own = ownWords(k), before = same && k.text === k.said ? k.said : null;
+    const said = own.trim() ? null : t.says ? `${t.says.trim()} ` : before;
     thoughtMemory.change(gameId, { text: said ?? own, said, records, other: list, error: null, ...(same ? {} : { kind: null }) });
   },
   /** The button on a record's page: attach the record and open the composer. */
