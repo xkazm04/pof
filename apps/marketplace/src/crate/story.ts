@@ -304,7 +304,7 @@ export function startStory({ root: scope, host, openAgent }: StoryOptions): () =
   const motion = $<HTMLButtonElement>('#motion');
   function setCalm(v: boolean) { poke(); const T = S.T; S.calm = v; root.classList.toggle('calm', v); if (motion) { motion.setAttribute('aria-pressed', String(!v)); const s = $('#motion-is'); if (s) s.textContent = v ? 'off' : 'on'; } caps.forEach((c) => { c.on = undefined; (c.at || []).forEach((e) => (e.v = undefined)); }); if (root.classList.contains('ready')) scrollTo(0, toF(T) * track()); read(); }
 
-  const ANSWER: Record<PickKind, (i: number) => string> = { hero: (i) => `The ${HEROES[i]} is in. Look out for them in every chapter.`, art: (i) => `${['Codex', 'Higgsfield', 'Leonardo AI'][i]} stays. The others wait in the drawer.`, aud: (i) => `${['ElevenLabs', 'Codex'][i]} stays. Mix in the other any time.` };
+  const ANSWER: Record<PickKind, (i: number) => string> = { hero: (i) => `The ${HEROES[i]} is in. Look out for them in every chapter.`, art: (i) => `${['Codex', 'Higgsfield', 'Leonardo AI'][i]} stays. The others wait in the drawer.`, aud: (i) => `${['ElevenLabs', 'Codex'][i]} stays. Mix in the other anytime.` };
   const picks = Object.fromEntries($$('.pick').map((p) => [p.dataset.kind || '', { b: $$('[role=radio]', p), a: $('.answer', p) }])) as Record<PickKind, { b: HTMLElement[]; a: HTMLElement | null }>;
   function choose(kind: PickKind, i: number, byHand: boolean) {
     S.sel[kind] = i; S.picked[kind] = S.picked[kind] || byHand; dirty = true; poke();

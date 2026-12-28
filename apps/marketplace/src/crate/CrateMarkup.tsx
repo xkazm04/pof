@@ -58,7 +58,7 @@ function Pick({ kind, q, options, children }: { kind: string; q: string; options
 export function CrateMarkup({ stage }: { stage: ReactNode }) {
   return (
     <>
-      <a className="skip" href="#agent">Skip the story, take Poof to your agent</a>
+      <a className="skip" href="#agent">Skip the story and take Poof to your agent</a>
 
       {/* the picture: one canvas, fixed, full viewport (created by the client mount) */}
       {stage}
@@ -91,14 +91,14 @@ export function CrateMarkup({ stage }: { stage: ReactNode }) {
             <h2><span>Your agent</span> <span>unpacks it</span></h2>
             <ul>
               <li data-at="13"><St s={STATUS.newGame} />Tell your AI coding agent (such as Claude Code or OpenAI Codex) to start your game. It opens one of {NUM.starters} small games for you to play and change.</li>
-              <li data-at="15"><St s={STATUS.start} />Already have a game? It brings that in, starts Poof and connects the tools.</li>
+              <li data-at="15"><St s={STATUS.start} />Already have a game? Your agent brings it in, starts Poof and connects the tools.</li>
               <li data-at="17"><St s={STATUS.start} />You choose how much to unpack.</li>
             </ul>
           </article>
           <article className="cap f1 mode" data-cap="m1">
             <Count n="1">Start</Count>
             <h2><span>Know-how</span></h2>
-            <dl><div><dt>For you if</dt><dd>you already make a game in your own engine.</dd></div><div><dt>You get <St s={STATUS.knowHow} /></dt><dd>an agent that knows how games are made: {NUM.craftSubjects} subjects, from fights to sound.</dd></div><div><dt>You need</dt><dd>your agent. No new screens, nothing left running.</dd></div></dl>
+            <dl><div><dt>For you if</dt><dd>you are already making a game in your own engine.</dd></div><div><dt>You get <St s={STATUS.knowHow} /></dt><dd>an agent that knows how games are made: {NUM.craftSubjects} subjects, from combat to sound.</dd></div><div><dt>You need</dt><dd>your agent. No new screens, nothing left running.</dd></div></dl>
             <ModeTabs at="m1" />
           </article>
           <article className="cap f1 mode" data-cap="m2">
@@ -110,15 +110,15 @@ export function CrateMarkup({ stage }: { stage: ReactNode }) {
           <article className="cap f1 mode" data-cap="m3">
             <Count n="1">Start</Count>
             <h2><span>Full studio</span></h2>
-            <dl><div><dt>For you if</dt><dd>you want to see your game while it grows.</dd></div><div><dt>You get <St s={STATUS.fullStudio} /></dt><dd>all of that, plus screens for the plan, the steps and every drawing.</dd></div><div><dt>You need</dt><dd>your agent, and Poof open on your computer.</dd></div></dl>
+            <dl><div><dt>For you if</dt><dd>you want to watch your game as it grows.</dd></div><div><dt>You get <St s={STATUS.fullStudio} /></dt><dd>all of that, plus screens for the plan, the steps and every drawing.</dd></div><div><dt>You need</dt><dd>your agent, and Poof open on your computer.</dd></div></dl>
             <ModeTabs at="m3" />
           </article>
           <article className="cap f2" data-cap="2">
             <Count n="2">Understanding the game</Count>
             <h2><span>The crate</span> <span>is the plan</span></h2>
             <ul>
-              <li data-at="58.5"><St s={STATUS.understanding} />Your whole game on one drawing: {NUM.statusDecisions} decisions in {NUM.decisionAreas} areas.</li>
-              <li data-at="60.5"><St s={STATUS.understanding} />Already started? The agent fills it in from your own files, and shows the source.</li>
+              <li data-at="58.5"><St s={STATUS.understanding} />Your whole game in one drawing: {NUM.statusDecisions} decisions in {NUM.decisionAreas} areas.</li>
+              <li data-at="60.5"><St s={STATUS.understanding} />Already started? The agent fills it in from your own files and shows its sources.</li>
             </ul>
           </article>
           <article className="cap f2" data-cap="lore">
@@ -126,8 +126,8 @@ export function CrateMarkup({ stage }: { stage: ReactNode }) {
             <h2><span>Lore</span></h2>
             <PartTabs at="lore" />
             <ul>
-              <li data-at="70"><St s={STATUS.understanding} />Your world gets its reasons, and everything after grows from them.</li>
-              <li data-at="73"><St s={STATUS.storyWalk} />Story maps are walked for dead ends.</li>
+              <li data-at="70"><St s={STATUS.understanding} />Decide why your world is the way it is. Everything else grows from there.</li>
+              <li data-at="73"><St s={STATUS.storyWalk} />Every story map is checked for dead ends.</li>
             </ul>
           </article>
           <article className="cap f2" data-cap="cast">
@@ -136,14 +136,14 @@ export function CrateMarkup({ stage }: { stage: ReactNode }) {
             <PartTabs at="cast" />
             <Pick kind="hero" q="Who is the hero?" options={['Skater', 'Witch', 'Knight']}>Pick one. They stay with you to the last page.</Pick>
             <ul>
-              <li data-at="84"><St s={STATUS.castSheets} />Character sheets and casts that keep one look.</li>
+              <li data-at="84"><St s={STATUS.castSheets} />Character sheets that give the whole cast one look.</li>
             </ul>
           </article>
           <article className="cap f2" data-cap="art">
             <Count n="2">Understanding the game</Count>
             <h2><span>Art style</span></h2>
             <PartTabs at="art" />
-            <Pick kind="art" q="Same request, three makers" options={['Codex', 'Higgsfield', 'Leonardo AI']}><St s={STATUS.compare} />Keep the one that feels like your game.</Pick>
+            <Pick kind="art" q="Same request, three tools" options={['Codex', 'Higgsfield', 'Leonardo AI']}><St s={STATUS.compare} />Keep the one that feels like your game.</Pick>
             <ul>
               <li data-at="100"><St s={STATUS.provenance} />Every picture remembers which service and model made it.</li>
             </ul>
@@ -153,10 +153,10 @@ export function CrateMarkup({ stage }: { stage: ReactNode }) {
             <Count n="2">Understanding the game</Count>
             <h2><span>Sound</span></h2>
             <PartTabs at="aud" />
-            <Pick kind="aud" q="Same tune, two makers" options={['ElevenLabs', 'Codex']}><St s={STATUS.compare} />Keep one, or mix: voices here, music there.</Pick>
+            <Pick kind="aud" q="Same tune, two tools" options={['ElevenLabs', 'Codex']}><St s={STATUS.compare} />Keep one, or mix them: voices from one, music from the other.</Pick>
             <ul>
               <li data-at="114"><St s={STATUS.elevenLabs} />Speech, sound effects and tools for music.</li>
-              <li data-at="116.5"><St s={STATUS.voiceCast} />A cast voice for every character.</li>
+              <li data-at="116.5"><St s={STATUS.voiceCast} />Voice casting for every character.</li>
             </ul>
             <p className="fine"><button type="button" id="listen">Play the tune</button> Written in code for this page.</p>
           </article>
@@ -175,8 +175,8 @@ export function CrateMarkup({ stage }: { stage: ReactNode }) {
             <h2><span>Say what</span> <span>you need</span></h2>
             <ul>
               <li data-at="147"><St s={STATUS.development} />One wish becomes a row of modules on a canvas.</li>
-              <li data-at="149.5"><St s={STATUS.development} />Each module makes one thing, then hands it on.</li>
-              <li data-at="151.5"><St s={STATUS.development} />A check stands between every two.</li>
+              <li data-at="149.5"><St s={STATUS.development} />Each module makes one thing, then passes it on.</li>
+              <li data-at="151.5"><St s={STATUS.development} />A check stands between each one and the next.</li>
             </ul>
           </article>
           <article className="cap f3" data-cap="boss">
@@ -193,8 +193,8 @@ export function CrateMarkup({ stage }: { stage: ReactNode }) {
             <h2><span>A new sword</span></h2>
             <NeedTabs at="sword" />
             <ul>
-              <li data-at="204"><St s={STATUS.development} />Other wish, other modules: rarity, value, material.</li>
-              <li data-at="208"><St s={STATUS.simulators} />Prices and power are tried in a simulator.</li>
+              <li data-at="204"><St s={STATUS.development} />Different wish, different modules: rarity, value, material.</li>
+              <li data-at="208"><St s={STATUS.simulators} />Prices and power are tested in a simulator.</li>
             </ul>
           </article>
           <article className="cap f3" data-cap="quest">
@@ -211,7 +211,7 @@ export function CrateMarkup({ stage }: { stage: ReactNode }) {
             <NeedTabs at="choice" />
             <ul>
               <li data-at="224"><St s={STATUS.development} />Branches, outcomes, skill checks, voices, camera.</li>
-              <li data-at="228"><St s={STATUS.storyWalk} />Every branch is walked, so none ends in a wall.</li>
+              <li data-at="228"><St s={STATUS.storyWalk} />Every branch is checked, so none leads to a dead end.</li>
             </ul>
           </article>
           <article className="cap f2 f4" data-cap="4">
@@ -219,8 +219,8 @@ export function CrateMarkup({ stage }: { stage: ReactNode }) {
             <h2><span>Find the bug</span> <span>first</span></h2>
             <ul>
               <li data-at="243"><St s={STATUS.simulators} />Stories, fights and economies run in simulators.</li>
-              <li data-at="246"><St s={STATUS.simulatedPlayers} />Simulated players walk the screens. The goal: a set of {NUM.goldenScenarios} scenarios.</li>
-              <li data-at="249"><St s={STATUS.playthroughs} />Whole playthroughs at scale, and checks on art and lore.</li>
+              <li data-at="246"><St s={STATUS.simulatedPlayers} />Simulated players walk through the screens. The goal: a set of {NUM.goldenScenarios} scenarios.</li>
+              <li data-at="249"><St s={STATUS.playthroughs} />Full playthroughs at scale, plus art and lore checks.</li>
             </ul>
           </article>
           <article className="cap f5" data-cap="web">
@@ -228,8 +228,8 @@ export function CrateMarkup({ stage }: { stage: ReactNode }) {
             <h2><span>Play it</span> <span>in a tab</span></h2>
             <ul>
               <li data-at="284.5"><St s={STATUS.newGame} />Every starter game plays in a browser tab, with nothing for players to install.</li>
-              <li data-at="286.5"><St s={STATUS.webEngine} />Too big for a tab? The agent helps you fit the design.</li>
-              <li data-at="288.5"><St s={STATUS.certification} />Checked on your machine, checked again by the marketplace, passed by a person.</li>
+              <li data-at="286.5"><St s={STATUS.webEngine} />Too big for a tab? The agent helps you scale the design to fit.</li>
+              <li data-at="288.5"><St s={STATUS.certification} />Checked on your machine, checked again by the marketplace, then approved by a person.</li>
             </ul>
             <p className="fine">A drawing, not a screenshot.</p>
           </article>
@@ -238,7 +238,7 @@ export function CrateMarkup({ stage }: { stage: ReactNode }) {
             <h2><span>Or send it</span> <span>to Steam</span></h2>
             <ul>
               <li data-at="306"><St s={STATUS.steam} />Poof takes a game through the steps of a Steam release.</li>
-              <li data-at="309"><St s={STATUS.steamTracking} />One game tracks its {NUM.steamMilestones} steps now. {NUM.steamNoneDone ? 'None is done yet.' : 'Some are done.'}</li>
+              <li data-at="309"><St s={STATUS.steamTracking} />One game is already tracking its {NUM.steamMilestones} steps. {NUM.steamNoneDone ? 'None is done yet.' : 'Some are done.'}</li>
               <li data-at="312"><St s={STATUS.shipKnowledge} />The know-how for shipping is already in the crate.</li>
             </ul>
           </article>

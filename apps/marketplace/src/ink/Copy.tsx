@@ -139,7 +139,7 @@ export function Copy() {
       </Beat>
 
       <Beat n={2} chapter={1} status={FACTS.chapters.understanding} title={['Map your', 'game.']} print="castle" summary="What lies in the vault? A crown or a key.">
-        <Li>Full studio maps story, cast, art, sound and systems on the Floor Plan, a drawn map of your whole project.</Li>
+        <Li>The full studio maps story, cast, art, sound and systems on the Floor Plan, a drawn map of your whole project.</Li>
         <Li>Your agent cites lore from your game files and flags conflicts.</Li>
       </Beat>
 
@@ -184,7 +184,7 @@ export function Copy() {
         <Li>Compose the theme. Cue the alarm when the gate opens.</Li>
       </Beat>
 
-      <Beat n={6} chapter={1} status={FACTS.chapters.understanding} title={['Make it', 'move.']} print="knight" summary="The knight can dash or double jump in this example.">
+      <Beat n={6} chapter={1} status={FACTS.chapters.understanding} title={['Make it', 'move.']} print="knight" summary="The knight can dash or double-jump in this example.">
         <Li>Design movement and combat together.</Li>
         <Li>Give the knight a way past the flames.</Li>
         <Li stamp="today">Poof connects to Godot and Unreal Engine 5.</Li>
@@ -245,7 +245,7 @@ export function Copy() {
         <Li>
           Fight the <BeastName />, or talk your way past.
         </Li>
-        <Li stamp="today">Every branch is walked, so none ends in a wall.</Li>
+        <Li stamp="today">Every branch is checked, so none leads to a dead end.</Li>
       </Beat>
 
       <Beat
@@ -283,7 +283,7 @@ export function Copy() {
       >
         <Li>Find dead ends and unreachable scenes in the story tree.</Li>
         <Li stamp={T.building.length ? 'building' : 'today'}>Simulated players test key routes through your screens.</Li>
-        <Li stamp={T.planned.length ? 'planned' : 'today'}>Full playthroughs at scale, art and lore checks.</Li>
+        <Li stamp={T.planned.length ? 'planned' : 'today'}>Full playthroughs at scale, plus art and lore checks.</Li>
       </Beat>
 
       <Beat n={13} chapter={4} status={FACTS.shipping.steam} title={['Head for', 'Steam.']} print="dragon">
@@ -294,7 +294,7 @@ export function Copy() {
       <Beat n={14} chapter={4} status={FACTS.shipping.webEngine} title={['Play in', 'a tab.']} print="laptop">
         <Li>Adapt the controls and pace for the web.</Li>
         <Li stamp={FACTS.onboarding.newGame.status}>Every starter game plays in a browser, with nothing to install.</Li>
-        <Li>Before listing, Poof checks locally. The marketplace retests, then a person reviews.</Li>
+        <Li>Before listing, Poof checks the game locally, the marketplace retests it and a person reviews it.</Li>
       </Beat>
 
       <Beat
