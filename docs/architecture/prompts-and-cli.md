@@ -22,9 +22,11 @@ stream-json output. The thought runner is its one caller.
 - **It runs without permission questions** (`--dangerously-skip-permissions`). What limits it is the worktree it works in and
   the fence that is checked after each turn (`src/lib/dispatch/thoughtFence.ts`).
 - **It uses the subscription.** `ANTHROPIC_API_KEY` is taken out of its environment.
-- **On Windows** it starts through `claude.cmd`. `quoteArgsForCmd` quotes an argument with a space and refuses one that holds
+- **On Windows** it starts `claude` through cmd.exe, which finds the npm shim as well as the native install. `quoteArgsForCmd` quotes an argument with a space and refuses one that holds
   a character cmd.exe would act on.
 - **Events**: `init`, `text`, `tool_use`, `tool_result`, `result`, `error`. An exit with code 0 and no result is an error.
+  A failed run says why (`runFailure`, `result-metrics.ts`): `detail` holds the CLI's own words, or the last it printed, and
+  `conversationGone` is set when the session to resume is no longer on this computer (Claude Code deletes old ones).
 - **It ends** after 100 minutes at the latest (`UI_TIMEOUTS.cliExecutionTimeout`), or with `abortExecution`; both stop the whole
   process tree (`src/lib/process-tree-kill.ts`, on Windows `killTree` of `@pof-std/bridge` with the run's start time, so a
   process that was just starting is ended too).

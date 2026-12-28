@@ -17,6 +17,7 @@ import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 import type { RunnerDeps } from '@/lib/dispatch/runner';
 import type { ThoughtPatch, ThoughtRunState } from '@/lib/dispatch/thoughtStore';
 import type { CLIExecutionEvent, StartExecutionOptions } from '@/lib/claude-terminal/cli-service';
+import type { RunFailure } from '@/lib/claude-terminal/result-metrics';
 import { thoughtPathsFor } from '@/lib/dispatch/thoughtWorktree';
 import type { ProblemInput } from '@/lib/game-status/writes';
 
@@ -148,7 +149,7 @@ export class FakeStore {
         if (p.state) t.state = p.state;
         if (p.reason === null) delete t.reason; else if (p.reason !== undefined) t.reason = p.reason;
         if (p.branch) t.branch = p.branch;
-        if (p.sessionId) r.run.sessionId = p.sessionId;
+        if (p.sessionId === null) delete r.run.sessionId; else if (p.sessionId) r.run.sessionId = p.sessionId;
         if (p.worktree) r.run.worktree = p.worktree;
         if (p.turns !== undefined) r.run.turns = p.turns;
         if (p.process === null) delete r.run.process; else if (p.process) r.run.process = p.process;
@@ -165,11 +166,14 @@ export class FakeStore {
 
 export interface Spawn { cwd: string; prompt: string; resume?: string; opts: StartExecutionOptions }
 /** Mutate the store, write files; `hang` = never emit a result. */
-/** What a turn does before it ends. `error` = the session ends with an error result. A promise is awaited first. */
-export type TurnScript = (turn: number, spawn: Spawn) => void | 'hang' | 'error' | Promise<void>;
+/** What a turn does before it ends. `error` = the session ends with an error result (an object: what the CLI said of it). A promise is awaited first. */
+export type TurnScript = (turn: number, spawn: Spawn) => void | 'hang' | 'error' | RunFailure | Promise<void>;
 
 export class FakeExecutor {
   spawns: Spawn[] = [];
+  /** The id a started session reports, and the conversations that were deleted since. */
+  sessionId = 's-1';
+  gone = new Set<string>();
   private closers = new Map<string, () => void>();
   constructor(private script: TurnScript) {}
 
@@ -182,10 +186,12 @@ export class FakeExecutor {
         const id = `exec-${turn}`;
         const ev = (type: CLIExecutionEvent['type'], data: Record<string, unknown>) => onEvent({ type, data, timestamp: Date.now() });
         setImmediate(async () => {
-          ev('init', { sessionId: 's-1' });
+          // What the CLI does for a conversation it does not find: no `init`, no work, one error result.
+          if (resume && this.gone.has(resume)) { ev('result', { sessionId: resume, isError: true, detail: `No conversation found with session ID: ${resume}`, conversationGone: true }); return; }
+          ev('init', { sessionId: this.sessionId });
           const end = await this.script(turn, spawn);
           if (end === 'hang') return;
-          ev('result', { sessionId: 's-1', ...(end === 'error' ? { isError: true } : {}) });
+          ev('result', { sessionId: this.sessionId, ...(end === 'error' ? { isError: true } : typeof end === 'object' ? { isError: true, ...end } : {}) });
         });
         return id;
       },

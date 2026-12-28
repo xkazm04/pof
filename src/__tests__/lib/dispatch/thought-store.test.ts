@@ -313,6 +313,8 @@ describe('progress, cancel and the runner patch', () => {
     const t = sendCharacter();
     must(patchThought(G, t.id, { sessionId: 's-1', worktree: '/tmp/wt', turns: 3 }, o(1)));
     expect(getRunState(G, t.id, { db })).toEqual({ recipe: CHARACTER, sessionId: 's-1', worktree: '/tmp/wt', turns: 3 });
+    must(patchThought(G, t.id, { sessionId: null }, o(1)));
+    expect(getRunState(G, t.id, { db })).not.toHaveProperty('sessionId');
     const s = must(patchThought(G, t.id, { state: 'stuck', reason: 'ran out of turns', partState: 'stuck' }, o(2)));
     expect(s.thought).toMatchObject({ state: 'stuck', reason: 'ran out of turns' });
     expect(s.thought.parts[0].state).toBe('stuck');

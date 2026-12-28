@@ -28,7 +28,7 @@ import { UI_TIMEOUTS } from '@/lib/constants';
 import { defaultRecipe as recipeDefault } from '@/lib/dispatch/recipes';
 import { applyThought, boundedReason, runGateCommand, type GateRun } from '@/lib/dispatch/apply';
 import {
-  buildThoughtFirstPrompt, buildThoughtLaterPrompt, recipePartFor, type BriefContext, type LaterTurn,
+  buildThoughtFreshPrompt, buildThoughtLaterPrompt, recipePartFor, type BriefContext, type LaterTurn,
 } from '@/lib/dispatch/thoughtBrief';
 import { prepareThoughtWorktree, removeThoughtWorktree, thoughtPathsFor, type ThoughtPaths } from '@/lib/dispatch/thoughtWorktree';
 import { fixProblem, openProblem, type ProblemInput, type WriteOpts, type WriteResult } from '@/lib/game-status/writes';
@@ -337,22 +337,27 @@ export function markInterruptedThoughts(): number {
 
 /* ------------------------------------------------------------ a turn */
 
-type TurnOutcome = { ok: true } | { ok: false; error: string };
+type TurnOutcome = { ok: true } | { ok: false; error: string; conversationGone?: boolean };
+
+/** Poof's words for a failed turn with the CLI's own behind them: "session limit reached" is not "the run is broken". */
+const failure = (what: string, data: Record<string, unknown>): TurnOutcome => ({
+  ok: false, error: typeof data.detail === 'string' && data.detail ? `${what}: ${data.detail}` : what, conversationGone: data.conversationGone === true,
+});
 
 function runOneTurn(ctx: RunCtx, cwd: string, prompt: string, resume: string | undefined, label: string, mcpConfigPath: string): Promise<TurnOutcome> {
   return new Promise((resolve) => {
     let finished = false;
     const finish = (o: TurnOutcome) => { if (!finished) { finished = true; resolve(o); } };
     const onEvent = (e: CLIExecutionEvent) => {
-      if (e.type === 'init' || e.type === 'result') {
+      if ((e.type === 'init' || e.type === 'result') && !e.data.conversationGone) {
         const sid = e.data.sessionId;
         if (typeof sid === 'string' && sid && deps.getRunState(ctx.gameId, ctx.thoughtId)?.sessionId !== sid) {
           // Kept at once: a turn stopped mid-way still resumes the same session next time.
           deps.patchThought(ctx.gameId, ctx.thoughtId, { sessionId: sid });
         }
       }
-      if (e.type === 'result') finish(e.data.isError === true ? { ok: false, error: 'the session reported an error result' } : { ok: true });
-      else if (e.type === 'error') finish({ ok: false, error: String(e.data.message ?? 'unknown error') });
+      if (e.type === 'result') finish(e.data.isError === true ? failure('the session reported an error result', e.data) : { ok: true });
+      else if (e.type === 'error') finish(failure(String(e.data.message ?? 'unknown error'), e.data));
     };
     let executionId: string;
     try {
@@ -394,6 +399,7 @@ async function runTurns(ctx: RunCtx, firstWhy: LaterTurn): Promise<void> {
   const paths = await deps.thoughtPaths(ctx.gameId);
   if (!paths.ok) return stuck(ctx, `the thought cannot start: ${paths.error}`);
   let why = firstWhy;
+  let lost = false;
   for (;;) {
     if (ctx.stopping) return;
     const t = deps.getThought(ctx.gameId, ctx.thoughtId);
@@ -423,9 +429,8 @@ async function runTurns(ctx: RunCtx, firstWhy: LaterTurn): Promise<void> {
       defaultRecipe: deps.defaultRecipe(t.kind), worktree: wt.data.worktree, branch: wt.data.branch,
       mainBranch: paths.data.mainBranch, budget,
     };
-    // A session that never started still gets the send-back note, after the brief.
-    const prompt = rs.sessionId ? buildThoughtLaterPrompt(bctx, why)
-      : [buildThoughtFirstPrompt(bctx), ...(why.kind === 'sent-back' ? [buildThoughtLaterPrompt(bctx, why)] : [])].join('\n\n');
+    const begun = lost || startIndex > 0 || why.kind !== 'next-part';
+    const prompt = rs.sessionId ? buildThoughtLaterPrompt(bctx, why) : buildThoughtFreshPrompt(bctx, why, begun);
     deps.patchThought(ctx.gameId, t.id, { turns: turnNo });
     const outcome = await runOneTurn(ctx, wt.data.worktree, prompt, rs.sessionId, t.title, mcp.data);
     ctx.executionId = undefined;
@@ -444,6 +449,13 @@ async function runTurns(ctx: RunCtx, firstWhy: LaterTurn): Promise<void> {
       return;
     }
     const after = deps.getThought(ctx.gameId, t.id);
+    if (!outcome.ok && outcome.conversationGone && rs.sessionId && !lost) {
+      // Nothing ran, so the turn is not counted; asked again, the same conversation would be missing at every Resume.
+      logger.warn(`[dispatch] ${t.id}: its conversation ${rs.sessionId} is gone; a new session goes on from the worktree`);
+      deps.patchThought(ctx.gameId, t.id, { sessionId: null, turns: rs.turns });
+      lost = true;
+      continue;
+    }
     if (!outcome.ok) {
       // A part handed in before the session failed is the owner's to review: the failure must not throw it away.
       if (after && after.state !== 'running') {

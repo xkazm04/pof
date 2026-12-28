@@ -159,7 +159,7 @@ function setPart(db: Database.Database, gameId: string, id: string, index: numbe
 
 interface RowPatch {
   state?: ThoughtState; part_index?: number; reason?: string | null; branch?: string; title?: string; room?: string;
-  recipe_json?: string; session_id?: string; worktree?: string; turns?: number;
+  recipe_json?: string; session_id?: string | null; worktree?: string; turns?: number;
   pid?: number | null; pid_started_at?: number | null;
 }
 
@@ -580,7 +580,8 @@ export interface ThoughtPatch {
   state?: ThoughtState;
   reason?: string | null;
   branch?: string;
-  sessionId?: string;
+  /** Null when its conversation is gone: the next turn starts a new one. */
+  sessionId?: string | null;
   worktree?: string;
   turns?: number;
   /** The session's process; null once it ended. */

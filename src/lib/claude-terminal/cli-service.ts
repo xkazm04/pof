@@ -8,7 +8,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { StringDecoder } from 'string_decoder';
 import { UI_TIMEOUTS } from '@/lib/constants';
-import { extractResultMetrics, type NormalizedUsage } from '@/lib/claude-terminal/result-metrics';
+import { extractResultMetrics, runFailure, type NormalizedUsage } from '@/lib/claude-terminal/result-metrics';
 import { killProcessTree } from '@/lib/process-tree-kill';
 import { recordSpend } from '@/lib/cli-spend-db';
 import { logger } from '@/lib/logger';
@@ -243,6 +243,9 @@ export function buildCliArgs(
 }
 
 /** Characters cmd.exe acts on even inside double quotes (or that would end the quoting): refused, never escaped. */
+/** How much of the end of a run's error output is kept, to say why it ended. */
+const STDERR_KEPT = 600;
+
 const CMD_UNSAFE = /["%!^&|<>\r\n\0]/;
 /** Characters that split or alter an argument on the cmd.exe line unless the argument is double-quoted. */
 const CMD_NEEDS_QUOTES = /[\s;,=()]/;
@@ -392,6 +395,7 @@ export function startExecution(
     let lineBuffer = '';
     let resultEventEmitted = false;
     let assistantMessageCount = 0;
+    let stderrTail = '';
 
     const processLine = (line: string) => {
       const parsed = parseStreamJsonLine(line);
@@ -428,7 +432,7 @@ export function startExecution(
         // instead of being silently dropped — see result-metrics.ts.
         const metrics = extractResultMetrics(parsed as unknown as Record<string, unknown>, execution.sessionId);
         execution.sessionId = metrics.sessionId || execution.sessionId;
-        const resultEvent: CLIExecutionEvent = { type: 'result', data: { sessionId: metrics.sessionId, usage: metrics.usage, durationMs: metrics.durationMs, costUsd: metrics.costUsd, isError: metrics.isError }, timestamp: Date.now() };
+        const resultEvent: CLIExecutionEvent = { type: 'result', data: { sessionId: metrics.sessionId, usage: metrics.usage, durationMs: metrics.durationMs, costUsd: metrics.costUsd, isError: metrics.isError, ...(metrics.isError ? runFailure(parsed as unknown as Record<string, unknown>, stderrTail) : {}) }, timestamp: Date.now() };
         emitEvent(resultEvent);
       }
     };
@@ -447,7 +451,9 @@ export function startExecution(
     });
 
     childProcess.stderr.on('data', (data: Buffer) => {
-      logMessage(`[STDERR] ${data.toString().trim()}`);
+      const text = data.toString();
+      logMessage(`[STDERR] ${text.trim()}`);
+      stderrTail = (stderrTail + text).slice(-STDERR_KEPT);
     });
 
     childProcess.on('close', (code: number) => {
@@ -460,7 +466,7 @@ export function startExecution(
       execution.status = execution.aborted ? 'aborted' : code === 0 ? 'completed' : 'error';
 
       if (code !== 0) {
-        emitEvent({ type: 'error', data: { exitCode: code, message: `Process exited with code ${code}` }, timestamp: Date.now() });
+        emitEvent({ type: 'error', data: { exitCode: code, message: `Process exited with code ${code}`, ...runFailure(undefined, stderrTail) }, timestamp: Date.now() });
       } else if (!resultEventEmitted) {
         // Every run ends with a terminal event: the caller and the spend ledger wait for one.
         if (assistantMessageCount > 0) {

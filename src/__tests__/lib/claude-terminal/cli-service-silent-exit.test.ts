@@ -42,6 +42,34 @@ describe('a CLI that exits cleanly without a result still ends the run for every
     expect(recordSpend).toHaveBeenCalledWith(expect.objectContaining({ success: false }));
   });
 
+  it.each([
+    // Both lines as the CLI 2.1.358 printed them (ids replaced), for an unknown `--resume` and an API it could not reach.
+    ['a conversation it does not find', { subtype: 'error_during_execution', errors: ['No conversation found with session ID: 0-1'], startup_failure_reason: 'resume_target_not_found' }, { detail: 'No conversation found with session ID: 0-1', conversationGone: true }],
+    ['the words of an API failure', { subtype: 'success', result: 'API Error: Connection refused' }, { detail: 'API Error: Connection refused' }],
+    ['only the kind of the end', { subtype: 'error_max_turns' }, { detail: 'error max turns' }],
+  ])('an error result carries %s', (_what, line, data) => {
+    const { id, proc } = start();
+    proc.stdout.emit('data', Buffer.from(resultLine({ is_error: true, ...line })));
+    const event = getExecution(id)!.events[0];
+    expect(event).toMatchObject({ type: 'result', data: { isError: true, ...data } });
+    expect('conversationGone' in event.data).toBe('conversationGone' in data);
+    proc.emit('close', 1);
+  });
+
+  it('a run that dies without a result says what it printed last', () => {
+    const { id, proc } = start();
+    proc.stderr.emit('data', Buffer.from('No conversation found with session ID: 0-1\n'));
+    proc.emit('close', 1);
+    expect(getExecution(id)!.events[0]).toMatchObject({ type: 'error', data: { exitCode: 1, detail: 'No conversation found with session ID: 0-1', conversationGone: true } });
+  });
+
+  it('a good result carries no failure', () => {
+    const { id, proc } = start();
+    proc.stdout.emit('data', Buffer.from(resultLine({ subtype: 'success', result: 'done' })));
+    expect(getExecution(id)!.events[0].data).not.toHaveProperty('detail');
+    proc.emit('close', 0);
+  });
+
   it('a quick run that said something but sent no result line ends with a result event', () => {
     const { id, proc } = start();
     proc.stdout.emit('data', Buffer.from(assistantLine('done')));

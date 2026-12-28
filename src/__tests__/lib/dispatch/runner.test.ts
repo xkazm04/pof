@@ -175,6 +175,46 @@ describe('thought runner: turns', () => {
     expect(after.reason).toContain('the session reported an error result');
   });
 
+  it("a failed turn says what the session said, not only that it failed", async () => {
+    const store = new FakeStore();
+    const t = store.add(RECIPE, { partIndex: 1 });
+    wire(store, () => ({ detail: "You've hit your session limit, resets 3pm" }));
+    expect(startThought(GAME, t.id).ok).toBe(true);
+    await settled(t.id);
+    expect(store.get(t.id).thought.reason).toBe("the turn failed: the session reported an error result: You've hit your session limit, resets 3pm");
+  });
+
+  it('a conversation that is gone does not end the thought: a new session gets the whole brief, the approved work and the note', async () => {
+    const store = new FakeStore();
+    const t = store.add(RECIPE, { partIndex: 1 });
+    const exec = wire(store, () => { store.submit(t.id); });
+    expect(startThought(GAME, t.id).ok).toBe(true);
+    await settled(t.id);
+    exec.gone.add('s-1'); // Claude Code deleted it while the part waited for the owner
+    exec.sessionId = 's-2';
+    store.sendBack(t.id, 'the helmet hides the scar');
+    expect(continueThought(GAME, t.id, 'sent-back').ok).toBe(true);
+    await settled(t.id);
+
+    expect(exec.spawns.map((s) => s.resume)).toEqual([undefined, 's-1', undefined]);
+    const { thought, run } = store.get(t.id);
+    expect([thought.state, run.sessionId, run.turns]).toEqual(['review', 's-2', 1]);
+    const prompt = exec.spawns[2].prompt;
+    for (const s of ['A turncoat knight who sells the castle gate', '0. Lore', 'Part 1: Art', 'the helmet hides the scar', 'An earlier session worked on this thought', 'git log main..HEAD']) expect(prompt).toContain(s);
+    expect(exec.spawns[0].prompt).not.toContain('the helmet hides the scar');
+  });
+
+  it('a first session that never began: Resume still hands over the owner\'s note', async () => {
+    const store = new FakeStore();
+    const t = store.add(RECIPE, { partIndex: 1, state: 'stuck' });
+    Object.assign(store.get(t.id).thought.parts[1], { state: 'stuck', note: 'keep the scar' });
+    const exec = wire(store, () => { store.submit(t.id); });
+    expect(continueThought(GAME, t.id, 'resume').ok).toBe(true);
+    await settled(t.id);
+    expect(exec.spawns[0].resume).toBeUndefined();
+    expect(exec.spawns[0].prompt).toContain('keep the scar');
+  });
+
   it('an approval of the last part given while the session still closes starts the apply when it ends', async () => {
     const store = new FakeStore();
     const t = store.add(RECIPE, { partIndex: 2 });

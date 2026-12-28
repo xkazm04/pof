@@ -164,6 +164,22 @@ export function buildThoughtFirstPrompt(ctx: BriefContext): string {
   ].join('\n');
 }
 
+/**
+ * The first turn of a session that is not the thought's first: the earlier conversation is gone (Claude Code deletes old
+ * ones), or it never began. The whole brief again, where its work lies, and the owner's note when the part was sent back.
+ */
+export function buildThoughtFreshPrompt(ctx: BriefContext, why: LaterTurn, begun: boolean): string {
+  const note = why.kind === 'sent-back' ? why.note : ctx.thought.parts[ctx.thought.partIndex]?.note;
+  return [
+    buildThoughtFirstPrompt(ctx),
+    ...(begun ? [[
+      '## An earlier session worked on this thought',
+      `Its conversation can not be read any more; what it made is in this worktree. Before you make anything, look at \`git log ${ctx.mainBranch}..HEAD\` and \`git status\`, and go on from what is there.`,
+    ].join('\n')] : []),
+    ...(note ? [buildThoughtLaterPrompt(ctx, { kind: 'sent-back', note })] : []),
+  ].join('\n\n');
+}
+
 /** What to do when the note says the apply failed: the fix happens on the thought's branch, never in the main checkout. */
 function applyFixLines(ctx: BriefContext, note: string): string[] {
   const at = note.indexOf(APPLY_FAILED_MARK);
