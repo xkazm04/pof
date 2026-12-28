@@ -270,12 +270,15 @@ endings of an imported story. It is built for 240 quests and tested at 800. A pl
 board, puts each quest's name beside its mark: on by itself up to 60 quests and on a phone (`namesShown` in `story/model.ts`), else the marks alone show the
 shape, and the storylines of an open place are always named. The pane
 beside it says what needs a look, or shows the chosen quest; a chosen quest is the map's selection, never a record page, and
-lines are drawn only from and to it, to other columns, at most 12 a side. Open places, the filter, Names, the scroll and a phone's
+lines are drawn only from and to it, to other columns, at most 12 a side. Under a filter the pane lists the quests it leaves,
+act by act (`Listed.tsx`), on a phone in the board's place. What the search finds stays lit on the board while there are words in the
+field. A chosen quest of the list says its number in it and goes on to the next (`useSteps.ts`); closing it returns to the list where it was left
+(`usePane.ts`). Open places, the filter, Names, the scroll and a phone's
 act are kept for the session (`session.ts`). On 720 px one act shows at a time and the chosen quest is its own pane, pushed on
 history. A quest with `tell` is handed to "Send a thought" (from a problem with its sentence written in); otherwise the request
 is copied. A quest, beat or act page links back (`OnStoryMap.tsx`, matched by the quest's `page`). The board is one tab stop:
-arrows walk the row and go to the nearest mark above or below, F searches, N and Shift+N step through the problems, Esc lets
-go of the quest, then the filter, then leaves.
+arrows walk the row and go to the nearest mark above or below, F searches, N and Shift+N step through the quests of the filter, without one through
+the quests a problem starts at, Esc lets go of the quest, then the filter, then leaves.
 
 The Combat lab (`floor/combat/`) reads `GET /api/games/[gameId]/floor/combat`: how long each weapon took to kill each enemy as
 the game measured it, with "still alive" and "not measured" kept apart from a number, the date of the run, and whether the

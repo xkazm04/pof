@@ -94,8 +94,8 @@ export const FLOOR_BINDINGS: readonly KeyBinding[] = [
 
   { scope: 'room', surface: 'story', keys: ['Escape'], action: 'story.back', label: 'Step back: the chosen quest, then the filter, then the plan', inInputs: true, source: 'v2: Story map' },
   { scope: 'room', surface: 'story', keys: ['f'], action: 'story.search', label: 'Find a quest, a person or a place', source: 'v2: Story map' },
-  { scope: 'room', surface: 'story', keys: ['n'], action: 'story.next', label: 'Next problem', line: 'Next problem; with Shift, the previous one', source: 'v2: Story map' },
-  { scope: 'room', surface: 'story', keys: ['Shift+n'], action: 'story.prev', label: 'Previous problem', line: 'Next problem; with Shift, the previous one', source: 'v2: Story map' },
+  { scope: 'room', surface: 'story', keys: ['n'], action: 'story.next', label: 'Next quest of the filter, else the next problem', line: 'Next quest of the filter, else the next problem; with Shift, the previous one', source: 'v2: Story map' },
+  { scope: 'room', surface: 'story', keys: ['Shift+n'], action: 'story.prev', label: 'Previous quest of the filter, else the previous problem', line: 'Next quest of the filter, else the next problem; with Shift, the previous one', source: 'v2: Story map' },
   { scope: 'room', surface: 'story', keys: ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'], action: 'story.move', label: 'Move between quests: along the row, or to the nearest above and below', source: 'v2: Story map' },
   { scope: 'room', surface: 'story', keys: ['Home', 'End'], action: 'story.ends', label: 'Start or end of the row', source: 'v2: Story map' },
   { scope: 'room', surface: 'story', keys: ['Enter'], action: 'story.activate', label: 'Choose the quest; from the search field, the first one found', inInputs: true, yields: true, source: 'v2: Story map' },

@@ -40,7 +40,6 @@ describe('names on the board', () => {
     expect(mark(c, q.id).getAttribute('aria-label')).toMatch(/^Scene 5: .+\. Act 1, Main story, /);
     await click(mark(c, q.id).querySelector('span:last-child')!);
     expect(c.querySelector('[data-role="story-quest"]')?.getAttribute('data-quest')).toBe(q.id);
-    expect(c.querySelector('[data-role="story-legend"]')?.textContent).toContain('Comes before the chosen quest');
   });
 
   it('is on by itself on a phone, where a row counts the act shown', async () => {

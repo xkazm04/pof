@@ -3,7 +3,7 @@
  * else one row), one mark for one quest in the order the story lists them. Every number counts from `quests`.
  */
 import { COVERAGE_STATE, COVERAGE_STATES, type CoverageState } from '@/lib/floor/states';
-import type { FloorStory, StoryQuest } from '@/lib/floor/model/story';
+import type { FloorStory, StoryProblem, StoryQuest } from '@/lib/floor/model/story';
 
 export interface Column { id: string | null; title: string; count: number }
 export interface BoardRow {
@@ -77,13 +77,30 @@ export const namesShown = (set: boolean | undefined, quests: number, phone: bool
 export type Filter = 'you' | 'stuck' | CoverageState;
 export const passes = (q: StoryQuest, f: Filter): boolean => (f === 'you' ? !!q.you : f === 'stuck' ? !!q.stuck : q.state === f);
 
+export const filterWord = (f: Filter): string => (f === 'you' ? 'Waits for you' : f === 'stuck' ? 'Can not be reached' : COVERAGE_STATE[f].word);
+
 /** The chips: each counts what it filters, and one that would show 0 is not drawn. */
 export function chipsOf(quests: readonly StoryQuest[]): { id: Filter; label: string; n: number }[] {
-  const all: { id: Filter; label: string }[] = [
-    { id: 'you', label: 'Waits for you' }, { id: 'stuck', label: 'Can not be reached' },
-    ...COVERAGE_STATES.map((s) => ({ id: s as Filter, label: COVERAGE_STATE[s].word })),
-  ];
-  return all.map((c) => ({ ...c, n: quests.reduce((k, q) => k + (passes(q, c.id) ? 1 : 0), 0) })).filter((c) => c.n > 0);
+  return (['you', 'stuck', ...COVERAGE_STATES] as const)
+    .map((id) => ({ id, label: filterWord(id), n: quests.reduce((k, q) => k + (passes(q, id) ? 1 : 0), 0) })).filter((c) => c.n > 0);
+}
+
+/** The quests one walks through, and in words what they are: those of the filter, act by act and down the board; else those a problem starts at. */
+export interface Listing { ids: readonly string[]; said: string }
+export function listingOf(story: FloorStory, board: Board, filter: Filter | null): Listing {
+  if (filter) return { said: '', ids: board.columns.flatMap((_, c) => board.rows.flatMap((r) => r.cells[c].filter((q) => passes(q, filter)).map((q) => q.id))) };
+  const there = new Set(story.quests.map((q) => q.id));
+  return { said: 'with a problem', ids: [...new Set(story.problems.flatMap((p) => p.quests.find((id) => there.has(id)) ?? []))] };
+}
+
+/**
+ * What the problems say about one quest beyond its own "can not be reached" line: what the story's check found in it, the
+ * circle it waits in, and any second reason. A quest a problem only mentions is not its subject.
+ */
+export function problemsOf(story: FloorStory, q: StoryQuest): StoryProblem[] {
+  const own = story.problems.filter((p) => p.quests[0] === q.id || (p.kind === 'loop' && p.quests.includes(q.id)));
+  const reason = q.stuck?.kind === 'cause' ? own.find((p) => p.kind !== 'story-check') : undefined;
+  return own.filter((p) => p !== reason || p.kind === 'loop');
 }
 
 /* ------------------------------------------------------------ words */

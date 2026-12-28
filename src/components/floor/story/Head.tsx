@@ -39,7 +39,7 @@ export function Head({ story, filter, onFilter, text, onText, found, names, onPi
         ))}
       </div>
       <div className={s.find}>
-        <input ref={inputRef} type="search" value={text} placeholder="Find a quest, a person or a place" aria-label="Find a quest, a person or a place"
+        <input ref={inputRef} type="search" value={text} placeholder="Quest, person or place" aria-label="Find a quest, a person or a place"
           aria-controls={text ? id : undefined} aria-keyshortcuts="f" onChange={(e) => onText(e.target.value)} />
         {text.trim() ? (
           <div id={id} className={s.hits} data-role="story-hits">

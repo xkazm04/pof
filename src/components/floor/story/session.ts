@@ -10,12 +10,14 @@ export interface MapView {
   filter: Filter | null;
   top: number;
   left: number;
+  /** How far the list beside the board was scrolled. */
+  paneTop: number;
   /** Names beside the marks, as the owner set it; absent: the map decides by its size (`namesShown`). */
   names?: boolean;
   /** The act shown on a phone; `undefined` = not chosen yet. `null` = the quests without an act. */
   act?: string | null;
 }
-export const FRESH: MapView = { open: new Set(), filter: null, top: 0, left: 0 };
+export const FRESH: MapView = { open: new Set(), filter: null, top: 0, left: 0, paneTop: 0 };
 
 const views = new Map<string, MapView>();
 const listeners = new Set<() => void>();

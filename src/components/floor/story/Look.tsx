@@ -38,7 +38,7 @@ export function Look({ story, names, onPick, problemActions, play }: {
   };
   return (
     <div data-role="story-look">
-      <h2>What needs a look</h2>
+      <h2 tabIndex={-1}>What needs a look</h2>
       {!you.length && !story.problems.length && <p className={s.sec}>Nothing waits for you and nothing in the story is wrong.</p>}
       {you.length > 0 && (
         <section className={s.sec}>

@@ -20,7 +20,7 @@ button.name:hover { background: var(--sky); }
 .cell[data-named] { flex-direction: column; flex-wrap: nowrap; align-content: normal; align-items: stretch; justify-content: flex-start; gap: 1px; padding: 3px; }
 /* A row of names can be taller than the board: they start at the top, and the row's own name stays beside them. */
 .name[data-named] { align-items: flex-start; }
-.name[data-named] > span { position: sticky; top: 68px; }
+.name[data-named] > span { position: sticky; top: calc(var(--head, 46px) + 4px); }
 
 /* a mark with the name of its quest: the whole of it is pressed */
 .named { display: flex; align-items: flex-start; gap: 6px; width: 100%; min-width: 0; min-height: 26px; padding: 3px 4px; border: 0; border-radius: var(--radius-s); background: none; color: var(--ink); text-align: left; cursor: pointer; --q: 18px; }
@@ -29,14 +29,14 @@ button.name:hover { background: var(--sky); }
 /* one mark for one quest, the same everywhere */
 .mark { display: inline-grid; place-items: center; flex: none; width: var(--q); height: var(--q); padding: 0; border-radius: 28%; border: 1.5px solid var(--line-2); background: var(--paper); color: var(--ink);
   font: 700 calc(var(--q) * .62) / 1 var(--font-label); }
-.board [data-q] { scroll-margin: 56px 12px 12px 172px; }
+.board [data-q] { scroll-margin: calc(var(--head, 46px) + 10px) 12px 12px 172px; }
 button.mark { cursor: pointer; }
 /* A lead of a play-through: a corner dot, over whatever the mark already says. */
 .mark[data-lead] { position: relative; }
 .mark[data-lead]::after { content: ''; position: absolute; top: -3px; right: -3px; width: 7px; height: 7px; border-radius: 50%; background: var(--wing-story); border: 1px solid var(--paper); }
 .small { --q: 18px; }
-/* the outlines of a chosen quest's neighbours, in the key */
-.side { width: 13px; height: 13px; border-radius: 28%; border: 2.5px solid var(--highlight); }
+/* the outlines of a chosen quest's neighbours, beside their lists in the pane */
+.side { display: inline-block; vertical-align: -2px; margin-right: 6px; width: 13px; height: 13px; border-radius: 28%; border: 2.5px solid var(--highlight); }
 .side[data-rel='opens'] { border-color: var(--wing-story); }
 .mark[data-look='done'] { background: var(--signal-ok); border-color: var(--signal-ok); color: var(--on-accent); }
 .mark[data-look='reported'] { border: 3px double var(--ink-2); color: var(--ink-2); }
@@ -70,11 +70,12 @@ button.mark:hover { outline: 2px solid var(--ink); outline-offset: 1px; }
 @media (max-width: 720px) {
   .board { flex: none; overflow: visible; --q: 44px; }
   .board[data-size='small'] { --q: 44px; }
+  .board [data-q] { scroll-margin: 76px 12px 12px; }
   .grid { grid-template-columns: 104px minmax(0, 1fr); }
   .corner, .act, .name { position: static; }
   .name { min-height: 44px; }
   .name[data-named] { padding-top: 13px; }
-  .name[data-named] > span { top: 12px; }
+  .name[data-named] > span { top: 76px; }
   .name[data-kind='line'] { padding-left: 14px; }
   .cell { gap: 8px; padding: 6px; }
   .cell[data-kind='main']:not([data-named]) .mark { width: var(--q); height: var(--q); }

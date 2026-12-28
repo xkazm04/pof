@@ -19,9 +19,12 @@ export function chooseQuest(quest: string | null): void {
   navigate(storyAt(quest), phone ? 'push' : 'replace');
 }
 
+/** From one quest of a list to the next: a sideways step, so Back on a phone returns to the list, not through every quest. */
+export const stepToQuest = (quest: string, fromQuest: boolean): void => (fromQuest ? navigate(storyAt(quest), 'replace') : chooseQuest(quest));
+
 /** Esc, one step: the chosen quest, then the filter, then the map is left. */
 export function stepBack(gameId: string, chosen: string | null, leave: () => void): void {
   if (chosen) chooseQuest(null);
-  else if (viewOf(gameId).filter) changeView(gameId, { filter: null });
+  else if (viewOf(gameId).filter) changeView(gameId, { filter: null, paneTop: 0 });
   else leave();
 }

@@ -7,19 +7,23 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { FloorStory, StoryProblem, StoryQuest } from '@/lib/floor/model/story';
 import { storyLinks } from '@/lib/floor/story/links';
-import { buildBoard, count, findQuests, namesOf, namesShown, saysOf } from './model';
+import { buildBoard, filterWord, findQuests, listingOf, namesOf, namesShown, problemsOf, saysOf, type Filter } from './model';
 import { Board } from './Board';
 import type { Rel } from './Mark';
 import { Wires } from './Wires';
 import { Tip } from '../shared/Tip';
 import { Head } from './Head';
+import { ActStrip } from './ActStrip';
 import { Look } from './Look';
+import { Listed } from './Listed';
 import type { StoryLeadItem } from '@/lib/floor/model/storyPlay';
 import { QuestPane } from './QuestPane';
 import { Legend } from './Legend';
 import { changeView, useMapView, viewOf } from './session';
 import { chooseQuest, stepBack, usePhone } from './place';
 import { useStoryKeys } from './useStoryKeys';
+import { useSteps } from './useSteps';
+import { usePane } from './usePane';
 import s from './Story.module.css';
 
 /** Above this many quests the marks are smaller. */
@@ -45,14 +49,17 @@ export function StoryMap({ story, chosen, onBack, actions, problemActions, leads
   const gameId = story.gameId;
   const view = useMapView(gameId);
   const phone = usePhone();
-  const boardRef = useRef<HTMLDivElement>(null), inputRef = useRef<HTMLInputElement>(null), roomRef = useRef<HTMLElement>(null);
+  const boardRef = useRef<HTMLDivElement>(null), inputRef = useRef<HTMLInputElement>(null), roomRef = useRef<HTMLElement>(null), paneRef = useRef<HTMLElement>(null);
   const [text, setText] = useState('');
-  const problem = useRef(-1);
   const board = useMemo(() => buildBoard(story), [story]);
   const links = useMemo(() => storyLinks(story.quests), [story]);
   const names = useMemo(() => namesOf(story), [story]);
   const labels = useMemo(() => new Map(story.quests.map((q) => [q.id, `${saysOf(q, names)}${leads.has(q.id) ? ', a play-through left a lead' : ''}`])), [story, names, leads]);
   const found = useMemo(() => findQuests(story, names, text), [story, names, text]);
+  const listing = useMemo(() => listingOf(story, board, view.filter), [story, board, view.filter]);
+  // What stays lit on the board: what the search finds while there are words in it, else what the filter leaves.
+  const searching = !!text.trim();
+  const only = useMemo(() => (searching ? new Set(found.map((q) => q.id)) : view.filter ? new Set(listing.ids) : null), [searching, found, view.filter, listing]);
   const me = chosen ? links.by.get(chosen) ?? null : null;
   const rels = useMemo(() => {
     const m = new Map<string, Rel>();
@@ -72,17 +79,18 @@ export function StoryMap({ story, chosen, onBack, actions, problemActions, leads
   useLayoutEffect(() => { if (meAct !== undefined) changeView(gameId, { act: meAct }); }, [gameId, chosen, meAct]);
 
   const named = namesShown(view.names, story.quests.length, phone);
-  const pane = phone && me ? 'quest' : 'board';
+  // On a phone one of them at a time; under a filter its list says more than a board of which most is dimmed.
+  const pane = !phone ? 'board' : me ? 'quest' : view.filter ? 'list' : 'board';
   // The board is where it was left: after another place, and after a phone's quest pane.
   useLayoutEffect(() => {
     const el = phone ? roomRef.current : boardRef.current;
-    if (!el || pane === 'quest') { if (el) el.scrollTop = 0; return; }
+    if (!el || pane !== 'board') return;
     el.scrollTop = viewOf(gameId).top;
     el.scrollLeft = viewOf(gameId).left;
   }, [gameId, phone, pane]);
   // The chosen quest is in view, however it was chosen.
   useLayoutEffect(() => {
-    if (pane === 'quest') return;
+    if (pane !== 'board') return;
     boardRef.current?.querySelector('[aria-current]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, [chosen, pane, named]);
 
@@ -94,44 +102,42 @@ export function StoryMap({ story, chosen, onBack, actions, problemActions, leads
     changeView(gameId, { open });
   }, [gameId]);
   const scrolled = useCallback((top: number, left: number) => { if (!phone) changeView(gameId, { top, left }, true); }, [gameId, phone]);
-  const nextProblem = (dir: 1 | -1) => {
-    const ids = story.problems.flatMap((p) => { const id = p.quests.find((x) => links.by.has(x)); return id ? [id] : []; });
-    if (!ids.length) return;
-    problem.current = problem.current < 0 && dir < 0 ? ids.length - 1 : (problem.current + dir + ids.length) % ids.length;
-    pick(ids[problem.current]);
+  /** Another act begins at its first row, also when the strip was pressed from far down. */
+  const showAct = (id: string | null) => {
+    const el = roomRef.current, top = Math.min(el?.scrollTop ?? 0, el?.querySelector<HTMLElement>('[data-role="story-head"]')?.offsetHeight ?? 0);
+    changeView(gameId, { act: id, top });
+    if (el) el.scrollTop = top;
   };
+  const setFilter = (filter: Filter | null) => changeView(gameId, { filter, paneTop: 0 });
+  const steps = useSteps(listing, chosen);
+  usePane({ gameId, paneRef, scrollRef: phone ? roomRef : paneRef, quest: me?.id ?? null, list: phone && pane === 'board' ? null : view.filter ?? 'look' });
   useStoryKeys({
-    boardRef, inputRef, nextProblem,
+    boardRef, inputRef, step: (dir) => { setText(''); steps.go(dir); },
     pickFirst: () => { if (found[0]) pick(found[0].id); },
     back: () => { if (text) setText(''); else stepBack(gameId, chosen, onBack); },
   });
 
   return (
     <section ref={roomRef} className={s.room} data-testid="floor-story" data-pane={phone ? pane : undefined} aria-label="Story map"
-      onScroll={(e) => { if (phone && pane === 'board' && e.target === e.currentTarget) changeView(gameId, { top: e.currentTarget.scrollTop, left: 0 }, true); }}>
-      <Head story={story} filter={view.filter} onFilter={(filter) => changeView(gameId, { filter })} text={text} onText={setText} found={found} names={names} onPick={pick} inputRef={inputRef} addFile={addFile} />
-      {phone && (
-        <nav className={s.strip} aria-label="Acts">
-          {board.columns.map((c, i) => (
-            <button key={c.id ?? ''} type="button" aria-pressed={i === shownAct} onClick={() => changeView(gameId, { act: c.id, top: 0 })}>
-              <b>{c.title}</b><small>{count(c.count, 'quest')}</small>
-            </button>
-          ))}
-        </nav>
-      )}
+      onScroll={(e) => { if (phone && pane !== 'quest') changeView(gameId, pane === 'list' ? { paneTop: e.currentTarget.scrollTop } : { top: e.currentTarget.scrollTop, left: 0 }, true); }}>
+      <Head story={story} filter={view.filter} onFilter={setFilter} text={text} onText={setText} found={found} names={names} onPick={pick} inputRef={inputRef} addFile={addFile} />
+      {phone && <ActStrip columns={board.columns} shown={shownAct} onAct={showAct} />}
       <div className={s.body}>
         <div className={s.boardWrap}>
           <button type="button" className={`${s.chip} ${s.naming}`} data-role="story-names" aria-pressed={named} onClick={() => changeView(gameId, { names: !named })}>Names</button>
-          <Board board={board} cols={cols} open={view.open} rels={rels} filter={view.filter} labels={labels} leads={leads} small={story.quests.length > SMALL_ABOVE} named={named}
+          <Board board={board} cols={cols} open={view.open} rels={rels} only={only} focused={rels.size > 0 && !searching} labels={labels} leads={leads} small={story.quests.length > SMALL_ABOVE} named={named}
             boardRef={boardRef} onPick={press} onToggle={toggle} onScroll={scrolled}>
             {!phone && me ? <Wires what={`${me.id}|${[...view.open].join()}|${cols.length}|${named}`} /> : null}
           </Board>
-          <Legend quests={story.quests} led={leads.size > 0} chosen={rels.size > 0} />
+          <Legend quests={story.quests} led={leads.size > 0} />
         </div>
-        <aside className={s.side} aria-label={me ? 'The chosen quest' : 'What needs a look'}>
+        <aside ref={paneRef} className={s.side} aria-label={me ? 'The chosen quest' : view.filter ? 'The quests of the filter' : 'What needs a look'}
+          onScroll={(e) => { if (!phone && !me) changeView(gameId, { paneTop: e.currentTarget.scrollTop }, true); }}>
           {chosen && !me && <p className={s.note} role="status" data-role="story-gone">That quest is not on the map any more.</p>}
           {me
-            ? <QuestPane q={me} names={names} links={links} onPick={pick} onClose={() => chooseQuest(null)} actions={actions?.(me)} leads={leads.get(me.id)} />
+            ? <QuestPane q={me} names={names} links={links} onPick={pick} onClose={() => chooseQuest(null)} back={view.filter ? filterWord(view.filter) : phone ? 'The map' : 'What needs a look'}
+              steps={steps} problems={problemsOf(story, me)} actions={actions?.(me)} leads={leads.get(me.id)} />
+            : view.filter ? <Listed story={story} filter={view.filter} ids={listing.ids} names={names} onPick={pick} onClose={() => setFilter(null)} />
             : <Look story={story} names={names} onPick={pick} problemActions={problemActions} play={playPane?.(pick)} />}
         </aside>
       </div>
