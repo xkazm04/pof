@@ -33,6 +33,8 @@ there, so no route may take a larger one.
 `src/__tests__/api/cross-site-writes.test.ts` reads every `route.ts`: a writing verb without a check fails there, and each is
 called with a foreign `Origin`. `src/__tests__/api/devices/every-route.test.ts` lists what another machine may do with each
 route: a new writing route has no row and fails, and so does a new read that refuses such a device.
+Both can read a handler only as `export const POST` or `export function POST` in `src/app/api/**/route.ts`;
+`src/__tests__/api/route-exports.test.ts` refuses any other form or place, and a server action.
 
 A path that comes from a request is checked twice: as text (relative, no `..`, inside its folder) and on disk, after links are followed
 (`src/lib/floor/read/places.ts`, `src/lib/decision-studio/fileArea.ts`). Use those, do not write another.
