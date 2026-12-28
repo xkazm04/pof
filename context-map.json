@@ -2043,6 +2043,7 @@
         "src/components/voice/voiceGenerate.tsx",
         "src/components/voice/voiceLine.tsx",
         "src/components/voice/voiceLineContext.tsx",
+        "src/components/voice/voiceLineState.tsx",
         "src/components/voice/voiceProfile.tsx",
         "src/components/voice/voiceQueue.tsx",
         "src/components/voice/voiceRoom.tsx",
@@ -4188,7 +4189,7 @@
   },
   "stats": {
     "contexts": 35,
-    "files": 3081,
+    "files": 3082,
     "groups": 5,
     "use_cases": 0
   },

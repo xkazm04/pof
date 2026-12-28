@@ -10,7 +10,7 @@ import { fakePlayback, playThrough } from './audioFixture';
 
 const entry = (lineId: string, over: Partial<QueueEntry> = {}): QueueEntry => ({
   gameId: 'gtai', questId: 'q', lineId, speaker: 'rivet', text: `${lineId} text`, textHash: 'h', purpose: [], questOrder: 0, lineOrder: 0, lineClass: 'story', when: [],
-  beatId: 'b2', beatTitle: 'The Payphone', beatSummary: null, present: true, syncedAt: 0, state: 'no-takes', takes: 0, pending: 0, approvedTakeId: null, waitingTakeId: null,
+  beatId: 'b2', beatTitle: 'The Payphone', beatSummary: null, present: true, syncedAt: 0, state: 'no-takes', takes: 0, pending: 0, approvedTakeId: null, waitingTakeId: null, lost: null,
   auditions: 0, unscreened: 0, flagged: 0, ...over,
 });
 const QUEUE = [

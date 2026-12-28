@@ -291,7 +291,10 @@ them, line by line, in play order. The page itself is described in [ui-shell.md]
   line; `recast`: the speaker has a cast voice and it is another one), and the queue, the line view (`TakeView.reason`),
   export (skipped / stale-in-game lines carry the reason) and `voice.mjs` all read it. Casting a different voice
   un-proves the character's lines (a re-cast event, registry `game-dialogue-voice-pipeline`); approving a take that
-  is not current is refused 409 with the reason (`approval.ts`).
+  is not current is refused 409 with the reason (`approval.ts`). **An approval that no longer counts is said, never
+  shown as "no takes"**: `lostApproval` gives the approved take and its stale reason, the queue row reads "approval
+  lost" with why (`QueueEntry.lost`), the status counts `lostLines`, a button leads to the next such line, and the open
+  line says when it was approved and, after a text edit, what the old take says (`voiceLineState.tsx`).
   **Cast before render**: a speaker with no cast voice has no proven lines. A take from an uncast
   candidate (`pickVoice` still falls back to the newest candidate, so the owner can audition on real lines) reads
   reason `audition`: the line view labels it "audition", its Approve is disabled with the reason, the verdict route

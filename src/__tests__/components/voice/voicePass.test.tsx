@@ -10,7 +10,7 @@ import { fakePlayback, playThrough, played } from './audioFixture';
 
 const entry = (lineId: string, state: QueueEntry['state'], pending: number): QueueEntry => ({
   gameId: 'gtai', questId: 'q', lineId, speaker: 'rivet', text: `${lineId} text`, textHash: 'h', purpose: [], questOrder: 0, lineOrder: 0, lineClass: 'story', when: [],
-  beatId: null, beatTitle: null, beatSummary: null, present: true, syncedAt: 0, state, takes: pending, pending, approvedTakeId: null, waitingTakeId: null, auditions: 0, unscreened: 0, flagged: 0,
+  beatId: null, beatTitle: null, beatSummary: null, present: true, syncedAt: 0, state, takes: pending, pending, approvedTakeId: null, waitingTakeId: null, lost: null, auditions: 0, unscreened: 0, flagged: 0,
 });
 const take = (lineId: string, n: number, verdict: TakeVerdict = 'pending') => ({
   id: `${lineId}-t${n}`, voiceId: 'v1', textHash: 'h', direction: 'dry', sentText: 's', settings: { model: 'eleven_v3', stability: 0.5, similarityBoost: 0.75, style: 0, speed: 1 },

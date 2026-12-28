@@ -64,7 +64,7 @@ export function VoiceTake({ take, n, voiceName, playing, gate, heard, onHeard, o
   const open = take.verdict !== 'approved' && (!take.stale || audition);
   return (
     <li data-testid="voice-take" data-take={take.id} data-verdict={take.verdict} aria-label={`Take ${n}`}
-      style={{ listStyle: 'none', display: 'grid', gap: 6, padding: 9, border: `1px solid ${playing ? 'var(--accent)' : 'var(--line)'}`, background: playing ? 'var(--tint)' : undefined, borderRadius: 6, opacity: take.stale && !audition ? 0.7 : 1 }}>
+      style={{ listStyle: 'none', display: 'grid', gap: 6, padding: 9, border: `1px ${take.stale && !audition ? 'dashed' : 'solid'} ${playing ? 'var(--accent)' : 'var(--line)'}`, background: playing ? 'var(--tint)' : undefined, borderRadius: 6 }}>
       <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
         <strong style={{ fontSize: 15 }}>Take {n}</strong>
         <StatusTag level={v.level} word={v.word} />

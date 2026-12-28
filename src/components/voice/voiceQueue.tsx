@@ -8,17 +8,10 @@ import { StatusTag } from '@/components/ui/StatusTag';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { MeterBar } from '@/components/ui/MeterBar';
 import { MicroLabel } from '@/components/ui/MicroLabel';
-import type { LineState, QueueEntry, QuestProgress, VoiceRow } from '@/lib/voice/types';
-import type { StatusLevel } from '@/lib/status-token';
+import type { QueueEntry, QuestProgress, VoiceRow } from '@/lib/voice/types';
 import type { LineKey } from './voiceRoomData';
+import { LineStateTags } from './voiceLineState';
 import type { ExportNote } from './exportNote';
-
-export const LINE_STATE: Record<LineState, { level: StatusLevel; word: string }> = {
-  'no-takes': { level: 'warn', word: 'no takes' },
-  'awaiting-verdict': { level: 'warn', word: 'awaiting verdict' },
-  'all-rejected': { level: 'bad', word: 'all rejected' },
-  proven: { level: 'ok', word: 'proven' },
-};
 
 /** Entries grouped by quest, in the queue's own (play) order. Exported for tests. */
 export function groupByQuest(entries: readonly QueueEntry[]): Array<{ questId: string; lines: QueueEntry[] }> {
@@ -32,10 +25,13 @@ export function groupByQuest(entries: readonly QueueEntry[]): Array<{ questId: s
 }
 
 /** The next line with takes waiting for a verdict AFTER `sel` in play order (wrapping), or null when none wait. */
-export function nextToJudge(entries: readonly QueueEntry[], sel: LineKey | null): QueueEntry | null {
-  const waiting = (e: QueueEntry) => e.state === 'awaiting-verdict';
+export const nextToJudge = (entries: readonly QueueEntry[], sel: LineKey | null): QueueEntry | null =>
+  nextLine(entries, sel, (e) => e.state === 'awaiting-verdict');
+
+/** The next line AFTER `sel` in play order (wrapping, never `sel` itself) that `wanted` says yes to. */
+export function nextLine(entries: readonly QueueEntry[], sel: LineKey | null, wanted: (e: QueueEntry) => boolean): QueueEntry | null {
   const at = sel ? entries.findIndex((e) => e.questId === sel.questId && e.lineId === sel.lineId) : -1;
-  return [...entries.slice(at + 1), ...entries.slice(0, at + 1)].find((e) => waiting(e) && !(sel && e.questId === sel.questId && e.lineId === sel.lineId)) ?? null;
+  return [...entries.slice(at + 1), ...entries.slice(0, at + 1)].find((e) => wanted(e) && !(sel && e.questId === sel.questId && e.lineId === sel.lineId)) ?? null;
 }
 
 const castSpeakers = (voices: readonly VoiceRow[]) => new Set(voices.filter((v) => v.status === 'cast').map((v) => v.characterId));
@@ -96,7 +92,6 @@ export function VoiceQueue({ queue, quests, selected, onSelect, onExport, export
             <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 2 }}>
               {g.lines.map((l) => {
                 const active = selected?.questId === l.questId && selected.lineId === l.lineId;
-                const s = LINE_STATE[l.state];
                 const notes = [
                   l.lineClass === 'bark' && `Bark: ${l.when.join(', ')}`,
                   l.auditions > 0 && 'The speaker has no cast voice: these takes are auditions and cannot prove the line',
@@ -110,10 +105,9 @@ export function VoiceQueue({ queue, quests, selected, onSelect, onExport, export
                       style={{ width: '100%', textAlign: 'left', display: 'grid', gap: 2, padding: 6, border: `1px solid ${active ? 'var(--accent)' : 'var(--line)'}`, borderRadius: 4, background: active ? 'var(--tint)' : 'transparent', color: 'var(--ink)', cursor: 'pointer' }}>
                       <span style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                         <MicroLabel mono tone="muted">{l.speaker}</MicroLabel>
-                        <StatusTag level={s.level} word={s.word} />
+                        <LineStateTags line={l} />
                         {l.lineClass === 'bark' && <span data-testid="voice-line-class"><MicroLabel mono tone="muted">bark</MicroLabel></span>}
                         {l.takes > 0 && <MicroLabel mono tone="muted">{l.takes} {l.takes === 1 ? 'take' : 'takes'}{l.pending && l.state !== 'proven' ? ` · ${l.pending} pending` : ''}</MicroLabel>}
-                        {l.auditions > 0 && <span data-testid="voice-line-audition"><StatusTag level="warn" word={`${l.auditions} audition${l.auditions === 1 ? '' : 's'}`} /></span>}
                         {l.unscreened > 0 && <span data-testid="voice-line-unscreened"><StatusTag level="warn" word={`${l.unscreened} unscreened`} /></span>}
                         {l.flagged > 0 && <span data-testid="voice-line-flagged"><StatusTag level="warn" word={`${l.flagged} flagged`} /></span>}
                       </span>

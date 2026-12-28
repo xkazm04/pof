@@ -2,10 +2,9 @@
 
 /** The selected line: text and speaker, a voice for a speaker who has none (`castHere.tsx`), its takes, then the speaker's voice bible (collapsible) and the paid generate form. */
 import { MicroLabel } from '@/components/ui/MicroLabel';
-import { StatusTag } from '@/components/ui/StatusTag';
 import { LoadingRow } from '@/components/ui/LoadingRow';
 import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
-import { LINE_STATE } from './voiceQueue';
+import { LineStateTags, LostNote } from './voiceLineState';
 import { VoiceTakes, type TakeActions } from './voiceTakes';
 import { CastHere } from './castHere';
 import { VoiceGenerate } from './voiceGenerate';
@@ -19,7 +18,6 @@ export function VoiceLine({ sel, arrived, onChanged, onScene, ...act }: TakeActi
   if (read.kind === 'loading') return <LoadingRow variant="inline" label="Reading the line…" />;
   if (read.kind === 'error') return <InlineErrorRetry message={`line unavailable (${read.reason})`} onRetry={reload} />;
   const d = read.data;
-  const s = LINE_STATE[d.line.state];
   const nameOf = (voiceId: string) => d.voices.find((v) => v.id === voiceId)?.name ?? voiceId.slice(0, 8);
   const changed = () => { reload(); onChanged(); };
   const uncast = !d.voices.some((v) => v.status === 'cast');
@@ -29,11 +27,12 @@ export function VoiceLine({ sel, arrived, onChanged, onScene, ...act }: TakeActi
       <header style={{ display: 'grid', gap: 4 }}>
         <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
           <MicroLabel mono uppercase tone="muted">{d.line.questId} · {d.line.lineId}</MicroLabel>
-          <StatusTag level={s.level} word={s.word} />
+          <LineStateTags line={d.line} />
         </div>
         <strong style={{ fontFamily: 'var(--font-label)', color: 'var(--ink)' }}>{d.line.speaker}</strong>
         <blockquote style={{ margin: 0, fontSize: 16, color: 'var(--ink)', lineHeight: 1.5 }}>{d.line.text}</blockquote>
         {d.line.purpose.length > 0 && <MicroLabel mono tone="muted">purpose: {d.line.purpose.join(', ')}</MicroLabel>}
+        {d.lost && <LostNote lost={d.lost} />}
         <VoiceLineContext line={d.line} onScene={onScene} />
       </header>
       {uncast && (

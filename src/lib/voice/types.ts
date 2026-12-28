@@ -41,6 +41,15 @@ export const STALE_REASON_WORDS: Record<StaleReason, string> = {
   'profile-changed': "stale: rendered with a recipe that is not the voice's take profile now",
 };
 
+/** Why an approval no longer counts, as the owner reads it after "approval lost:" (client-safe). */
+export const LOST_REASON_WORDS: Record<StaleReason, string> = {
+  'text-edited': 'the text changed',
+  'wrong-speaker': 'another character speaks the line now',
+  recast: 'another voice was cast',
+  audition: 'no voice is cast for this speaker now',
+  'profile-changed': 'the voice\u2019s settings changed or can not be read',
+};
+
 export interface VoicePreview {
   /** The provider's temporary design id (`generated_voice_id`). */
   generatedVoiceId: string | null;
@@ -197,6 +206,8 @@ export interface QueueEntry extends QueueLine {
   approvedTakeId: string | null;
   /** The newest current take that waits for a verdict, also on a line that is proven; null when none does. */
   waitingTakeId: string | null;
+  /** The owner approved a take of this line and it no longer counts: why. Null when the line is proven, or never was. */
+  lost: StaleReason | null;
   /** Takes of this line that are auditions (the speaker has no cast voice): heard, never proven. */
   auditions: number;
   /** Current takes a screen flags: read-back over READBACK_FLAG_WER or a pause over SILENCE_FLAG_MS. */
@@ -219,6 +230,8 @@ export interface VoiceStatusView {
   quests: QuestProgress[];
   next: QueueEntry[];
   chars: number;
+  /** Lines that were proven and are not now (`QueueEntry.lost`): each needs a new take, and the owner's word on it. */
+  lostLines: number;
   /** Lines with at least one flagged current take (listen for garbled words / a dropout). */
   flaggedLines: number;
   /** Lines with at least one current take that was never screened (read-back failed or off). */

@@ -9,7 +9,7 @@ import type { QueueEntry } from '@/lib/voice/types';
 
 const entry = (questId: string): QueueEntry => ({
   gameId: 'gtai', questId, lineId: `${questId}-l`, speaker: 'rivet', text: 't', textHash: 'h', purpose: [], questOrder: 0, lineOrder: 0, lineClass: 'story', when: [],
-  beatId: null, beatTitle: null, beatSummary: null, present: true, syncedAt: 0, state: 'proven', takes: 1, pending: 0, approvedTakeId: null, waitingTakeId: null, auditions: 0, unscreened: 0, flagged: 0,
+  beatId: null, beatTitle: null, beatSummary: null, present: true, syncedAt: 0, state: 'proven', takes: 1, pending: 0, approvedTakeId: null, waitingTakeId: null, lost: null, auditions: 0, unscreened: 0, flagged: 0,
 });
 
 function Queue() {

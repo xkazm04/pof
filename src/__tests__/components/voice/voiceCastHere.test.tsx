@@ -11,7 +11,7 @@ import { fakePlayback, playThrough } from './audioFixture';
 
 const entry = (lineId: string, speaker: string, state: QueueEntry['state'], over: Partial<QueueEntry> = {}): QueueEntry => ({
   gameId: 'gtai', questId: 'q', lineId, speaker, text: `${lineId} text`, textHash: 'h', purpose: [], questOrder: 0, lineOrder: 0, lineClass: 'story', when: [],
-  beatId: null, beatTitle: null, beatSummary: null, present: true, syncedAt: 0, state, takes: 0, pending: 0, approvedTakeId: null, waitingTakeId: null, auditions: 0, unscreened: 0, flagged: 0, ...over,
+  beatId: null, beatTitle: null, beatSummary: null, present: true, syncedAt: 0, state, takes: 0, pending: 0, approvedTakeId: null, waitingTakeId: null, lost: null, auditions: 0, unscreened: 0, flagged: 0, ...over,
 });
 const voice = (id: string, characterId: string, status: VoiceRow['status'], preview = true): VoiceRow => ({
   id, gameId: 'gtai', characterId, name: `${characterId} ${id}`, providerVoiceId: null, source: 'designed', designPrompt: null, status, createdAt: 1, updatedAt: 1,
