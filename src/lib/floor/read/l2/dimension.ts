@@ -16,7 +16,7 @@ import { isSettled, type DecisionState } from '@/lib/floor/states';
 import type { HallDecision } from '@/lib/floor/types';
 import type { EvidenceRow, ProblemRow } from '@/lib/game-status/statusDb';
 import { wireDimension } from '@/lib/game-status/snapshot';
-import { fileReader, ofAnotherAnswer } from '@/lib/game-status/proof';
+import { fileReader, ofAnotherAnswer, standingAnswer } from '@/lib/game-status/proof';
 import { compact, trunc } from '../derive';
 import { hasTable, type FloorGame } from '../game';
 import { realDirsOf } from '../once';
@@ -144,7 +144,7 @@ function page(game: FloorGame, id: string): L2Entry | null {
   const checks = linesOn<EvidenceRow>(game, 'gs_evidence', id, (e) => e.at).map((e) => {
     const at = e.checked ?? e.at, newest = !seen.has(e.name);
     seen.add(e.name);
-    return compact({ name: trunc(e.name, 4000) ?? 'Check', passed: e.passed === 1, at, ref: trunc(e.run_ref, 4000), open: openOf(game, e.run_ref), stale: isStaleCheck(at, changedAt) || ofAnotherAnswer(e, snap.dimensions[id].answer) || undefined, content: newest ? file.content(e) : undefined });
+    return compact({ name: trunc(e.name, 4000) ?? 'Check', passed: e.passed === 1, at, ref: trunc(e.run_ref, 4000), open: openOf(game, e.run_ref), stale: isStaleCheck(at, changedAt) || ofAnotherAnswer(e, standingAnswer(snap.dimensions[id])) || undefined, content: newest ? file.content(e) : undefined });
   });
   const item = asItem(`${KIND}/${id}`, compact({
     kind: KIND, l1: { node: shows[0] ?? reaches[0] ?? 'vision', id, name: d.label }, title: d.label, dimension: id,

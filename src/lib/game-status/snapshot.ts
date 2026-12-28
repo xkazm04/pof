@@ -36,7 +36,7 @@ import type { PlacesDeps } from '@/lib/floor/read/places';
 import { logDamaged, storedJson } from './damaged';
 import { readStoredProduction } from './productionRead';
 import { unreadableOf } from './unreadable';
-import { fileReader, latestChecks, readsAs, unprovenReasons, wireDimension } from './proof';
+import { fileReader, latestChecks, ofAnotherAnswer, readsAs, standingAnswer, unprovenReasons, wireDimension } from './proof';
 import { expireInbox, storedAction } from './writes';
 import { readThoughts } from '@/lib/dispatch/thoughtStore';
 import {
@@ -152,9 +152,12 @@ export function buildSnapshot(gameId: string, now: Date = new Date(), opts: { db
     const row = stored.get(d.id);
     const na = row?.state === 'na';
     const mine = checks.get(d.id) ?? [];
-    // What claims proof: a decision stored as proven, and a locked one that has a passing check.
-    const claimed = row?.state === 'evidenced' || (row?.state === 'locked' && mine.some((e) => e.passed === 1));
-    const unproven = na ? [] : unprovenReasons(mine, claimed, file, row?.answer);
+    const stands = standingAnswer(row), passed = mine.filter((e) => e.passed === 1);
+    // What claims proof: a decision stored as proven, a locked one that has a passing check, and a confirmed one whose
+    // check passed for another answer. Without the last, a changed answer would look checked to who asks what is left.
+    const claimed = row?.state === 'evidenced' || (row?.state === 'locked' && passed.length > 0)
+      || (row?.state === 'confirmed' && passed.some((e) => ofAnotherAnswer(e, stands)));
+    const unproven = na ? [] : unprovenReasons(mine, claimed, file, stands);
     const failing = na ? [] : mine.filter((e) => e.passed !== 1).map((e) => e.name);
     const state = readsAs((row?.state ?? 'open') as DecisionState, openProblems.filter((p) => p.dimension === d.id), unproven);
     const ev = latestEvidence.get(d.id);

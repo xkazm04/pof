@@ -76,15 +76,21 @@ export function fileReader(gameId: string, places?: PlacesDeps) {
 
 export type ProofRead = ReturnType<typeof fileReader>;
 
-/** Whether a check was recorded for another answer than `answer`. One recorded before answers were kept is never said to be. */
-export const ofAnotherAnswer = (e: EvidenceRow, answer: string | null | undefined): boolean => e.answer != null && e.answer !== answer;
+/** The answer a check of this decision is about. None while a draft waits beside it: nobody knows which of the two was tested. */
+export const standingAnswer = (d: { answer?: string | null; proposal?: string | null } | undefined): string | null => (d?.proposal ? null : d?.answer ?? null);
+
+/** Stored with a check that was recorded while no answer stood: it is about none, so it proves none that comes later. */
+export const NO_ANSWER = '';
+
+/** Whether a check is about something else than `answer`, the one that stands. A row from before this was kept is never said to be. */
+export const ofAnotherAnswer = (e: Pick<EvidenceRow, 'answer'>, answer: string | null | undefined): boolean => e.answer != null && answer != null && e.answer !== answer;
 
 /**
  * Why the checks of a decision do not let it read as proven; empty when nothing stands against it. A failing check
  * always counts. With `claimed` (the decision reads proven or locked, or a write says a check passed), one passing
  * check must also name a file Poof can read, and no passing check's file may have changed or gone since it was checked:
- * such a check no longer speaks for the current file. A pass recorded for another answer than the decision's `answer`
- * proves nothing about this one, whatever file it names.
+ * such a check no longer speaks for the current file. A pass that is not about `answer`, the one that stands,
+ * proves nothing about it, whatever file it names.
  */
 export function unprovenReasons(latest: readonly EvidenceRow[], claimed: boolean, read: ProofRead, answer?: string | null): string[] {
   const failing = latest.filter((e) => e.passed !== 1).map((e) => `The check "${e.name}" fails.`);
@@ -101,7 +107,7 @@ export function unprovenReasons(latest: readonly EvidenceRow[], claimed: boolean
   if (found.some((x) => x.f.ok)) return failing;
   const gaps = found.map(({ e, f }) => (f.ok ? '' : f.why === NAMES_NO_FILE ? `The check "${e.name}" ${f.why}.` : `The check "${e.name}": ${f.why}.`));
   // With no pass at all a failing check already says why; without one either, nothing was ever checked.
-  const earlier = passed.filter((e) => ofAnotherAnswer(e, answer)).map((e) => `The check "${e.name}" passed for an earlier answer.`);
+  const earlier = passed.filter((e) => ofAnotherAnswer(e, answer)).map((e) => `The check "${e.name}" passed ${e.answer === NO_ANSWER ? 'before this answer was given' : 'for an earlier answer'}.`);
   return [...failing, ...gaps, ...earlier, ...(passed.length || failing.length ? [] : ['No passing check is recorded.'])];
 }
 

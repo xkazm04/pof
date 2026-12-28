@@ -27,7 +27,7 @@ import { builtInGame } from '@/lib/games/registry';
 import { closeGameId } from './gameRefusal';
 import { isWellFormedGameId } from '@/lib/games/types';
 import { publishStatusChanged } from './events';
-import { fileReader, latestChecks, readsAs, unprovenReasons, wireDimension, type ProofRead } from './proof';
+import { fileReader, latestChecks, NO_ANSWER, readsAs, standingAnswer, unprovenReasons, wireDimension, type ProofRead } from './proof';
 import { assetPath, stampAssets, stampRef, type AssetStamp, type Stamp } from './stamps';
 import { thoughtNotRead, thoughtNotWorked } from '@/lib/dispatch/thoughtUnread';
 import { placesOf, type FileHome, type PlacesDeps } from '@/lib/floor/read/places';
@@ -197,10 +197,10 @@ function saveDecision(db: Database.Database, row: DecisionRow, at: string): void
       updated_at = excluded.updated_at`).run({ ...row, updated_at: at });
 }
 
-/** `answer`: what the decision said when it was checked, so a later answer never takes this result for its own. */
-function insertEvidence(db: Database.Database, gameId: string, dimension: string, answer: string | null, ev: EvidenceInput, at: string, stamp: Stamp | undefined): void {
+/** `on`: the decision as it is now. The answer that stands is kept, so a later one never takes this result for its own. */
+function insertEvidence(db: Database.Database, gameId: string, on: DecisionRow, ev: EvidenceInput, at: string, stamp: Stamp | undefined): void {
   db.prepare(`INSERT INTO gs_evidence (game_id, dimension, name, run_ref, checked, passed, at, answer, file_path, file_home, file_size, file_mtime, file_hash, file_commit)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(gameId, dimension, ev.name, ev.runRef ?? null, ev.checked ?? null, ev.passed ? 1 : 0, at, answer,
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(gameId, on.dimension, ev.name, ev.runRef ?? null, ev.checked ?? null, ev.passed ? 1 : 0, at, standingAnswer(on) ?? NO_ANSWER,
     stamp?.path ?? null, stamp?.home ?? null, stamp?.size ?? null, stamp?.mtime ?? null, stamp?.hash ?? null, stamp?.commit ?? null);
 }
 
@@ -267,8 +267,8 @@ function evidenceOn(db: Database.Database, gameId: string, dimension: string): (
 }
 
 /** Why the decision's checks do not prove its answer, as they stand now (`./proof`). */
-function whyUnproven(db: Database.Database, gameId: string, dimension: string, answer: string | null, file: ProofRead): string[] {
-  return unprovenReasons(latestChecks(evidenceOn(db, gameId, dimension), wireDimension).get(dimension) ?? [], true, file, answer);
+function whyUnproven(db: Database.Database, gameId: string, on: DecisionRow, file: ProofRead): string[] {
+  return unprovenReasons(latestChecks(evidenceOn(db, gameId, on.dimension), wireDimension).get(on.dimension) ?? [], true, file, standingAnswer(on));
 }
 
 /** The open problems on a decision, stored ids through `wireDimension` as the snapshot reads them. */
@@ -364,10 +364,10 @@ export function writeDecision(gameId: string, input: DecisionWrite, opts: WriteO
       case 'evidence': {
         const ev = evidenceOf(input.evidence, 'evidence.');
         if (!SETTLED.includes(cur.state)) refuse(`${dimension} is ${cur.state}; only a settled decision (confirmed, locked or proven) can be proven`, 409);
-        insertEvidence(db, gameId, dimension, cur.answer, ev, at, stamp);
+        insertEvidence(db, gameId, cur, ev, at, stamp);
         // A lock is the owner's and outranks proof: a locked decision stays locked and keeps its evidence.
         next.state = cur.state === 'locked' ? 'locked' : ev.passed ? 'evidenced' : 'confirmed';
-        const checks = whyUnproven(db, gameId, dimension, cur.answer, fileReader(gameId, opts.places));
+        const checks = whyUnproven(db, gameId, cur, fileReader(gameId, opts.places));
         const problems = openOn(db, gameId, dimension);
         why = [...checks, ...stillOpen(problems)];
         reads = readsAs(next.state as DecisionState, problems, checks);
@@ -472,12 +472,12 @@ export function addEvidence(gameId: string, input: { dimension: string; name: st
     const ev = evidenceOf(input, '');
     const who = byOf(input.by);
     touchMeta(db, gameId, at);
-    const { answer } = readDecision(db, gameId, dimension);
-    insertEvidence(db, gameId, dimension, answer, ev, at, stamp);
+    const on = readDecision(db, gameId, dimension);
+    insertEvidence(db, gameId, on, ev, at, stamp);
     const historyId = appendHistory(db, gameId, at, {
       who, kind: 'evidence-added', dimension, what: `Evidence ${ev.passed ? 'passed' : 'failed'}: ${ev.name}${ev.runRef ? ` ${ev.runRef}` : ''}`,
     });
-    const why = ev.passed ? [...whyUnproven(db, gameId, dimension, answer, fileReader(gameId, opts.places)), ...stillOpen(openOn(db, gameId, dimension))] : [];
+    const why = ev.passed ? [...whyUnproven(db, gameId, on, fileReader(gameId, opts.places)), ...stillOpen(openOn(db, gameId, dimension))] : [];
     return { value: { historyId, ...(why.length ? { notProven: notProvenYet(why) } : {}) }, changed: true };
   });
 }

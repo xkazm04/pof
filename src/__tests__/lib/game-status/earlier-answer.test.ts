@@ -22,6 +22,12 @@ const click = (a: OwnerAction) => ok(recordOwnerAction(G, a, opts()));
 const pass = (name: string, runRef?: string) => decide({ action: 'evidence', evidence: { name, passed: true, runRef } });
 const now = () => { const o = opts(); return buildSnapshot(G, o.now, o)!; };
 const seen = () => now().dimensions[DIM];
+/** The checks as the decision page lists them. */
+const checks = () => {
+  const g = floorGame(G, { db, now: opts().now, root: dir, snapshot: now() });
+  if (!g.ok) throw new Error('no game');
+  return (dimensionFamily.page({ game: g.data } as never, 'dimension', DIM)!.item as unknown as DimensionItem).checks;
+};
 
 beforeEach(() => {
   db = new Database(':memory:');
@@ -60,25 +66,44 @@ it('the owner locks a proven answer and it stays proven; another answer in the l
 });
 
 it('the decision page marks the old check after the owner answered anew', () => {
-  const checks = () => {
-    const g = floorGame(G, { db, now: opts().now, root: dir, snapshot: now() });
-    if (!g.ok) throw new Error('no game');
-    return (dimensionFamily.page({ game: g.data } as never, 'dimension', DIM)!.item as unknown as DimensionItem).checks;
-  };
   expect(checks()).toMatchObject([{ name: 'Palette', passed: true }]);
   expect(checks()[0].stale).toBeUndefined();
   click({ kind: 'answer', dimension: DIM, value: 'Oil paint' });
   expect(checks()).toMatchObject([{ name: 'Palette', stale: true }]);
 });
 
-it('a check recorded before there was an answer, and a row from before this was stored, still count', () => {
+const check = () => ok(addEvidence(G, { dimension: DIM, name: 'Contrast', passed: true, runRef: 'report.json' }, opts()));
+const BEFORE = 'The check "Contrast" passed before this answer was given.';
+
+it('a check recorded while no answer stood proves none that comes later', () => {
   decide({ action: 'reopen' });
-  ok(addEvidence(G, { dimension: DIM, name: 'Contrast', passed: true, runRef: 'report.json' }, opts()));
+  check();
   decide({ action: 'confirm', value: 'Oil paint' });
+  expect(pass('Looks right')).toMatchObject({ state: 'confirmed', notProven: expect.stringContaining(BEFORE) });
+});
+
+it.each(['Riso print', 'Oil paint'])('a check recorded while a draft waited beside the answer proves neither: here %s is confirmed', (value) => {
+  decide({ action: 'propose', proposal: 'Oil paint' });
+  check();
+  expect(checks().find((c) => c.name === 'Contrast')).not.toHaveProperty('stale');
+  decide({ action: 'confirm', value });
+  db.prepare("DELETE FROM gs_evidence WHERE name = 'Palette'").run();
+  expect(pass('Looks right')).toMatchObject({ state: 'confirmed', notProven: expect.stringContaining(BEFORE) });
+});
+
+it('a changed answer says at once that its check was for the earlier one, and a check of the new one ends it', () => {
+  decide({ action: 'change', value: 'Oil paint' });
+  expect(seen()).toMatchObject({ state: 'confirmed', unproven: [EARLIER] });
+  check();
+  expect(seen().state).toBe('confirmed');
+  expect(seen().unproven).toBeUndefined();
+});
+
+it('a row from before this was stored counts as it did', () => {
+  db.exec('UPDATE gs_evidence SET answer = NULL');
+  decide({ action: 'change', value: 'Oil paint' });
+  expect(seen().unproven).toBeUndefined();
   expect(pass('Looks right').state).toBe('evidenced');
-  db.prepare("UPDATE gs_evidence SET answer = NULL WHERE name = 'Palette'").run();
-  db.prepare("DELETE FROM gs_evidence WHERE name = 'Contrast'").run();
-  expect(seen().state).toBe('evidenced');
 });
 
 it.each<[string, () => void]>([

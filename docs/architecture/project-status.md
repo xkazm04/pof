@@ -212,11 +212,14 @@ one thing (`proven-needs-file.test.ts`).
 
 ### A check is about the answer it was recorded for
 
-A check's row keeps the answer the decision had then (`gs_evidence.answer`). After another answer, by an agent or by the
+A check's row keeps the answer that stood then (`gs_evidence.answer`). After another answer, by an agent or by the
 owner, the old pass stays in the list, marked as run before the wording changed, and no longer proves the decision:
-`unproven` says `The check "<name>" passed for an earlier answer.` When the earlier answer comes back, its check counts
-again. A failing check still counts until it passes. A row from before the column, or of a decision that had no answer,
-keeps null and counts as it did.
+`unproven` says `The check "<name>" passed for an earlier answer.`, also on a confirmed decision, so what is left to do
+names it. When the earlier answer comes back, its check counts again. A check recorded while no answer stood, or while a
+draft waited beside one, keeps an empty text and proves no answer that comes later (`passed before this answer was
+given`): nobody knows which words were tested. A failing check still counts until it passes. A row from before the column
+keeps null and counts as it did. The row says what stood when the check was **written**, not what was tested: an owner's
+answer that lands while a check runs is taken for the one it was about.
 
 ## Changed since it was checked
 

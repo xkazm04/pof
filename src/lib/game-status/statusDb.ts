@@ -296,7 +296,7 @@ function addMissingInboxColumns(db: Database.Database): void {
  */
 const PRINT_COLUMNS = { file_size: 'INTEGER', file_mtime: 'INTEGER', file_hash: 'TEXT', file_commit: 'TEXT' };
 function addMissingPrintColumns(db: Database.Database): void {
-  // `answer` (2026-12-28): the decision's answer when the check was recorded; null reads "not known" too.
+  // `answer` (2026-12-28): the answer that stood when the check was recorded; null reads "not known" too.
   addMissingColumns(db, 'gs_evidence', { answer: 'TEXT', file_path: 'TEXT', file_home: 'TEXT', ...PRINT_COLUMNS });
   addMissingColumns(db, 'gs_assets', { file_at: 'TEXT', ...PRINT_COLUMNS });
 }
@@ -352,7 +352,7 @@ export interface ProblemRow {
 }
 export interface EvidenceRow {
   game_id: string; dimension: string; name: string; run_ref: string | null; checked: string | null; passed: number; at: string;
-  /** The answer the decision had when the check was recorded; null on an older row, or when it had none. */
+  /** The answer that stood when the check was recorded, `NO_ANSWER` (`./proof`) when none did; null on an older row. */
   answer?: string | null;
   /** The file `run_ref` named when the check was written, and what it was then. */
   file_path?: string | null; file_home?: 'game' | 'poof' | null;
