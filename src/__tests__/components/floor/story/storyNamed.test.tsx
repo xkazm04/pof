@@ -1,14 +1,15 @@
 /** Names on the board of the Story map: a small story and a phone name every quest, a large one shows its shape first. */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { cleanup } from '@testing-library/react';
+import { act, cleanup } from '@testing-library/react';
 import { bigStory } from './bigStory';
-import { click, mark, mountMap } from './mapRoom';
+import { click, mark, mountMap, press } from './mapRoom';
 import { forgetStoryViews, viewOf } from '@/components/floor/story/session';
 import { NAMED_UP_TO } from '@/components/floor/story/model';
 
 const real = window.matchMedia;
+const realRect = Element.prototype.getBoundingClientRect;
 beforeEach(() => { window.history.replaceState(null, '', '/?g=smoke-run&at=story-map'); });
-afterEach(() => { cleanup(); forgetStoryViews(); window.matchMedia = real; });
+afterEach(() => { cleanup(); forgetStoryViews(); window.matchMedia = real; Element.prototype.getBoundingClientRect = realRect; });
 
 const board = (c: Element) => c.querySelector('[data-role="story-board"]') as HTMLElement;
 const toggle = (c: Element) => c.querySelector<HTMLButtonElement>('[data-role="story-names"]')!;
@@ -40,6 +41,26 @@ describe('names on the board', () => {
     expect(mark(c, q.id).getAttribute('aria-label')).toMatch(/^Scene 5: .+\. Act 1, Main story, /);
     await click(mark(c, q.id).querySelector('span:last-child')!);
     expect(c.querySelector('[data-role="story-quest"]')?.getAttribute('data-quest')).toBe(q.id);
+  });
+
+  it('up and down stay in the act, however high the names are', async () => {
+    const story = bigStory(60), c = await mountMap(story);
+    const inAct = (a: string) => story.quests.filter((q) => q.kind === 'main' && q.act === a).map((q) => mark(c, q.id));
+    const [first, second] = inAct('a1'), [long, after] = inAct('a2');
+    // Side by side: two names of one line, then a name of three lines and one below it. The next row starts under them.
+    const under = story.quests.filter((q) => q.kind === 'quest'), row = under.find((q) => q.act === 'a1')!, other = under.find((q) => q.place === row.place && q.act === 'a2');
+    const at = new Map<Element, [number, number, number]>([[first, [0, 0, 26]], [second, [0, 27, 26]], [long, [200, 0, 58]], [after, [200, 59, 26]], [mark(c, row.id), [0, 120, 58]]]);
+    if (other) at.set(mark(c, other.id), [200, 120, 26]);
+    Element.prototype.getBoundingClientRect = function rect(this: Element) {
+      const [x, y, h] = at.get(this) ?? [0, -9999, 0];
+      return { left: x, top: y, width: 180, height: h, right: x + 180, bottom: y + h, x, y, toJSON: () => ({}) } as DOMRect;
+    };
+    const walk = async (from: HTMLElement, key: string) => { act(() => from.focus()); await press(key); return document.activeElement; };
+    expect(await walk(first, 'ArrowDown')).toBe(second);
+    expect(await walk(second, 'ArrowDown')).toBe(mark(c, row.id));
+    expect(await walk(long, 'ArrowDown')).toBe(after);
+    expect(await walk(after, 'ArrowUp')).toBe(long);
+    expect(await walk(mark(c, row.id), 'ArrowUp')).toBe(second);
   });
 
   it('is on by itself on a phone, where a row counts the act shown', async () => {
