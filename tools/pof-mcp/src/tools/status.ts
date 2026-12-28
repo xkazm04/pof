@@ -375,8 +375,8 @@ Never restate what Poof derives. **Ask, never invent**: every number comes from 
 ## The game's records
 What the game is made of goes into collections you name in its own words, each a room with a page per record.
 \`{ op: "setRecords", collection: "<slug>", label, one?, group?, about?, parts?: ["Concept", "Model", "Prefab"], records: [{ id, name, category?, tags?, summary?, image?, files?, links?, data?, parts?, source? }] }\`
-- \`parts\` are the steps every record goes through, in order. A record reports each: \`{ "Model": { state: done|partial|todo|na, note?, proof?, data? } }\`. \`proof\` names the file showing it; \`done\` without one Poof can read shows as Reported done (\`notProven\` lists them). A part you do not know stays out: it reads unknown, not missing. No parts: give the record a \`state\`.
-- \`data\` is free: the values the game itself uses, under its own names. Short values become columns and filters.
+- \`parts\`: the steps of every record, in order. Report each: \`{ "Model": { state: done|partial|todo|na, note?, proof?, data? } }\`. \`proof\` names the file showing it; \`done\` without one Poof can read, or with one changed since, shows as Reported done (\`notProven\` lists them): look at the file, then report again. Leave out a part you do not know: it reads unknown. No parts: give the record a \`state\`.
+- \`data\` is free: the game's own values and names. Short values become columns and filters.
 - \`links:[{collection,id,why?}]\`: \`collection\`: yours or a room (characters|acts|quests|achievements|enemies|abilities|\`asset-files\`|group|catalog); \`id\`: id/name-as-id/file name. Dead: \`linksNotFound\`.
 - \`files\` and \`image\` are paths (f). The answer's \`notFound\` names those in neither folder: fix them.
 - A field left out stays, \`null\` clears it. At most 500 records a call. \`group\`: equipment, story, assets, gameplay or core.

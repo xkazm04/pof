@@ -11,6 +11,7 @@ import { placesOf, type PlacesDeps } from '@/lib/floor/read/places';
 import { inherit, tracked, type Deps } from '@/lib/floor/read/deps';
 import { contentSince, READ_BUDGET_BYTES, type Content } from '@/lib/floor/read/fingerprint';
 import { DIMENSION_RENAMES, RETIRED_DIMENSIONS } from '@pof-std/contracts';
+import type { ProofPrint } from './recordShape';
 import type { EvidenceRow } from './statusDb';
 
 /** The id a reader shows for a stored id: its rename, a retired id's home, or itself. */
@@ -46,15 +47,19 @@ export function fileReader(gameId: string, places?: PlacesDeps) {
   const budget = { left: READ_BUDGET_BYTES };
   // A file named twice is looked for once. What the look depended on is told again each time, so a part of the read
   // that is kept across requests (`@/lib/floor/read/keep`) still sees the file come and go.
-  const found = new Map<string, { value: ProofFile; deps: Deps }>();
+  const once = <T>(kept: Map<string, { value: T; deps: Deps }>, key: string, look: () => T): T => {
+    const hit = kept.get(key);
+    if (hit) { inherit(hit.deps); return hit.value; }
+    const looked = tracked(look);
+    kept.set(key, looked);
+    return looked.value;
+  };
+  const found = new Map<string, { value: ProofFile; deps: Deps }>(), compared = new Map<string, { value: Content; deps: Deps }>();
   return {
-    file: (ref: string | null | undefined): ProofFile => {
-      const hit = found.get(ref ?? '');
-      if (hit) { inherit(hit.deps); return hit.value; }
-      const looked = tracked(() => proofFile(gameId, ref, where()));
-      found.set(ref ?? '', looked);
-      return looked.value;
-    },
+    file: (ref: string | null | undefined): ProofFile => once(found, ref ?? '', () => proofFile(gameId, ref, where())),
+    /** Whether the file a claim was reported with is still what it was then. */
+    since: (print: ProofPrint, at: string | undefined): Content =>
+      once(compared, JSON.stringify([print, at]), () => contentSince(gameId, { ...print, at: at ?? null }, where(), budget, 'reported')),
     /** Absent for a check that names no file: there is no content to ask about. */
     content: (e: EvidenceRow): Content | undefined => {
       const stored = e.file_size != null;
@@ -94,14 +99,20 @@ export function unprovenReasons(latest: readonly EvidenceRow[], claimed: boolean
   return [...failing, ...gaps, ...(passing.length || failing.length ? [] : ['No passing check is recorded.'])];
 }
 
+/** What a writer reported. `print` and `at`: what its proof was, and when (a record's part keeps them). */
+export interface Claim { state: string; proof?: string; print?: ProofPrint; at?: string }
+
 /**
  * How a claim stands as proof: a record's part, a story beat, a character's coverage item, an inventory item. Only one
- * reported done can be proven.
+ * reported done can be proven, and only while its file is what it was reported with. A claim with no print (a part from
+ * before prints were kept, the items of the production) stands while its file is there.
  */
-export function partProof(part: { state: string; proof?: string }, read: ProofRead): { proven: boolean; why?: string } {
+export function partProof(part: Claim, read: ProofRead): { proven: boolean; why?: string } {
   if (part.state !== 'done') return { proven: false };
   const f = read.file(part.proof);
-  return f.ok ? { proven: true } : { proven: false, why: f.why };
+  if (!f.ok) return { proven: false, why: f.why };
+  const c = part.print && read.since(part.print, part.at);
+  return c && (c.state === 'changed' || c.state === 'missing') ? { proven: false, why: c.words.replace(/\.$/, '') } : { proven: true };
 }
 
 /** An achievement is proven as a record's part is: implemented is done and its `proof` names a readable file. */

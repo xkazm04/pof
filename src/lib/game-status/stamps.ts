@@ -7,6 +7,7 @@ import { commitOf, printOf, WRITE_BUDGET_BYTES, type Print } from '@/lib/floor/r
 import { placesOf, resolveGameFile, type FileHome, type PlacesDeps } from '@/lib/floor/read/places';
 import { proofFile } from '@/lib/floor/read/proofFile';
 import { isWellFormedGameId } from '@/lib/games/types';
+import type { ProofPrint } from './recordShape';
 import { ensureStatusTables, getStatusDb, type AssetRow } from './statusDb';
 
 export type Stamp = Print & { path: string; home: FileHome; commit: string | null };
@@ -19,6 +20,18 @@ export function stampRef(gameId: string, ref: unknown, places?: PlacesDeps): Sta
   const at = places ?? placesOf(gameId), f = proofFile(gameId, ref, at);
   const print = f.ok ? printOf(f.abs, { left: WRITE_BUDGET_BYTES }) : undefined;
   return f.ok && print ? { ...print, path: f.path, home: f.home, commit: f.home === 'game' ? commitOf(at.gameRoot) : null } : undefined;
+}
+
+/** What each proof names, as it is now, by the reference; one that names no file Poof can read is left out. */
+export function stampProofs(gameId: string, refs: Iterable<string>, places?: PlacesDeps): Map<string, ProofPrint> {
+  const out = new Map<string, ProofPrint>(), all = new Set(refs);
+  if (!all.size || !isWellFormedGameId(gameId)) return out;
+  const at = { ...(places ?? placesOf(gameId)), realDirs: new Map() }, budget = { left: WRITE_BUDGET_BYTES };
+  for (const ref of all) {
+    const f = proofFile(gameId, ref, at), print = f.ok ? printOf(f.abs, budget) : undefined;
+    if (f.ok && print) out.set(ref, { path: f.path, home: f.home, ...print });
+  }
+  return out;
 }
 
 /** The file of each asset of an import, by its path. A hash already stored for the same size and time is not read again. */

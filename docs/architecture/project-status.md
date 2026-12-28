@@ -15,7 +15,7 @@ This page covers the data: the contract, the store, the writes, the rules of the
 | `src/lib/game-status/statusDb.ts` | the `gs_*` tables on the shared `getDb()` (`getStatusDb`, `ensureStatusTables`, which also runs the upgrades below) |
 | `src/lib/game-status/writes.ts` | every write: validated, one transaction each, a history line each |
 | `src/lib/game-status/snapshot.ts` | `buildSnapshot(gameId, now)` |
-| `src/lib/game-status/proof.ts`, `stamps.ts` | what proves a claim, and what a named file was when it was written ("Proven", "Changed since it was checked") |
+| `src/lib/game-status/proof.ts`, `stamps.ts` | what proves a claim, and what a named file was when it was written ("Proven", "Changed since it was checked", "Changed since it was reported") |
 | `src/lib/game-status/events.ts` | the per-game `status.changed` SSE registry |
 | `src/lib/game-status/recordShape.ts`, `records.ts` | the game's own records: their shape (client-safe), and the store with its reads and writes (below) |
 | `src/lib/game-status/productionWrites.ts`, `floorWrites.ts`, `mediaFacts.ts` | the writes of the production and the metrics, of the plan's structure, lore and maps, and the facts measured from a media file |
@@ -146,6 +146,8 @@ kinds, engines or genres is assumed. Poof draws one room for each collection and
 - A part reported `done` whose proof does not stand reads **Reported done** on the Floor Plan, not Done
   ([floor-plan.md](floor-plan.md), "Reported done is a state of its own"). A record whose parts are all done or reported
   reads Reported done when any of them does.
+- The same happens to a part whose proof was written again after the report ("Changed since it was reported").
+  Reporting the part again takes the file as it is now, with who said it and when; saying the same of the same file changes nothing.
 - Limits: 500 records in a call, 200,000 characters a record (`RECORDS_MAX`, `RECORD_CHARS_MAX`).
 - A collection whose id is the name of a room that another source already fills gets a room beside it, `<id>-records`.
 
@@ -194,7 +196,7 @@ it is named on, as text, a picture, a video, a model or a sound ([floor-plan.md]
 | Claim | Where the file is named | How it reads without one |
 |---|---|---|
 | a decision's passing check | `runRef` (one readable file among the passing checks is enough) | the decision reads `confirmed` |
-| a record's part reported `done` | `proof` | it reads Reported done; `reported.proven` is false, and its words say why |
+| a record's part reported `done` | `proof`, still what it was when it was reported | it reads Reported done; `reported.proven` is false, and its words say why |
 | a story beat, a character's coverage item or an inventory item reported `done` | `proof` (`setProduction`) | it reads Reported done with the sentence that says why ([floor-plan.md](floor-plan.md)); the write's `notProven` names it |
 | an achievement | `implemented` done and `proof` names a readable file (`achievementProof`) | counted as reported built; its room shows Implemented as Reported done with the reason, the plan area reads measured only when all are proven |
 
@@ -227,6 +229,20 @@ name runs again. An asset's change is only a mark (the Asset files room, "Since 
 list). Importing the asset again takes the file as it is now. Hashes are kept in memory by path, size and time, and a
 server cache is dropped when a file's size or time changes (`deps.ts`). A file rewritten with the same size and time is
 not noticed.
+
+## Changed since it was reported
+
+A record's part reported `done` keeps the same print of its proof (`print` in the stored part: path, home, size, modified
+time, SHA-256), taken before the write's transaction by `stamps.ts` `stampProofs`; a writer can not send one. The table
+above decides on every read. `changed` and `missing` end the proof: the part reads Reported done on the tile, in the room
+and on its page, with `X changed since it was reported: ...`, and `poof_records_get` lists it in `notProven`. A
+`too-large` or `not-known` answer does not. Nothing stored moves, so a file put back as it was counts again.
+
+- A proof that every test run writes again (one report for the whole game) ends all it proves with each run that comes out
+  different. That is meant: nobody has looked at the new report yet. A file of its own per run keeps standing.
+- A part from before prints were kept has none and reads as it did, until it is reported again.
+- Not covered: story beats, coverage and inventory items, and achievements. `setProduction` replaces a whole part, so it
+  can not tell an item that was reported again from one that was only written back.
 
 ## Slow measuring
 

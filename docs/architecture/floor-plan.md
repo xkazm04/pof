@@ -110,7 +110,8 @@ proven says why (`unproven`: a failing check, no readable file, a changed file).
   Partial: its mark is a speech bubble with a quote, its piece of a bar is a double line. A record's part, a story beat, an
   item of a character's coverage, an inventory item, a record without parts (it has no place to name a proof) and an
   achievement's Implemented stage read it when reported done and `game-status/proof.ts` says not proven; `read/claims.ts` is
-  the one place a reader asks. A quest beat takes the state of the act beat that names it. A quest's own steps are graded from
+  the one place a reader asks. A record's part whose proof was written again after the report reads it too, with that reason
+  ([project-status.md](project-status.md), "Changed since it was reported"). A quest beat takes the state of the act beat that names it. A quest's own steps are graded from
   its files and reports, so they keep their state. A page's correction of a claim (a picture gone from the game folder, a
   character's voice with no recording) wins over both Done and Reported done: it reads Partial. **One counting rule**: never counted as done, never a gap or incomplete, and when
   there is any it is its own number (`reportedCount`) and its own piece of the bar, on the tile, the room's figures, strip

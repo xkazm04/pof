@@ -135,8 +135,9 @@ so Track C waits for something nobody can do.
 they name; a read says `unchanged`, `changed`, `missing`, `too large to compare` or `not known`, apart from the
 verdict, and a changed file under a passing check stops the decision reading as proven
 ([project-status.md](project-status.md) "Changed since it was checked"). With it: a failing check no longer hides
-behind a passing one, and proven needs a file Poof can read. Not in it: fingerprints of a record part's `proof`, the
-Hall and the plan drawing the mark, and facts read from the game's git history (B3).
+behind a passing one, and proven needs a file Poof can read. Since 2026-12-28 a record's part keeps the print of its
+`proof` too, and a proof written again since stops it reading Done, on the plan as in the room. Not in it: the same for story
+beats, coverage and inventory items and achievements, a mark in the Hall, and facts read from the game's git history (B3).
 
 B1 came first: it makes Blender and Unreal work visible, and it was small. B2 is the centre of managing. B3 and B4 make the facts worth trusting.
 

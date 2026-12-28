@@ -8,7 +8,7 @@
  *  - `files` and `image` are paths. Where a file lives says whose it is: in the game's folder it is the game's own, in
  *    `~/.pof/games/<id>/` it is Poof's (a concept, a reference, a capture). Poof never copies between the two.
  *  - a part's `state` is what the writer reports. `proof` names what shows it (a test run, a capture); without one the
- *    page says that none was named.
+ *    page says that none was named. A proof written again after the report no longer shows it (`ProofPrint`).
  */
 import { z } from 'zod';
 import { RelPath, ViewImageRefSchema } from '@pof-std/contracts';
@@ -41,7 +41,9 @@ const FileSchema = z.union([RelPath, z.strictObject({ path: RelPath, what: Words
 export type RecordFile = { path: string; what?: string };
 
 export const PartInputSchema = z.strictObject({ state: z.enum(PART_STATES), note: Words(2000).optional(), proof: Words(400).optional(), data: Data.optional() });
-export interface StoredPart { state: PartState; note?: string; proof?: string; data?: JsonObject; by: string; at: string }
+/** What the file a proof names was when the part was reported done. Poof takes it; a writer can not send one. */
+export interface ProofPrint { path: string; home: 'game' | 'poof'; size: number; mtime: number; hash: string | null }
+export interface StoredPart { state: PartState; note?: string; proof?: string; print?: ProofPrint; data?: JsonObject; by: string; at: string }
 
 /** `null` clears a field, a field left out stays as it is. */
 export const RecordInputSchema = z.strictObject({
