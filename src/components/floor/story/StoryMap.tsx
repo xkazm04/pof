@@ -7,7 +7,7 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { FloorStory, StoryProblem, StoryQuest } from '@/lib/floor/model/story';
 import { storyLinks } from '@/lib/floor/story/links';
-import { buildBoard, filterWord, findQuests, listingOf, namesOf, namesShown, problemsOf, saysOf, type Filter } from './model';
+import { buildBoard, filterWord, findQuests, listingOf, namesOf, namesShown, problemsOf, standsOf, type Filter } from './model';
 import { Board } from './Board';
 import type { Rel } from './Mark';
 import { Wires } from './Wires';
@@ -54,7 +54,11 @@ export function StoryMap({ story, chosen, onBack, actions, problemActions, leads
   const board = useMemo(() => buildBoard(story), [story]);
   const links = useMemo(() => storyLinks(story.quests), [story]);
   const names = useMemo(() => namesOf(story), [story]);
-  const labels = useMemo(() => new Map(story.quests.map((q) => [q.id, `${saysOf(q, names)}${leads.has(q.id) ? ', a play-through left a lead' : ''}`])), [story, names, leads]);
+  const stands = useMemo(() => new Map(story.quests.map((q) => [q.id, `${standsOf(q, names)}${leads.has(q.id) ? ', a play-through left a lead' : ''}`])), [story, names, leads]);
+  /** What a screen reader hears for a mark, and the tip of one without its name. */
+  const labels = useMemo(() => new Map(story.quests.map((q) => [q.id, `${q.title}. ${stands.get(q.id)}`])), [story, stands]);
+  /** The tip of a mark whose name is on the board says only the rest. */
+  const rest = useCallback((el: Element) => (el.hasAttribute('data-named') ? stands.get(el.getAttribute('data-q') ?? '') : undefined), [stands]);
   const found = useMemo(() => findQuests(story, names, text), [story, names, text]);
   const listing = useMemo(() => listingOf(story, board, view.filter), [story, board, view.filter]);
   // What stays lit on the board: what the search finds while there are words in it, else what the filter leaves.
@@ -141,8 +145,8 @@ export function StoryMap({ story, chosen, onBack, actions, problemActions, leads
             : <Look story={story} names={names} onPick={pick} problemActions={problemActions} play={playPane?.(pick)} />}
         </aside>
       </div>
-      {/* A quest whose name is on the board needs no tip: it would only cover the names around it. */}
-      <Tip boardRef={boardRef} selector="[data-q]:not([data-named])" role="story-tip" />
+      {/* On a phone nothing hovers: a press on a name opens the quest, which says all of it. */}
+      <Tip boardRef={boardRef} selector={phone ? '[data-q]:not([data-named])' : '[data-q]'} rest={rest} role="story-tip" />
     </section>
   );
 }

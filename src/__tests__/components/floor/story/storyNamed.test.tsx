@@ -1,6 +1,6 @@
 /** Names on the board of the Story map: a small story and a phone name every quest, a large one shows its shape first. */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { act, cleanup } from '@testing-library/react';
+import { act, cleanup, fireEvent, waitFor } from '@testing-library/react';
 import { bigStory } from './bigStory';
 import { click, mark, mountMap, press } from './mapRoom';
 import { forgetStoryViews, viewOf } from '@/components/floor/story/session';
@@ -41,6 +41,21 @@ describe('names on the board', () => {
     expect(mark(c, q.id).getAttribute('aria-label')).toMatch(/^Scene 5: .+\. Act 1, Main story, /);
     await click(mark(c, q.id).querySelector('span:last-child')!);
     expect(c.querySelector('[data-role="story-quest"]')?.getAttribute('data-quest')).toBe(q.id);
+  });
+
+  it('a mark says all of it at once; a name says the rest when the pointer rests on it', async () => {
+    const story = bigStory(60), c = await mountMap(story), q = story.quests.find((x) => x.you)!;
+    const tip = () => c.querySelector('[data-role="story-tip"]')?.textContent;
+    fireEvent.pointerOver(mark(c, q.id).querySelector('span:last-child')!);
+    expect(tip()).toBeUndefined();
+    await waitFor(() => expect(tip()).toMatch(/^Act \d, .+, waits for you$/));
+    expect(tip()).not.toContain(q.title);
+    fireEvent.pointerLeave(board(c));
+    expect(tip()).toBeUndefined();
+    await click(toggle(c));
+    fireEvent.pointerOver(mark(c, q.id));
+    expect(tip()).toBe(mark(c, q.id).getAttribute('aria-label'));
+    expect(tip()).toContain(q.title);
   });
 
   it('up and down stay in the act, however high the names are', async () => {

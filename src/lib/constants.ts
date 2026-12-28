@@ -52,6 +52,8 @@ export const UI_TIMEOUTS = {
    *  A 10k-node walk finishes in seconds, so the progress bar needs sub-second
    *  ticks to read as progress rather than a jump. */
   storyWalkPoll: 750,
+  /** How long the pointer rests on a name of a board before its tip stands over the names around it. */
+  nameTipRest: 450,
   /** Debounce before persisting a free-text / numeric field edit (audio scene
    *  description, per-zone soundscape text, audio settings) — one write per
    *  typing pause instead of one per keystroke. */

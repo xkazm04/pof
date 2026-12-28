@@ -115,9 +115,9 @@ export function namesOf(story: FloorStory): Names {
     place: (q) => (q.place !== null ? places.get(q.place) : undefined) ?? NO_PLACE,
   };
 }
-/** What a screen reader hears for a mark, and the tip under the pointer. */
-export function saysOf(q: StoryQuest, n: Names): string {
-  return `${q.title}. ${n.act(q)}, ${n.line(q)}, ${COVERAGE_STATE[q.state].word}${q.stuck ? ', can not be reached' : ''}${q.you ? ', waits for you' : ''}`;
+/** Where a quest stands: what its name on the board does not say. */
+export function standsOf(q: StoryQuest, n: Names): string {
+  return `${n.act(q)}, ${n.line(q)}, ${COVERAGE_STATE[q.state].word}${q.stuck ? ', can not be reached' : ''}${q.you ? ', waits for you' : ''}`;
 }
 
 /* ------------------------------------------------------------ search */
