@@ -105,7 +105,7 @@ function HallBody({ source, gameId, item, onSelect, onExit, onOpen, reads, hall,
 
   const pane = usePane(root, paneOf(item, { active: !!c.active || !!c.missing, search: c.view.search }));
   const toList = pane === 'matter' ? () => onSelect(null) : undefined;
-  useHallKeys({ c, clips, session, root, search, playTake, onExit, toList });
+  useHallKeys({ c, clips, session, root, search, playTake, onExit, toList, listOnly: pane === 'list' });
 
   const picture = (e: Entry) => (e.pic ? { src: media(e.pic, 63), real: true } : { src: art(e.symbol), real: false });
   const e = c.active;
