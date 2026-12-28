@@ -8,7 +8,7 @@
  */
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { METRIC_HISTORY_MAX, parseStatusSnapshot, type ProductionCharacter, type TechMetric } from '@pof-std/contracts';
+import { METRIC_HISTORY_MAX, WORK_MAX, parseStatusSnapshot, type ProductionCharacter, type TechMetric } from '@pof-std/contracts';
 import { logWork, metricMet, recordMetric, setProduction } from '@/lib/game-status/productionWrites';
 import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { importAssets, setMeta } from '@/lib/game-status/writes';
@@ -312,6 +312,16 @@ describe('buildSnapshot', () => {
     expect(s.production).toMatchObject({ acts, characters: [ines], inventory, by: 'Claude Code', updatedAt: at(1).toISOString() });
     expect(s.work?.map((w) => w.id).sort()).toEqual([recent.id, stuck.id].sort());
     expect(s.work?.find((w) => w.id === recent.id)).toMatchObject({ state: 'failed', endedAt: at(-2 * DAY_MIN).toISOString() });
+  });
+
+  it('a run that still goes on is carried, however many shorter ones ended after it', () => {
+    onboard();
+    const planned = must(logWork(G, { title: 'Night wave', state: 'planned' }, { db, now: at(-60) }));
+    const running = must(logWork(G, { title: 'Bake the docks', state: 'running' }, { db, now: at(-50) }));
+    const last = Array.from({ length: WORK_MAX + 5 }, (_, i) => must(logWork(G, { title: `Fix ${i}`, state: 'done' }, { db, now: at(i - 48) }))).at(-1);
+    const work = buildSnapshot(G, T0, { db })!.work ?? [];
+    expect(work).toHaveLength(WORK_MAX);
+    expect(work.slice(0, 3).map((w) => w.id)).toEqual([running.id, planned.id, last?.id]);
   });
 
   it('omits both when nothing is written', () => {

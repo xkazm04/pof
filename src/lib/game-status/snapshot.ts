@@ -78,10 +78,14 @@ export function readViews(rows: readonly ViewRow[], bad: Unreadable[] = []): Rec
 /** The stored production as far as it can be read (`./productionRead`). */
 export const readProduction = (row: ProductionRow | undefined): Production | undefined => readStoredProduction(row).production;
 
-/** Planned, running and paused runs, then the others updated within `WORK_WINDOW_MS`, newest first, at most `WORK_MAX`. */
+/**
+ * Planned, running and paused runs, then the others updated within `WORK_WINDOW_MS`, each newest first, at most
+ * `WORK_MAX`. `rows` come newest first; the live ones are put first before the cut, so finished runs never push one out.
+ */
 export function readWork(rows: readonly WorkRow[], now: Date, bad: Unreadable[] = []): WorkRun[] | undefined {
   const since = now.getTime() - WORK_WINDOW_MS;
-  const keep = rows.filter((r) => r.state === 'planned' || r.state === 'running' || r.state === 'paused' || Date.parse(r.updated_at) >= since);
+  const live = (r: WorkRow) => r.state === 'planned' || r.state === 'running' || r.state === 'paused';
+  const keep = [...rows.filter(live), ...rows.filter((r) => !live(r) && Date.parse(r.updated_at) >= since)];
   const out = keep.slice(0, WORK_MAX).flatMap((r) => {
     const w = WorkRunSchema.safeParse(compact({
       id: r.id, title: r.title, by: r.by, state: r.state, room: r.room ?? undefined, note: r.note ?? undefined, thoughtId: r.thought_id ?? undefined,

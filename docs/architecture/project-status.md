@@ -368,6 +368,8 @@ facts themselves. An agent has no reason to write one today.
   in `orderedDimensions` order (area, then project size, then set order). Absent when none.
 - **Areas**, first match: `na` (nothing applies), `blocked`, `attention` (an open problem in the area), `asked`, `done`
   (nothing open, proposed or blocked), `waiting` (nothing settled), `partial`.
+- `work` is every planned, running and paused run, then the others updated within 7 days, at most 40 in all: finished runs
+  never push out one that still goes on.
 - `history` is the newest 200 lines; `inbox` is `{ pending, oldestPendingAt?, pendingDimensions?, pendingProblems? }`; `assets` is counted by stage and category.
 - **Ids** (`wireDimension`): every dimension read from the store (history lines, problems, evidence, inbox items) is
   shown as its current id: a renamed id as its new one, a retired id as its home. History rows keep the id they were
