@@ -102,10 +102,8 @@ docs/index.bleve/
 # BEGIN ai-registry linked skills (managed by ai-registry/scripts/link-skills.mjs)
 # The links are machine state; the declaration lives in .ai/manifest.yaml `skills:`.
 /.claude/skills/consult
-/.claude/skills/npm-updates
 /.claude/skills/perfect
 /.claude/skills/scan-sweep
-/.claude/skills/ship-loop
 # END ai-registry linked skills
 
 # BEGIN ai-registry linked skills (managed by ai-registry/scripts/link-registry.mjs)
@@ -114,10 +112,9 @@ docs/index.bleve/
 /.claude/skills/consult
 /.claude/skills/contest
 /.claude/skills/lens-scan
-/.claude/skills/npm-updates
 /.claude/skills/perfect
 /.claude/skills/scan-sweep
-/.claude/skills/ship-loop
+/.claude/skills/mvp
 /.claude/skills/spark
 /.claude/rules/ai-registry-access.md
 /.claude/rules/ai-registry-game-production.md
