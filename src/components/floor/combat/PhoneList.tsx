@@ -15,7 +15,7 @@ export function PhoneList({ shown, gameId, by, onPick, know }: { shown: Shown; g
   const sides = enemies ? result.enemies : result.weapons;
   return (
     <>
-      <Older result={result} />
+      <Older result={result} gameId={gameId} />
       <div className={s.views} role="group" aria-label="Choose by">
         {(['enemy', 'weapon'] as const).map((k) => (
           <button key={k} type="button" className={shared.chip} aria-pressed={by === k} onClick={() => changeView(gameId, { by: k })}>{k === 'enemy' ? 'An enemy first' : 'A weapon first'}</button>

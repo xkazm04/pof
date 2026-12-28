@@ -180,6 +180,7 @@ typed into a call: an agent hands over a result file (`recordCombat`), Poof keep
 
 - **Before and after.** A run after a change to the game is a new file under a new id, never the old file rewritten: only then can the
   Combat lab say what became faster or slower ([floor-plan.md](floor-plan.md), "Two test runs are compared"). Pairs are matched by id.
+  The page's request for a new run (`askAgain`, beside the warning that the numbers may be old and the names nobody measured) asks for it.
 - **What agents are told.** `poof_status_guide { topic: "combat" }` is the format with an example the writer takes
   (`tools/pof-mcp/src/tools/combatGuide.ts`); `poof_status_get { part: "combat" }` answers each test's counts, date, what may be old and
   what was not measured, and with `id` one weapon's or enemy's row, never the grid. `part: "rooms"` adds `readFromGame`: of quests,

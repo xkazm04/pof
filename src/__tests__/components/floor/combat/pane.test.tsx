@@ -28,6 +28,22 @@ describe('what to know', () => {
     expect(know.querySelector('[data-role="combat-arena"]')).not.toBeNull();
   });
 
+  it('offers the request for a new run where the numbers may be old, else where something was not measured', async () => {
+    const written: string[] = [];
+    Object.assign(navigator, { clipboard: { writeText: async (t: string) => { written.push(t); } } });
+    const c = await mountLab(bigCombat(3, 3));
+    await click(c.querySelector('[data-role="combat-older"] [data-copy]') as HTMLElement);
+    for (const word of ['"Every weapon against every enemy" (evidence/matrix.json)', 'The enemy table changed on 13 December 2026', 'Night warden', 'new file', 'new id', '"recordCombat"']) expect(written[0]).toContain(word);
+    expect(button(c, 'Copy a request to measure them')).toBeUndefined();
+    cleanup();
+    const names = Array.from({ length: 25 }, (_, i) => `Gun ${i}`);
+    const d = await mountLab(tiny([[1]], { unmeasured: { weapons: names, enemies: [] } }));
+    await click(button(d, 'Copy a request to measure them') as HTMLElement);
+    expect(written[1]).toContain('Gun 19 and 5 more.');
+    cleanup();
+    expect((await mountLab(tiny([[1]]))).querySelector('[data-copy]')).toBeNull();
+  });
+
   it('says a date that is not recorded, and nothing about files', async () => {
     const c = await mountLab(tiny([[1]]));
     expect(side(c)).toContain('The date of this test is not recorded.');
