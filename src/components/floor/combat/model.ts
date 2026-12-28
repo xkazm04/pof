@@ -73,9 +73,6 @@ export const count = (n: number, one: string, many = `${one}s`): string => `${n.
 const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 export const day = (iso: string): string => DAY.format(new Date(iso));
 
-/** A test run in a list of them; the day first, since a long name is cut off at its end. */
-export const runLabel = (r: Pick<CombatResult, 'title' | 'ranAt'>): string => `${r.ranAt ? day(r.ranAt.iso) : 'No date'}: ${r.title}`;
-
 /** The day of the run and who says so. Never the age of a file. */
 export const dateWords = (ran: CombatResult['ranAt']): string =>
   (ran ? `Run on ${day(ran.iso)}, ${ran.from === 'file' ? 'as the result file says' : 'as the game\u2019s history says'}.` : 'The date of this test is not recorded.');

@@ -2244,6 +2244,7 @@
         "src/components/floor/combat/compare.ts",
         "src/components/floor/combat/model.ts",
         "src/components/floor/combat/place.ts",
+        "src/components/floor/combat/runName.ts",
         "src/components/floor/combat/session.ts",
         "src/components/floor/combat/shade.ts",
         "src/components/floor/combat/through.ts",
@@ -4205,7 +4206,7 @@
   },
   "stats": {
     "contexts": 35,
-    "files": 3098,
+    "files": 3099,
     "groups": 5,
     "use_cases": 0
   },

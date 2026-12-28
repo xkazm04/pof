@@ -4,7 +4,7 @@
  * Why two tests differ is not known here (the game was changed, or the test was set up otherwise), so no word claims it.
  */
 import type { CombatResult, CombatValue } from '@/lib/floor/model/combat';
-import { cellWord, count, day, shortValue } from './model';
+import { cellWord, count, shortValue } from './model';
 
 export type Way = 'faster' | 'slower';
 /** One pair in the test compared with: what it said, in words, and what became of it. `unsure`: the two can not be compared. */
@@ -105,8 +105,6 @@ export function comparisons(results: readonly CombatResult[], shown: CombatResul
 }
 
 /* ------------------------------------------------------------------ in words */
-
-export const testOf = (r: CombatResult): string => `the test of ${r.ranAt ? day(r.ranAt.iso) : 'an unknown day'}`;
 
 export function changeWords(v: ViewChanges): string {
   const n = (way: Way) => v.changes.filter((c) => c.way === way).length, faster = n('faster'), slower = n('slower');

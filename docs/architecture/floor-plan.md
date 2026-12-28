@@ -311,6 +311,7 @@ them with both numbers, the largest difference first; those cells carry an arrow
 enemy's list and the sentence for an agent say what it was. Nothing is claimed that the files do not hold: a pair one test left out
 is not compared, "alive" against a number only counts when the number lies within the time that fight was given, and without
 two dates the pane says that it is not known which ran first and asks the owner to pick. Why they differ is not known, so no word says that the game changed.
+A run is called by its day; two of one day also by title, time or id (`combat/runName.ts`), in the list, on the page and to an agent.
 The two lists of the pane, pairs that are different and pairs still alive, are gone through one after the other
 (`combat/through.ts`): a pair that stands in one says "3 of 10" with Previous and Next, also by `N` and `Shift+N`, and the place is
 kept while something else is looked at. On a phone a step takes the place of the last one, so Back leads to the list.

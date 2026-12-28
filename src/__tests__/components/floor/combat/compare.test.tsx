@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, within } from '@testing-library/react';
 import type { CombatResult, CombatValue } from '@/lib/floor/model/combat';
 import { changeWords, comparisons, type Compared } from '@/components/floor/combat/compare';
+import { runLabel, testMark, testOf } from '@/components/floor/combat/runName';
 import { forgetCombatViews } from '@/components/floor/combat/session';
 import { thoughtMemory } from '@/components/floor/thoughts/thoughtMemory';
 import { bigCombat } from './bigCombat';
@@ -58,6 +59,28 @@ describe('which test the owner picks', () => {
   });
 
   it('that is gone gives way to the one before', () => { expect(found(comparedWith([now, old, older], now, 'deleted')).before.id).toBe('old'); });
+});
+
+describe('what a test run is called', () => {
+  const run = (id: string, title: string, iso: string | null) => ({ id, title, ranAt: iso ? { iso, from: 'file' as const } : null });
+  const names = (...all: ReturnType<typeof run>[]) => all.map((r) => testOf(r, all));
+  it('is its day while no other run has it', () => {
+    expect(names(run('a', 'Matrix', NEW), run('b', 'Matrix', OLD))).toEqual(['the test of 1 December 2026', 'the test of 24 November 2026']);
+  });
+
+  it('is never the name of another run: the title tells two of one day apart, else the time, else the id', () => {
+    const day = '2026-12-28';
+    expect(names(run('a', 'Matrix', `${day}T09:00:00.000Z`), run('b', 'After the claw change', `${day}T15:30:00.000Z`)))
+      .toEqual(['the test of 28 December 2026 \u201CMatrix\u201D', 'the test of 28 December 2026 \u201CAfter the claw change\u201D']);
+    const same = [run('a', 'Matrix', `${day}T09:00:00.000Z`), run('b', 'Matrix', `${day}T15:30:00.000Z`)];
+    expect(names(...same)).toEqual(['the test of 28 December 2026 at 09:00 UTC', 'the test of 28 December 2026 at 15:30 UTC']);
+    expect(same.map((r) => testMark(r, same))).toEqual(['test of 2026-12-28 at 09:00 UTC', 'test of 2026-12-28 at 15:30 UTC']);
+    expect(same.map((r) => runLabel(r, same))).toEqual(['28 December 2026 at 09:00 UTC: Matrix', '28 December 2026 at 15:30 UTC: Matrix']);
+    // Only the day is known, or no day at all.
+    const bare = [run('a', 'Matrix', `${day}T00:00:00.000Z`), run('b', 'Matrix', `${day}T15:30:00.000Z`), run('c', 'Matrix', null), run('d', 'Matrix', null)];
+    expect(names(...bare)).toEqual(['the test of 28 December 2026 \u201CMatrix\u201D (a)', 'the test of 28 December 2026 at 15:30 UTC', 'the test without a date \u201CMatrix\u201D (c)', 'the test without a date \u201CMatrix\u201D (d)']);
+    for (const named of [testOf, testMark, runLabel]) expect(new Set(bare.map((r) => named(r, bare))).size).toBe(4);
+  });
 });
 
 describe('what is different', () => {
@@ -117,7 +140,18 @@ describe('on the page', () => {
     const pair = c.querySelector('[data-role="combat-pair"]') as HTMLElement;
     expect(pair.querySelector('dl')?.textContent).toBe('Front10 secondswas alive after 30 sBehind2 secondsthe same');
     await click(button(c, 'Tell an agent about this') as HTMLElement);
-    expect(thoughtMemory.of('smoke-run').text).toBe('The Combat lab says: Alpha against One, front: 10 seconds (test of 2026-12-01). In the test of 24 November 2026 it was alive after 30 s. ');
+    expect(thoughtMemory.of('smoke-run').text).toBe('The Combat lab says: Alpha against One, front: 10 seconds (test of 2026-12-01). In the test of 2026-11-24 it was alive after 30 s. ');
+  });
+
+  it('tells two runs of one day apart wherever it names one, also to an agent', async () => {
+    const data = two(), [now, was] = data.results;
+    const c = await mountLab({ ...data, results: [{ ...now, title: 'After the claw change' }, { ...was, title: 'Matrix', ranAt: { iso: '2026-12-01T08:00:00.000Z', from: 'file' as const } }] });
+    expect(c.querySelector('[data-role="key-changed"]')?.textContent).toContain('in the test of 1 December 2026 \u201CMatrix\u201D');
+    thoughtMemory.change('smoke-run', { canHand: true });
+    await click(cell(c, 0, 0));
+    expect(c.querySelector('[data-role="combat-before"]')?.textContent).toBe('Compared with the test of 1 December 2026 \u201CMatrix\u201D.');
+    await click(button(c, 'Tell an agent about this') as HTMLElement);
+    expect(thoughtMemory.of('smoke-run').text).toBe('The Combat lab says: Alpha against One, front: 10 seconds (test of 2026-12-01 \u201CAfter the claw change\u201D). In the test of 2026-12-01 \u201CMatrix\u201D it was alive after 30 s. ');
   });
 
   it('compares with nothing when asked, and the marks and the words go', async () => {

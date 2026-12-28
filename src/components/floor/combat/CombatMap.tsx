@@ -10,13 +10,13 @@ import shared from '../story/Story.module.css';
 import type { FloorSource } from '../data/floorSource';
 import { Tip } from '../shared/Tip';
 import { usePhone } from '../shared/usePhone';
-import { testOf } from './compare';
 import { Grid } from './Grid';
 import { Head } from './Head';
 import { Key } from './Key';
 import { PhoneList } from './PhoneList';
 import { Pane } from './Pane';
 import { choose, chosenKey, type Chosen } from './place';
+import { testOf } from './runName';
 import { changeView, useCombatView, viewOf } from './session';
 import { Steps } from './Steps';
 import { stepFrom, throughOf } from './through';
@@ -79,7 +79,7 @@ export function CombatMap({ combat, source, gameId, chosen, onBack }: CombatMapP
           <div className={shared.boardWrap}>
             <Grid gameId={gameId} weapons={shown.rows} enemies={shown.cols} scale={shown.scale} limit={shown.result.limit} chosen={chosen} boardRef={boardRef} onPick={pick} />
             <Key scale={shown.scale} limit={shown.result.limit} sorted={view.sortWeapons !== 'name' || view.sortEnemies !== 'name'}
-              than={shown.compared && shown.compared !== 'unknown' && shown.changes?.changes.length ? testOf(shown.compared.before) : undefined} />
+              than={shown.compared && shown.compared !== 'unknown' && shown.changes?.changes.length ? testOf(shown.compared.before, combat.results) : undefined} />
           </div>
           <aside className={shared.side} aria-label={chosen ? 'What is chosen' : 'What to know'} {...scroller}>{pane}</aside>
           <Tip boardRef={boardRef} selector='[role="gridcell"]' role="combat-tip" />

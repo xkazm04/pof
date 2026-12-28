@@ -5,14 +5,14 @@ import shared from '../story/Story.module.css';
 import { Capped } from '../shared/Capped';
 import { changeWords } from './compare';
 import { Line } from './Line';
-import { runLabel } from './model';
 import type { Chosen } from './place';
+import { runLabel } from './runName';
 import { changeView, useCombatView } from './session';
 import type { Shown } from './useCombatShown';
 import s from './Combat.module.css';
 
 export function Changed({ shown, gameId, onPick }: { shown: Shown; gameId: string; onPick: (c: Chosen) => void }) {
-  const { result, view, others, compared, changes } = shown;
+  const { all, result, view, others, compared, changes } = shown;
   const { full } = useCombatView(gameId);
   if (!others.length) return null;
   const unknown = compared === 'unknown', known = unknown ? null : compared;
@@ -24,7 +24,7 @@ export function Changed({ shown, gameId, onPick }: { shown: Shown; gameId: strin
         <span>Compared with</span>
         <select value={known?.before.id ?? ''} onChange={(e) => changeView(gameId, { base: e.target.value })}>
           <option value="">Nothing</option>
-          {others.map((r) => <option key={r.id} value={r.id}>{runLabel(r)}</option>)}
+          {others.map((r) => <option key={r.id} value={r.id}>{runLabel(r, all)}</option>)}
         </select>
       </label>
       {unknown && <p>It is not known which test ran first. Choose a test run to see what is different in it.</p>}

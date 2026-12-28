@@ -13,6 +13,8 @@ export interface WeaponRow {
   changes?: readonly (PairChange | undefined)[];
 }
 export interface Shown {
+  /** Every test run of the game: a run is named so that it is told from the others. */
+  all: readonly CombatResult[];
   result: CombatResult;
   view: CombatResult['views'][number];
   /** The weapons in order, each with its values in the order of `cols`. */
@@ -50,5 +52,5 @@ export function useCombatShown(combat: FloorCombat, v: CombatView, chosen: Chose
   const cols = useMemo(() => across.map((e) => result.enemies[e]), [result, across]);
   // Over every way of measuring: a shade means the same seconds from the front and from behind.
   const scale = useMemo(() => scaleOf(result.views.flatMap((x) => x.rows)), [result]);
-  return { result, view, rows, cols, scale, againstEnemy: eKey >= 0 ? result.enemies[eKey].name : null, againstWeapon: wKey >= 0 ? result.weapons[wKey].name : null, others, compared, changes };
+  return { all: combat.results, result, view, rows, cols, scale, againstEnemy: eKey >= 0 ? result.enemies[eKey].name : null, againstWeapon: wKey >= 0 ? result.weapons[wKey].name : null, others, compared, changes };
 }
