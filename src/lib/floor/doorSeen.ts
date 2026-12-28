@@ -27,3 +27,8 @@ export function seenLines(text: string): { head: SeenHead; rooms: SeenRoom[] } |
   const [first = '', ...rest] = text.split('\n'), head = line(Head, first);
   return head && { head, rooms: rest.flatMap((l) => line(Room, l) ?? []) };
 }
+
+/** What the owner has seen of a game's Hall (`components/floor/hall/arrived.ts`): item id -> the version they saw. */
+const Hall = z.object({ seen: z.literal(1), known: z.record(z.string(), z.string()) });
+export type HallSeen = z.infer<typeof Hall>['known'];
+export const hallSeen = (text: string): HallSeen | undefined => line(Hall, text)?.known;

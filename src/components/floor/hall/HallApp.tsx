@@ -135,7 +135,7 @@ function HallBody({ source, gameId, item, onSelect, onExit, onOpen, reads, hall,
       <HallRail docket={c.d} view={c.view} rail={c.rail} active={e} done={c.done} drafts={c.drafts} areas={hall.areas}
         searchRef={search} picture={picture} onView={c.patchView} onRow={c.select}
         onWithAgents={() => { c.selectTab('ops'); c.patchView({ filter: 'agent' }); }} onSession={() => c.setDialog({ kind: 'session' })}
-        rechecks={c.stale.length} holesWait={!!holesWait} sending={session.sending} onRechecks={() => c.setDialog({ kind: 'rechecks' })} />
+        news={c.news} onSeen={c.markSeen} rechecks={c.stale.length} holesWait={!!holesWait} sending={session.sending} onRechecks={() => c.setDialog({ kind: 'rechecks' })} />
       <HallWork p={p} gone={c.missing ? <GoneMatter kind={c.missing.kind} state={gone.state} draft={c.drafts[c.missing.id]} onList={toList} onAgain={gone.again} onQueue={() => c.selectTab('queue')} /> : null}
         plan={c.plan} index={e ? c.rail.visible.indexOf(e) : 0} total={c.rail.visible.length} back={backName} sending={session.sending} noteRef={note}
         empty={{

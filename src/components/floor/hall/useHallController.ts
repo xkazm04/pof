@@ -18,6 +18,8 @@ import { compareItems, openCompare } from './compare';
 import type { CompareState } from './MatchCompare';
 import type { HallSession } from './useHall';
 import { hallMemory, useHallMemory } from './hallMemory';
+import { useArrived } from './arrived';
+import { isMatter, onePaneNow } from './onePane';
 import { count } from './format';
 import { isThought, thoughtSeen } from './thoughtModel';
 import { toggleVoiceMark } from './voiceReply';
@@ -53,7 +55,9 @@ export function useHallController(hall: FloorHall, l0: FloorL0 | null, item: Hal
 
   const tabs = tabsOf(d, doneSet);
   const tabIds = tabs.map((t) => t.id);
-  const rail = railOf(d, view, doneSet);
+  const queue = queueOf(d, doneSet);
+  const { news, look, markAll } = useArrived(hall.gameId, queue);
+  const rail = railOf(d, view, doneSet, news);
   // The item on the page stays until the owner leaves it: a refresh that brings a more urgent one, or takes this one out
   // of the view, must not put another item under the owner's note and Enter.
   const held = view.id && (!done.has(view.id) || drafts[view.id]?.again) ? d.byId.get(view.id) : undefined;
@@ -63,6 +67,8 @@ export function useHallController(hall: FloorHall, l0: FloorL0 | null, item: Hal
   const byLink = !!linked && linked.id === view.id;
   const gone = !!view.id && !d.byId.has(view.id) && (byLink || !log.some((l) => l.entryId === view.id && (l.status === 'recorded' || l.status === 'sending')));
   const active = gone ? undefined : rail.visible.find((e) => e.id === view.id) ?? held ?? rail.visible[0];
+  // On a phone the first item of the list is not on the page before it is opened.
+  look(onePaneNow() && !isMatter(item) ? undefined : active);
   /** The last item on the page, to say what kind of thing left. */
   const [last, setLast] = useState<HallItem | null>(null);
   if (active && last?.id !== active.id) setLast({ id: active.id, kind: active.urlKind });
@@ -273,7 +279,7 @@ export function useHallController(hall: FloorHall, l0: FloorL0 | null, item: Hal
 
   return {
     d, done, recorded, view, rail, active, missing, q, plan, tabs, drafts, dialog, setDialog, compare, setCompare, items, listening, setListening,
-    history, pendingText, queueSize: queueOf(d, doneSet).length,
+    history, pendingText, queueSize: queue.length, news, markSeen: () => { markAll(); patchView({ filter: 'all' }); },
     select, selectTab, patchView, step, jump, back, update, pick, mark, finish, again, confirm, stale, recheckAll, openMatch, pickFromMatch,
   };
 }

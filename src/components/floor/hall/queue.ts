@@ -29,8 +29,12 @@ export function tabsOf(d: Docket, done: ReadonlySet<string>): TabInfo[] {
   return t;
 }
 
-export function filterNames(d: Docket, v: HallView): [string, string][] {
+const NO_NEWS: ReadonlySet<string> = new Set();
+
+/** `news`: what came since the owner last looked (`arrived.ts`). */
+export function filterNames(d: Docket, v: HallView, news = NO_NEWS): [string, string][] {
   if (v.search) return [];
+  if (v.tab === 'queue') return news.size || v.filter === 'new' ? [['all', 'All'], ['new', 'New']] : [];
   if (v.tab === 'decisions' || v.tab === 'visuals') return [['all', 'All'], ['open', 'For you'], ['done', 'Settled']];
   if (v.tab === 'voices') return [['all', 'All'], ['picked', 'Cast'], ['temp', 'TEMP'], ['open', 'Open']];
   // Lanes exist only where operations have a mover; a game whose only operations are judge reviews has none.
@@ -48,8 +52,9 @@ export function baseOf(d: Docket, tab: HallTab, done: ReadonlySet<string>): Entr
   return queueOf(d, done);
 }
 
-export function accepts(d: Docket, tab: HallTab, e: Entry, k: string, done: ReadonlySet<string>): boolean {
+export function accepts(d: Docket, tab: HallTab, e: Entry, k: string, done: ReadonlySet<string>, news = NO_NEWS): boolean {
   if (k === 'all') return true;
+  if (tab === 'queue') return news.has(e.id);
   if (tab === 'ops') return k === 'mine' ? e.waiting && !done.has(e.id) : k === 'agent' ? d.agentOps.includes(e) : !e.op?.open || done.has(e.id);
   if (tab === 'voices') return e.voice?.state === k;
   // A question that is with the agent is neither the owner's to answer now nor settled.
@@ -67,12 +72,12 @@ function groupOf(d: Docket, v: HallView, e: Entry, done: ReadonlySet<string>): s
 export interface RailGroup { label: string; entries: Entry[] }
 export interface RailModel { groups: RailGroup[]; visible: Entry[] }
 
-export function railOf(d: Docket, v: HallView, done: ReadonlySet<string>): RailModel {
+export function railOf(d: Docket, v: HallView, done: ReadonlySet<string>, news = NO_NEWS): RailModel {
   const term = norm(v.search.trim());
   const items = term
     ? d.entries.filter((e) => term.split(/\s+/).every((t) => e.search.includes(t)))
       .sort((x, y) => Number(norm(y.name).includes(term)) - Number(norm(x.name).includes(term)))
-    : baseOf(d, v.tab, done).filter((e) => accepts(d, v.tab, e, v.filter, done) && (!v.area || v.area === e.area || v.area === e.op?.kind || v.area === e.bucket));
+    : baseOf(d, v.tab, done).filter((e) => accepts(d, v.tab, e, v.filter, done, news) && (!v.area || v.area === e.area || v.area === e.op?.kind || v.area === e.bucket));
   const map = new Map<string, Entry[]>();
   for (const e of items) {
     const k = groupOf(d, v, e, done);

@@ -453,6 +453,10 @@ The Hall writes the owner's decisions (through the status, Studio and thought do
   problem that asks the owner takes Let the agent decide after its own choices. Nothing is sent before Confirm or Enter. A
   question left to the agent is with the agent until the agent settles the click, also after a reload; it comes back when the
   agent drafts, could not do it, or did not read the click in time.
+- **What came since the owner last looked is marked "New" in For you and can be listed alone** (`hall/arrived.ts`, read through
+  `lib/floor/doorSeen.ts`; per browser and game): a new question, a new draft or round on an old one, or one that came back.
+  The first visit marks nothing. A mark stays until the owner opened the item and went on, or pressed "Mark all as seen"; on a
+  phone the list alone opens nothing. It never decides what waits, and sample data is not noted.
 - **Typed words are never lost unsent.** A note beside a conflict choice, a recheck, a review or a draft confirmation
   goes with the answer, and the reply bar says so; an ask without choices is answered in the owner's words. A write that
   did not carry some words leaves them in the draft (`reply.ts`, `unsentOf`).
