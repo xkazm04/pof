@@ -249,8 +249,41 @@ describe('validation', () => {
     expect(writeDecision(g, { dimension: 'vision.scope', action: 'change', value: 'A large game' })).toMatchObject({ ok: false, status: 409 });
     // Evidence is still recorded, and the lock holds.
     expect(writeDecision(g, { dimension: 'vision.scope', action: 'evidence', evidence: { name: 'Scope review', passed: true } })).toMatchObject({ ok: true, data: { state: 'locked' } });
-    expect(recordOwnerAction(g, { kind: 'move', dimension: 'vision.scope', value: 'confirmed' }).ok).toBe(true);
+    const unlock = recordOwnerAction(g, { kind: 'move', dimension: 'vision.scope', value: 'confirmed' });
+    expect(unlock.ok && ackInbox(g, { id: unlock.data.inboxId, state: 'applied' }).ok).toBe(true);
     expect(writeDecision(g, { dimension: 'vision.scope', action: 'change', value: 'A large game' }).ok).toBe(true);
+  });
+
+  it('an agent does not take away an answer of the owner it has not settled', () => {
+    const g = freshGame();
+    onboard(g);
+    const dimension = 'look.art';
+    writeDecision(g, { dimension, action: 'confirm', value: 'Riso print' }, { now: T0 });
+    const click = recordOwnerAction(g, { kind: 'answer', dimension, value: 'Oil paint' }, { now: at(1000) });
+    if (!click.ok) throw new Error(click.error);
+    const before = { row: decision(g, dimension), lines: count('gs_history', g) };
+    for (const w of [{ action: 'confirm', value: 'Woodcut' }, { action: 'change', value: 'Woodcut' }, { action: 'lock' }, { action: 'na', reason: 'x' }, { action: 'reopen' }] as const) {
+      const r = writeDecision(g, { dimension, ...w }, { now: at(2000) });
+      expect(r).toMatchObject({ ok: false, status: 409 });
+      if (!r.ok) expect(r.error).toMatch(new RegExp(`"Answered: Oil paint".*poof_inbox.*${click.data.inboxId}`));
+    }
+    expect({ row: decision(g, dimension), lines: count('gs_history', g) }).toEqual(before);
+    // What leaves the answer stored goes on, and so does another decision.
+    expect(writeDecision(g, { dimension, action: 'evidence', evidence: { name: 'Style', passed: false } }, { now: at(3000) }).ok).toBe(true);
+    expect(writeDecision(g, { dimension: 'vision.scope', action: 'confirm', value: 'Three acts' }, { now: at(3000) }).ok).toBe(true);
+    // Settled, the click was read: the agent may write again.
+    expect(ackInbox(g, { id: click.data.inboxId, state: 'applied' }, { now: at(4000) }).ok).toBe(true);
+    expect(writeDecision(g, { dimension, action: 'change', value: 'Oil paint, thin' }, { now: at(5000) }).ok).toBe(true);
+  });
+
+  it('a decision the owner handed over is the agent\'s to write, and a click that ran out holds nothing back', () => {
+    const g = freshGame();
+    onboard(g);
+    recordOwnerAction(g, { kind: 'decide-for-me', dimension: 'look.art' }, { now: at(1000) });
+    expect(writeDecision(g, { dimension: 'look.art', action: 'confirm', value: 'Woodcut' }, { now: at(2000) }).ok).toBe(true);
+    recordOwnerAction(g, { kind: 'move', dimension: 'look.art', value: 'open' }, { now: at(3000) });
+    expect(writeDecision(g, { dimension: 'look.art', action: 'confirm', value: 'Woodcut' }, { now: at(4000) })).toMatchObject({ ok: false, status: 409 });
+    expect(writeDecision(g, { dimension: 'look.art', action: 'confirm', value: 'Woodcut' }, { now: at(3000 + INBOX_TTL_MS) }).ok).toBe(true);
   });
 
   it('only a settled decision can be proven; a failed proof drops it to confirmed', () => {
