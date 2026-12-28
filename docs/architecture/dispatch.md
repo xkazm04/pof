@@ -243,7 +243,7 @@ them through, and `poof_status_guide` carries a `## Thoughts` section on how to 
 
 | Op | Body | Effect |
 | --- | --- | --- |
-| `submitPart` | `{ thoughtId, partIndex, items, title?, by? }` | The current part, in `running` or `sent-back` (else 409). Items must be exactly the recipe part's `produces` ids, with their types (400 names the expected ids). A fit's part 0 needs `setRecipe` first (409). Gate `review` -> part and thought `review` (`next: 'wait'`); gate `auto` -> part `approved`, next part `running` (`next: 'continue'`). |
+| `submitPart` | `{ thoughtId, partIndex, items, title?, by? }` | The current part, in `running` or `sent-back` (else 409). Items must be exactly the recipe part's `produces` ids, with their types (400 names the expected ids). An item that says `picked` is refused (400): only the owner's click picks. A fit's part 0 needs `setRecipe` first (409). Gate `review` -> part and thought `review` (`next: 'wait'`); gate `auto` -> part `approved`, next part `running` (`next: 'continue'`). |
 | `thoughtProgress` | `{ thoughtId, note, by? }` | A heartbeat: the note goes on the Daily run entry. No state change, no history line. |
 | `setRecipe` | `{ thoughtId, recipe, by? }` | Only on a fit thought, while part 0 is being worked; the recipe's kind must be the thought's. Stored on the thought until part 0 is approved. |
 | `finishThought` | `{ thoughtId, commit?, checks?, by? }` | Only on a `session` thought that is `applying` ("A session thought"). |
@@ -292,7 +292,8 @@ For `poof` thoughts only. `src/lib/dispatch/runner.ts` runs them; `thoughtWorktr
   (pick n -> n variants as a Decision Studio exploration, explorationId on the item), `thoughtProgress` /
   `submitPart` through `poof_status_write`, subagents for independent items, work and commit only in the worktree.
   No recipe yet: the fit brief (Poof's default recipe as JSON, `setRecipe`, then `submitPart` part 0 with item
-  `recipe`). Later turns: the next part, the owner's send-back note, Resume, or the budget nudge.
+  `recipe`). Later turns: the next part, the owner's send-back note, Resume, or the budget nudge. The next part and Resume
+  name the approved parts and the variant the owner picked on each (id, label, file); a send-back names the one picked before it.
 - **Resume** (`stuck`/`interrupted`): turns reset, part `running`; a thought whose last part is approved re-applies.
 - **Apply** (`continueThought(id, 'apply')`, thought `applying`): each `recipe.apply.gates` command runs in the
   worktree through the shell (15 min each). Green: uncommitted worktree changes are committed on the branch (never while

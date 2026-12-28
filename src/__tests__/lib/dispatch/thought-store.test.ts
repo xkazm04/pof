@@ -151,6 +151,9 @@ describe('submitPart', () => {
     expect(unknown).toMatchObject({ ok: false, status: 400 });
     expect(!unknown.ok && unknown.error).toMatch(/exactly the part's: lore, art; unknown portrait; missing art/);
     expect(submitPart(G, { thoughtId: t.id, partIndex: 0, items: [lore, { ...art, type: 'text' }] }, o(1))).toMatchObject({ ok: false, status: 400 });
+    // A pick is the owner's click: an item that arrives already picked would be approved without one.
+    const picked = submitPart(G, { thoughtId: t.id, partIndex: 0, items: [lore, { ...art, picked: 'v1' }] }, o(1));
+    expect(picked).toMatchObject({ ok: false, status: 400, error: expect.stringContaining('only the owner picks') });
     expect(submitPart(G, { thoughtId: t.id, partIndex: 1, items: [lore] }, o(1))).toMatchObject({ ok: false, status: 409 });
     expect(submitPart(G, { thoughtId: 't-00000000', partIndex: 0, items: [lore] }, o(1))).toMatchObject({ ok: false, status: 404 });
     expect(dump()).toBe(before);

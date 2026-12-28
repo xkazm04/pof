@@ -61,6 +61,29 @@ export function isFitPart(ctx: Pick<BriefContext, 'thought' | 'recipe'>): boolea
   return ctx.thought.partIndex === 0 && part?.id === FIT_PART_ID && !recipePartFor(ctx.recipe, part);
 }
 
+/** The variants the owner picked on these parts, by name and file: an id alone does not say which one it was. */
+function pickLines(parts: readonly Pick<ThoughtPart, 'title' | 'items'>[]): string[] {
+  return parts.flatMap((p) => p.items.flatMap((i) => {
+    if (!i.picked) return [];
+    const v = i.variants?.find((x) => x.id === i.picked);
+    const file = v?.image && 'path' in v.image ? `, ${v.image.path}` : '';
+    const from = v ? ` (${JSON.stringify(v.label)}${file})` : i.explorationId ? ` of the exploration \`${i.explorationId}\`` : '';
+    return [`- ${p.title} / ${i.label}: the owner picked \`${i.picked}\`${from}`];
+  }));
+}
+
+/** The parts the owner (or an auto gate) let through, and what was picked on them: later parts build on it. */
+function approvedSoFar(t: Pick<Thought, 'parts'>): string[] {
+  const approved = t.parts.filter((p) => p.state === 'approved');
+  return approved.length ? ['## Approved so far', approved.map((p) => `${p.index}. ${p.title}`).join('; '), ...pickLines(approved), ''] : [];
+}
+
+/** What the owner had picked on the part they sent back: "darker" is said about that one. */
+function pickedBefore(part: ThoughtPart | undefined): string[] {
+  const picks = part ? pickLines([part]) : [];
+  return picks.length ? ['When they sent it back, this was picked:', ...picks, ''] : [];
+}
+
 function produceLine(p: RecipeProduce, paths: string): string {
   const what = p.brief ? `: ${p.brief}` : '';
   const pick = p.pick
@@ -125,6 +148,7 @@ export function buildThoughtFirstPrompt(ctx: BriefContext): string {
     '',
     ...recordsSection(t.records, ctx.gameId),
     ...recipe,
+    ...approvedSoFar(t),
     ...partSection(ctx),
     '',
     '## How you report',
@@ -157,12 +181,13 @@ function applyFixLines(ctx: BriefContext, note: string): string[] {
 
 /** A resumed turn: only what changed since the session's last turn. */
 export function buildThoughtLaterPrompt(ctx: BriefContext, why: LaterTurn): string {
+  const part = ctx.thought.parts[ctx.thought.partIndex];
   switch (why.kind) {
     case 'next-part':
-      return ['The previous part is approved. Work the next part now.', '', ...partSection(ctx)].join('\n');
+      return ['The previous part is approved. Work the next part now.', '', ...approvedSoFar(ctx.thought), ...partSection(ctx)].join('\n');
     case 'sent-back':
       return [
-        `The owner sent part ${ctx.thought.partIndex} back. Their note:`, '', why.note, '',
+        `The owner sent part ${ctx.thought.partIndex} back. Their note:`, '', why.note, '', ...pickedBefore(part),
         'Change what the note asks, then submit the part again.', '', ...applyFixLines(ctx, why.note), ...partSection(ctx),
       ].join('\n');
     case 'nudge':
@@ -171,9 +196,9 @@ export function buildThoughtLaterPrompt(ctx: BriefContext, why: LaterTurn): stri
         'Submit the part with submitPart when its items are ready; if something blocks you, say what in a thoughtProgress note and submit what you have.',
       ].join('\n');
     case 'resume': {
-      const note = ctx.thought.parts[ctx.thought.partIndex]?.note;
-      const sent = note ? ['The owner had sent this part back. Their note:', '', note, '', ...applyFixLines(ctx, note)] : [];
-      return ['The owner pressed Resume. Pick the part up where it stopped.', '', ...sent, ...partSection(ctx)].join('\n');
+      const note = part?.note;
+      const sent = note ? ['The owner had sent this part back. Their note:', '', note, '', ...pickedBefore(part), ...applyFixLines(ctx, note)] : [];
+      return ['The owner pressed Resume. Pick the part up where it stopped.', '', ...approvedSoFar(ctx.thought), ...sent, ...partSection(ctx)].join('\n');
     }
   }
 }
@@ -185,7 +210,7 @@ function sessionNow(ctx: SessionBriefContext): string[] {
   const t = ctx.thought;
   const part = t.parts[t.partIndex];
   const note = part?.note ?? '';
-  const sent = note ? ['## The owner sent this part back. Their note', note, ''] : [];
+  const sent = note ? ['## The owner sent this part back. Their note', note, '', ...pickedBefore(part)] : [];
   const fixFirst = note.includes(APPLY_FAILED_MARK) ? ['Make the failed check pass and commit the fix. The owner reviews the part again.', ''] : [];
   switch (t.state) {
     case 'running':
@@ -220,8 +245,6 @@ export function buildSessionBrief(ctx: SessionBriefContext): string {
   const recipe = ctx.recipe && !isFitPart(ctx)
     ? ['## The recipe', `"${ctx.recipe.title}": ${ctx.recipe.parts.map((p, i) => `${i}. ${p.title} (${p.gate})`).join('; ')}.`, ...(ctx.recipe.summary ? [ctx.recipe.summary] : []), '']
     : [];
-  const approved = t.parts.filter((p) => p.state === 'approved');
-  const picks = approved.flatMap((p) => p.items.filter((i) => i.picked).map((i) => `- ${p.title} / ${i.label}: the owner picked \`${i.picked}\``));
   return [
     `# Poof thought ${t.id} - ${ctx.gameTitle}`,
     '',
@@ -232,7 +255,7 @@ export function buildSessionBrief(ctx: SessionBriefContext): string {
     '',
     ...recordsSection(t.records, ctx.gameId),
     ...recipe,
-    ...(approved.length ? ['## Approved so far', approved.map((p) => `${p.index}. ${p.title}`).join('; '), ...picks, ''] : []),
+    ...approvedSoFar(t),
     ...sessionNow(ctx),
     '',
     '## Where you work',

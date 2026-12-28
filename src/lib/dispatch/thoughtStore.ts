@@ -486,6 +486,8 @@ export function submitPart(gameId: string, body: SubmitPartBody, opts: WriteOpts
     }
     const wrongType = b.items.filter((i) => spec.produces.find((p) => p.id === i.id)?.type !== i.type);
     if (wrongType.length) refuse(`wrong type for ${wrongType.map((i) => `${i.id} (expected ${spec.produces.find((p) => p.id === i.id)?.type})`).join(', ')}`);
+    const prePicked = b.items.filter((i) => i.picked !== undefined);
+    if (prePicked.length) refuse(`only the owner picks: leave \`picked\` out of ${prePicked.map((i) => i.id).join(', ')}`);
     const noVariants = b.items.filter((i) => spec.produces.find((p) => p.id === i.id)?.pick && !i.variants && !i.explorationId);
     if (noVariants.length) refuse(`these items are picks: give them variants (or an explorationId): ${noVariants.map((i) => i.id).join(', ')}`);
     const title = b.title?.trim() || undefined;

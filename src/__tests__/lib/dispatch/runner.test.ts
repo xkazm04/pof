@@ -206,6 +206,37 @@ describe('thought runner: turns', () => {
     expect(store.get(t.id).thought.state).toBe('review');
   });
 
+  it('the agent is told which variant the owner picked: on the next part, on a send-back and on Resume', async () => {
+    const store = new FakeStore();
+    const t = store.add(RECIPE, { partIndex: 1 });
+    const pickB = () => {
+      store.get(t.id).thought.parts[1].items = [{
+        id: 'concept', label: 'Art concept', type: 'image', picked: 'b',
+        variants: [{ id: 'a', label: 'Rusted plate' }, { id: 'b', label: 'Sea cloak', image: { path: 'art/knight-b.png' } }],
+      }];
+    };
+    const exec = wire(store, () => { store.submit(t.id); });
+    const picked = 'Art / Art concept: the owner picked `b` ("Sea cloak", art/knight-b.png)';
+    expect(startThought(GAME, t.id).ok).toBe(true);
+    await settled(t.id);
+    pickB();
+    store.sendBack(t.id, 'darker');
+    expect(continueThought(GAME, t.id, 'sent-back').ok).toBe(true);
+    await settled(t.id);
+    expect(exec.spawns[1].prompt).toContain(picked);
+    pickB();
+    store.approve(t.id);
+    expect(continueThought(GAME, t.id, 'approved').ok).toBe(true);
+    await settled(t.id);
+    expect(exec.spawns[2].prompt).toContain(picked);
+    // A restart between the approval and its turn: Resume is the first word the session gets about the pick.
+    Object.assign(store.get(t.id).thought, { state: 'interrupted' });
+    store.get(t.id).thought.parts[2].state = 'running';
+    expect(continueThought(GAME, t.id, 'resume').ok).toBe(true);
+    await settled(t.id);
+    expect(exec.spawns[3].prompt).toContain(picked);
+  });
+
   it('a fence breach keeps an approval already given: Resume applies instead of redoing the part', async () => {
     const store = new FakeStore();
     const t = store.add(RECIPE, { partIndex: 2 });
