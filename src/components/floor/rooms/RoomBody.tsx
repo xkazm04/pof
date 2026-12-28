@@ -12,7 +12,7 @@ import { floorHref } from '@/lib/floor/url';
 import type { RoomSummary } from '../plan/summary';
 import type { Entry } from './model/catalog';
 import { economyKpis, extraColumns, ledgerItems } from './model/story';
-import { groupBy, shortFacet } from './model/text';
+import { fmt, groupBy, shortFacet } from './model/text';
 import { roomIndex } from './model/visibleIds';
 import { CoverageStrip, type StripHandle } from './mast/CoverageStrip';
 import { DecisionMarker, Figures, MastKpis, RoomMast } from './mast/RoomMast';
@@ -161,7 +161,7 @@ export function RoomBody(p: RoomBodyProps) {
   } else if (shown.checks) side = <MastKpis items={checkCounts(shown.checks).map((x) => ({ key: x.key, n: String(x.n), label: x.label }))} />;
   else if (shown.node !== 'llm-cost') {
     // The spend room draws its own figures, formatted; the mast does not repeat them.
-    side = <MastKpis items={(shown.facts ?? []).slice(0, 3).map((f, i) => ({ key: `f${i}`, n: f.value === undefined ? '?' : String(f.value), label: f.label }))} />;
+    side = <MastKpis items={(shown.facts ?? []).slice(0, 3).map((f, i) => ({ key: `f${i}`, n: f.value === undefined ? '?' : typeof f.value === 'number' ? fmt(f.value) : f.value, label: f.label }))} />;
   }
 
   return (
