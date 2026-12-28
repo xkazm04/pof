@@ -51,7 +51,7 @@ shown, and it is logged once for each content it had (`src/lib/game-status/damag
 | `gs_meta` | `game_id` | pitch, genre, engine, phase, launch_at, launch_label, milestones_json (sorted by date), onboarded_at, updated_at. **A game has a status once this row exists**; any write creates it. |
 | `gs_decisions` | `game_id, dimension` | state, answer, proposal, reason, source, decided_by, decided_at. A decision with no row is `open`. |
 | `gs_problems` | `game_id, id` | kind, dimension, severity, title, detail, cause, owner, action_json (`ProblemAction`), opened_at, status, fixed_at |
-| `gs_evidence` | (rows) | dimension, name, run_ref, checked, passed, at, file_path, file_home, file_size, file_mtime, file_hash, file_commit |
+| `gs_evidence` | (rows) | dimension, name, run_ref, checked, passed, at, answer, file_path, file_home, file_size, file_mtime, file_hash, file_commit |
 | `gs_quest_evidence` | (rows) | quest, name, run_ref, checked, passed, at and the file columns of `gs_evidence`: tests of quests, never a decision's check |
 | `gs_assets` | `game_id, id` | name, category, stage, licence, source, tool, model, path, media_json (a media file's facts), home (`game`, `poof`, or null when the file was in neither folder: "Two homes for files"), file_at, file_size, file_mtime, file_hash, file_commit |
 | `gs_collections` | `game_id, id` | label, one (the word for one record), plan_group, about, parts_json (the parts every record goes through, in order) |
@@ -198,7 +198,7 @@ it is named on, as text, a picture, a video, a model or a sound ([floor-plan.md]
 
 | Claim | Where the file is named | How it reads without one |
 |---|---|---|
-| a decision's passing check | `runRef` (one readable file among the passing checks is enough) | the decision reads `confirmed` |
+| a decision's passing check | `runRef` (one readable file among the passing checks of the present answer is enough) | the decision reads `confirmed` |
 | a record's part reported `done` | `proof`, still what it was when it was reported | it reads Reported done; `reported.proven` is false, and its words say why |
 | a story beat, a character's coverage item or an inventory item reported `done` | `proof` (`setProduction`) | it reads Reported done with the sentence that says why ([floor-plan.md](floor-plan.md)); the write's `notProven` names it |
 | an achievement | `implemented` done and `proof` names a readable file (`achievementProof`) | counted as reported built; its room shows Implemented as Reported done with the reason, the plan area reads measured only when all are proven |
@@ -209,6 +209,14 @@ sentence, or be an absolute path inside one of the two homes. A URL or a command
 
 Readiness, the areas (rooms and tiles), the Hall and the decision page all read the snapshot's state, so they count
 one thing (`proven-needs-file.test.ts`).
+
+### A check is about the answer it was recorded for
+
+A check's row keeps the answer the decision had then (`gs_evidence.answer`). After another answer, by an agent or by the
+owner, the old pass stays in the list, marked as run before the wording changed, and no longer proves the decision:
+`unproven` says `The check "<name>" passed for an earlier answer.` When the earlier answer comes back, its check counts
+again. A failing check still counts until it passes. A row from before the column, or of a decision that had no answer,
+keeps null and counts as it did.
 
 ## Changed since it was checked
 

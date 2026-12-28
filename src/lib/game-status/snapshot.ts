@@ -150,7 +150,7 @@ export function buildSnapshot(gameId: string, now: Date = new Date(), opts: { db
     const mine = checks.get(d.id) ?? [];
     // What claims proof: a decision stored as proven, and a locked one that has a passing check.
     const claimed = row?.state === 'evidenced' || (row?.state === 'locked' && mine.some((e) => e.passed === 1));
-    const unproven = na ? [] : unprovenReasons(mine, claimed, file);
+    const unproven = na ? [] : unprovenReasons(mine, claimed, file, row?.answer);
     const failing = na ? [] : mine.filter((e) => e.passed !== 1).map((e) => e.name);
     const state = readsAs((row?.state ?? 'open') as DecisionState, openProblems.filter((p) => p.dimension === d.id), unproven);
     const ev = latestEvidence.get(d.id);

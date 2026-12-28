@@ -53,10 +53,11 @@ Hall's decision card, its Record dialog, an operation's linked decision and the 
 the stored `decided_by`: `You picked`, `Recorded by agent · <tool>` (the stored name is who wrote the line, so an agent
 never claims the owner's choice), or `Picker not recorded`. A check is **stale** when it ran before the decision's
 wording last changed (`wordingChangedAt` over the append-only `gs_history`: a draft, a changed answer, a confirm or lock
-with new words, or "not needed"); the reader sets `checks[].stale` and `changedAt` on the decision page. The **decision
+with new words, or "not needed"), or when it was recorded for another answer than the one the decision has now, by an
+agent or by the owner; the reader sets `checks[].stale` and `changedAt` on the decision page. The **decision
 legend** folds the ladder (Not started, Asked now, Proposed, Confirmed, Locked, Proven) and the two states that are not
 rungs (Blocked, Not needed) in the Hall's own words, with the current state marked. A decision that does not read as
-proven says why (`unproven`: a failing check, no readable file, a changed file).
+proven says why (`unproven`: a failing check, no readable file, a changed file, a check of an earlier answer).
 
 ## Data: one direction
 
