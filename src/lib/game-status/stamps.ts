@@ -34,6 +34,18 @@ export function stampProofs(gameId: string, refs: Iterable<string>, places?: Pla
   return out;
 }
 
+/** The path an import means: the one it gives, else the stored one, else the id. An empty `path` means the id again. */
+export function assetPath(asset: { id?: unknown; path?: unknown }, stored: Pick<AssetRow, 'path'> | undefined): string | undefined {
+  if (typeof asset?.path === 'string' && asset.path.trim()) return asset.path.trim();
+  if (asset?.path === undefined && stored?.path) return stored.path;
+  return typeof asset?.id === 'string' ? asset.id : undefined;
+}
+
+/** The row stored for one asset of a game. */
+export function storedAsset(gameId: string, id: string): AssetRow | undefined {
+  return getStatusDb().prepare('SELECT * FROM gs_assets WHERE game_id = ? AND id = ?').get(gameId, id) as AssetRow | undefined;
+}
+
 /** The file of each asset of an import, by its path. A hash already stored for the same size and time is not read again. */
 export function stampAssets(gameId: string, assets: readonly { id?: unknown; path?: unknown }[], opts: { db?: Database.Database; places?: PlacesDeps }): Map<string, AssetStamp> {
   const out = new Map<string, AssetStamp>();
@@ -41,11 +53,12 @@ export function stampAssets(gameId: string, assets: readonly { id?: unknown; pat
   const db = opts.db ?? getStatusDb();
   if (opts.db) ensureStatusTables(db);
   const places = opts.places ?? placesOf(gameId), budget = { left: WRITE_BUDGET_BYTES };
-  const stored = new Map((db.prepare('SELECT path, id, file_size, file_mtime, file_hash FROM gs_assets WHERE game_id = ? AND file_hash IS NOT NULL').all(gameId) as AssetRow[])
-    .map((r) => [r.path ?? r.id, { size: r.file_size as number, mtime: r.file_mtime as number, hash: r.file_hash as string }]));
+  const rows = db.prepare('SELECT path, id, file_size, file_mtime, file_hash FROM gs_assets WHERE game_id = ?').all(gameId) as AssetRow[];
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const stored = new Map(rows.filter((r) => r.file_hash).map((r) => [r.path ?? r.id, { size: r.file_size as number, mtime: r.file_mtime as number, hash: r.file_hash as string }]));
   let commit: string | null | undefined;
   for (const a of assets) {
-    const rel = typeof a?.path === 'string' && a.path.trim() ? a.path.trim() : typeof a?.id === 'string' ? a.id : undefined;
+    const rel = assetPath(a, typeof a?.id === 'string' ? byId.get(a.id) : undefined);
     if (!rel) continue;
     const f = resolveGameFile(gameId, rel, places);
     if (!f.ok) continue;

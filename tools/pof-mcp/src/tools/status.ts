@@ -465,7 +465,7 @@ const WRITE_FIELDS: Record<string, unknown> = {
   checked: { type: 'string', description: 'addEvidence: when the check ran (ISO instant).' },
   assets: {
     type: 'array',
-    description: 'importAssets: one record per file; id = the repo-relative path (1..256 letters, digits, spaces, ".", "_", "-", "/"; no ".."). '
+    description: 'importAssets: one record per file; id = the repo-relative path (1..256 letters, digits, spaces, ".", "_", "-", "/"; no ".."). A field left out stays as stored, "" clears it. '
       + '`media`: a media file\'s facts, measured at ingest: { type, basis: real|derived, from, for?: { node, id, stage? }, kind?, cells?, frames?, durationMs?, poster?, peaks? (0..1), w?, h?, bytes?, timing?, text?, temp?, concept?, note?, order? }.',
     items: obj({
       id: STR, name: STR, category: STR, stage: STR, licence: STR, source: STR, tool: STR, model: STR, path: STR,

@@ -47,6 +47,7 @@ import { setRecords } from '@/lib/floor/read/recordsAnswer';
 import { removeRecords } from '@/lib/game-status/records';
 import { recordCombat, removeCombat } from '@/lib/game-status/combat';
 import { withMeasuredMedia } from '@/lib/game-status/mediaFacts';
+import { storedAsset } from '@/lib/game-status/stamps';
 import type { FinishThoughtBody, SetRecipeBody, SubmitPartBody, ThoughtProgressBody } from '@pof-std/contracts';
 
 type Ctx = { params: Promise<{ gameId: string }> };
@@ -63,7 +64,7 @@ const HANDLERS: Record<(typeof STATUS_WRITE_OPS)[number], (gameId: string, b: Bo
     : addEvidence(g, b as unknown as { dimension: string; name: string; passed: boolean })),
   // GIF and audio facts are measured from the files before the write (`mediaFacts.ts`); the answer says what was not.
   importAssets: async (g, b) => {
-    const { assets, report } = await withMeasuredMedia(g, b.assets);
+    const { assets, report } = await withMeasuredMedia(g, b.assets, { stored: (id) => storedAsset(g, id) });
     const r = importAssets(g, assets as AssetInput[], typeof b.by === 'string' ? { by: b.by } : {});
     return r.ok ? { ...r, data: { ...r.data, mediaFacts: report } } : r;
   },

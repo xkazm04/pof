@@ -28,10 +28,11 @@ import { closeGameId } from './gameRefusal';
 import { isWellFormedGameId } from '@/lib/games/types';
 import { publishStatusChanged } from './events';
 import { fileReader, latestChecks, readsAs, unprovenReasons, wireDimension, type ProofRead } from './proof';
-import { stampAssets, stampRef, type AssetStamp, type Stamp } from './stamps';
+import { assetPath, stampAssets, stampRef, type AssetStamp, type Stamp } from './stamps';
 import { thoughtNotRead, thoughtNotWorked } from '@/lib/dispatch/thoughtUnread';
 import { placesOf, type FileHome, type PlacesDeps } from '@/lib/floor/read/places';
-import { AssetMediaSchema } from './assetMedia';
+import { AssetMediaSchema, withoutMeasured } from './assetMedia';
+import { storedJson } from './damaged';
 import {
   ensureStatusTables, getStatusDb, type AssetRow, type DecisionRow, type EvidenceRow, type InboxRow, type ProblemRow,
 } from './statusDb';
@@ -463,9 +464,11 @@ export function addEvidence(gameId: string, input: { dimension: string; name: st
   });
 }
 
+/** A field left out stays as it is stored; `null` or an empty text clears it. */
 export interface AssetInput {
-  id: string; name: string; category?: string; stage?: string; licence?: string; source?: string; tool?: string; model?: string; path?: string;
-  /** A media file's facts (`AssetMediaSchema`, `./assetMedia.ts`); absent = not a registered media file. */
+  id: string; name: string; category?: string | null; stage?: string | null; licence?: string | null; source?: string | null;
+  tool?: string | null; model?: string | null; path?: string | null;
+  /** A media file's facts (`AssetMediaSchema`, `./assetMedia.ts`); none = not a registered media file. */
   media?: unknown;
   /** Whose the file is: `game` (in the game's folder) or `poof` (kept to help make it). Left out = where the file is. */
   home?: FileHome;
@@ -482,7 +485,7 @@ const ASSET_FIELDS = ['category', 'stage', 'licence', 'source', 'tool', 'model',
 export const IMPORT_ASSETS_MAX = 5000;
 
 function mediaJson(v: unknown, field: string): string | null {
-  if (v === undefined) return null;
+  if (v === null) return null;
   const r = runParse(AssetMediaSchema, v);
   return r.ok ? JSON.stringify(r.value) : refuse(issuesText(field, r.issues));
 }
@@ -494,6 +497,16 @@ function homeFor(at: FileHome | undefined, claimed: unknown, field: string, rel:
   return refuse(claimed === 'poof'
     ? `${field}: "${rel}" is in the game's folder, so it is the game's own. Leave home out, or give Poof's copy another path under ${places.pofDir ?? '~/.pof/games/<id>'}`
     : `${field}: "${rel}" is in Poof's folder, not in the game's. An asset the game uses lives in the game's own folder`);
+}
+
+/**
+ * The stored media facts of an asset whose import names none. When the file has another content than it had, what was
+ * measured of the old one goes. Facts that can not be read stay as they are, so the page keeps saying so.
+ */
+function keptMedia(text: string | null, otherContent: boolean): string | null {
+  if (!text || !otherContent) return text;
+  const json = storedJson(text), r = json.ok ? AssetMediaSchema.safeParse(json.value) : undefined;
+  return r?.success ? JSON.stringify(withoutMeasured(r.data)) : text;
 }
 
 /**
@@ -512,7 +525,8 @@ function keepPrint(next: AssetRow, old: AssetRow): boolean {
 }
 
 /**
- * Bulk upsert by id. Re-importing the same records changes nothing and appends no history (idempotent). An asset
+ * Bulk upsert by id. Re-importing the same records changes nothing and appends no history (idempotent). What a record
+ * leaves out stays as it is stored, so a call about one fact never takes the licence or the source away. An asset
  * may carry `media` (a media file's facts, `AssetMediaSchema`): validated here, stored as `media_json`. Every file is
  * looked for, so `home` says whose it is and the answer names the ones that are nowhere.
  */
@@ -528,21 +542,26 @@ export function importAssets(gameId: string, assets: AssetInput[], opts: ImportO
     const places = opts.places ?? placesOf(gameId);
     const homes = { game: 0, poof: 0, notFound: 0 }, lost: string[] = [];
     const when = at;
-    const rows: AssetRow[] = assets.map((a, i) => {
+    const get = db.prepare('SELECT * FROM gs_assets WHERE game_id = ? AND id = ?');
+    const rows = assets.map((a, i): { row: AssetRow; old: AssetRow | undefined; moved: boolean } => {
       const id = typeof a?.id === 'string' && ASSET_ID.test(a.id) ? a.id : refuse(`assets.${i}.id must be a relative path of 1..256 letters, digits, spaces, ".", "_", "-" or "/", without ".."`);
       if (seen.has(id)) refuse(`assets.${i}.id ${JSON.stringify(id)} appears twice`);
       seen.add(id);
+      const old = get.get(gameId, id) as AssetRow | undefined;
       const row = { game_id: gameId, id, name: text(a.name, `assets.${i}.name`, true) } as AssetRow;
-      for (const f of ASSET_FIELDS) row[f] = text(a[f], `assets.${i}.${f}`) ?? null;
-      row.media_json = mediaJson(a.media, `assets.${i}.media`);
-      const rel = row.path ?? row.id, stamp = stamps.get(rel), at = stamp?.home;
+      for (const f of ASSET_FIELDS) row[f] = a[f] === undefined ? old?.[f] ?? null : text(a[f], `assets.${i}.${f}`) ?? null;
+      const rel = assetPath(a, old) ?? id, stamp = stamps.get(rel), at = stamp?.home;
       row.home = homeFor(at, a.home, `assets.${i}`, rel, places) ?? null;
       Object.assign(row, { file_at: stamp ? when : null, file_size: stamp?.size ?? null, file_mtime: stamp?.mtime ?? null, file_hash: stamp?.hash ?? null, file_commit: stamp?.commit ?? null });
       homes[at ?? 'notFound']++;
       if (!at) lost.push(rel);
-      return row;
+      // What was stored about another file says nothing of this one.
+      const same = old && (old.path ?? old.id) === rel, moved = same ? keepPrint(row, old) : !!old && (!row.file_hash || row.file_hash !== old.file_hash);
+      // A file that is gone for now is still whose it was.
+      if (same) row.home ??= old.home;
+      row.media_json = a.media === undefined ? keptMedia(old?.media_json ?? null, moved) : mediaJson(a.media, `assets.${i}.media`);
+      return { row, old, moved };
     });
-    const get = db.prepare('SELECT * FROM gs_assets WHERE game_id = ? AND id = ?');
     const upsert = db.prepare(`INSERT INTO gs_assets (game_id, id, name, category, stage, licence, source, tool, model, path, media_json, home, file_at, file_size, file_mtime, file_hash, file_commit)
       VALUES (@game_id, @id, @name, @category, @stage, @licence, @source, @tool, @model, @path, @media_json, @home, @file_at, @file_size, @file_mtime, @file_hash, @file_commit)
       ON CONFLICT(game_id, id) DO UPDATE SET name = excluded.name, category = excluded.category, stage = excluded.stage,
@@ -550,12 +569,8 @@ export function importAssets(gameId: string, assets: AssetInput[], opts: ImportO
         media_json = excluded.media_json, home = excluded.home, file_at = excluded.file_at, file_size = excluded.file_size,
         file_mtime = excluded.file_mtime, file_hash = excluded.file_hash, file_commit = excluded.file_commit`);
     let added = 0; let updated = 0; let unchanged = 0;
-    for (const r of rows) {
-      const old = get.get(gameId, r.id) as AssetRow | undefined;
+    for (const { row: r, old, moved } of rows) {
       if (!old) { added++; upsert.run(r); continue; }
-      // A file that is gone for now is still whose it was.
-      r.home ??= old.home;
-      const moved = keepPrint(r, old);
       const same = !moved && old.name === r.name && ASSET_FIELDS.every((f) => old[f] === r[f]) && (old.media_json ?? null) === r.media_json && (old.home ?? null) === r.home;
       // The same content under a new date, or a row from before prints were kept: stored quietly.
       if (same) { unchanged++; if ((old.file_mtime ?? null) !== r.file_mtime) upsert.run(r); continue; }
