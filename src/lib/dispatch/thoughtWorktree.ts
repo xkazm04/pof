@@ -9,6 +9,9 @@
  * Every git call goes through `dispatch/git.ts` and every failure returns its reason. A game that declares `studio.prep`
  * (gitignored files a checkout needs) gets them copied into each new worktree.
  *
+ * A worktree is locked while it is prepared (checkout, submodules, prep files) and unlocked as the last step. One that
+ * is still locked so was cut short or failed: no agent ever worked in it, and it is made again, never reused.
+ *
  * Removal unlinks top-level links (junctions, symlinks) before `git worktree remove --force` (fleet CONVENTION
  * 2026-09-29: `--force` must never meet a node_modules junction into the shared checkout; submodules need the flag).
  */
@@ -26,7 +29,7 @@ export interface ThoughtPaths {
   gameId: string;
   /** The game repo's main checkout (the fence watches it; the merge runs in it). */
   gameRoot: string;
-  /** The PoF repo root (the fence watches it too). */
+  /** The PoF repo root. */
   pofRoot: string;
   /** `<game root>-wt`. */
   worktreesDir: string;
@@ -114,10 +117,36 @@ function copyPrep(paths: ThoughtPaths, worktree: string): Result<string[], strin
   return ok(warnings);
 }
 
+/** The lock reason while Poof prepares a worktree. Git writes it before the checkout, so it outlives a crash. */
+const PREPARING = 'Poof is preparing this worktree';
+/** Git's own reason during the checkout of a `worktree add` that asks for no lock. */
+const GIT_PREPARING = 'initializing';
+
+/** Whether the preparation of this worktree never ended. A lock with any other reason is somebody's own. */
+async function isUnfinished(worktree: string, git: GitRun): Promise<boolean> {
+  const dir = await git(worktree, ['rev-parse', '--absolute-git-dir']);
+  if (!dir.ok) return false;
+  try {
+    const reason = fs.readFileSync(path.join(dir.data.trim(), 'locked'), 'utf8').trim();
+    return reason === PREPARING || reason === GIT_PREPARING;
+  } catch { return false; } // no lock: it was finished
+}
+
+/** Remove a worktree that was never finished. No agent worked in it, so nothing in it is anyone's work. */
+async function discardUnfinished(paths: ThoughtPaths, worktree: string, git: GitRun): Promise<Result<void, string>> {
+  const next = `delete the folder ${worktree}, then press Resume`;
+  try { unlinkTopLevelLinks(worktree); } catch (e) {
+    return err(`the unfinished worktree cannot be read (${e instanceof Error ? e.message : 'readdir failed'}); ${next}`);
+  }
+  // Twice `--force`: it is still locked, and a worktree with submodules is refused without it.
+  const removed = await git(paths.gameRoot, ['worktree', 'remove', '--force', '--force', worktree], WORKTREE_ADD_TIMEOUT_MS);
+  return removed.ok ? ok(undefined) : err(`the unfinished worktree could not be removed (${removed.error}); ${next}`);
+}
+
 /**
- * Make (or pick up again) the thought's worktree. An existing worktree on `thought/<id>` is reused; a kept branch with
- * no worktree gets one again; otherwise a new branch is cut from the main branch. A failed fresh `worktree add`
- * unlocks and prunes what it left (the fresh branch included); a reused branch is never deleted.
+ * Make (or pick up again) the thought's worktree. An existing worktree on `thought/<id>` is reused, unless it was never
+ * finished: then it is made again. A kept branch with no worktree gets one again; otherwise a new branch is cut from the
+ * main branch. A failed preparation removes what it left (the fresh branch included); a reused branch is never deleted.
  */
 export async function prepareThoughtWorktree(paths: ThoughtPaths, id: string, git: GitRun = runGit): Promise<Result<PreparedThoughtWorktree, string>> {
   if (!THOUGHT_ID.test(id)) return err(`${JSON.stringify(id)} is not a thought id`);
@@ -125,23 +154,28 @@ export async function prepareThoughtWorktree(paths: ThoughtPaths, id: string, gi
   const branch = thoughtBranch(id);
   if (fs.existsSync(worktree)) {
     const cur = await git(worktree, ['branch', '--show-current']);
-    if (cur.ok && cur.data.trim() === branch) return ok({ worktree, branch, reused: true, warnings: [] });
-    return err(`${worktree} exists but is not a worktree on ${branch}; move it away first`);
+    if (!cur.ok || cur.data.trim() !== branch) return err(`${worktree} exists but is not a worktree on ${branch}; move it away first`);
+    if (!(await isUnfinished(worktree, git))) return ok({ worktree, branch, reused: true, warnings: [] });
+    const gone = await discardUnfinished(paths, worktree, git);
+    if (!gone.ok) return gone;
+    // `-d`, not `-D`: a branch that was only just cut goes with it, one with work of its own is refused and kept.
+    await git(paths.gameRoot, ['branch', '-d', branch]);
   }
   try { fs.mkdirSync(paths.worktreesDir, { recursive: true }); } catch (e) {
     return err(`cannot create ${paths.worktreesDir}: ${e instanceof Error ? e.message : 'mkdir failed'}`);
   }
   const reuseBranch = await branchExists(paths.gameRoot, branch, git);
   const undo = async (reason: string): Promise<Result<never, string>> => {
-    await git(paths.gameRoot, ['worktree', 'unlock', worktree]);
-    if (fs.existsSync(worktree)) await git(paths.gameRoot, ['worktree', 'remove', worktree]);
+    const gone = fs.existsSync(worktree) ? await discardUnfinished(paths, worktree, git) : ok(undefined);
+    if (!gone.ok) return err(`${reason}; ${gone.error}`);
+    await git(paths.gameRoot, ['worktree', 'unlock', worktree]); // a locked entry without its folder is not pruned
     await git(paths.gameRoot, ['worktree', 'prune']);
     if (!reuseBranch) await git(paths.gameRoot, ['branch', '-D', branch]);
     return err(reason);
   };
   const args = reuseBranch
-    ? ['worktree', 'add', '--quiet', worktree, branch]
-    : ['worktree', 'add', '--quiet', worktree, '-b', branch, paths.mainBranch];
+    ? ['worktree', 'add', '--quiet', '--lock', '--reason', PREPARING, worktree, branch]
+    : ['worktree', 'add', '--quiet', '--lock', '--reason', PREPARING, worktree, '-b', branch, paths.mainBranch];
   const added = await git(paths.gameRoot, args, WORKTREE_ADD_TIMEOUT_MS);
   if (!added.ok) return undo(added.error);
   if (fs.existsSync(path.join(worktree, '.gitmodules'))) {
@@ -150,6 +184,8 @@ export async function prepareThoughtWorktree(paths: ThoughtPaths, id: string, gi
   }
   const prep = copyPrep(paths, worktree);
   if (!prep.ok) return undo(prep.error);
+  const finished = await git(paths.gameRoot, ['worktree', 'unlock', worktree]);
+  if (!finished.ok) return undo(finished.error);
   return ok({ worktree, branch, reused: reuseBranch, warnings: prep.data });
 }
 
@@ -164,8 +200,8 @@ function unlinkTopLevelLinks(worktree: string): void {
 }
 
 /**
- * Remove the thought's worktree folder, keep the branch. Never `--force`: git refuses a worktree with uncommitted or
- * untracked work (or submodules), and that refusal is returned as the reason.
+ * Remove the thought's worktree folder, keep the branch. A worktree with uncommitted or untracked work is refused, and
+ * the refusal is returned as the reason.
  */
 export async function removeThoughtWorktree(paths: ThoughtPaths, worktree: string, git: GitRun = runGit): Promise<Result<{ removed: string }, string>> {
   if (path.dirname(path.resolve(worktree)) !== path.resolve(paths.worktreesDir) || !path.basename(worktree).startsWith('thought-')) {

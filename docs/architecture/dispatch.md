@@ -280,6 +280,8 @@ For `poof` thoughts only. `src/lib/dispatch/runner.ts` runs them; `thoughtWorktr
 - **Worktree.** `<game root>-wt/thought-<id>` on branch `thought/<id>`, cut from the game's main branch (the
   built-in game's configured `base`, else `main`, else `master`, else the main checkout's branch). Any game: `gameRootFor` covers built-in and
   `pof.game.json` games. A kept branch with no worktree gets one again; an existing worktree is reused.
+  It is locked (`git worktree add --lock`) until the checkout, the submodules and the prep files are all in. One found still
+  locked so was cut short: no agent worked in it, and it is made again. A failed preparation removes what it left.
 - **A turn.** Prepare the worktree, snapshot the fence (`thoughtFence.ts`: the game's main checkout's uncommitted changes and the worktree's branch only; not the Poof repo, which parallel sessions edit, and not the game's HEAD, which other thoughts' merges move), build the brief, spawn with cli-service
   `startExecution`: cwd = worktree, `--resume <sessionId>` after the first turn, the MCP config of `dispatch/pofMcpConfig.ts` (pof-mcp only,
   `--strict-mcp-config`), logs in `~/.pof/dispatch/logs` (beside the DB, never in the worktree), model from
