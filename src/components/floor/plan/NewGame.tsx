@@ -2,10 +2,11 @@
 
 /**
  * What a game nothing has been written about says on its plan: that, and the request to hand its agent. It shows only
- * when both the plan and the Hall were read and hold nothing, so a game that could not be read is never taken for an
- * empty one, and it leaves by itself with the first fact.
+ * when both the plan and the Hall were read and hold nothing somebody wrote, so a game that could not be read is never
+ * taken for an empty one, and it leaves by itself with the first fact somebody writes. Over rooms Poof filled itself it is one
+ * line that opens, so it does not cover them.
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import s from '../home/HomeNotice.module.css';
 import n from './NewGame.module.css';
 import { CopyRequest } from '../home/HomeNotice';
@@ -14,9 +15,12 @@ import { useGamesList } from '@/stores/gamesListStore';
 import type { FloorL0 } from '@/lib/floor/types';
 import type { HallWaiting } from './types';
 
-/** The plan holds no room, problem, decision or word about the game, and no agent is at work on it. */
+/** The room Poof fills with nobody writing: What changed, from the history of the game's folder. */
+const FILLED_BY_POOF: ReadonlySet<string> = new Set(['game-history']);
+
+/** Nobody wrote about the game: no problem, decision or word, no room but those Poof fills itself, and no agent at work on it. */
 export function planIsBlank(l0: FloorL0): boolean {
-  return !l0.areas.length && !l0.blockers?.length && !l0.decisionAreas?.length && !l0.readiness && !l0.meta.genre && !l0.meta.pitch
+  return l0.areas.every((a) => FILLED_BY_POOF.has(a.id)) && !l0.blockers?.length && !l0.decisionAreas?.length && !l0.readiness && !l0.meta.genre && !l0.meta.pitch
     && l0.hall.pendingDecisions.state === 'no-source' && !l0.hall.workingAgents.value && l0.structure.source === 'derived';
 }
 
@@ -24,6 +28,7 @@ export function NewGame({ gameId, l0, waiting }: { gameId: string; l0: FloorL0; 
   const { state, empty } = useHallRead(gameId);
   const { games } = useGamesList();
   const box = useRef<HTMLElement>(null);
+  const rooms = l0.areas.length > 0, [asked, setAsked] = useState(false), open = !rooms || asked;
   const show = planIsBlank(l0) && empty && state !== 'unread' && waiting?.count === 0;
   // The stage zooms on the wheel; over this panel the wheel scrolls it.
   useEffect(() => {
@@ -36,8 +41,11 @@ export function NewGame({ gameId, l0, waiting }: { gameId: string; l0: FloorL0; 
   return (
     <section ref={box} className={n.panel} data-plate-ui aria-label="Nothing written yet" data-testid="floor-new-game">
       <div className={s.page}>
-        <p className={n.lead}>Nothing has been written about {l0.meta.title} yet. This plan fills in by itself as your agent writes.</p>
-        <CopyRequest folder={games.find((g) => g.id === gameId)?.root} />
+        <div className={n.head}>
+          <p className={n.lead}>Nothing has been written about {l0.meta.title} yet. {rooms ? 'Poof found these rooms by itself.' : 'This plan fills in by itself as your agent writes.'}</p>
+          {rooms && <button type="button" className={s.quiet} aria-expanded={open} onClick={() => setAsked(!asked)}>{open ? 'Close the request' : 'Ask your agent'}</button>}
+        </div>
+        {open && <CopyRequest folder={games.find((g) => g.id === gameId)?.root} />}
       </div>
     </section>
   );

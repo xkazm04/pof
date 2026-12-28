@@ -107,7 +107,7 @@ export const TAKEN_ROOMS: Readonly<Record<string, string>> = {
   'combat-lab': 'the Combat lab fills it from a test result file (recordCombat)',
   'story-map': 'the Story map fills it from the quests; record them in the collection "quests"',
   economy: 'the decisions and setProduction { economy } fill it', dialogue: 'the lines of the quests fill it',
-  'asset-files': 'importAssets fills it', 'llm-cost': 'Poof counts it',
+  'asset-files': 'importAssets fills it', 'llm-cost': 'Poof counts it', 'game-history': 'Poof reads it from the history of the game\u2019s folder',
   combat: 'the decisions about combat fill it; name what you record (combos, damage-types, arenas)',
   controls: 'the decisions about movement and controls fill it; name what you record (key-bindings, moves)',
   'ai-difficulty': 'the decisions about AI and difficulty fill it; name what you record (behaviours, difficulty-levels)',

@@ -14,7 +14,7 @@ import { askLater, askNow } from './gitAsk';
 const AT_ONCE = 60;
 const kept = new Map<string, { stamp: string; iso: string | null }>();
 
-interface Repo { top: string; gitDir: string }
+export interface Repo { top: string; gitDir: string }
 
 /** The checkout `root` lies in (`.git` is a file in a worktree). */
 export function repoOf(root: string): Repo | undefined {

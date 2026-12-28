@@ -1,4 +1,5 @@
-/** A registered game with nothing written reads as blank, and stops being blank with its first fact. */
+/** A registered game with nothing written reads as blank, also when Poof read its folder's history, and stops being blank with the first fact somebody writes. */
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterAll, expect, it, vi } from 'vitest';
@@ -34,6 +35,12 @@ it('is blank until the first fact', () => {
   const h = before.hall;
   expect([h.decisions, h.explorations, h.voice, h.operations].map((x) => x.length)).toEqual([0, 0, 0, 0]);
   expect(h.agents.measured.value).toBe(0);
+  const git = (...args: string[]) => execFileSync('git', ['-C', ROOT, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  git('init', '-q'); git('add', '-A'); git('commit', '-q', '-m', 'the first day');
+  const known = read().l0;
+  expect(known.areas.map((a) => [a.id, a.metrics[0]?.value])).toEqual([['game-history', 1]]);
+  // Nobody wrote it, so the request for the agent stays.
+  expect(planIsBlank(known)).toBe(true);
   expect(setMeta(G, { pitch: 'A first word.' })).toMatchObject({ ok: true });
   expect(planIsBlank(read().l0)).toBe(false);
 });

@@ -65,7 +65,7 @@ export function fmt(n: number | undefined): string {
 const SINGULAR: Readonly<Record<string, string>> = {
   entries: 'entry', pieces: 'piece', effects: 'effect', poses: 'pose', arenas: 'arena', families: 'family', scripts: 'script',
   places: 'place', props: 'prop', weapons: 'weapon', vehicles: 'vehicle', characters: 'character', indicators: 'indicator', beats: 'beat',
-  checks: 'check', moves: 'move', tables: 'table', creatures: 'creature', abilities: 'ability', items: 'item', 'voiced lines': 'voiced line', flows: 'flow',
+  checks: 'check', moves: 'move', tables: 'table', creatures: 'creature', abilities: 'ability', items: 'item', 'voiced lines': 'voiced line', flows: 'flow', changes: 'change',
   'authored quests': 'authored quest', 'combat-lab enemies': 'combat-lab enemy', 'lore entries': 'lore entry',
 };
 export function one(unit: string, n: number): string { return n === 1 && SINGULAR[unit] ? SINGULAR[unit] : unit; }

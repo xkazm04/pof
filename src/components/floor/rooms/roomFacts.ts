@@ -85,6 +85,7 @@ export function figuresOf({ home, shown, idx, dialogue, voice, lines, sum }: Fig
   }
   if (shown.node === 'llm-cost') return 'The studio\u2019s spend, with this game\u2019s known share';
   if (shown.checks && !shown.cards?.length && !shown.facts?.length) return 'What the game\u2019s own checks say';
+  if (shown.node === 'game-history') return 'Read from the history of the game\u2019s own folder';
   // Nothing left to count and something lost: no word that sounds like a measurement.
   if (sum?.area.damage && !shown.cards?.length && !shown.facts?.length) return 'Not counted';
   if (sum && UNMEASURED.has(sum.state)) {

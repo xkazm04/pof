@@ -146,6 +146,11 @@ proven says why (`unproven`: a failing check, no readable file, a changed file).
 - **The room and the page are compared, not trusted.** `l2-conformance.test.ts` gives every catalog mixed step results and
   compares each row with its page: name, state and every step. `l2-agreement.test.ts` holds the cases an empty store cannot
   show (a picture that is gone, a line in two beats, a speaker under another id). A new kind of page joins the first by itself.
+- **What changed is read from the game's own folder.** The room `game-history` (`read/gameHistory.ts`) needs no agent, engine or
+  setting, only a git checkout: every change so far, those of 30 days, the newest by day, and how many files are new, changed,
+  removed or moved against 30 days ago. The tile leads with the total, because the plan reads a falling figure as a loss.
+  Merges are not counted and unsaved work is not seen, and the room says so. No checkout, no commit or nothing of this game in it:
+  no room. Git fails: `no-source`, never 0. A copy with only the newest history (a shallow clone) is `partial`.
 - **A store that fails is not an empty one.** `read/storeRead.ts` lets the page build and puts one warning in the log.
   A `codex` catalog with records keeps the room while no lore is written.
   A stored lore document or a quest folder that can not be read keeps its room on the plan with that reason, and
@@ -183,7 +188,8 @@ process wrote, the schema changed, SQLite counted a row they did not. A kept ans
 **A builder must read files through `door.readJsonFile` or `places.resolveGameFile`, or call
 `dependOnFile(abs)` itself**; a file read any other way can leave a stale answer. A list of files is read the same way:
 the game's own files stand on its checkout's index (`l2/projectFiles.ts`), the files Poof keeps for a game on the stamps
-of their folders (`l2/assetPictures.ts keptFiles`). The browser checks by ETag (304).
+of their folders (`l2/assetPictures.ts keptFiles`), and what changed in a game on the files of its checkout that move with a
+commit (`gameHistory.ts`; `serve.ts` asks git before the build, so the server is not held). The browser checks by ETag (304).
 
 Every read route is kept this way, the Hall and the record pages too. Anything a builder looks at that is no file and no row needs its
 own signal: `dependOn(key, probe)` (running lanes, the list of quest folders), or `dependOnNow` when only a fresh read is right (a
@@ -550,7 +556,8 @@ check of one of the room's decisions whose newest result fails and which the own
 (`read/gates.ts`, the rule the Hall's operations use). A decision no room lists has its check in the Hall only.
 
 A game whose plan and Hall were both read and hold nothing says so (`plan/NewGame.tsx`), with the request for its agent
-(`CopyRequest` of the home page, naming the game's folder). It leaves with the first fact, and a failed read never shows it.
+(`CopyRequest` of the home page, naming the game's folder). It leaves with the first fact somebody wrote. "What changed", which
+Poof fills by itself, does not end it. A failed read never shows it.
 
 ## Keys and Find
 

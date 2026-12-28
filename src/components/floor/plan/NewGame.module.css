@@ -3,4 +3,6 @@
   padding: 14px 16px; background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--radius-l); box-shadow: var(--shadow-3); color: var(--ink); font: 14px/1.5 var(--font-ui);
   cursor: auto; user-select: text; touch-action: pan-y; overflow-wrap: anywhere; }
 .panel :focus-visible { outline: 2.5px solid var(--focus); outline-offset: 2px; }
-.lead { font-weight: 650; color: var(--ink) !important; }
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.head .lead { flex: 1 1 260px; margin: 0; font-weight: 650; color: var(--ink); }
+.head button { font-size: 13px; }
