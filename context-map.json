@@ -2237,6 +2237,7 @@
         "src/components/floor/combat/PhoneList.tsx",
         "src/components/floor/combat/Ranked.tsx",
         "src/components/floor/combat/SidePane.tsx",
+        "src/components/floor/combat/Steps.tsx",
         "src/components/floor/combat/ask.ts",
         "src/components/floor/combat/columns.ts",
         "src/components/floor/combat/compare.ts",
@@ -2244,6 +2245,7 @@
         "src/components/floor/combat/place.ts",
         "src/components/floor/combat/session.ts",
         "src/components/floor/combat/shade.ts",
+        "src/components/floor/combat/through.ts",
         "src/components/floor/combat/useCombatKeys.ts",
         "src/components/floor/combat/useCombatPlace.ts",
         "src/components/floor/combat/useCombatShown.ts",
@@ -4202,7 +4204,7 @@
   },
   "stats": {
     "contexts": 35,
-    "files": 3095,
+    "files": 3097,
     "groups": 5,
     "use_cases": 0
   },

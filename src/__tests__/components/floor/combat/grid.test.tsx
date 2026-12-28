@@ -29,7 +29,7 @@ describe('the grid', () => {
     await click(cell(c, 1, 0));
     expect(at()).toBe('combat-lab/pair:w-1~e-0');
     expect(cell(c, 1, 0).getAttribute('aria-current')).toBe('true');
-    expect(cell(c, 1, 1).dataset.mark).toBe('line');
+    expect([cell(c, 1, 1).dataset.mark, cell(c, 0, 0).dataset.mark]).toEqual(['line', 'column']);
     await click(cell(c, -1, 1));
     expect(at()).toBe('combat-lab/enemy:e-1');
     await click(cell(c, 0, -1));

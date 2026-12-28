@@ -51,6 +51,8 @@ export function Tip({ boardRef, selector, rest, role }: {
     box.addEventListener('pointerleave', hide);
     box.addEventListener('focusout', hide);
     box.addEventListener('scroll', hide);
+    // What is pressed is told beside the board; the tip would lie over it.
+    box.addEventListener('click', hide);
     return () => {
       clearTimeout(timer);
       box.removeEventListener('pointerover', show);
@@ -58,6 +60,7 @@ export function Tip({ boardRef, selector, rest, role }: {
       box.removeEventListener('pointerleave', hide);
       box.removeEventListener('focusout', hide);
       box.removeEventListener('scroll', hide);
+      box.removeEventListener('click', hide);
     };
   }, [boardRef, selector, rest]);
   if (!shown) return null;

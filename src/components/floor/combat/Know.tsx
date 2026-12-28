@@ -57,7 +57,7 @@ export function Know({ combat, shown, gameId, onPick, warned }: { combat: FloorC
         <Capped items={living} cap={5} all={!!full[`alive:${result.id}:${view.id}`]} onAll={(all) => changeView(gameId, { full: { ...full, [`alive:${result.id}:${view.id}`]: all } })} render={(p) => {
           const w = result.weapons[p.weapon], e = result.enemies[p.enemy];
           return (
-            <button key={`${w.id}~${e.id}`} type="button" className={shared.row} onClick={() => onPick({ kind: 'pair', weapon: w.id, enemy: e.id })}>
+            <button key={`${w.id}~${e.id}`} type="button" className={shared.row} onClick={() => { changeView(gameId, { through: { list: 'alive', at: -1 } }, true); onPick({ kind: 'pair', weapon: w.id, enemy: e.id }); }}>
               <span><b>{w.name} against {e.name}</b></span>
             </button>
           );

@@ -9,6 +9,8 @@
 .values div[data-shown] { border-left-color: var(--ink); background: var(--sky-2); }
 .values dd { margin: 0; font-weight: 700; text-align: right; }
 .values small { display: block; font-size: 12px; font-weight: 500; color: var(--ink-3); }
+.steps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 6px 0 10px; padding-bottom: 10px; border-bottom: 1px solid var(--hairline); }
+.steps p { flex: 1 0 100%; color: var(--ink-2); }
 .facts { margin: 4px 0; }
 .facts div { display: flex; justify-content: space-between; gap: 10px; }
 .facts dd { margin: 0; text-align: right; }

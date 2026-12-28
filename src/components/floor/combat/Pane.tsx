@@ -1,6 +1,7 @@
 'use client';
 
 /** The pane: what to know with nothing chosen, else the chosen pair, weapon or enemy, or that it is not there. */
+import type { ReactNode } from 'react';
 import type { FloorCombat } from '@/lib/floor/model/combat';
 import shared from '../story/Story.module.css';
 import type { FloorSource } from '../data/floorSource';
@@ -12,9 +13,11 @@ import type { Shown } from './useCombatShown';
 
 export interface PaneProps {
   combat: FloorCombat; shown: Shown; source: FloorSource; gameId: string; chosen: Chosen | null; phone: boolean; onPick: (c: Chosen) => void;
+  /** Where a chosen pair stands in a list of the pane. */
+  steps: ReactNode;
 }
 
-export function Pane({ combat, shown, source, gameId, chosen, phone, onPick }: PaneProps) {
+export function Pane({ combat, shown, source, gameId, chosen, phone, onPick, steps }: PaneProps) {
   if (!chosen) return <Know combat={combat} shown={shown} gameId={gameId} onPick={onPick} warned={phone} />;
   const { result } = shown;
   const weapon = chosen.kind === 'enemy' ? -1 : result.weapons.findIndex((x) => x.id === chosen.weapon);
@@ -26,7 +29,10 @@ export function Pane({ combat, shown, source, gameId, chosen, phone, onPick }: P
       {gone ? (
         <p className={shared.note} role="status" data-role="combat-gone">That {chosen.kind === 'pair' ? 'pair' : chosen.kind} is not in the test {'\u201C'}{result.title}{'\u201D'}.</p>
       ) : chosen.kind === 'pair' ? (
-        <PairPane shown={shown} weapon={weapon} enemy={enemy} source={source} gameId={gameId} onPick={onPick} />
+        <>
+          {steps}
+          <PairPane shown={shown} weapon={weapon} enemy={enemy} source={source} gameId={gameId} onPick={onPick} />
+        </>
       ) : (
         <SidePane key={`${chosen.kind}:${weapon}:${enemy}`} shown={shown} weapon={weapon} enemy={enemy} source={source} gameId={gameId} onPick={onPick} all={phone} />
       )}

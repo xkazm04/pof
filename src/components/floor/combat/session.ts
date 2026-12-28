@@ -4,6 +4,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import type { SortBy } from './model';
+import type { ListName } from './through';
 
 export interface CombatView {
   /** The test run shown; `null` = the newest. */
@@ -22,10 +23,12 @@ export interface CombatView {
   left: number;
   /** How far down the pane was read (on a phone the page), by what was chosen in it; '' = nothing. */
   tops: Readonly<Record<string, number>>;
+  /** The list of the pane the owner went through last, and the place in it. */
+  through: { list: ListName; at: number } | null;
   /** The lists of the pane shown in full. */
   full: Readonly<Record<string, boolean>>;
 }
-export const FRESH: CombatView = { result: null, view: null, sortWeapons: 'name', sortEnemies: 'name', againstEnemy: null, againstWeapon: null, by: 'enemy', top: 0, left: 0, tops: {}, full: {} };
+export const FRESH: CombatView = { result: null, view: null, sortWeapons: 'name', sortEnemies: 'name', againstEnemy: null, againstWeapon: null, by: 'enemy', top: 0, left: 0, tops: {}, through: null, full: {} };
 
 const views = new Map<string, CombatView>();
 const listeners = new Set<() => void>();

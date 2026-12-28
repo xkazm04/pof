@@ -66,7 +66,7 @@ export function Grid({ gameId, weapons, enemies, scale, limit, chosen, boardRef,
     for (const el of box.querySelectorAll('[data-mark]')) { el.removeAttribute('data-mark'); el.removeAttribute('aria-current'); }
     for (const el of box.querySelectorAll('[tabindex="0"]')) el.setAttribute('tabindex', '-1');
     if (r >= 0) for (const el of box.querySelectorAll(`[data-r="${r}"]`)) el.setAttribute('data-mark', 'line');
-    if (c >= 0) for (const el of box.querySelectorAll(`[data-c="${c}"]`)) el.setAttribute('data-mark', 'line');
+    if (c >= 0) for (const el of box.querySelectorAll(`[data-c="${c}"]`)) el.setAttribute('data-mark', 'column');
     const me = r >= 0 || c >= 0 ? box.querySelector(`[data-r="${r}"][data-c="${c}"]`) : null;
     me?.setAttribute('data-mark', 'me');
     me?.setAttribute('aria-current', 'true');

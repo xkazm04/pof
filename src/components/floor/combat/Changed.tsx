@@ -31,7 +31,7 @@ export function Changed({ shown, gameId, onPick }: { shown: Shown; gameId: strin
         <Capped items={changes.changes} cap={5} all={!!full[list]} onAll={(all) => changeView(gameId, { full: { ...full, [list]: all } })} render={(c) => {
           const w = result.weapons[c.weapon], e = result.enemies[c.enemy];
           return (
-            <button key={`${w.id}~${e.id}`} type="button" className={shared.row} data-way={c.way} onClick={() => onPick({ kind: 'pair', weapon: w.id, enemy: e.id })}>
+            <button key={`${w.id}~${e.id}`} type="button" className={shared.row} data-way={c.way} onClick={() => { changeView(gameId, { through: { list: 'different', at: -1 } }, true); onPick({ kind: 'pair', weapon: w.id, enemy: e.id }); }}>
               <span><b>{w.name} against {e.name}</b><small>{shortValue(view.rows[c.weapon][c.enemy], result.limit)}, was {c.was}</small></span>
             </button>
           );
