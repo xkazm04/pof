@@ -4,7 +4,7 @@
  * the request waits for an agent, which hears of it through its inbox.
  */
 import type { NextRequest } from 'next/server';
-import { apiError, apiSuccess } from '@/lib/api-utils';
+import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
 import { getVoiceDb, questRoot, VOICE_GAMES } from '@/lib/voice/conn';
 import { gateRefusal } from '@/lib/voice/gate';
 import { syncQueue } from '@/lib/voice/lineQueue';
@@ -38,6 +38,6 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     const r = askForVoices(db, gameId, id, direction);
     return r.ok ? apiSuccess({ request: r.data }) : apiError(r.error, 409);
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'voice casting request POST failed', 500);
+    return apiFault(e, 'voice casting request POST failed');
   }
 }

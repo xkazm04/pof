@@ -11,7 +11,7 @@ export const metadata: Metadata = pageMeta({
   title: 'What Poof does · Poof',
   description:
     'What Poof does, drawn: your agent unpacks Poof, maps your game, builds it step by step, tests it and ships it. Free, on your own machine.',
-  image: { src: '/art/shelf/action.webp', alt: 'A drawn action scene, the cover of Poof' },
+  image: { src: '/art/shelf/action.webp', alt: 'An action scene from the cover of Poof' },
 });
 
 export const viewport: Viewport = {

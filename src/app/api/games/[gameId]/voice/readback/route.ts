@@ -7,7 +7,7 @@
  * path for takes that failed, were `off`, or were left `pending` by a restart.
  */
 import type { NextRequest } from 'next/server';
-import { apiError, apiSuccess } from '@/lib/api-utils';
+import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
 import { getVoiceDb, VOICE_GAMES } from '@/lib/voice/conn';
 import { listTakes } from '@/lib/voice/voice-db';
@@ -33,6 +33,6 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     if (!r.ok) return apiError(r.error, 502);
     return apiSuccess({ requested: ids.length, rescored, ...r.data });
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'voice readback POST failed', 500);
+    return apiFault(e, 'voice readback POST failed');
   }
 }

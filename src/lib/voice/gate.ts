@@ -20,10 +20,10 @@
  * against an adversarial process on the owner's machine, and the `/gta --voice` skill forbids that path.
  */
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { awayButApproved, lookOnly } from '@/lib/devices/access';
+import { awayButApproved, notLetIn } from '@/lib/devices/access';
 import { unknownHostReason } from '@/lib/devices/hostName';
 import { isThisComputer } from '@/lib/devices/peer';
-import { DEVICE_LOOK_ONLY } from '@/lib/devices/wire';
+import { DEVICE_NOT_ALLOWED } from '@/lib/devices/wire';
 import { GATE_TOKEN_REFUSED, VOICE_GATE_HEADER, VOICE_GATE_TTL_MS } from '@/lib/voice/gateHeader';
 
 export const GATE_HEADER = VOICE_GATE_HEADER;
@@ -51,7 +51,7 @@ export function isBrowserFetch(h: Headers): boolean {
 }
 
 /** What a caller that is not the owner's page is told: another device how to get in, anything here `local`. */
-export const notThePage = (h: Headers, local: string): string => (lookOnly(h) ? DEVICE_LOOK_ONLY : local);
+export const notThePage = (h: Headers, local: string): string => (notLetIn(h) ? DEVICE_NOT_ALLOWED : local);
 
 export function mintGateToken(now = Date.now()): { token: string; expiresAt: number } {
   const expiresAt = now + GATE_TTL_MS;

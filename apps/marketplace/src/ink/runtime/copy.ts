@@ -1,10 +1,10 @@
 // The words the runtime writes: the drawing's description per scene, the blueprint stage notes and the close
-// reading ("Stylised art") per scene. The prototype's copy, with the numbers and statuses from FACTS and the two
+// reading ("Stylized art") per scene. The prototype's copy, with the numbers and statuses from FACTS and the two
 // added scenes (quest, story decision) at 9 and 10. Everything here is set with textContent.
 import { FACTS, STATUS_LABEL } from '@m/content/facts';
 import { AUDIO, IMAGE, inWords, providerStatus } from '@m/content/words';
 
-/** The artwork's aria-label after "Stylised art. ", per scene. */
+/** The artwork's aria-label after "Stylized art. ", per scene. */
 export const SUMMARIES: readonly string[] = [
   'A robot cat with a giant pen touches down beside the Poof crate.',
   'A book, a server and a computer spring out of the crate.',
@@ -53,7 +53,7 @@ export const NODES: readonly (readonly string[])[] = [
   [
     'The knight reaches the gate. The BEAST blocks the way.',
     'Fight, or talk. Each answer leads somewhere else.',
-    'Carry the RELIC and the BEAST listens. Without it, it attacks.',
+    'Carry the RELIC and the BEAST listens. Without it, the BEAST attacks.',
     'Roll to talk your way past. A failed roll starts the fight.',
     'Record both answers in the BEAST’s voice.',
     'Frame the moment the player decides.',
@@ -95,15 +95,15 @@ export function detailRows(frame: number, c: Choices, frameworks: readonly strin
     ['Art direction', tool, [
       ['Today', `Poof uses ${IMAGE.today} for images.${IMAGE.planned}`],
       [S.building, 'A comparison view for different takes on a single brief.'],
-      ['The shield', 'These illustrations stand in for generator results. The bolt needs to read even in a tiny inventory icon.']]],
+      ['The shield', 'These illustrations stand in for generator results. The bolt has to be clear even in a tiny inventory icon.']]],
     ['Sound design', 'phones', [
       ['Today', `${AUDIO.today} can supply speech and sound. Poof also has tools for music.`],
       [S.building, `Compare versions of the same alarm.${AUDIO.planned}`],
-      ['Sample audio', 'Both previews are short sounds made in this page. Neither is a recording from a provider.']]],
+      ['Sample audio', 'Both previews are short sounds made on this page. Neither is a recording from a provider.']]],
     ['Combat rules', 'knight', [
       ['Movement', 'A dash cuts across the bridge. A double jump clears the fire.'],
       ['Today', 'Poof has bridges to Godot and Unreal Engine 5.'],
-      [S.building, `Poof is developing two frameworks with their own player and rules, ${formats}.`]]],
+      [S.building, `Poof is developing two frameworks, each with its own player and rules: ${formats}.`]]],
     ['Boss blueprint', guardian, [
       ['Purpose', `The ${beast} protects the ${relic}. A wingbeat warns the knight before it attacks.`],
       ['Today', 'Poof’s monster pipeline covers roles, abilities, balance, concept art, a rig and a test. Generated speech is available.'],
@@ -118,7 +118,7 @@ export function detailRows(frame: number, c: Choices, frameworks: readonly strin
       [S.designing, 'The illustrated blueprint connects a shorter set of modules.']]],
     ['Decision blueprint', 'signpost', [
       ['Brief', `At the gate the knight can fight the ${beast} or talk.`],
-      ['Today', 'The dialogue pipeline covers branches, conditions and effects, skill checks, voice scripts and the camera. Story maps are walked for dead ends.'],
+      ['Today', 'The dialogue pipeline covers branches, conditions and effects, skill checks, voice scripts and the camera. Story maps are checked for dead ends.'],
       [S.designing, 'The illustrated blueprint connects a shorter set of modules.']]],
     ['Combat checks', 'knight', [
       ['Simulate a fight', 'Compare an attack with and without the shield. Can a player survive the encounter?'],
@@ -130,7 +130,7 @@ export function detailRows(frame: number, c: Choices, frameworks: readonly strin
       [S.planned, 'Large-scale playthroughs and consistency checks for art and lore.']]],
     ['Steam release', guardian, [
       ['Today', 'Poof’s craft library already covers the work that goes into a release.'],
-      [S.planned, `Help shipping a game on Steam. One game tracks its ${FACTS.steamMilestones} release steps now; none is done yet.`],
+      [S.planned, `Help with shipping a game on Steam. Poof already tracks the ${FACTS.steamMilestones} release steps for one game; none is done yet.`],
       ['Concept art', 'Vault Keeper is a fictional example. The printed box imagines its cover.']]],
     ['Web release', 'laptop', [
       ['Browser engine', 'Adapt the game to play in a tab with no install.'],

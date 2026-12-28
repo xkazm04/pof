@@ -1,8 +1,10 @@
 /** What the device routes and the pages say to each other (client-safe: types and words only). */
 
-/** What a device that is not approved reads where it would act. */
-export const DEVICE_LOOK_ONLY =
-  'This device can look, not answer. Press "Ask to use this device" on the Floor Plan, then allow it on the computer Poof runs on.';
+/** What a device that was not let in reads, whatever it asked for. */
+export const DEVICE_NOT_ALLOWED =
+  'This Poof is private, and this device is not allowed yet. Press "Ask to use this device" on the Floor Plan, then allow it on the computer Poof runs on.';
+/** The same for a program, which has no page to press a button on. */
+export const TOOL_NEEDS_TOKEN = 'A tool on another machine needs POF_OPERATOR_TOKEN.';
 
 /** `GET /api/devices/me`: what the server takes the calling page for. */
 export interface DeviceMe {

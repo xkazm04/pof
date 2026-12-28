@@ -39,6 +39,9 @@ npm run dev -- -p 3001
 Open [http://localhost:3001](http://localhost:3001). Port 3001 is the convention, and the agent guide assumes it; plain `npm run dev` takes port 3000,
 where other tools often live. Everything stays on your computer: one SQLite file and the media beside it, in `~/.pof`.
 
+Poof opens only on the computer it runs on. To use it on your phone, open `http://<your computer's address>:3001` there, press **Ask to use this
+device**, and allow it on your computer ([how that works](docs/architecture/devices.md)).
+
 ## Scripts
 
 ```bash

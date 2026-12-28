@@ -7,6 +7,7 @@
  */
 import { useEffect, useMemo } from 'react';
 import type { StoryProblem, StoryQuest } from '@/lib/floor/model/story';
+import type { StoryLeadItem } from '@/lib/floor/model/storyPlay';
 import { floorHref } from '@/lib/floor/url';
 import type { FloorSource } from '../data/floorSource';
 import { OpenThoughtLine } from '../l2/TellAbout';
@@ -17,17 +18,25 @@ import { PlaceLink } from '../shared/PlaceLink';
 import { storyAt } from './place';
 import s from './Story.module.css';
 
-/** The record a thought about this quest hands over; null when it is no record of the game. */
-function targetOf(q: StoryQuest, source: FloorSource, gameId: string): RecordTarget | null {
+/** What the map says is wrong with a quest, whole sentences that stand without the page. */
+function wrongWith(q: StoryQuest, leads: readonly StoryLeadItem[] = []): string {
+  return [
+    ...(q.stuck ? [`\u201C${q.title}\u201D can not be reached. ${q.stuck.say}`] : []),
+    ...(leads.length ? [`${leads.map((x) => x.say).join(' ')} That is a lead from playing the story through, not proof.`] : []),
+  ].join(' ');
+}
+
+/** The record a thought about this quest hands over, with what the map says about it; null when it is no record of the game. */
+function targetOf(q: StoryQuest, source: FloorSource, gameId: string, says: string): RecordTarget | null {
   const t = q.tell;
   if (!t) return null;
   const roomName = source.peek?.l0(gameId)?.areas.find((a) => a.id === t.room)?.label ?? 'Records';
-  return { room: t.room, roomName, id: t.id, name: t.name, open: [], steps: [], ...(q.page ? { page: { kind: q.page.kind, key: q.page.key } } : {}) };
+  return { room: t.room, roomName, id: t.id, name: t.name, open: [], steps: [], ...(says ? { says: `The Story map says: ${says}` } : {}), ...(q.page ? { page: { kind: q.page.kind, key: q.page.key } } : {}) };
 }
 
-export function QuestActions({ q, source, gameId }: { q: StoryQuest; source: FloorSource; gameId: string }) {
-  const can = useCanHand(gameId);
-  const target = useMemo(() => targetOf(q, source, gameId), [q, source, gameId]);
+export function QuestActions({ q, leads, source, gameId }: { q: StoryQuest; leads?: readonly StoryLeadItem[]; source: FloorSource; gameId: string }) {
+  const can = useCanHand(gameId), wrong = wrongWith(q, leads);
+  const target = useMemo(() => targetOf(q, source, gameId, wrong), [q, source, gameId, wrong]);
   useEffect(() => {
     if (!target || !can) return;
     thoughtMemory.look(gameId, target);
@@ -39,7 +48,7 @@ export function QuestActions({ q, source, gameId }: { q: StoryQuest; source: Flo
       <div className={s.acts} data-role="story-acts">
         {can && target
           ? <button type="button" className={s.button} data-solid="" aria-keyshortcuts="t" onClick={() => thoughtMemory.tell(gameId)}>Tell an agent about this</button>
-          : <CopyButton label="Copy a request about this" text={askAboutQuest(gameId, q.title)} />}
+          : <CopyButton label="Copy a request about this" text={askAboutQuest(gameId, q.title, wrong)} />}
         {q.page && <PlaceLink className={s.button} at={{ layer: 'item', room: q.page.room, kind: q.page.kind, key: q.page.key }}>Open the quest</PlaceLink>}
         <CopyButton label="Copy a link" text={link} />
       </div>
@@ -53,13 +62,11 @@ export function ProblemActions({ p, first, source, gameId }: { p: StoryProblem; 
   const can = useCanHand(gameId);
   if (!can || !first?.tell) return <CopyButton label="Copy a request about this" text={askAboutProblem(gameId, p.say)} />;
   const tell = () => {
-    const target = targetOf(first, source, gameId);
+    const target = targetOf(first, source, gameId, p.say);
     if (!target) return;
     thoughtMemory.look(gameId, target);
     thoughtMemory.tell(gameId);
     thoughtMemory.unlook(gameId, target);
-    // The record alone does not say which problem. Words the owner already typed stay as they are.
-    if (!thoughtMemory.of(gameId).text.trim()) thoughtMemory.change(gameId, { text: `The Story map says: ${p.say} ` });
   };
   return <button type="button" className={s.back} onClick={tell}>Tell an agent about this</button>;
 }

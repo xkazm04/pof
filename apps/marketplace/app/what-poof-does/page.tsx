@@ -13,7 +13,7 @@ export const metadata: Metadata = pageMeta({
   title: 'What Poof does: one crate, six chapters',
   description:
     'What Poof does, told in one picture that changes as you scroll: your AI agent unpacks a crate, the crate becomes a plan, the plan becomes a game, and the game ships.',
-  image: { src: '/art/shelf/action.webp', alt: 'A drawn action scene, the cover of Poof' },
+  image: { src: '/art/shelf/action.webp', alt: 'An action scene from the cover of Poof' },
 });
 
 export const viewport: Viewport = {

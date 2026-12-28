@@ -9,11 +9,10 @@
  */
 import type { NextRequest } from 'next/server';
 import { CreateThoughtBodySchema, runParse } from '@pof-std/contracts';
-import { apiError, apiSuccess } from '@/lib/api-utils';
+import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
+import { routeGame } from '@/lib/game-status/routeGame';
 import { getOriginFromRequest } from '@/lib/constants';
 import { ensurePofMcpConfig } from '@/lib/dispatch/pofMcpConfig';
-import { isWellFormedGameId } from '@/lib/games/types';
-import { resolveGame } from '@/lib/games/registered/registeredGames';
 import { statusGateRefusal } from '@/lib/game-status/gate';
 import { issuesText } from '@/lib/game-status/writes';
 import { readHandOver } from '@/lib/dispatch/thoughtRecords';
@@ -24,12 +23,11 @@ type Ctx = { params: Promise<{ gameId: string }> };
 
 export async function POST(req: NextRequest, ctx: Ctx) {
   try {
-    const { gameId } = await ctx.params;
-    if (!isWellFormedGameId(gameId)) return apiError('Unknown game', 404);
     const refusal = statusGateRefusal(req.headers);
     if (refusal) return apiError(refusal, 403);
-    const game = resolveGame(gameId);
-    if (!game.ok) return apiError(game.error, 404);
+    const g = await routeGame(ctx);
+    if (!g.ok) return g.res;
+    const { gameId } = g;
     const body = runParse(CreateThoughtBodySchema, await req.json().catch(() => null));
     if (!body.ok) return apiError(issuesText('', body.issues), 400);
     // The records are read from the room now; one that is not there refuses the whole thought.
@@ -42,6 +40,6 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     const started = startThought(gameId, r.data.thought.id);
     return apiSuccess({ thought: r.data.thought, ...(started.ok ? {} : { runner: started.error }) });
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'sending the thought failed', 500);
+    return apiFault(e, 'sending the thought failed');
   }
 }

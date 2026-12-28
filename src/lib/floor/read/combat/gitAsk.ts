@@ -3,6 +3,8 @@
  * its commit, what the last commit holds, and one walk of the history until every file has its newest commit. The walk of
  * several files can show a commit of a side a merge dropped; such a commit did not make the content the file has, and that
  * file alone is then asked for by itself.
+ *
+ * `runNow` and `runLater` take any other questions to git the same way: only reading, with a time limit (`../gameHistory`).
  */
 import { execFileSync, spawn } from 'node:child_process';
 
@@ -11,7 +13,7 @@ const QUIET = ['--no-optional-locks', '--literal-pathspecs', '-c', 'core.fsmonit
 const OTHER = 'other';
 
 /** One git command; `seen` takes output as it comes and says when there is enough. */
-interface Step { args: string[]; seen?: (chunk: string) => boolean }
+export interface Step { args: string[]; seen?: (chunk: string) => boolean }
 type Answers = Map<string, string | null>;
 
 /** Reads `log --raw -z`: the newest commit of each wanted file. `want`: repo path -> the content it has now. */
@@ -70,8 +72,8 @@ function* plan(rels: string[], prefix: string): Generator<Step, Answers, string>
 
 const full = (root: string, args: string[]) => [...QUIET, '-C', root, ...args];
 
-export function askNow(root: string, rels: string[], prefix: string): Answers {
-  const steps = plan(rels, prefix);
+/** Answers the questions one after the other, holding the server. Throws when git is missing, fails or takes too long. */
+export function runNow<T>(root: string, steps: Generator<Step, T, string>): T {
   let step = steps.next();
   while (!step.done) {
     const { args, seen } = step.value;
@@ -81,6 +83,8 @@ export function askNow(root: string, rels: string[], prefix: string): Answers {
   }
   return step.value;
 }
+
+export const askNow = (root: string, rels: string[], prefix: string): Answers => runNow(root, plan(rels, prefix));
 
 /** One command without holding the server; it is stopped as soon as `seen` has enough. */
 function run(root: string, { args, seen }: Step): Promise<string> {
@@ -99,9 +103,11 @@ function run(root: string, { args, seen }: Step): Promise<string> {
   });
 }
 
-export async function askLater(root: string, rels: string[], prefix: string): Promise<Answers> {
-  const steps = plan(rels, prefix);
+/** `runNow` without holding the server. */
+export async function runLater<T>(root: string, steps: Generator<Step, T, string>): Promise<T> {
   let step = steps.next();
   while (!step.done) step = steps.next(await run(root, step.value));
   return step.value;
 }
+
+export const askLater = (root: string, rels: string[], prefix: string): Promise<Answers> => runLater(root, plan(rels, prefix));

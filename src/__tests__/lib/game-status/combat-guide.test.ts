@@ -37,6 +37,6 @@ describe('the combat guide', () => {
     expect(c.notes).toEqual([]);
     expect(c.results[0]).toMatchObject({ ranAt: { from: 'file' }, views: [{ rows: [[1.4, 'alive'], [0.8, null]] }] });
     expect(c.results[0].weapons[1].page).toEqual({ room: 'weapons', kind: 'pipeline', key: 'weapons.axe' });
-    for (const word of ['pof.combat/1', 'record', 'seconds', 'from', 'ranAt', 'removeCombat', 'LEFT OUT']) expect(COMBAT_GUIDE).toContain(word);
+    for (const word of ['pof.combat/1', 'record', 'seconds', 'from', 'ranAt', 'removeCombat', 'LEFT OUT', 'NEW file']) expect(COMBAT_GUIDE).toContain(word);
   });
 });

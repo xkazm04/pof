@@ -7,7 +7,7 @@
  * Runs are single-flight (`readbackQueue.ts`) and a failure is recorded on the take (`failed` + reason).
  */
 import type { NextRequest } from 'next/server';
-import { apiError, apiSuccess } from '@/lib/api-utils';
+import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
 import { getVoiceDb, questRoot, VOICE_GAMES } from '@/lib/voice/conn';
 import { staleReason, syncQueue, voiceCtx } from '@/lib/voice/lineQueue';
@@ -49,6 +49,6 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     const vctx = voiceCtx(db, gameId);
     return apiSuccess({ takes: takes.map((t) => takeView(t, line ? staleReason(t, line, vctx) : 'text-edited')), chars: takes.reduce((n, t) => n + t.chars, 0), ...(r.stopped ? { stopped: r.stopped } : {}) });
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'voice takes POST failed', 500);
+    return apiFault(e, 'voice takes POST failed');
   }
 }

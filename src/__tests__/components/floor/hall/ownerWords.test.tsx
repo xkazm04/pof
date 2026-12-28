@@ -94,7 +94,7 @@ describe('an ask without choices', () => {
     ask('p-2', []);
     const e = entry(`${G}:problem:p-2`);
     expect(e.waiting).toBe(true);
-    expect(finalPlan(e, newDraft(e))).toMatchObject({ valid: false, label: 'Send answer', says: 'Write your answer first.' });
+    expect(finalPlan(e, newDraft(e))).toMatchObject({ valid: false, label: 'Send answer', says: 'Write your answer first, or press 1 to let the agent decide.' });
     const plan = finalPlan(e, { ...newDraft(e), note: 'The old roof' });
     expect(bodyOf(plan.write)).toEqual({ kind: 'answer', problemId: 'p-2', value: 'The old roof' });
     const got = send(bodyOf(plan.write));

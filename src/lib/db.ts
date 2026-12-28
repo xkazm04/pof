@@ -6,7 +6,7 @@ import { logger } from '@/lib/logger';
 import { normalizeProjectId } from '@/lib/project-id';
 import { watchReads } from '@/lib/db-changes';
 import { applyPendingRestore } from '@/lib/copies/apply';
-import { makeCopyNow } from '@/lib/copies/make';
+import { copyBeforeChange } from '@/lib/copies/beforeChange';
 
 // POF_DB_PATH overrides the SQLite location — used by the vitest containment floor, the
 // Playwright e2e and the pof-mcp integration suite to run against a throwaway DB instead of
@@ -93,6 +93,10 @@ function bootstrap(conn: Database.Database): void {
   if (journalMode !== 'wal') {
     logger.warn(`[db] journal_mode requested WAL but SQLite applied "${journalMode}" for ${DB_PATH}`);
   }
+  // Every commit is on the disk before it is answered. This build of SQLite lowers that by itself for a file in WAL, and
+  // then a power cut or a crash of the system loses the last answers the owner gave and saw saved; they are kept nowhere
+  // else. It costs about half a millisecond a commit. The setting belongs to the connection, never to the file.
+  conn.pragma('synchronous = FULL');
   // Enforce foreign keys for the whole shared connection (SQLite defaults them OFF, per
   // connection). Without this, declared `REFERENCES ... ON DELETE CASCADE` clauses are
   // decorative — deletes leak orphan child rows and inserts can reference nonexistent
@@ -109,19 +113,12 @@ function bootstrap(conn: Database.Database): void {
     applySchema(conn, false);
     return;
   }
-  copyBeforeUpgrade(conn);
+  if (conn.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' LIMIT 1").get()) copyBeforeChange(conn, openSqliteFile);
   // An upgrade looks at the columns and then adds the missing ones. Scripts and the command-line
   // harness open this file too, so it holds the write lock from the first look to the version stamp, and asks for the
   // version again once it has the lock: whoever came second finds the work done. The migrations'
   // own transactions become savepoints inside this one.
   conn.transaction(() => applySchema(conn, isBehind())).immediate();
-}
-
-/** A safe copy before the schema of a database that holds something is changed. A failed one does not stop the start. */
-function copyBeforeUpgrade(conn: Database.Database): void {
-  if (!conn.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' LIMIT 1").get()) return;
-  const r = makeCopyNow(conn, { dbPath: DB_PATH, reason: 'before-migration', open: openSqliteFile });
-  if (!r.ok) logger.warn(`[db] before the schema upgrade: ${r.error}`);
 }
 
 function applySchema(conn: Database.Database, needsMigrations: boolean): void {
@@ -656,7 +653,7 @@ function migrateFeatureMatrixProjectKey(database: Database.Database): void {
     );
   }
 
-  const rebuild = database.transaction(() => {
+  database.transaction(() => {
     if (target) {
       database.prepare("UPDATE feature_matrix SET project_id = ? WHERE project_id = ''").run(target);
       database.prepare("UPDATE review_snapshots SET project_id = ? WHERE project_id = ''").run(target);
@@ -682,9 +679,7 @@ function migrateFeatureMatrixProjectKey(database: Database.Database): void {
 
     database.exec('DROP TABLE feature_matrix');
     database.exec('ALTER TABLE feature_matrix_projectkey RENAME TO feature_matrix');
-  });
-
-  rebuild();
+  }).immediate();
 
   const featuresAfter = countRows(database, 'feature_matrix');
   const snapshotsAfter = countRows(database, 'review_snapshots');
@@ -770,7 +765,7 @@ function migrateFeatureMatrixImprovedStatus(database: Database.Database): void {
   const copyList = FEATURE_MATRIX_COLUMN_LIST.filter((c) => present.has(c)).join(', ');
   const rowsBefore = countRows(database, 'feature_matrix');
 
-  const rebuild = database.transaction(() => {
+  database.transaction(() => {
     database.exec(featureMatrixDdl(IMPROVED_REBUILD_TABLE, 'UNIQUE(module_id, feature_name)'));
     database.exec(
       `INSERT INTO ${IMPROVED_REBUILD_TABLE} (${copyList}) SELECT ${copyList} FROM feature_matrix`,
@@ -786,9 +781,7 @@ function migrateFeatureMatrixImprovedStatus(database: Database.Database): void {
 
     database.exec('DROP TABLE feature_matrix');
     database.exec(`ALTER TABLE ${IMPROVED_REBUILD_TABLE} RENAME TO feature_matrix`);
-  });
-
-  rebuild();
+  }).immediate();
 
   logger.info(
     `[db] feature_matrix rebuilt for the 'improved' status: ${rowsBefore} row(s) copied by name ` +
@@ -823,7 +816,7 @@ function migrateSessionAnalyticsIsoDefaults(database: Database.Database): void {
   const copyList = SESSION_ANALYTICS_COLUMN_LIST.filter((c) => present.has(c)).join(', ');
   const rowsBefore = countRows(database, 'session_analytics');
 
-  const rebuild = database.transaction(() => {
+  database.transaction(() => {
     database.exec(`
       CREATE TABLE ${SESSION_ANALYTICS_REBUILD_TABLE} (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -861,9 +854,7 @@ function migrateSessionAnalyticsIsoDefaults(database: Database.Database): void {
     database.exec(
       "UPDATE session_analytics SET completed_at = replace(completed_at, ' ', 'T') || 'Z' WHERE completed_at LIKE '% %'",
     );
-  });
-
-  rebuild();
+  }).immediate();
 
   logger.info(
     `[db] session_analytics rebuilt onto the ISO timestamp defaults: ${rowsBefore} row(s) copied by name.`,

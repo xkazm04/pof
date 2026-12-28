@@ -78,7 +78,7 @@ export const SORT_CHOICES: Choices = [
   ['az', 'Title A to Z'],
   ['quick', 'Shortest first'],
   ['long', 'Longest first'],
-  ['new', 'Latest added'],
+  ['new', 'Newest first'],
 ];
 
 /**
@@ -109,8 +109,8 @@ export function onlyTag(f: Filters, tag: string): Filters {
 /** The line under the shelf: how many samples anyone sees, and where the adult ones are. */
 export function shelfNote(open: number, adultOnly: number, adult: boolean): string {
   return adult
-    ? `All ${open + adultOnly} sample games are shown, the ${adultOnly} adult ones included.`
-    : `${open} sample games are open to everyone. ${adultOnly} adult ones stay behind the date-of-birth check.`;
+    ? `All ${open + adultOnly} sample games are shown, including the ${adultOnly} for adults.`
+    : `${open} sample games are open to everyone. The ${adultOnly} for adults stay behind the age check.`;
 }
 
 /** Filters that count as "set" for Clear filters (not the extra row's toggle, not the order). */

@@ -13,17 +13,17 @@
  *  - `spike`: Read/Write/Edit/Glob only, `acceptEdits`, cwd = the seat folder, `--add-dir` it;
  *    `--output-format stream-json --verbose` so the seat's transcript shows every step.
  *
- * Every result carries the CLI's stdout/stderr as `transcript`; the runner writes it to the seat's log.
+ * Every result carries the CLI's stdout/stderr as `transcript`; the runner writes it to the seat's log. A failure carries
+ * the tokens too when the CLI named them: the model was used all the same.
  */
 import { writeFile } from 'node:fs/promises';
 import fs from 'node:fs';
 import path from 'node:path';
-import { childEnv, parseClaudeResult, runChild, withTempDir } from '@pof-std/bridge';
+import { CLAUDE_STRIP_ENV, childEnv, parseClaudeResult, runChild, withTempDir } from '@pof-std/bridge';
 import type { Seat } from '@/lib/council/types';
 import { REFS_DIR, SPIKE_ENTRY, listOutputFiles, tailOf, uniqueDirs } from '@/lib/council/seats/common';
 import type { SeatAdapter, SeatContext, SeatJob, SeatResult, SeatTranscript } from '@/lib/council/seats/types';
 
-const STRIP_ENV = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT'];
 const SPIKE_TOOLS = 'Read,Write,Edit,Glob';
 const SPIKE_MAX_TURNS = '60';
 const READ_MAX_TURNS = '12';
@@ -78,9 +78,21 @@ export function claudeSpikeArgs(seat: Seat, seatDir: string): string[] {
   ];
 }
 
+/** The tokens of the closing `result` line, which `claude -p` prints for an error too. Undefined when it named none. */
+function usageOf(stdout: string): SeatResult['usage'] {
+  const line = stdout.split('\n').filter((l) => l.trim().startsWith('{')).pop();
+  if (!line) return undefined;
+  let u: Record<string, unknown>;
+  try { u = (JSON.parse(line) as { usage?: Record<string, unknown> }).usage ?? {}; } catch { return undefined; }
+  const n = (k: string) => { const v = u[k]; return typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.round(v) : 0; };
+  const inputTokens = n('input_tokens') + n('cache_creation_input_tokens') + n('cache_read_input_tokens');
+  const outputTokens = n('output_tokens');
+  return inputTokens + outputTokens > 0 ? { inputTokens, outputTokens } : undefined;
+}
+
 function fromParsed(stdout: string, wantJson: boolean): SeatResult {
   const r = parseClaudeResult(stdout, wantJson);
-  if (!r.ok) return { ok: false, error: r.detail ?? r.reason };
+  if (!r.ok) return { ok: false, error: r.detail ?? r.reason, usage: usageOf(stdout) };
   return {
     ok: true,
     ...(r.output.text !== undefined ? { text: r.output.text } : {}),
@@ -111,7 +123,7 @@ export function copyRefsInto(images: readonly string[], seatDir: string): string
 export function claudeSeat(command = 'claude'): SeatAdapter {
   return {
     async run(seat: Seat, job: SeatJob, ctx: SeatContext): Promise<SeatResult> {
-      const env = childEnv(STRIP_ENV);
+      const env = childEnv(CLAUDE_STRIP_ENV);
       if (job.kind === 'image') {
         return { ok: false, error: 'a claude seat cannot make images (Claude Code has no image-generation tool); use a codex seat for image briefs' };
       }
@@ -129,12 +141,12 @@ export function claudeSeat(command = 'claude'): SeatAdapter {
         const parsed = fromParsed(r.stdout, false);
         if (!fs.existsSync(path.join(ctx.seatDir, SPIKE_ENTRY))) {
           const why = parsed.ok ? tailOf(parsed.text ?? '', 300) : parsed.error;
-          return { ok: false, error: `claude made no ${SPIKE_ENTRY} (exit ${String(r.code)}): ${why || tailOf(r.stderr)}`, transcript };
+          return { ok: false, error: `claude made no ${SPIKE_ENTRY} (exit ${String(r.code)}): ${why || tailOf(r.stderr)}`, usage: parsed.usage, transcript };
         }
         // An error with a page on disk is still an error: the runner keeps the page, named unfinished.
         return parsed.ok
           ? { ...parsed, files: listOutputFiles(ctx.seatDir, ctx.runOutDir, SPIKE_ENTRY), transcript }
-          : { ok: false, error: `claude ended in an error after writing ${SPIKE_ENTRY}: ${parsed.error}`, transcript };
+          : { ok: false, error: `claude ended in an error after writing ${SPIKE_ENTRY}: ${parsed.error}`, usage: parsed.usage, transcript };
       }
       // text and judge
       return withTempDir(async (dir): Promise<SeatResult> => {
@@ -149,7 +161,7 @@ export function claudeSeat(command = 'claude'): SeatAdapter {
         if (r.aborted) return { ok: false, error: 'aborted', transcript };
         if (r.spawnError !== undefined) return { ok: false, error: `could not start claude: ${r.spawnError}`, transcript };
         const parsed = fromParsed(r.stdout, job.json === true);
-        if (!parsed.ok && r.code !== 0 && r.stderr.trim()) return { ok: false, error: `claude exited ${String(r.code)}: ${tailOf(r.stderr)}`, transcript };
+        if (!parsed.ok && r.code !== 0 && r.stderr.trim()) return { ok: false, error: `claude exited ${String(r.code)}: ${tailOf(r.stderr)}`, usage: parsed.usage, transcript };
         return { ...parsed, transcript };
       });
     },

@@ -53,3 +53,13 @@ export const AssetMediaSchema = z.strictObject({
   order: z.number().int().min(0).max(9999).optional(),
 });
 export type AssetMedia = z.infer<typeof AssetMediaSchema>;
+
+/** What the content of a file decides; the rest (what it shows, what it is evidence of, its words) is the agent's. */
+const MEASURED_KEYS = ['bytes', 'w', 'h', 'frames', 'durationMs', 'strip', 'peaks'] as const;
+
+/** Stored facts without the ones that describe the content the file had: it is another content now. */
+export function withoutMeasured(media: AssetMedia): AssetMedia {
+  const out = { ...media };
+  for (const k of MEASURED_KEYS) delete out[k];
+  return out;
+}

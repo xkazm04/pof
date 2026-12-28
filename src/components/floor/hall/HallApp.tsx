@@ -24,7 +24,7 @@ import { HallRail } from './HallRail';
 import { HallNotice, HallWork } from './HallWork';
 import { HallFooter } from './HallFooter';
 import { MatchCompare } from './MatchCompare';
-import { AgentsDialog, BriefDialog, EditDialog, RechecksDialog, RecordDialog, SessionDialog, ShortcutsDialog } from './HallDialogs';
+import { AgentsDialog, BriefDialog, EditDialog, LeaveDialog, RechecksDialog, RecordDialog, SessionDialog, ShortcutsDialog } from './HallDialogs';
 import type { Entry } from './docket';
 import type { MatterProps } from './parts';
 import { isPlainAnswer, newDraft } from './reply';
@@ -32,6 +32,7 @@ import { isThought } from './thoughtModel';
 import { useGone, type HallReads } from './useGone';
 import { GoneMatter } from './GoneMatter';
 import { HoleLine, holesSaid } from './HoleLine';
+import { TakeLine, takesSaid } from './TakeLine';
 import { SlowRead } from '../shell/SlowRead';
 import { useFloorKeys } from '../keys';
 import { ClosingBoundary } from '../shell/held';
@@ -105,7 +106,7 @@ function HallBody({ source, gameId, item, onSelect, onExit, onOpen, reads, hall,
 
   const pane = usePane(root, paneOf(item, { active: !!c.active || !!c.missing, search: c.view.search }));
   const toList = pane === 'matter' ? () => onSelect(null) : undefined;
-  useHallKeys({ c, clips, session, root, search, playTake, onExit, toList });
+  useHallKeys({ c, clips, session, root, search, playTake, onExit, toList, listOnly: pane === 'list' });
 
   const picture = (e: Entry) => (e.pic ? { src: media(e.pic, 63), real: true } : { src: art(e.symbol), real: false });
   const e = c.active;
@@ -118,8 +119,8 @@ function HallBody({ source, gameId, item, onSelect, onExit, onOpen, reads, hall,
   } : null;
   const backName = c.history.at(-1)?.id ? c.d.byId.get(c.history.at(-1)?.id ?? '')?.name ?? null : c.history.length ? 'the previous view' : null;
   const queueLeft = c.queueSize > 0;
-  // Holes are no items of the queue, so an empty queue must not read as "nothing waits for you".
-  const holesWait = hall.holes?.waiting ? hall.holes : null;
+  // Holes and recordings are no items of the queue, so an empty queue must not read as "nothing waits for you".
+  const also = [...(hall.holes?.waiting ? [holesSaid(hall.holes)] : []), ...(hall.takes ? [takesSaid(hall.takes)] : [])];
   const dlg = c.dialog;
   const edited = dlg?.kind === 'edit' && dlg.of ? c.d.byId.get(dlg.of.id) ?? dlg.of : null;
   const eq = edited ? c.drafts[edited.id] ?? newDraft(edited) : null;
@@ -131,16 +132,22 @@ function HallBody({ source, gameId, item, onSelect, onExit, onOpen, reads, hall,
       <HallHeader hallArt={art('hall')} agentArt={art('agent')} pendingText={c.pendingText} tabs={c.tabs}
         active={c.view.search ? null : c.view.tab} working={hall.agents.measured.value}
         onTab={c.selectTab} onAgents={() => c.setDialog({ kind: 'agents' })} />
-      {hall.holes ? <HoleLine holes={hall.holes} onOpen={onOpen} /> : null}
+      {hall.holes || hall.takes ? (
+        <div className={css.alsoRow}>
+          {hall.holes ? <HoleLine holes={hall.holes} onOpen={onOpen} /> : null}
+          {hall.takes ? <TakeLine takes={hall.takes} gameId={hall.gameId} /> : null}
+        </div>
+      ) : null}
       <HallRail docket={c.d} view={c.view} rail={c.rail} active={e} done={c.done} drafts={c.drafts} areas={hall.areas}
         searchRef={search} picture={picture} onView={c.patchView} onRow={c.select}
         onWithAgents={() => { c.selectTab('ops'); c.patchView({ filter: 'agent' }); }} onSession={() => c.setDialog({ kind: 'session' })}
-        rechecks={c.stale.length} holesWait={!!holesWait} sending={session.sending} onRechecks={() => c.setDialog({ kind: 'rechecks' })} />
+        news={c.news} onSeen={c.markSeen} rechecks={c.stale.length} alsoWaits={also.length > 0} sending={session.sending} onRechecks={() => c.setDialog({ kind: 'rechecks' })}
+        undrafted={c.undrafted.length} onLeave={() => c.setDialog({ kind: 'leave' })} />
       <HallWork p={p} gone={c.missing ? <GoneMatter kind={c.missing.kind} state={gone.state} draft={c.drafts[c.missing.id]} onList={toList} onAgain={gone.again} onQueue={() => c.selectTab('queue')} /> : null}
         plan={c.plan} index={e ? c.rail.visible.indexOf(e) : 0} total={c.rail.visible.length} back={backName} sending={session.sending} noteRef={note}
         empty={{
-          title: c.view.search ? 'No matches in this game' : queueLeft ? 'No items in this view' : holesWait ? 'Nothing else in your queue' : 'Your queue is clear',
-          text: c.view.search ? 'Try a name, room or decision.' : !queueLeft && holesWait ? `${holesSaid(holesWait)}. The line above leads to the Lore room.` : 'What you send from here is recorded at once; the session log lists it.',
+          title: c.view.search ? 'No matches in this game' : queueLeft ? 'No items in this view' : also.length ? 'Nothing else in your queue' : 'Your queue is clear',
+          text: c.view.search ? 'Try a name, room or decision.' : !queueLeft && also.length ? `${also.join('. ')}. ${also.length > 1 ? 'The lines above lead' : 'The line above leads'} there.` : 'What you send from here is recorded at once; the session log lists it.',
           action: queueLeft ? 'Back to your queue' : 'View session', art: art(queueLeft ? 'vision' : 'hall'),
           handoff: !queueLeft && c.d.hasDecisionSource && !c.view.search
             ? { says: 'Moves the game to production and asks the agent to fill the rooms. Pressing it again changes nothing.', busy: session.sending }
@@ -161,6 +168,7 @@ function HallBody({ source, gameId, item, onSelect, onExit, onOpen, reads, hall,
       {dlg?.kind === 'agents' ? <AgentsDialog hall={hall} d={c.d} agentArt={art('agent')} onJump={c.jump} onClose={() => c.setDialog(null)} /> : null}
       {dlg?.kind === 'session' ? <SessionDialog log={session.log} title={hall.game.title} has={(id) => c.d.byId.has(id)} onJump={c.jump} onClose={() => c.setDialog(null)} /> : null}
       {dlg?.kind === 'rechecks' ? <RechecksDialog items={c.stale} onSend={() => { c.setDialog(null); void c.recheckAll(); }} onClose={() => c.setDialog(null)} /> : null}
+      {dlg?.kind === 'leave' ? <LeaveDialog items={c.undrafted} onSend={(ids) => { c.setDialog(null); void c.leaveAll(ids); }} onClose={() => c.setDialog(null)} /> : null}
       {dlg?.kind === 'keys' ? <ShortcutsDialog onClose={() => c.setDialog(null)} /> : null}
       {dlg?.kind === 'edit' && edited && eq ? (
         <EditDialog

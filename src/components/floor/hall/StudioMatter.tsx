@@ -46,7 +46,7 @@ export function Provenance({ e, d, jump, record }: { e: Entry; d: Docket; jump: 
   const inbox = sibs.filter((o) => o.op?.kind === 'inbox').sort((a, b) => String(b.op?.at).localeCompare(String(a.op?.at)))[0];
   const req = e.exploration?.requests?.at(-1);
   const pending = !!inbox?.op?.open;
-  const words = pending ? 'Pick awaiting application'
+  const words = pending ? (inbox?.op?.subKind === 'decide-for-me' ? 'Left to the agent' : 'Pick awaiting application')
     : [e.decision?.answer && !inbox ? 'Confirmed' : '', inbox ? cap(inbox.op?.status) : '', req ? (req.agentReply ? 'Agent replied' : req.state === 'pending' ? requestWord(req.state) : `Request ${requestWord(req.state).toLowerCase()}`) : ''].filter(Boolean).join(' · ');
   if (!words) return null;
   return (

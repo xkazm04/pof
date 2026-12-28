@@ -1,9 +1,9 @@
 import { timingSafeEqual } from 'node:crypto';
 import { apiError } from '@/lib/api-utils';
-import { awayButApproved } from '@/lib/devices/access';
+import { approvedDevice, awayButApproved } from '@/lib/devices/access';
 import { unknownHostReason } from '@/lib/devices/hostName';
 import { isThisComputer } from '@/lib/devices/peer';
-import { DEVICE_LOOK_ONLY } from '@/lib/devices/wire';
+import { DEVICE_NOT_ALLOWED, TOOL_NEEDS_TOKEN } from '@/lib/devices/wire';
 import { STATUS_GATE_HEADER } from '@/lib/game-status/gateHeader';
 import { verifyGateToken } from '@/lib/voice/gate';
 import { VOICE_GATE_HEADER } from '@/lib/voice/gateHeader';
@@ -16,7 +16,7 @@ type Refusal = ReturnType<typeof apiError> | null;
 
 /**
  * Guard of every route that writes: decisions, reports, casting and takes, rounds, thoughts. They write
- * the source-of-record SQLite, spend money at a voice provider or start an agent. The network is open, so who calls is
+ * the source-of-record SQLite, spend money at a voice provider or start an agent. The network reaches the port, so who calls is
  * told by the connection and by approval (`docs/architecture/devices.md`), never by what the caller says it is.
  *
  *  - `POF_OPERATOR_TOKEN`, presented as `Authorization: Bearer <token>` or `x-operator-token`, passes from anywhere.
@@ -25,7 +25,8 @@ type Refusal = ReturnType<typeof apiError> | null;
  *    have no operator token to send).
  *  - From anywhere else: the browser of a device the owner approved, on this app's own origin.
  *
- * Read handlers are not guarded here: the network reads everything, and `src/proxy.ts` refuses a foreign host name.
+ * Read handlers do not call this: `src/proxy.ts` stands before every route and lets another machine read only when it was
+ * let in, and it refuses a foreign host name. A writing route asks again here, so it is closed by itself too.
  *
  * Usage:
  *   const denied = requireOperator(req);
@@ -33,14 +34,13 @@ type Refusal = ReturnType<typeof apiError> | null;
  */
 export function requireOperator(req: HeaderBearing): Refusal {
   const h = req.headers;
-  const token = process.env.POF_OPERATOR_TOKEN;
-  const presented = token ? readBearer(req) ?? h.get('x-operator-token') : null;
-  if (token && presented !== null && tokensEqual(presented, token)) return null;
+  const operator = operatorToken(req);
+  if (operator === 'good') return null;
   if (!isThisComputer(h)) {
     if (awayButApproved(h)) return null;
-    return apiError(`${DEVICE_LOOK_ONLY} A tool on another machine needs POF_OPERATOR_TOKEN.`, token && presented !== null ? 401 : 403);
+    return apiError(`${DEVICE_NOT_ALLOWED} ${TOOL_NEEDS_TOKEN}`, operator === 'wrong' ? 401 : 403);
   }
-  if (!token) return refuseCrossSite(req);
+  if (operator === 'unset') return refuseCrossSite(req);
   const page = verifyGateToken(h.get(STATUS_GATE_HEADER)) || verifyGateToken(h.get(VOICE_GATE_HEADER));
   if (page && !refuseCrossSite(req)) return null;
   return apiError('Unauthorized: a valid operator token is required for this endpoint', 401);
@@ -60,6 +60,21 @@ export function refuseCrossSite(req: HeaderBearing): Refusal {
   }
   return null;
 }
+
+/** `unset`: no token is configured. `none`: one is, and the request carries none. */
+function operatorToken(req: HeaderBearing): 'unset' | 'none' | 'wrong' | 'good' {
+  const token = process.env.POF_OPERATOR_TOKEN;
+  if (!token) return 'unset';
+  const presented = readBearer(req) ?? req.headers.get('x-operator-token');
+  return presented === null ? 'none' : tokensEqual(presented, token) ? 'good' : 'wrong';
+}
+
+/**
+ * Whether this caller may read: this computer, a device the owner let in, or a tool with the operator token. A device's
+ * cookie is enough for a read: another website gets neither the cookie (`SameSite=Strict`) nor the answer (no CORS).
+ */
+export const mayRead = (req: HeaderBearing): boolean =>
+  isThisComputer(req.headers) || operatorToken(req) === 'good' || approvedDevice(req.headers) !== null;
 
 /** Constant-time token compare: a length mismatch is rejected up front (lengths are not secret). */
 function tokensEqual(presented: string, token: string): boolean {

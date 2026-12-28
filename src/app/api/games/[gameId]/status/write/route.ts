@@ -1,6 +1,6 @@
 /**
  * `POST /api/games/[gameId]/status/write` `{ op, ...fields }` - the agent's door into the project status
- * (`requireOperator`). The game must resolve (a built-in or a registered game, `resolveGame`). `op` names the
+ * (`requireOperator`). The game must resolve (`routeGame`). `op` names the
  * `@/lib/game-status/writes` operation; the rest of the body is its input:
  *  - `writeDecision`  `{ dimension, action, value?, proposal?, reason?, source?, by?, evidence? }`
  *  - `openProblem`    `{ id?, kind, dimension, severity, title, detail?, cause?, owner?, action?, by? }`
@@ -28,9 +28,8 @@
  */
 import type { NextRequest } from 'next/server';
 import { requireOperator } from '@/lib/api-auth';
-import { apiError, apiSuccess } from '@/lib/api-utils';
-import { isWellFormedGameId } from '@/lib/games/types';
-import { resolveGame } from '@/lib/games/registered/registeredGames';
+import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
+import { routeGame } from '@/lib/game-status/routeGame';
 import {
   addEvidence, fixProblem, importAssets, openProblem, setMeta, setView, writeDecision,
   type AssetInput, type DecisionWrite, type MetaInput, type ProblemInput, type ViewInput, type WriteResult,
@@ -38,6 +37,7 @@ import {
 import { addQuestEvidence, type QuestEvidenceInput } from '@/lib/game-status/questEvidence';
 import { logWork, recordMetric, setProduction, type MetricInput, type ProductionInput, type WorkInput } from '@/lib/game-status/productionWrites';
 import { setRecipe, submitPart, thoughtProgress } from '@/lib/dispatch/thoughtStore';
+import { handInRefusal } from '@/lib/dispatch/handIn';
 import { sessionBrief } from '@/lib/dispatch/sessionBrief';
 import { finishThought } from '@/lib/dispatch/sessionFinish';
 import { setStructure, setSurvey } from '@/lib/game-status/floorWrites';
@@ -47,6 +47,7 @@ import { setRecords } from '@/lib/floor/read/recordsAnswer';
 import { removeRecords } from '@/lib/game-status/records';
 import { recordCombat, removeCombat } from '@/lib/game-status/combat';
 import { withMeasuredMedia } from '@/lib/game-status/mediaFacts';
+import { storedAsset } from '@/lib/game-status/stamps';
 import type { FinishThoughtBody, SetRecipeBody, SubmitPartBody, ThoughtProgressBody } from '@pof-std/contracts';
 
 type Ctx = { params: Promise<{ gameId: string }> };
@@ -63,7 +64,7 @@ const HANDLERS: Record<(typeof STATUS_WRITE_OPS)[number], (gameId: string, b: Bo
     : addEvidence(g, b as unknown as { dimension: string; name: string; passed: boolean })),
   // GIF and audio facts are measured from the files before the write (`mediaFacts.ts`); the answer says what was not.
   importAssets: async (g, b) => {
-    const { assets, report } = await withMeasuredMedia(g, b.assets);
+    const { assets, report } = await withMeasuredMedia(g, b.assets, { stored: (id) => storedAsset(g, id) });
     const r = importAssets(g, assets as AssetInput[], typeof b.by === 'string' ? { by: b.by } : {});
     return r.ok ? { ...r, data: { ...r.data, mediaFacts: report } } : r;
   },
@@ -72,8 +73,10 @@ const HANDLERS: Record<(typeof STATUS_WRITE_OPS)[number], (gameId: string, b: Bo
   setProduction: (g, b) => setProduction(g, b as ProductionInput),
   logWork: (g, b) => logWork(g, b as unknown as WorkInput),
   recordMetric: (g, b) => recordMetric(g, b as unknown as MetricInput),
-  // A session thought whose part runs on by itself gets the next part's brief in the same answer.
+  // A picture or sound the owner could not be shown refuses the part. A session thought whose part runs on by itself gets the next part's brief in the same answer.
   submitPart: (g, b) => {
+    const unseen = handInRefusal(g, b);
+    if (unseen) return { ok: false, error: unseen, status: 400 };
     const r = submitPart(g, b as unknown as SubmitPartBody);
     const brief = r.ok && r.data.next === 'continue' ? sessionBrief(g, r.data.thought.id) : undefined;
     return r.ok && brief ? { ...r, data: { ...r.data, brief } } : r;
@@ -95,10 +98,9 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   try {
     const denied = requireOperator(req);
     if (denied) return denied;
-    const { gameId } = await ctx.params;
-    if (!isWellFormedGameId(gameId)) return apiError('Unknown game', 404);
-    const game = resolveGame(gameId);
-    if (!game.ok) return apiError(game.error, 404);
+    const g = await routeGame(ctx);
+    if (!g.ok) return g.res;
+    const { gameId } = g;
     const b = (await req.json().catch(() => null)) as Body | null;
     if (!b || typeof b !== 'object' || Array.isArray(b)) return apiError('body must be a JSON object', 400);
     const op = b.op;
@@ -111,6 +113,6 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     if (!r.ok) return apiError(r.error, r.status);
     return apiSuccess(r.data);
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'status write failed', 500);
+    return apiFault(e, 'status write failed');
   }
 }

@@ -3,7 +3,7 @@
  * a snapshot inventory group, the characters, acts (with quests), quests (with dialogue and voice), the dialogue lines
  * (the Quests room's merged guest), the achievements, the combat lab's enemies and abilities, tech, the decision rooms,
  * the economy (its decision cards plus the items written in `production.economy`), LLM spend, one of the game's own
- * collections, its imported asset files, or a catalog of a
+ * collections, its imported asset files, what changed in its folder, or a catalog of a
  * catalog game. A room no source fills answers `null`, whether the plan draws it (the page shows the room's honest summary)
  * or not (the route contract: `FloorSource.l1` is `FloorL1 | null`, so a missing room is an absence, not an error).
  *
@@ -25,6 +25,7 @@ import { catalogCollection } from './catalog';
 import { economyFlowsCollection } from './moneyFlows';
 import { llmCostCollection } from './spend';
 import { ASSET_ROOM } from '../assetFiles';
+import { HISTORY_ROOM, historyCollection } from '../gameHistory';
 import { ownRoom } from '../ownRecords';
 import { assetFilesCollection, ownCollection } from './ownRecords';
 import { achievementsCollection, dialogueCollection, withEconomyRows } from './production';
@@ -67,14 +68,15 @@ function roomCollection(game: FloorGame, room: string, area: FloorL0Area | undef
     if (inv) return inventoryCollection(game, inv, area);
     if (room === 'characters') { const c = charactersCollection(game, snap, area); if (c) return c; }
     if (room === 'acts') { const c = actsCollection(game, snap, area, questRows(game)); if (c) return c; }
-    if (room === 'tech') { const c = techInfo(game, snap, area); if (c) return c; }
   }
+  if (room === 'tech') { const c = techInfo(game, snap, area); if (c) return c; }
   if (room === 'quests') { const c = questsCollection(game, title ?? 'Quests'); if (c) return c; }
   if (room === 'dialogue') { const c = dialogueCollection(game, title); if (c) return c; }
   if (room === 'achievements') { const c = achievementsCollection(game, snap?.production?.achievements, area); if (c) return c; }
   if (room === 'enemies') { const c = enemiesCollection(game, title); if (c) return c; }
   if (room === 'abilities') { const c = abilitiesCollection(game, title); if (c) return c; }
   if (room === 'llm-cost') return llmCostCollection(game, title);
+  if (room === HISTORY_ROOM) return historyCollection(game, title);
 
   const cat = catalogsOf(game).find((c) => c.catalogId === room);
   if (cat) { const c = catalogCollection(game, cat, area); return c && { ...c, ...sharedLine(game, room) }; }

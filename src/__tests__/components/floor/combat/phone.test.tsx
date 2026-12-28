@@ -1,6 +1,6 @@
 /** A phone: an enemy or a weapon first, then its list; each is a step Back undoes. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, waitFor } from '@testing-library/react';
 import { forgetCombatViews } from '@/components/floor/combat/session';
 import { bigCombat } from './bigCombat';
 import { at, button, click, mountLab, phone } from './mapRoom';
@@ -25,6 +25,25 @@ describe('the Combat lab on a phone', () => {
     await waitFor(() => expect(at()).toMatch(/^combat-lab\/enemy:/));
     act(() => { window.history.back(); });
     await waitFor(() => expect(at()).toBe('combat-lab'));
+  });
+
+  it('shows the name and the seconds of what was chosen first, and Back returns to the row it was chosen from', async () => {
+    const c = await mountLab(bigCombat(18, 12));
+    const page = c.querySelector('[data-testid="floor-combat"]') as HTMLElement;
+    const read = (top: number) => { page.scrollTop = top; fireEvent.scroll(page); };
+    read(300);
+    await click(c.querySelectorAll('[data-role="combat-list"] button')[9]);
+    expect(page.scrollTop).toBe(0);
+    read(420);
+    await click(c.querySelectorAll('[data-ranked]')[12]);
+    expect([at()?.startsWith('combat-lab/pair:'), page.scrollTop]).toEqual([true, 0]);
+    expect(c.querySelector('[data-role="combat-back"]')?.textContent).toContain('Back');
+    act(() => { window.history.back(); });
+    await waitFor(() => expect(at()).toMatch(/^combat-lab\/enemy:/));
+    expect(page.scrollTop).toBe(420);
+    act(() => { window.history.back(); });
+    await waitFor(() => expect(at()).toBe('combat-lab'));
+    expect(page.scrollTop).toBe(300);
   });
 
   it('chooses a weapon first when asked', async () => {

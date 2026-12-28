@@ -4,12 +4,14 @@
  *
  *  - `setRecords`: declares a collection (name, group, parts) and adds or updates records in it, in one transaction.
  *    A field left out stays, `null` clears it, a part that is named replaces that part (data it leaves out stays).
- *    Writing the same again changes nothing and leaves no history.
+ *    Writing the same again changes nothing and leaves no history, unless a proof is another file by now: that is a
+ *    new report.
  *  - `removeRecords`: takes records out, with the reason. They are marked, not erased: a wrong removal is undone by
  *    clearing `removed_at`, and writing the id again starts a new record.
  *
- * Files are looked for in the game's folder and in Poof's own area, never opened or copied; the answer names the ones
- * found in neither, because a path that leads nowhere shows nothing.
+ * Files are looked for in the game's folder and in Poof's own area, never copied; the answer names the ones found in
+ * neither, because a path that leads nowhere shows nothing. Only the proof of a part reported done is read: its print is
+ * kept with the part, so a proof written again later no longer shows it (`./proof`).
  */
 import type Database from 'better-sqlite3';
 import { z } from 'zod';
@@ -18,10 +20,11 @@ import { logDamaged, storedJson } from './damaged';
 import { placesOf, resolveGameFile, type PlacesDeps } from '@/lib/floor/read/places';
 import { catalogDecl, catalogLabel } from '@/lib/records/vocabulary';
 import { fileReader, partProof } from './proof';
+import { stampProofs } from './stamps';
 import type { CollectionRow, RecordRow } from './statusDb';
 import {
   CollectionId, RECORD_CHARS_MAX, RECORDS_MAX, RecordId, SetRecordsSchema, TAKEN_ROOMS, partId,
-  type CollectionPart, type RecordBody, type RecordInput, type StoredPart,
+  type CollectionPart, type ProofPrint, type RecordBody, type RecordInput, type StoredPart,
 } from './recordShape';
 import { appendHistory, byOf, issuesText, refuse, run, touchMeta, type WriteOpts, type WriteResult } from './writes';
 
@@ -132,11 +135,19 @@ function declared(id: string, old: Collection | undefined, x: Declared): Omit<Co
   return { id, label, ...(one ? { one } : {}), group: x.group ?? old?.group ?? known?.area?.group ?? 'assets', ...(about ? { about } : {}), parts };
 }
 
+/** Whether a restated part stands on the same content; a file that can not be read now says nothing new. */
+const sameProof = (a: ProofPrint | undefined, b: ProofPrint | undefined): boolean =>
+  !b || (!!a && a.path === b.path && a.home === b.home && a.size === b.size && (a.mtime === b.mtime || (a.hash !== null && a.hash === b.hash)));
 const samePart = (a: StoredPart | undefined, b: StoredPart): boolean =>
-  !!a && a.state === b.state && a.note === b.note && a.proof === b.proof && JSON.stringify(a.data) === JSON.stringify(b.data);
+  !!a && a.state === b.state && a.note === b.note && a.proof === b.proof && JSON.stringify(a.data) === JSON.stringify(b.data) && sameProof(a.print, b.print);
+
+type Prints = ReadonlyMap<string, ProofPrint>;
+/** The proofs a call reports parts done with. */
+const proofsOf = (records: readonly RecordInput[]): string[] =>
+  records.flatMap((r) => Object.values(r.parts ?? {}).flatMap((p) => (p?.state === 'done' && p.proof ? [p.proof] : [])));
 
 /** The parts as this write leaves them; who said a part and when move only when the part itself changed. */
-function mergeParts(at: string, where: string, declaredParts: readonly CollectionPart[], old: Record<string, StoredPart>, given: NonNullable<RecordInput['parts']>, by: string): Record<string, StoredPart> {
+function mergeParts(at: string, where: string, declaredParts: readonly CollectionPart[], old: Record<string, StoredPart>, given: NonNullable<RecordInput['parts']>, by: string, prints: Prints): Record<string, StoredPart> {
   const out = { ...old };
   for (const [name, p] of Object.entries(given)) {
     const id = partId(name);
@@ -146,8 +157,8 @@ function mergeParts(at: string, where: string, declaredParts: readonly Collectio
         : `${where}.parts: this collection has no parts yet; give parts (their names, in order) in the same call`);
     }
     if (p === null) { delete out[id]; continue; }
-    const data = p.data ?? old[id]?.data;
-    const next: StoredPart = { state: p.state, ...(p.note ? { note: p.note } : {}), ...(p.proof ? { proof: p.proof } : {}), ...(data ? { data } : {}), by, at };
+    const data = p.data ?? old[id]?.data, print = p.state === 'done' && p.proof ? prints.get(p.proof) : undefined;
+    const next: StoredPart = { state: p.state, ...(p.note ? { note: p.note } : {}), ...(p.proof ? { proof: p.proof } : {}), ...(print ? { print } : {}), ...(data ? { data } : {}), by, at };
     out[id] = samePart(old[id], next) ? old[id] : next;
   }
   return out;
@@ -155,13 +166,13 @@ function mergeParts(at: string, where: string, declaredParts: readonly Collectio
 
 const FIELDS = ['category', 'tags', 'summary', 'state', 'image', 'files', 'links', 'data', 'source'] as const;
 
-function mergeBody(at: string, where: string, parts: readonly CollectionPart[], old: RecordBody, r: RecordInput, by: string): RecordBody {
+function mergeBody(at: string, where: string, parts: readonly CollectionPart[], old: RecordBody, r: RecordInput, by: string, prints: Prints): RecordBody {
   const out: Record<string, unknown> = {};
   for (const k of FIELDS) {
     const v = r[k] === undefined ? old[k] : r[k];
     if (v !== null && v !== undefined && !(Array.isArray(v) && !v.length)) out[k] = v;
   }
-  const merged = r.parts ? mergeParts(at, where, parts, old.parts ?? {}, r.parts, by) : old.parts;
+  const merged = r.parts ? mergeParts(at, where, parts, old.parts ?? {}, r.parts, by, prints) : old.parts;
   if (merged && Object.keys(merged).length) out.parts = merged;
   if (out.state !== undefined && (parts.length || out.parts)) refuse(`${where}.state: this collection has parts, so how far a record is comes from them`);
   return out as RecordBody;
@@ -178,8 +189,10 @@ function bodyOf(r: GameRecord | undefined): RecordBody {
 }
 
 export function setRecords(gameId: string, input: unknown, opts: RecordsWriteOpts = {}): WriteResult<SetRecordsResult> {
+  const parsed = runParse(SetRecordsSchema, input);
+  // The proofs are read and hashed before the transaction opens.
+  const prints = stampProofs(gameId, parsed.ok ? proofsOf(parsed.value.records ?? []) : [], opts.places);
   return run<SetRecordsResult>(gameId, opts, (db, at) => {
-    const parsed = runParse(SetRecordsSchema, input);
     if (!parsed.ok) {
       const more = parsed.issues.length - ISSUES_SHOWN;
       return refuse(`${issuesText('', parsed.issues.slice(0, ISSUES_SHOWN))}${more > 0 ? ` (and ${more} more)` : ''}`);
@@ -211,7 +224,7 @@ export function setRecords(gameId: string, input: unknown, opts: RecordsWriteOpt
       // A damaged body has nothing to merge with: this write is the record, and is stored even when it says little.
       const was = stored?.unreadable ? undefined : stored;
       const name = r.name ?? stored?.name ?? refuse(`${where}.name is required for "${r.id}", which is new here`);
-      const body = mergeBody(at, where, next.parts, bodyOf(was), r, by), json = JSON.stringify(body);
+      const body = mergeBody(at, where, next.parts, bodyOf(was), r, by, prints), json = JSON.stringify(body);
       if (json.length > RECORD_CHARS_MAX) refuse(`${where} ("${r.id}") is ${json.length} characters; one record holds at most ${RECORD_CHARS_MAX}. Keep the file in the game and name it in files`);
       if (body.image && 'asset' in body.image && !assetOf.get(gameId, body.image.asset)) refuse(`${where}.image: no asset "${body.image.asset}" is imported for this game`);
       for (const p of pathsOf(body)) paths.add(p);
@@ -253,7 +266,7 @@ export function removeRecords(gameId: string, input: unknown, opts: WriteOpts = 
     const parsed = runParse(RemoveSchema, input);
     if (!parsed.ok) return refuse(issuesText('', parsed.issues.slice(0, ISSUES_SHOWN)));
     const x = parsed.value, by = byOf(x.by), c = readCollection(db, gameId, x.collection) ?? refuse(`${gameId} has no collection "${x.collection}"`, 404);
-    const here = listGameRecords(db, gameId, c.id), ids = x.ids ?? here.map((r) => r.id);
+    const here = listGameRecords(db, gameId, c.id), ids = x.ids ? [...new Set(x.ids)] : here.map((r) => r.id);
     const lost = ids.filter((id) => !here.some((r) => r.id === id));
     if (lost.length) refuse(`"${c.id}" has no record ${lost.slice(0, 8).map((i) => `"${i}"`).join(', ')}${lost.length > 8 ? ` and ${lost.length - 8} more` : ''}`, 404);
     const mark = db.prepare('UPDATE gs_records SET removed_at = ?, removed_why = ? WHERE game_id = ? AND collection = ? AND id = ?');

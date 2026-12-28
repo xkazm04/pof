@@ -81,7 +81,7 @@ export function syncQueue(db: Database.Database, gameId: string, root: string, a
       });
     });
     markAbsentExcept(db, gameId, keep, at);
-  })();
+  }).immediate();
   if (said() !== before) announceVoice(db, gameId, at);
   seen.set(`${gameId}|${root}`, stamp);
   return listLines(db, gameId);
@@ -110,8 +110,8 @@ export function staleReason(t: TakeRow, line: QueueLine, ctx: VoiceCtx): StaleRe
   const cast = ctx.cast.get(line.speaker) ?? null;
   if (cast === null) return 'audition';
   if (t.voiceId !== cast) return 'recast';
-  const profile = ctx.voices.get(t.voiceId)?.takeProfile;
-  if (profile && !profileMatches(t.settings, profile)) return 'profile-changed';
+  const voice = ctx.voices.get(t.voiceId);
+  if (voice?.profileUnreadable || (voice?.takeProfile && !profileMatches(t.settings, voice.takeProfile))) return 'profile-changed';
   return null;
 }
 
@@ -125,6 +125,14 @@ export function lineState(line: QueueLine, takes: readonly TakeRow[], ctx: Voice
   if (approved) return { state: 'proven', approvedTakeId: approved.id, pending };
   if (current.length === 0) return { state: 'no-takes', approvedTakeId: null, pending };
   return { state: pending > 0 ? 'awaiting-verdict' : 'all-rejected', approvedTakeId: null, pending };
+}
+
+/** The take whose approval no longer counts for `line`, and why; null when the line is proven or nothing was approved. */
+export function lostApproval(line: QueueLine, takes: readonly TakeRow[], ctx: VoiceCtx): { take: TakeRow; reason: StaleReason } | null {
+  const approved = takes.filter((t) => t.verdict === 'approved').map((take) => ({ take, reason: staleReason(take, line, ctx) }));
+  if (approved.some((a) => a.reason === null)) return null;
+  const last = approved.at(-1);
+  return last?.reason ? { take: last.take, reason: last.reason } : null;
 }
 
 /** Why a line is not proven although takes exist: the stale reason of its approved take(s), in words; else null. */
@@ -148,7 +156,10 @@ export function queueEntries(db: Database.Database, gameId: string, lines: reado
   return lines.map((l) => {
     const all = byLine.get(`${l.questId}/${l.lineId}`) ?? [];
     const current = all.filter((t) => isCurrent(t, l, ctx));
-    return { ...l, ...lineState(l, all, ctx), takes: current.length, auditions: all.filter((t) => staleReason(t, l, ctx) === 'audition').length, flagged: current.filter(isFlagged).length, unscreened: current.filter(isUnscreened).length };
+    return {
+      ...l, ...lineState(l, all, ctx), waitingTakeId: current.findLast((t) => t.verdict === 'pending')?.id ?? null, lost: lostApproval(l, all, ctx)?.reason ?? null,
+      takes: current.length, auditions: all.filter((t) => staleReason(t, l, ctx) === 'audition').length, flagged: current.filter(isFlagged).length, unscreened: current.filter(isUnscreened).length,
+    };
   });
 }
 
@@ -166,6 +177,7 @@ export function statusView(entries: readonly QueueEntry[], titles: Readonly<Reco
     quests: [...quests.entries()].map(([questId, q]) => ({ questId, title: titles[questId] ?? questId, ...q })).sort((a, b) => a.questOrder - b.questOrder),
     next: entries.filter((e) => e.state !== 'proven').slice(0, nextN),
     chars,
+    lostLines: entries.filter((e) => e.lost).length,
     flaggedLines: entries.filter((e) => e.flagged > 0).length,
     unscreenedLines: entries.filter((e) => e.unscreened > 0).length,
     needsVoice,

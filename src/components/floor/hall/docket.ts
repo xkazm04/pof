@@ -45,6 +45,8 @@ export interface Entry {
   id: string; kind: EntryKind; urlKind: HallKind; name: string; sub: string; state: string; bucket: string;
   rank: number; waiting: boolean; area?: string; rooms: string[]; pic?: string; symbol: string; search: string;
   fresh: boolean; visual: boolean; gate: boolean; stale: boolean;
+  /** How many unsettled decisions wait for this one, directly or through another. */
+  holds?: number;
   decision?: HallDecision; exploration?: HallExploration; rounds: Round[]; variants: Variant[];
   voice?: HallVoice; voiceRounds: VoiceRound[]; temp: Take[];
   /** The owner's standing request for voices, and the game whose doors take this character's writes. */
@@ -132,6 +134,33 @@ function explorationFor(hall: FloorHall, d: HallDecision): HallExploration | und
   return mine.find((x) => x.state === 'exploring') ?? (d.proposal && !d.settled ? undefined : mine.at(-1));
 }
 
+/**
+ * The queue's order of decisions, by the group they are shown in: what takes one press before what has to be written,
+ * and what another decision has to settle first at the end.
+ */
+const DECISION_RANK: Readonly<Record<string, number>> = {
+  'New rounds': 2, 'Choose an option': 3, 'Asked now': 3.5, 'Asked to reopen': 4, 'Drafts to confirm': 5, 'Open question': 6, 'Depends on a decision': 7,
+};
+
+/** Decision -> how many unsettled decisions can not be settled well before it, directly or through another. */
+function heldUp(decisions: readonly HallDecision[]): Map<string, number> {
+  const open = new Map(decisions.filter((d) => !d.settled).map((d) => [d.dimension, d]));
+  const waits = new Map<string, Set<string>>();
+  for (const d of open.values()) {
+    const next = [...d.blockedBy];
+    for (let k = next.pop(); k; k = next.pop()) {
+      const by = waits.get(k) ?? new Set<string>();
+      if (k === d.dimension || by.has(d.dimension)) continue;
+      waits.set(k, by.add(d.dimension));
+      next.push(...(open.get(k)?.blockedBy ?? []));
+    }
+  }
+  return new Map([...waits].map(([k, by]) => [k, by.size]));
+}
+
+/** The decision another one names among what it rests on or unblocks: those lists hold subjects, not Hall ids. */
+export const decisionOf = (d: Pick<Docket, 'gameId' | 'byId'>, dimension: string): Entry | undefined => d.byId.get(`${d.gameId}:${dimension}`);
+
 interface Ctx { l0: FloorL0 | null }
 const roomOf = (c: Ctx, id: string) => c.l0?.areas.find((a) => a.id === id);
 
@@ -172,6 +201,9 @@ export function buildDocket(hall: FloorHall, l0: FloorL0 | null): Docket {
   };
   const base = { visual: false, fresh: false, gate: false, stale: false, rounds: [], variants: [], voiceRounds: [], temp: [], choices: [] };
 
+  const held = heldUp(hall.decisions);
+  // Questions the owner left to the agent, which has not answered yet. A click nobody read expires, and the question waits again.
+  const left = new Set(hall.operations.filter((o) => o.kind === 'inbox' && o.subKind === 'decide-for-me' && o.status === 'pending').map((o) => atStr(o.links, 'decision')));
   for (const d of hall.decisions) {
     const ex = explorationFor(hall, d);
     const { open: choosing, empty, reopen } = questionState(d, ex);
@@ -179,7 +211,8 @@ export function buildDocket(hall: FloorHall, l0: FloorL0 | null): Docket {
     const aside = ex?.state === 'parked' && !d.settled;
     const fresh = ex?.studioStatus === 'new-round';
     // Asked for and not back yet: the owner can still open it and answer, but it does not wait on them.
-    const away = !choosing ? undefined : ex?.studioStatus === 'generating' ? 'Council working' : ex?.studioStatus === 'with-agent' ? 'With the agent' : undefined;
+    const mine = !choosing && !d.settled && !draft && left.has(d.id);
+    const away = mine ? 'With the agent' : !choosing ? undefined : ex?.studioStatus === 'generating' ? 'Council working' : ex?.studioStatus === 'with-agent' ? 'With the agent' : undefined;
     const rounds = roundsOf(ex);
     const variants = rounds.flatMap((r) => r.variants);
     const last = rounds.at(-1);
@@ -193,13 +226,16 @@ export function buildDocket(hall: FloorHall, l0: FloorL0 | null): Docket {
       ? [clips ? count(clips, 'clip') : last.variants.some((b) => b.cover) ? count(last.variants.length, 'option') : count(last.variants.length, 'draft'), `Round ${last.n}`, away, marked ? 'Marks saved, still waits' : undefined].filter(Boolean).join(' · ')
       : `${d.areaLabel} · ${state}`;
     // A question without options waits for the agent, unless a draft waits for the owner; a reopen waits once it has some.
-    const waits = empty ? draft : reopen ? !away : !d.settled && !aside && !away;
+    // Answered, and held by an open problem: nothing here is left to confirm. A problem the owner must decide is its own
+    // item. One the agent asks again has an answer too, and waits for another.
+    const stopped = d.state === 'blocked' && !draft && !choosing && !!d.answer;
+    const waits = empty ? draft : reopen ? !away : !d.settled && !aside && !away && !stopped;
+    const waiting = fresh || waits, holds = waiting ? held.get(d.dimension) : undefined;
+    const bucket = fresh ? 'New rounds' : aside ? 'Set aside' : reopen && !empty && !away ? 'Asked to reopen' : away || stopped || noOptions || (reopen && empty) ? 'With the agent' : d.settled ? 'Settled' : d.blockedBy.length ? 'Depends on a decision' : choosing && !empty ? 'Choose an option' : d.state === 'asked' ? 'Asked now' : draft ? 'Drafts to confirm' : 'Open question';
     add({
-      ...base, id: d.id, kind: 'decision', urlKind: 'decision', name: d.label, sub, state, area: d.area,
-      bucket: fresh ? 'New rounds' : aside ? 'Set aside' : reopen && !empty && !away ? 'Asked to reopen' : away || noOptions || (reopen && empty) ? 'With the agent' : d.settled ? 'Settled' : d.blockedBy.length ? 'Depends on a decision' : choosing && !empty ? 'Choose an option' : d.state === 'open' ? 'Open question' : 'Drafts to confirm',
-      rank: fresh ? 2 : reopen ? 4 : d.state === 'open' ? 5 : d.blockedBy.length ? 7 : choosing && !empty ? 3 : 6,
-      waiting: fresh || waits, pic: coverOf(shown)?.path, symbol: decisionArt(d), visual: variants.some(hasVisual), fresh,
-      decision: d, exploration: ex, rounds, variants,
+      ...base, id: d.id, kind: 'decision', urlKind: 'decision', name: d.label, sub: holds ? `Holds up ${holds} · ${sub}` : sub, state, area: d.area,
+      bucket, rank: DECISION_RANK[bucket] ?? 6, holds, waiting, pic: coverOf(shown)?.path, symbol: decisionArt(d), visual: variants.some(hasVisual), fresh,
+      decision: d, exploration: ex, rounds, variants, ...(mine ? { answered: 'You left this to the agent' } : {}),
     }, d.links.l0 ?? [], d);
   }
 
@@ -301,10 +337,10 @@ export function buildDocket(hall: FloorHall, l0: FloorL0 | null): Docket {
   };
 }
 
-/** The owner's queue: waiting and not yet recorded this session, most urgent first. */
+/** The owner's queue: waiting and not yet recorded this session, most urgent first; in a group, what holds up the most others. */
 export function queueOf(d: Docket, done: ReadonlySet<string>): Entry[] {
   const score = (e: Entry) => atNum(atArr(e.op, 'failing')[0], 'score') ?? 0;
-  return d.entries.filter((e) => e.waiting && !done.has(e.id)).sort((a, b) => a.rank - b.rank || score(a) - score(b));
+  return d.entries.filter((e) => e.waiting && !done.has(e.id)).sort((a, b) => a.rank - b.rank || (b.holds ?? 0) - (a.holds ?? 0) || score(a) - score(b));
 }
 
 /** Open, unsettled decisions the session did not decide (feedback and a request for a new round decide nothing). */
@@ -332,7 +368,8 @@ function cameBack(d: Docket, e: Entry, sentAt: number): boolean {
   if (e.waiting && e.exploration?.requests?.some((r) => Date.parse(r.settledAt ?? '') > sentAt)) return true;
   // A failed check waits again: its answer ran out, or a newer failure came in.
   if (e.gate && e.waiting && resultTime(e) > sentAt) return true;
-  return d.ops.some((o) => o.op?.kind === 'inbox' && (atStr(o.op.links, 'problem') === e.id || atStr(o.op.links, 'gate') === e.id) && (o.op.status === 'failed' || o.op.status === 'expired')
+  const about = (o: HallOperation) => atStr(o.links, 'problem') === e.id || atStr(o.links, 'gate') === e.id || (o.subKind === 'decide-for-me' && atStr(o.links, 'decision') === e.id);
+  return d.ops.some((o) => o.op?.kind === 'inbox' && about(o.op) && (o.op.status === 'failed' || o.op.status === 'expired')
     && atStr(o.op, 'settledNote') !== 'superseded' && Date.parse(o.op.at ?? '') >= sentAt);
 }
 

@@ -28,13 +28,13 @@ describe('forged browser headers from another machine', () => {
   it.each([['status', statusGate], ['voice', voiceGate], ['decisions', decisionsGate]] as const)('mint no %s page token', async (name, gate) => {
     const r = await gate(get(`/api/games/gtai/${name}/gate`), ctx);
     expect(r.status).toBe(403);
-    expect((await r.json()).error).toContain('can look, not answer');
+    expect((await r.json()).error).toContain('this device is not allowed yet');
   });
 
   it('write no owner answer, even with a page token that was copied', async () => {
     const r = await actions(post('/api/games/gtai/status/actions', { 'x-poof-gate': mintGateToken().token }), ctx);
     expect(r.status).toBe(403);
-    expect((await r.json()).error).toContain('can look, not answer');
+    expect((await r.json()).error).toContain('this device is not allowed yet');
   });
 
   it('write nothing through an operator route, and start no council', async () => {

@@ -11,12 +11,12 @@
  *     (a missing required field, a `null` optional)  → fail
  *  3. game HEAD unknown (git rev-parse failed)        → deferred, reason names it
  *  4. `commit` does not name the game HEAD            → deferred "stale: evidence from <sha7>, HEAD <sha7>"
- *  5. `status: 'fail'`                                → fail
+ *  5. `status: 'fail'`, or a pass that counts failures → fail
  *  6. otherwise                                       → pass
  *
  * Rule 4 accepts an abbreviated commit (the contract allows 7..64 hex): it names HEAD when HEAD starts with it.
  * The Godot reader compares full SHAs only; a legacy file always carries a full SHA, so its verdicts are unchanged.
- * `godot/` reads the older `pof.godot-evidence/1` files; this reader is for `web` / `story` games.
+ * `godot/` gives the build-health route its rows; the room Tech reads every game's files through `gameChecks.ts`.
  */
 import path from 'node:path';
 import {
@@ -42,8 +42,8 @@ export interface ReadGameEvidenceDeps {
   headOf?: (root: string) => string | null;
   /** File text, or null when the file does not exist. Throws for any other read error. */
   readFile?: (p: string) => string | null;
-  /** When set, the envelope's `gameId` must equal it. */
-  gameId?: string;
+  /** When set, the envelope's `gameId` must be it, or one of them. */
+  gameId?: string | readonly string[];
   /** Game-root-relative evidence folder (posix). Default `EVIDENCE_DIR` (`build/evidence`). */
   evidenceDir?: string;
 }
@@ -62,7 +62,7 @@ const issuesText = (issues: readonly ParseIssue[]): string =>
   issues.map((i) => (i.path ? `${i.path}: ${i.message}` : i.message)).join('; ');
 
 /** Validate an evidence file's text: either envelope, for `kind` (and `gameId` when given). Pure. */
-export function parseGameEvidence(text: string, kind: string, gameId?: string): Result<Evidence, string> {
+export function parseGameEvidence(text: string, kind: string, gameId?: string | readonly string[]): Result<Evidence, string> {
   let raw: unknown;
   try {
     raw = JSON.parse(text);
@@ -80,7 +80,8 @@ export function parseGameEvidence(text: string, kind: string, gameId?: string): 
   }
   const parsed = parseAnyEvidence(raw);
   if (!parsed.ok) return { ok: false, error: `${String(raw.schema)}: ${issuesText(parsed.issues)}` };
-  if (gameId !== undefined && parsed.value.gameId !== gameId) return { ok: false, error: `gameId ${parsed.value.gameId}, expected ${gameId}` };
+  const ids = typeof gameId === 'string' ? [gameId] : gameId;
+  if (ids && !ids.includes(parsed.value.gameId)) return { ok: false, error: `gameId ${parsed.value.gameId}, expected ${[...new Set(ids)].join(' or ')}` };
   return { ok: true, data: parsed.value };
 }
 
@@ -90,6 +91,9 @@ export function commitNamesHead(commit: string, head: string): boolean {
   const h = head.toLowerCase();
   return c.length >= 7 && h.startsWith(c);
 }
+
+/** A writer that sets the wrong status must not certify a run with failures: the counts are the finer record. */
+export const evidenceFails = (e: Evidence): boolean => e.status === 'fail' || (e.counts?.failed ?? 0) > 0;
 
 function countsText(e: Evidence): string {
   return e.counts ? ` (${e.counts.passed} passed, ${e.counts.failed} failed, ${e.counts.skipped} skipped)` : '';
@@ -120,9 +124,8 @@ export function readGameEvidence(root: string, kind: string, deps: ReadGameEvide
   if (evidence.status === 'fail') {
     return { status: 'fail', detail: `${kind}: ${evidence.summary}${countsText(evidence)}`, reason: `${kind} failed at ${sha7(head)}: ${evidence.summary}`, evidence };
   }
-  // A writer that sets the wrong status must not certify a run with failures: the counts are the finer record.
-  if (evidence.counts && evidence.counts.failed > 0) {
-    return { status: 'fail', detail: `${kind}: ${evidence.summary}${countsText(evidence)}`, reason: `${kind} says pass at ${sha7(head)} but counts ${evidence.counts.failed} failed`, evidence };
+  if (evidenceFails(evidence)) {
+    return { status: 'fail', detail: `${kind}: ${evidence.summary}${countsText(evidence)}`, reason: `${kind} says pass at ${sha7(head)} but counts ${evidence.counts?.failed} failed`, evidence };
   }
   return { status: 'pass', detail: `${kind}: ${evidence.summary}${countsText(evidence)} at ${sha7(head)}`, evidence };
 }

@@ -24,8 +24,7 @@
  */
 import type Database from 'better-sqlite3';
 import { DIMENSION_RENAMES, RETIRED_DIMENSIONS } from '@pof-std/contracts';
-import { getDb } from '@/lib/db';
-import { addMissingColumns } from '@/lib/db-utils';
+import { addMissingColumns, beforeTableChange, tablesOf } from '@/lib/db-tables';
 
 export function ensureStatusTables(db: Database.Database): void {
   db.exec(`
@@ -280,9 +279,10 @@ function addMissingAssetColumns(db: Database.Database): void {
  * `gs_thoughts.pid` + `pid_started_at` (2026-12-23): the live agent session's process, so a restart can stop it.
  * `worker` (2026-12-23): `session` (the owner's own) or `poof` (the hidden run, which every older row is).
  * `records_json`: the records the owner handed over (`ThoughtRecordsSchema`); null for a thought about none.
+ * `owner`: the Poof process that runs it (`@/lib/dispatch/thoughtDbOwner`).
  */
 function addMissingThoughtColumns(db: Database.Database): void {
-  addMissingColumns(db, 'gs_thoughts', { pid: 'INTEGER', pid_started_at: 'INTEGER', worker: "TEXT NOT NULL DEFAULT 'poof'", records_json: 'TEXT' });
+  addMissingColumns(db, 'gs_thoughts', { pid: 'INTEGER', pid_started_at: 'INTEGER', worker: "TEXT NOT NULL DEFAULT 'poof'", records_json: 'TEXT', owner: 'TEXT' });
 }
 
 /** `gs_inbox.dismissed_at` (2026-12-23): when the owner dismissed a click the agent could not apply. */
@@ -296,7 +296,8 @@ function addMissingInboxColumns(db: Database.Database): void {
  */
 const PRINT_COLUMNS = { file_size: 'INTEGER', file_mtime: 'INTEGER', file_hash: 'TEXT', file_commit: 'TEXT' };
 function addMissingPrintColumns(db: Database.Database): void {
-  addMissingColumns(db, 'gs_evidence', { file_path: 'TEXT', file_home: 'TEXT', ...PRINT_COLUMNS });
+  // `answer` (2026-12-28): the answer that stood when the check was recorded; null reads "not known" too.
+  addMissingColumns(db, 'gs_evidence', { answer: 'TEXT', file_path: 'TEXT', file_home: 'TEXT', ...PRINT_COLUMNS });
   addMissingColumns(db, 'gs_assets', { file_at: 'TEXT', ...PRINT_COLUMNS });
 }
 
@@ -317,6 +318,7 @@ function migrateDimensionIds(db: Database.Database): void {
          + (SELECT count(*) FROM gs_inbox WHERE dimension IN (${marks})) AS n`)
     .get(...Object.keys(DIMENSION_RENAMES), ...olds, ...olds, ...olds) as { n: number }).n;
   if (pending === 0) return;
+  beforeTableChange(db);
   db.transaction(() => {
     for (const [from, to] of Object.entries(DIMENSION_RENAMES)) {
       // A row already under the new id is the newer truth: keep it, drop the old one.
@@ -328,21 +330,11 @@ function migrateDimensionIds(db: Database.Database): void {
         db.prepare(`UPDATE ${table} SET dimension = ? WHERE dimension = ?`).run(to, from);
       }
     }
-  })();
+  }).immediate();
 }
-
-// Keyed on the live handle (the one-DDL-per-handle rule) so a swapped connection re-runs the DDL.
-let readyDb: Database.Database | null = null;
 
 /** The shared connection with the status tables in place. */
-export function getStatusDb(): Database.Database {
-  const db = getDb();
-  if (readyDb !== db) {
-    ensureStatusTables(db);
-    readyDb = db;
-  }
-  return db;
-}
+export const getStatusDb = tablesOf(ensureStatusTables);
 
 /* ------------------------------------------------------------ row shapes (snake_case, as stored) */
 
@@ -360,6 +352,8 @@ export interface ProblemRow {
 }
 export interface EvidenceRow {
   game_id: string; dimension: string; name: string; run_ref: string | null; checked: string | null; passed: number; at: string;
+  /** The answer that stood when the check was recorded, `NO_ANSWER` (`./proof`) when none did; null on an older row. */
+  answer?: string | null;
   /** The file `run_ref` named when the check was written, and what it was then. */
   file_path?: string | null; file_home?: 'game' | 'poof' | null;
   file_size?: number | null; file_mtime?: number | null; file_hash?: string | null; file_commit?: string | null;

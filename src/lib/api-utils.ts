@@ -18,6 +18,15 @@ export function apiError(message: string, status = 500, details?: unknown) {
 }
 
 /**
+ * A fault: something threw inside a handler. One line in the server's log, with the stack, and a 500 with its words.
+ * What a handler refuses on purpose is {@link apiError}. `route-faults.test.ts` holds every handler to this.
+ */
+export function apiFault(error: unknown, fallbackMessage: string) {
+  logger.error(`${fallbackMessage}:`, error);
+  return apiError(error instanceof Error ? error.message : fallbackMessage, 500);
+}
+
+/**
  * Read a request body that must be a JSON object. The single authority for the house shape:
  * malformed JSON and a non-object value (`null`, an array, a scalar) are both the caller's
  * fault - 400, never a TypeError 500 thrown out of destructuring.
@@ -46,8 +55,7 @@ export async function readJsonObject(
  * Wrap a route handler so any thrown error becomes a logged `500` envelope.
  *
  * Standardizes the try/catch boilerplate every handler repeats: it runs the
- * handler, and on a throw logs via {@link logger} and returns
- * `apiError(error.message ?? fallbackMessage, 500)`. Handlers stay focused on
+ * handler, and on a throw answers with {@link apiFault}. Handlers stay focused on
  * the happy path plus their own validation (`apiError(..., 400)` short-circuits
  * are returned, not thrown, so they pass straight through).
  *
@@ -65,8 +73,7 @@ export function withRoute<Args extends unknown[]>(
     try {
       return await handler(...args);
     } catch (error) {
-      logger.error(`${fallbackMessage}:`, error);
-      return apiError(error instanceof Error ? error.message : fallbackMessage, 500);
+      return apiFault(error, fallbackMessage);
     }
   };
 }

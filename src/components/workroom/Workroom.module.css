@@ -3,10 +3,8 @@
   min-height: 100vh; box-sizing: border-box; padding: 24px clamp(16px, 4vw, 56px) 48px;
   background: var(--ground); color: var(--ink); font: 15px/1.45 var(--font-ui); -webkit-font-smoothing: antialiased;
   /* The shared controls (TabBar, StatusTag, Modal ...) read the app's own names: here they are the Floor Plan's. */
-  --background: var(--ground); --surface: var(--paper); --border: var(--line); --border-bright: var(--line-2);
+  --background: var(--ground); --surface: var(--paper); --surface-hover: var(--sky-2); --border: var(--line); --border-bright: var(--line-2);
   --text: var(--ink); --text-muted: var(--ink-3); --text-subtle: var(--ink-3); --focus-accent: var(--focus);
-  --color-background: var(--ground); --color-surface: var(--paper); --color-surface-hover: var(--sky-2); --color-border: var(--line);
-  --color-text: var(--ink); --color-text-muted: var(--ink-3); --color-text-subtle: var(--ink-3);
   --on-floor-muted: var(--ink-3); --on-floor-ok: var(--signal-ok); --on-floor-warn: var(--partial-ink); --on-floor-bad: var(--signal-bad-ink);
 }
 :where(.page) :focus-visible { outline: 2.5px solid var(--focus); outline-offset: 2px; }

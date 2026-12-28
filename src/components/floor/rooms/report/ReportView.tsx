@@ -47,7 +47,7 @@ export function ReportView({ collection, unmeasured, info, onInfo, q, onQuery, s
   const all = useMemo(() => leadFirst(collection.node, decisionsOf(collection)), [collection]);
   const query = norm(useDeferredValue(q));
   const list = all.filter((d) => matches(d, query, info));
-  const tech = collection.node === 'tech' && Boolean(collection.facts?.length);
+  const tech = collection.node === 'tech' && Boolean(collection.facts?.length || collection.checks);
   const spend = collection.node === 'llm-cost';
   const few = !tech && !spend && all.length > 0 && all.length <= FEW;
   const reset = () => { onQuery(''); onInfo('all'); };
@@ -67,12 +67,12 @@ export function ReportView({ collection, unmeasured, info, onInfo, q, onQuery, s
   else body = <DecisionPane rows={rows} all={all} list={list} />;
 
   // Everything the room had to say is in the band above: no search over nothing.
-  if (!all.length && !collection.facts?.length && !collection.lists?.length) return <div ref={root} className={s.content} data-testid="room-report" />;
+  if (!all.length && !collection.facts?.length && !collection.lists?.length && !collection.checks) return <div ref={root} className={s.content} data-testid="room-report" />;
 
   return (
     <div ref={root} className={s.content} data-testid="room-report">
       <div className={c.controls}>
-        {!few && <RoomSearch value={q} placeholder={spend ? 'Search tasks and days' : tech ? 'Search indicators and decisions' : 'Search decisions'} onChange={onQuery} inputRef={searchRef} />}
+        {!few && <RoomSearch value={q} placeholder={spend ? 'Search tasks and days' : tech ? 'Search checks, indicators and decisions' : all.length ? 'Search decisions' : 'Search this room'} onChange={onQuery} inputRef={searchRef} />}
         {info !== 'all' && <button type="button" className={c.ftag} onClick={() => onInfo('all')}>{word}<Icon name="close" /></button>}
         {all.length > 0 && !tech && !spend && <Tally list={all} />}
       </div>
@@ -90,7 +90,8 @@ function PlainRecord({ collection, query, none }: { collection: FloorL1; query: 
   const lists = (collection.lists ?? []).map((l) => ({ title: l.title, items: l.items.filter(hit) })).filter((l) => l.items.length > 0);
   if (query && !facts.length && !lists.length) return none;
   return (
-    <div className={s.lines}>
+    // It scrolls on its own and may hold nothing to press, so the keyboard reaches the list itself.
+    <div className={s.lines} role="region" aria-label={collection.title} tabIndex={0}>
       {facts.length > 0 && (
         <section><h2>Facts</h2><dl>{facts.map((f) => <div key={f.label}><dt>{f.label}</dt><dd>{f.value === undefined ? 'Not stated' : `${typeof f.value === 'number' ? fmt(f.value) : f.value}${f.unit ? ` ${f.unit}` : ''}`}</dd></div>)}</dl></section>
       )}

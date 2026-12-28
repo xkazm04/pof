@@ -10,6 +10,7 @@ import { groupByQuest, nextToJudge } from '@/components/voice/voiceQueue';
 import { UI_TIMEOUTS } from '@/lib/constants';
 import { VOICE_GATE_HEADER, VOICE_GATE_TTL_MS } from '@/components/workroom/gate';
 import { VoiceGame } from '@/components/voice/voiceApi';
+import { playThrough, played } from './audioFixture';
 import { GATE_HEADER, GATE_TTL_MS } from '@/lib/voice/gate';
 import type { QueueEntry } from '@/lib/voice/types';
 
@@ -17,7 +18,7 @@ const entry = (questId: string, lineId: string, questOrder: number, lineOrder: n
   gameId: 'gtai', questId, lineId, speaker: 'rivet', text: `${lineId} text`, textHash: 'h', purpose: ['funny'], questOrder, lineOrder,
   lineClass: lineId === 'a1' ? 'bark' : 'story', when: lineId === 'a1' ? ['static-whisper-burst'] : [],
   beatId: 'b1', beatTitle: 'Line Stopped', beatSummary: 'Rivet hides in a dumpster while the heat drains.',
-  present: true, syncedAt: 0, state, takes: state === 'no-takes' ? 0 : 1, pending: state === 'awaiting-verdict' ? 1 : 0, approvedTakeId: null,
+  present: true, syncedAt: 0, state, takes: state === 'no-takes' ? 0 : 1, pending: state === 'awaiting-verdict' ? 1 : 0, approvedTakeId: null, waitingTakeId: null, lost: null,
   auditions: 0, unscreened: 0, flagged: lineId === 'a1' ? 1 : 0,
 });
 
@@ -83,11 +84,10 @@ describe('Voice room', () => {
     expect(approve.disabled).toBe(true);
     expect(screen.getByTestId('voice-listen-first').textContent).toContain('played this take through');
     const audio = screen.getByTestId('voice-take').querySelector('audio')!;
-    Object.defineProperty(audio, 'duration', { configurable: true, value: 10 });
-    Object.defineProperty(audio, 'currentTime', { configurable: true, writable: true, value: 5 });
+    played(audio, [[0, 5]], 10);
     fireEvent.timeUpdate(audio);
     expect(approve.disabled).toBe(true);
-    audio.currentTime = 8.5;
+    played(audio, [[0, 8.5]], 10);
     fireEvent.timeUpdate(audio);
     await waitFor(() => expect(approve.disabled).toBe(false));
     expect(screen.queryByTestId('voice-listen-first')).toBeNull();
@@ -188,7 +188,7 @@ describe('Voice room', () => {
     const btn = screen.getByTestId('voice-cast-btn') as HTMLButtonElement;
     await waitFor(() => expect(screen.getByTestId('voice-candidate').textContent).toContain('Cast unlocks once you have played the preview through'));
     expect(btn.disabled).toBe(true);
-    fireEvent.ended(screen.getByTestId('voice-candidate').querySelector('audio')!);
+    playThrough(screen.getByTestId('voice-candidate').querySelector('audio')!);
     await waitFor(() => expect(btn.disabled).toBe(false));
   });
 

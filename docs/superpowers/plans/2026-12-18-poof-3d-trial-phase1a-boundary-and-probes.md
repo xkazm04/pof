@@ -1,5 +1,7 @@
 # Poof 3D Trial, Phase 1a: Boundary and Executor Probes Implementation Plan
 
+> **Retired 2026-12-22.** Poof's own 3D engine was removed in favour of Godot; this document is history. See "No 3D engine" in `docs/architecture/standard.md`.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Define the boundary between Poof's 3D spine and an executor, and prove that three executors (PlayCanvas, Poof's own TypeScript renderer, a Rust/wgpu kernel) each draw and read back one fixed test scene inside the real sandboxed game frame, in every browser and graphics API this PC offers.

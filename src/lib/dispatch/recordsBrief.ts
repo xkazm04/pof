@@ -29,7 +29,7 @@ function howToReport(r: ThoughtRecords, gameId: string): string[] {
     }
     case 'assets':
       return [
-        `${write} "importAssets", assets: [...] }\` with only the ids above. It rewrites the whole entry of each asset you send, so give every field that asset already has (name, path, category, stage, licence, source, tool, model, media): a field left out is cleared.`,
+        `${write} "importAssets", assets: [...] }\` with only the ids above, each with its name. A field you leave out stays as it is stored, an empty text clears it, and no other asset changes.`,
       ];
     case 'none':
       return [

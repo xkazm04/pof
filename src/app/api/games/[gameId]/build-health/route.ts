@@ -10,7 +10,7 @@
  * honest `binding: 'unbound'` payload with the reason, not an error.
  */
 import type { NextRequest } from 'next/server';
-import { apiError, apiSuccess } from '@/lib/api-utils';
+import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
 import { isBuiltInGameId } from '@/lib/games/registry';
 import { buildHealthFor } from '@/lib/games/godot/buildHealth';
 import { laneCwd, readLanesBoard } from '@/lib/games/runners/readRunners';
@@ -27,6 +27,6 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     if (!cwd) return apiError(`Unknown lane "${laneId}" (or its worktree is not on disk)`, 404);
     return apiSuccess(buildHealthFor(gameId, { lane: { id: laneId, cwd } }));
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'build-health GET failed', 500);
+    return apiFault(e, 'build-health GET failed');
   }
 }

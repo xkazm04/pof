@@ -41,6 +41,14 @@ describe('the Hall on a phone', () => {
     expect((document.activeElement as HTMLElement).dataset.entry).toBe(id);
   });
 
+  it('Enter on the row in focus opens its matter, also the one that is current already', async () => {
+    const h = await hall();
+    const row = h.root.querySelector<HTMLElement>('[data-role="hall-docket-item"][aria-current="true"]')!;
+    row.focus();
+    key('Enter');
+    expect(h.pane()).toBe('matter');
+  });
+
   it('a link to a matter opens the matter', async () => {
     const h = await hall({ kind: 'decision', id: 'castra-clausa:vision.pitch' });
     expect(h.pane()).toBe('matter');

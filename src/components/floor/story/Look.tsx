@@ -15,6 +15,7 @@ const MISSING: readonly { key: keyof FloorStory['notRecorded']; say: (n: number)
   { key: 'place', say: (n) => `${count(n, 'quest has', 'quests have')} no place`, what: 'the place each happens in' },
   { key: 'line', say: (n) => `${count(n, 'quest has', 'quests have')} no storyline`, what: 'the storyline each belongs to' },
   { key: 'needs', say: (n) => `${count(n, 'quest has', 'quests have')} nothing recorded about what comes first`, what: 'what each needs first' },
+  { key: 'order', say: (n) => `${count(n, 'act has', 'acts have')} no recorded place in the order of the acts, so a need of a later act may go unseen`, what: '' },
 ];
 
 export function Look({ story, names, onPick, problemActions, play }: {
@@ -38,7 +39,7 @@ export function Look({ story, names, onPick, problemActions, play }: {
   };
   return (
     <div data-role="story-look">
-      <h2>What needs a look</h2>
+      <h2 tabIndex={-1}>What needs a look</h2>
       {!you.length && !story.problems.length && <p className={s.sec}>Nothing waits for you and nothing in the story is wrong.</p>}
       {you.length > 0 && (
         <section className={s.sec}>
@@ -58,7 +59,7 @@ export function Look({ story, names, onPick, problemActions, play }: {
         <section className={s.sec} data-role="story-not-recorded">
           <h3>Not recorded</h3>
           <ul>{lacks.map((m) => <li key={m.key}>{m.say(story.notRecorded[m.key])}</li>)}</ul>
-          <CopyButton label="Copy a request for your agent" text={askForFacts(story.gameId, lacks.map((m) => m.what))} />
+          <CopyButton label="Copy a request for your agent" text={askForFacts(story.gameId, lacks.flatMap((m) => m.what || []), story.notRecorded.order > 0)} />
         </section>
       )}
       <p className={s.muted}>Press any quest to see what it needs and what it opens.</p>

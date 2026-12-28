@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { apiError, apiSuccess } from '@/lib/api-utils';
+import { apiError, apiFault, apiSuccess, withRoute } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
 import { storyGraphSchema } from '@/lib/story/schema';
 import { findUnknownKinds, formatStoryIssues } from '@/lib/story/importer';
@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
     const project = req.nextUrl.searchParams.get('project') ?? undefined;
     return apiSuccess(listStoryGraphs(project));
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'failed to list story graphs', 500);
+    return apiFault(e, 'failed to list story graphs');
   }
 }
 
@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
  * is monotonic per `(project, graphId)`: an older revision, or a re-used revision number with
  * different content, is a 409.
  */
-export async function POST(req: NextRequest) {
+export const POST = withRoute(async (req: NextRequest) => {
   const denied = requireOperator(req);
   if (denied) return denied;
   let body: unknown;
@@ -37,20 +37,16 @@ export async function POST(req: NextRequest) {
   }
   const parsed = storyGraphSchema.safeParse(body);
   if (!parsed.success) return apiError(formatStoryIssues(parsed.error), 400);
-  try {
-    const graph = parsed.data as unknown as StoryGraph;
-    const hash = await storyContentHash(graph);
-    if (graph.contentHash !== undefined && graph.contentHash !== hash) {
-      return apiError(`declared contentHash ${graph.contentHash} does not match the content (${hash})`, 400);
-    }
-    const unknownKinds = findUnknownKinds(graph);
-    const saved = saveStoryGraph(graph, hash, unknownKinds);
-    if (!saved.ok) return apiError(saved.error.message, 409);
-    return apiSuccess(
-      { status: saved.data.status, graph: saved.data.summary, unknownKinds },
-      saved.data.status === 'created' ? 201 : 200,
-    );
-  } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'failed to import story graph', 500);
+  const graph = parsed.data as unknown as StoryGraph;
+  const hash = await storyContentHash(graph);
+  if (graph.contentHash !== undefined && graph.contentHash !== hash) {
+    return apiError(`declared contentHash ${graph.contentHash} does not match the content (${hash})`, 400);
   }
-}
+  const unknownKinds = findUnknownKinds(graph);
+  const saved = saveStoryGraph(graph, hash, unknownKinds);
+  if (!saved.ok) return apiError(saved.error.message, 409);
+  return apiSuccess(
+    { status: saved.data.status, graph: saved.data.summary, unknownKinds },
+    saved.data.status === 'created' ? 201 : 200,
+  );
+}, 'failed to import story graph');

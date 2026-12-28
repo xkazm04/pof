@@ -5,6 +5,7 @@
  * `?written=1` answers `{ lore, by, at }`: the agent's read back (`poof_status_get { part: "lore" }`).
  */
 import type { NextRequest } from 'next/server';
+import { withRoute } from '@/lib/api-utils';
 import { FloorLoreSchema } from '@/lib/floor/types';
 import { createFloorMemo } from '@/lib/floor/read/memo';
 import { serveFloor } from '@/lib/floor/read/serve';
@@ -13,10 +14,10 @@ import { loreBuild, WrittenLoreSchema, writtenLoreBuild } from '@/lib/floor/read
 type Ctx = { params: Promise<{ gameId: string }> };
 const memo = createFloorMemo();
 
-export async function GET(req: NextRequest, ctx: Ctx) {
+export const GET = withRoute(async (req: NextRequest, ctx: Ctx) => {
   const { gameId } = await ctx.params;
   if (new URL(req.url).searchParams.has('written')) {
     return serveFloor(gameId, 'lore as written', WrittenLoreSchema, writtenLoreBuild, { nullable: true, game: { snapshot: null }, memo, req });
   }
   return serveFloor(gameId, 'lore', FloorLoreSchema, loreBuild, { nullable: true, game: { snapshot: null }, memo, req });
-}
+}, 'Unable to read the lore');

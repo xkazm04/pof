@@ -65,6 +65,10 @@ Studio always agree.
   the makers are hidden. "Blind council" is said only of a round a council made.
 - **Blind means blind**: the Studio draws the order of a preset's seats for every run, so option A is not always the
   preset's first model.
+- **What a seat is told** (`councilBrief.ts`; a seat sees nothing else): the question, the recorded answer when it is
+  looked at again, the game's pitch, genre, engine and phase, the other settled decisions (the same area first,
+  12,000 characters at most, the rest counted), every round with its marks and notes, the text of the newest four options
+  marked keep, the owner's note (also one sent with this very ask) and their direction. What is not recorded is left out.
 - **One council run per decision at a time**: `more` with a preset is refused (409) while a run still works on it.
   A pick or an override stops such a run (`stopCouncilRun`), since its round could no longer land.
 - **A pick** marks the exploration picked, reveals its council runs, and calls `recordOwnerAction`
@@ -73,7 +77,9 @@ Studio always agree.
   item for the agent.
 - `GET /api/games/[gameId]/studio` lists explorations and pending requests, and lands finished
   studio-origin council runs as rounds (`syncRounds`). A seat that was stopped with work on disk (`partial`) lands as a
-  variant whose summary starts with "Unfinished:".
+  variant whose summary starts with "Unfinished:". An option keeps the letter of its seat, so with seat A failed the
+  round's one option is B. A seat with nothing usable is left out and named in the run's note, never the whole round.
+  The summary is the answer's first line without its Markdown, since a pick makes it the decision's answer.
 - **Notes and answers**: `StudioSubmit.note` travels with any submit, stored as
   `Exploration.ownerNote` (latest wins, history in `studio_notes`), appended to the answer on a pick
   and added to the council prompt on "more"; a note with no pick queues a `studio_requests` row whose
@@ -129,10 +135,15 @@ Studio always agree.
   restart marks orphaned runs failed (what an open image or page seat had written is kept, marked `partial`), and leaves a run another live server on the same database works on (`owner_pid`). Every run spends the owner's subscriptions.
 - **Refused before anything starts**: an image brief with a `claude` working seat (it can not make images; no preset in
   code makes pictures for that reason), and an `outDir` a run already had or whose seat folders hold files (an old file
-  would pass as a new result). A CLI that ends in an error after writing its file fails the seat and keeps the file as
+  would pass as a new result), and a reference file whose name says it holds secrets (`.env`, a key, a credentials file),
+  because a reference is sent to the models. A CLI that ends in an error after writing its file fails the seat and keeps the file as
   unfinished.
+- **A long transcript keeps its end.** Of what a CLI prints, the first 1 MB and the last 3 MB are held (`runChild` in
+  `standard/packages/bridge`): the result is the last line, and a page that took many steps prints far more than that.
 - **A blind run tells no seat from another**: the order of a preset's seats is drawn (Studio and `POST /api/council/runs`;
-  explicitly listed seats keep the caller's order), and errors lose model and maker names.
+  explicitly listed seats keep the caller's order), and errors lose model and maker names (`makerNames.ts`: "Fable 5.2
+  usage limit reached" is read as "the model usage limit reached"), also in the `note` of the Studio's `councilRuns`
+  until the pick. The wording that is left can still hint at a program.
 - `/api/council/presets`, `/api/council/runs` (POST start, GET list), `/api/council/runs/[runId]`
   (GET, DELETE cancel), `/api/council/runs/[runId]/reveal`; pof-mcp `council` group
   (`pof_council_presets`, `_run`, `_runs`, `_get`, `_cancel_seat`). Stop (both DELETE/POST cancel routes) takes the
@@ -142,9 +153,10 @@ Studio always agree.
 
 - **Asking** (an open question, the reply bar's "New round" → "Ask a council…", `hall/CouncilAsk.tsx`). Before the start
   the owner reads each model and effort, the number of CLI runs, what comes back, the longest it can run, whose accounts
-  it uses, that no price is known beforehand, and what earlier runs of the same seats reported. No preset is chosen for
+  it uses, what each seat reads, that no price is known beforehand, and what earlier runs of the same seats reported. No preset is chosen for
   them and the start takes a second press. It goes through `studio/submit` with `more.preset` and the page's token, so
-  an agent gets 403.
+  an agent gets 403. A started council takes its direction, marks and notes out of the reply bar, which would otherwise
+  offer them again as a new round for the agent; the page then opens the council's round by itself.
 - **What can work** (`lib/council/facts.ts`, `GET /api/council/presets?facts=1`). A preset is not offered for a kind a
   seat can not make, or with a CLI that is missing or signed out. That is read from `claude auth status` and
   `codex login status` (`cliStatus.ts`), never from a model call; an unreadable answer is offered and said as unchecked.
@@ -155,7 +167,8 @@ Studio always agree.
   Its game is the first folder of `outDir` under `<db dir>/games/`. A working run whose folder names no known game is
   shown in every game's Hall and said to name none; an ended one is only counted. Listed: all working runs, the newest
   five ended, and the newest of each open question; the rest are counted. 201 stored runs: 3 KB, 3 ms (2026-12-24).
-- **Use** is shown as reported (CLI runs, tokens) or "not reported"; never a price. What a council says is an opinion:
+- **Use** is shown as reported (CLI runs, tokens) or "not reported"; never a price. A seat that failed after its model ran
+  shows what its program reported; a seat stopped half way has reported nothing. What a council says is an opinion:
   nothing it returns marks anything proven.
 
 ## The Hall and the Studio

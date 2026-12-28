@@ -138,7 +138,7 @@ async function designAdmitted(db: Database.Database, req: RoundRequest, deps: Ro
       insertVoice(db, m.voice);
       if (!closed) insertCandidate(db, { voiceId: m.voice.id, roundId: round.id, label: m.spec.label.trim(), seed: m.seed, parentVoiceId: m.spec.parentVoiceId ?? null, verdict: 'pending', note: null, verdictAt: null });
     }
-  })();
+  }).immediate();
   announceVoice(db, req.gameId);
   return {
     ok: true,

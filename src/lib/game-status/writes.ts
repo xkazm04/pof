@@ -22,15 +22,17 @@ import {
   type DecisionState, type HistoryKind, type InboxKind, type Milestone, type ProblemAction, type ViewBlock,
 } from '@pof-std/contracts';
 import { z } from 'zod';
+import { logger } from '@/lib/logger';
 import { builtInGame } from '@/lib/games/registry';
 import { closeGameId } from './gameRefusal';
 import { isWellFormedGameId } from '@/lib/games/types';
 import { publishStatusChanged } from './events';
-import { fileReader, latestChecks, unprovenReasons, wireDimension, type ProofRead } from './proof';
-import { stampAssets, stampRef, type AssetStamp, type Stamp } from './stamps';
+import { fileReader, latestChecks, NO_ANSWER, readsAs, standingAnswer, unprovenReasons, wireDimension, type ProofRead } from './proof';
+import { assetPath, stampAssets, stampRef, type AssetStamp, type Stamp } from './stamps';
 import { thoughtNotRead, thoughtNotWorked } from '@/lib/dispatch/thoughtUnread';
 import { placesOf, type FileHome, type PlacesDeps } from '@/lib/floor/read/places';
-import { AssetMediaSchema } from './assetMedia';
+import { AssetMediaSchema, withoutMeasured } from './assetMedia';
+import { storedJson } from './damaged';
 import {
   ensureStatusTables, getStatusDb, type AssetRow, type DecisionRow, type EvidenceRow, type InboxRow, type ProblemRow,
 } from './statusDb';
@@ -115,7 +117,8 @@ export interface Change<T> { value: T; changed: boolean }
 
 /**
  * Validate the game id, then run `body` in one transaction. A `Refusal` (or any throw) rolls everything back.
- * `status.changed` is published after the commit, and only when the body changed something.
+ * `status.changed` is published after the commit, and only when the body changed something. Inside another transaction
+ * nothing is committed yet: the outer write announces.
  */
 export function run<T>(gameId: string, opts: WriteOpts, body: (db: Database.Database, at: string) => Change<T>): WriteResult<T> {
   if (!isWellFormedGameId(gameId)) return { ok: false, error: `"${gameId}" is not a game id`, status: 400 };
@@ -124,12 +127,13 @@ export function run<T>(gameId: string, opts: WriteOpts, body: (db: Database.Data
   const at = (opts.now ?? new Date()).toISOString();
   let out: Change<T>;
   try {
-    out = db.transaction(() => body(db, at))();
+    out = db.transaction(() => body(db, at)).immediate();
   } catch (e) {
     if (e instanceof Refusal) return { ok: false, error: e.message, status: e.status };
+    logger.error(`[status] a write for ${gameId} failed, nothing was changed:`, e);
     return { ok: false, error: `status write failed, nothing was changed: ${e instanceof Error ? e.message : String(e)}`, status: 500 };
   }
-  if (out.changed) publishStatusChanged(gameId, at);
+  if (out.changed && !db.inTransaction) publishStatusChanged(gameId, at);
   return { ok: true, data: out.value };
 }
 
@@ -163,16 +167,31 @@ export function storedAction(text: string | null): ProblemAction | undefined {
 }
 
 /**
- * The state an asked decision goes back to when another one is asked. With a draft it is `proposed`. Without one it is
- * what it was before the ask: asking again about a settled answer must not reopen it.
+ * The state an asked decision goes back to when another one is asked. A blocked one is blocked again: a question does not
+ * lift a block. Else, with a draft it is `proposed`, and without one what it was before the ask: asking again about a
+ * settled answer must not reopen it.
  */
 function stateBeforeAsk(db: Database.Database, d: DecisionRow): DecisionRow['state'] {
-  if (d.proposal) return 'proposed';
   const row = db.prepare(`SELECT from_val FROM gs_history WHERE game_id = ? AND dimension = ? AND kind = 'decision-asked' AND from_val <> 'asked' ORDER BY id DESC LIMIT 1`)
     .get(d.game_id, d.dimension) as { from_val: string } | undefined;
   const was = row?.from_val;
+  if (was === 'blocked') return 'blocked';
+  if (d.proposal) return 'proposed';
   if (d.answer) return was === 'evidenced' ? 'evidenced' : 'confirmed';
   return was === 'na' ? 'na' : 'open';
+}
+
+/** What a decision is while nobody asks about it. */
+const beneath = (db: Database.Database, d: DecisionRow): string => (d.state === 'asked' ? stateBeforeAsk(db, d) : d.state);
+
+/**
+ * The stored reason, when it still holds for `words`. A reason is why ONE wording was drafted or chosen (the draft's
+ * while there is one), so it goes when the words do: the agent's case for its own draft is not why the owner answered
+ * something else. Why a decision was not needed, or what it waited for, ends with that state, also when it was asked meanwhile.
+ */
+function keptReason(db: Database.Database, cur: DecisionRow, words: string): string | null {
+  const state = beneath(db, cur);
+  return state !== 'na' && state !== 'blocked' && words === (cur.proposal ?? cur.answer) ? cur.reason : null;
 }
 
 function saveDecision(db: Database.Database, row: DecisionRow, at: string): void {
@@ -183,9 +202,10 @@ function saveDecision(db: Database.Database, row: DecisionRow, at: string): void
       updated_at = excluded.updated_at`).run({ ...row, updated_at: at });
 }
 
-function insertEvidence(db: Database.Database, gameId: string, dimension: string, ev: EvidenceInput, at: string, stamp: Stamp | undefined): void {
-  db.prepare(`INSERT INTO gs_evidence (game_id, dimension, name, run_ref, checked, passed, at, file_path, file_home, file_size, file_mtime, file_hash, file_commit)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(gameId, dimension, ev.name, ev.runRef ?? null, ev.checked ?? null, ev.passed ? 1 : 0, at,
+/** `on`: the decision as it is now. The answer that stands is kept, so a later one never takes this result for its own. */
+function insertEvidence(db: Database.Database, gameId: string, on: DecisionRow, ev: EvidenceInput, at: string, stamp: Stamp | undefined): void {
+  db.prepare(`INSERT INTO gs_evidence (game_id, dimension, name, run_ref, checked, passed, at, answer, file_path, file_home, file_size, file_mtime, file_hash, file_commit)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(gameId, on.dimension, ev.name, ev.runRef ?? null, ev.checked ?? null, ev.passed ? 1 : 0, at, standingAnswer(on) ?? NO_ANSWER,
     stamp?.path ?? null, stamp?.home ?? null, stamp?.size ?? null, stamp?.mtime ?? null, stamp?.hash ?? null, stamp?.commit ?? null);
 }
 
@@ -220,6 +240,20 @@ const SETTLED: readonly string[] = ['confirmed', 'locked', 'evidenced'];
 const NESTED = 'writeDecision takes the check inside evidence: { op: "writeDecision", dimension, action: "evidence", evidence: { name, passed, runRef? } }';
 const FLAT = 'addEvidence takes the check\'s fields beside dimension, not inside evidence: { op: "addEvidence", dimension, name, passed, runRef? }';
 
+/**
+ * An answer or a move of the owner that the agent has not settled may be one it has not read: the click lands at once,
+ * also in the middle of the agent's turn. Until it is settled the agent only records checks: a draft, a question or a
+ * block would leave the answer stored, but the decision would no longer read as decided.
+ */
+function refuseOverClick(db: Database.Database, gameId: string, dimension: string, at: string): void {
+  const click = db.prepare(`SELECT id, payload_json FROM gs_inbox WHERE game_id = ? AND dimension = ? AND problem_id IS NULL AND state = 'pending'
+    AND kind IN ('answer', 'move') AND expires_at > ? ORDER BY created_at DESC LIMIT 1`).get(gameId, dimension, at) as Pick<InboxRow, 'id' | 'payload_json'> | undefined;
+  if (!click) return;
+  const json = storedJson(click.payload_json), did = json.ok ? (json.value as { applied?: unknown } | undefined)?.applied : undefined;
+  refuse(`the owner decided ${dimension} on the Floor Plan and that click is not settled yet${typeof did === 'string' ? ` ("${did.length > 160 ? `${did.slice(0, 160)}…` : did}")` : ''}, so nothing was written.`
+    + ` Read it with poof_inbox { gameId: "${gameId}" }, settle it with poof_inbox_ack { gameId: "${gameId}", id: "${click.id}", state: "applied", note }, then write only what still holds beside it`, 409);
+}
+
 /** `at` is where the fields were looked for: `evidence.` (writeDecision) or nothing (addEvidence). */
 export function evidenceOf(v: unknown, at: 'evidence.' | ''): EvidenceInput {
   if (!v || typeof v !== 'object') return refuse(NESTED);
@@ -235,18 +269,27 @@ function evidenceOn(db: Database.Database, gameId: string, dimension: string): (
   return rows.filter((e) => wireDimension(e.dimension) === dimension);
 }
 
-/** Why the decision's checks do not prove it, as they stand now (`./proof`). */
-function whyUnproven(db: Database.Database, gameId: string, dimension: string, file: ProofRead): string[] {
-  return unprovenReasons(latestChecks(evidenceOn(db, gameId, dimension), wireDimension).get(dimension) ?? [], true, file);
+/** Why the decision's checks do not prove its answer, as they stand now (`./proof`). */
+function whyUnproven(db: Database.Database, gameId: string, on: DecisionRow, file: ProofRead): string[] {
+  return unprovenReasons(latestChecks(evidenceOn(db, gameId, on.dimension), wireDimension).get(on.dimension) ?? [], true, file, standingAnswer(on));
 }
+
+/** The open problems on a decision, stored ids through `wireDimension` as the snapshot reads them. */
+function openOn(db: Database.Database, gameId: string, dimension: string): ProblemRow[] {
+  return (db.prepare(`SELECT * FROM gs_problems WHERE game_id = ? AND status = 'open' ORDER BY opened_at, id`).all(gameId) as ProblemRow[])
+    .filter((p) => wireDimension(p.dimension) === dimension);
+}
+
+/** An open problem withdraws the proof whatever the checks say. */
+const stillOpen = (problems: readonly ProblemRow[]) => problems.map((p) => `The problem "${p.title}" (${p.id}) is still open.`);
 
 /** What a write tells the agent when its passing check does not make the decision proven. */
 const notProvenYet = (why: readonly string[]) => `Recorded, but not proven yet. ${why.join(' ')}`
-  + ' A pass is proof when it names a report or log file in the game\'s folder or Poof\'s (runRef) and every check of the decision passes.';
+  + ' A pass is proof when it names a report or log file in the game\'s folder or Poof\'s (runRef), every check of the decision passes and no problem on it is open.';
 
 export interface DecisionResult {
   dimension: string;
-  /** As the owner reads it: an `evidence` pass that does not prove the decision answers `confirmed`, not `evidenced`. */
+  /** After `evidence` as the owner reads it: a pass that does not prove the decision answers `confirmed`, or `blocked`. */
   state: DecisionState;
   historyId: number;
   /** After the `evidence` action: why the decision does not read as proven, to be fixed in the same turn. */
@@ -269,11 +312,13 @@ export function writeDecision(gameId: string, input: DecisionWrite, opts: WriteO
     if (cur.state === 'locked' && op !== 'evidence') {
       refuse(`${dimension} is locked by the owner; an agent may not change it (the owner can move it on the Floor Plan)`, 409);
     }
+    if (op !== 'evidence') refuseOverClick(db, gameId, dimension, at);
     const next: DecisionRow = { ...cur, source: source ?? cur.source };
     const label = labelOf(dimension);
     const extra: HistoryLine[] = [];
     let line: HistoryLine;
     let why: string[] = [];
+    let reads: DecisionState | undefined;
     switch (op) {
       case 'ask': {
         // One decision is "asked now": asking another returns the previous one to its queue.
@@ -283,32 +328,36 @@ export function writeDecision(gameId: string, input: DecisionWrite, opts: WriteO
           saveDecision(db, { ...p, state: back }, at);
           extra.push({ who, kind: 'decision-reopened', dimension: p.dimension, from: 'asked', to: back, what: `No longer asked: ${labelOf(p.dimension)}` });
         }
-        Object.assign(next, { state: 'asked', proposal: proposal ?? cur.proposal, reason: reason ?? cur.reason });
-        line = { who, kind: 'decision-asked', dimension, from: cur.state, to: 'asked', what: `Asked: ${label}` };
+        // A new draft on a blocked decision ends the block, as `propose` does, so the history says it was drafted first.
+        const drafted = proposal !== undefined && beneath(db, cur) === 'blocked';
+        if (drafted) extra.push({ who, kind: 'decision-proposed', dimension, to: proposal, what: `Proposed: ${label}` });
+        // Asking again without a new draft changes nothing about why.
+        Object.assign(next, { state: 'asked', proposal: proposal ?? cur.proposal, reason: reason ?? (proposal === undefined ? cur.reason : keptReason(db, cur, proposal)) });
+        line = { who, kind: 'decision-asked', dimension, from: drafted ? 'proposed' : cur.state, to: 'asked', what: `Asked: ${label}` };
         break;
       }
       case 'propose': {
         const p = proposal ?? value ?? refuse('proposal is required');
-        Object.assign(next, { state: 'proposed', proposal: p, reason: reason ?? cur.reason });
+        Object.assign(next, { state: 'proposed', proposal: p, reason: reason ?? keptReason(db, cur, p) });
         line = { who, kind: 'decision-proposed', dimension, to: p, what: `Proposed: ${label}` };
         break;
       }
       case 'confirm': {
         const a = value ?? cur.proposal ?? refuse('value is required (there is no proposal to confirm)');
-        Object.assign(next, { state: 'confirmed', answer: a, proposal: null, reason: reason ?? cur.reason, decided_by: who, decided_at: at });
+        Object.assign(next, { state: 'confirmed', answer: a, proposal: null, reason: reason ?? keptReason(db, cur, a), decided_by: who, decided_at: at });
         line = { who, kind: 'decision-confirmed', dimension, from: cur.answer, to: a, what: `Confirmed: ${label}` };
         break;
       }
       case 'change': {
         const a = value ?? refuse('value is required');
         // A changed answer is no longer the one the evidence proved.
-        Object.assign(next, { state: 'confirmed', answer: a, proposal: null, reason: reason ?? cur.reason, decided_by: who, decided_at: at });
+        Object.assign(next, { state: 'confirmed', answer: a, proposal: null, reason: reason ?? keptReason(db, cur, a), decided_by: who, decided_at: at });
         line = { who, kind: 'decision-changed', dimension, from: cur.answer, to: a, what: `Changed decision: ${label}` };
         break;
       }
       case 'lock': {
         const a = value ?? cur.answer ?? cur.proposal ?? refuse('value is required (nothing to lock)');
-        Object.assign(next, { state: 'locked', answer: a, proposal: null, decided_by: who, decided_at: at });
+        Object.assign(next, { state: 'locked', answer: a, proposal: null, reason: reason ?? keptReason(db, cur, a), decided_by: who, decided_at: at });
         line = { who, kind: 'decision-locked', dimension, from: cur.answer, to: a, what: `Locked: ${label}` };
         break;
       }
@@ -321,15 +370,18 @@ export function writeDecision(gameId: string, input: DecisionWrite, opts: WriteO
       case 'evidence': {
         const ev = evidenceOf(input.evidence, 'evidence.');
         if (!SETTLED.includes(cur.state)) refuse(`${dimension} is ${cur.state}; only a settled decision (confirmed, locked or proven) can be proven`, 409);
-        insertEvidence(db, gameId, dimension, ev, at, stamp);
+        insertEvidence(db, gameId, cur, ev, at, stamp);
         // A lock is the owner's and outranks proof: a locked decision stays locked and keeps its evidence.
         next.state = cur.state === 'locked' ? 'locked' : ev.passed ? 'evidenced' : 'confirmed';
-        why = whyUnproven(db, gameId, dimension, fileReader(gameId, opts.places));
+        const checks = whyUnproven(db, gameId, cur, fileReader(gameId, opts.places));
+        const problems = openOn(db, gameId, dimension);
+        why = [...checks, ...stillOpen(problems)];
+        reads = readsAs(next.state as DecisionState, problems, checks);
         line = !ev.passed
-          ? { who, kind: 'evidence-added', dimension, from: cur.state, to: next.state, what: `Evidence failed: ${label} (${ev.name})` }
+          ? { who, kind: 'evidence-added', dimension, from: cur.state, to: reads, what: `Evidence failed: ${label} (${ev.name})` }
           : why.length
-            ? { who, kind: 'evidence-added', dimension, from: cur.state, to: next.state === 'evidenced' ? 'confirmed' : next.state, what: `Passed, not proven yet: ${label} (${ev.name})` }
-            : { who, kind: 'proven', dimension, from: cur.state, to: next.state, what: `Proved: ${label} (${ev.name})` };
+            ? { who, kind: 'evidence-added', dimension, from: cur.state, to: reads, what: `Passed, not proven yet: ${label} (${ev.name})` }
+            : { who, kind: 'proven', dimension, from: cur.state, to: reads, what: `Proved: ${label} (${ev.name})` };
         break;
       }
       case 'block': {
@@ -347,7 +399,7 @@ export function writeDecision(gameId: string, input: DecisionWrite, opts: WriteO
     saveDecision(db, next, at);
     for (const h of extra) appendHistory(db, gameId, at, h);
     const historyId = appendHistory(db, gameId, at, line);
-    const state = (next.state === 'evidenced' && why.length ? 'confirmed' : next.state) as DecisionState;
+    const state = reads ?? (next.state as DecisionState);
     return { value: { dimension, state, historyId, ...(why.length ? { notProven: notProvenYet(why) } : {}) }, changed: true };
   });
 }
@@ -426,18 +478,21 @@ export function addEvidence(gameId: string, input: { dimension: string; name: st
     const ev = evidenceOf(input, '');
     const who = byOf(input.by);
     touchMeta(db, gameId, at);
-    insertEvidence(db, gameId, dimension, ev, at, stamp);
+    const on = readDecision(db, gameId, dimension);
+    insertEvidence(db, gameId, on, ev, at, stamp);
     const historyId = appendHistory(db, gameId, at, {
       who, kind: 'evidence-added', dimension, what: `Evidence ${ev.passed ? 'passed' : 'failed'}: ${ev.name}${ev.runRef ? ` ${ev.runRef}` : ''}`,
     });
-    const why = ev.passed ? whyUnproven(db, gameId, dimension, fileReader(gameId, opts.places)) : [];
+    const why = ev.passed ? [...whyUnproven(db, gameId, on, fileReader(gameId, opts.places)), ...stillOpen(openOn(db, gameId, dimension))] : [];
     return { value: { historyId, ...(why.length ? { notProven: notProvenYet(why) } : {}) }, changed: true };
   });
 }
 
+/** A field left out stays as it is stored; `null` or an empty text clears it. */
 export interface AssetInput {
-  id: string; name: string; category?: string; stage?: string; licence?: string; source?: string; tool?: string; model?: string; path?: string;
-  /** A media file's facts (`AssetMediaSchema`, `./assetMedia.ts`); absent = not a registered media file. */
+  id: string; name: string; category?: string | null; stage?: string | null; licence?: string | null; source?: string | null;
+  tool?: string | null; model?: string | null; path?: string | null;
+  /** A media file's facts (`AssetMediaSchema`, `./assetMedia.ts`); none = not a registered media file. */
   media?: unknown;
   /** Whose the file is: `game` (in the game's folder) or `poof` (kept to help make it). Left out = where the file is. */
   home?: FileHome;
@@ -454,7 +509,7 @@ const ASSET_FIELDS = ['category', 'stage', 'licence', 'source', 'tool', 'model',
 export const IMPORT_ASSETS_MAX = 5000;
 
 function mediaJson(v: unknown, field: string): string | null {
-  if (v === undefined) return null;
+  if (v === null) return null;
   const r = runParse(AssetMediaSchema, v);
   return r.ok ? JSON.stringify(r.value) : refuse(issuesText(field, r.issues));
 }
@@ -466,6 +521,16 @@ function homeFor(at: FileHome | undefined, claimed: unknown, field: string, rel:
   return refuse(claimed === 'poof'
     ? `${field}: "${rel}" is in the game's folder, so it is the game's own. Leave home out, or give Poof's copy another path under ${places.pofDir ?? '~/.pof/games/<id>'}`
     : `${field}: "${rel}" is in Poof's folder, not in the game's. An asset the game uses lives in the game's own folder`);
+}
+
+/**
+ * The stored media facts of an asset whose import names none. When the file has another content than it had, what was
+ * measured of the old one goes. Facts that can not be read stay as they are, so the page keeps saying so.
+ */
+function keptMedia(text: string | null, otherContent: boolean): string | null {
+  if (!text || !otherContent) return text;
+  const json = storedJson(text), r = json.ok ? AssetMediaSchema.safeParse(json.value) : undefined;
+  return r?.success ? JSON.stringify(withoutMeasured(r.data)) : text;
 }
 
 /**
@@ -484,7 +549,8 @@ function keepPrint(next: AssetRow, old: AssetRow): boolean {
 }
 
 /**
- * Bulk upsert by id. Re-importing the same records changes nothing and appends no history (idempotent). An asset
+ * Bulk upsert by id. Re-importing the same records changes nothing and appends no history (idempotent). What a record
+ * leaves out stays as it is stored, so a call about one fact never takes the licence or the source away. An asset
  * may carry `media` (a media file's facts, `AssetMediaSchema`): validated here, stored as `media_json`. Every file is
  * looked for, so `home` says whose it is and the answer names the ones that are nowhere.
  */
@@ -500,21 +566,26 @@ export function importAssets(gameId: string, assets: AssetInput[], opts: ImportO
     const places = opts.places ?? placesOf(gameId);
     const homes = { game: 0, poof: 0, notFound: 0 }, lost: string[] = [];
     const when = at;
-    const rows: AssetRow[] = assets.map((a, i) => {
+    const get = db.prepare('SELECT * FROM gs_assets WHERE game_id = ? AND id = ?');
+    const rows = assets.map((a, i): { row: AssetRow; old: AssetRow | undefined; moved: boolean } => {
       const id = typeof a?.id === 'string' && ASSET_ID.test(a.id) ? a.id : refuse(`assets.${i}.id must be a relative path of 1..256 letters, digits, spaces, ".", "_", "-" or "/", without ".."`);
       if (seen.has(id)) refuse(`assets.${i}.id ${JSON.stringify(id)} appears twice`);
       seen.add(id);
+      const old = get.get(gameId, id) as AssetRow | undefined;
       const row = { game_id: gameId, id, name: text(a.name, `assets.${i}.name`, true) } as AssetRow;
-      for (const f of ASSET_FIELDS) row[f] = text(a[f], `assets.${i}.${f}`) ?? null;
-      row.media_json = mediaJson(a.media, `assets.${i}.media`);
-      const rel = row.path ?? row.id, stamp = stamps.get(rel), at = stamp?.home;
+      for (const f of ASSET_FIELDS) row[f] = a[f] === undefined ? old?.[f] ?? null : text(a[f], `assets.${i}.${f}`) ?? null;
+      const rel = assetPath(a, old) ?? id, stamp = stamps.get(rel), at = stamp?.home;
       row.home = homeFor(at, a.home, `assets.${i}`, rel, places) ?? null;
       Object.assign(row, { file_at: stamp ? when : null, file_size: stamp?.size ?? null, file_mtime: stamp?.mtime ?? null, file_hash: stamp?.hash ?? null, file_commit: stamp?.commit ?? null });
       homes[at ?? 'notFound']++;
       if (!at) lost.push(rel);
-      return row;
+      // What was stored about another file says nothing of this one.
+      const same = old && (old.path ?? old.id) === rel, moved = same ? keepPrint(row, old) : !!old && (!row.file_hash || row.file_hash !== old.file_hash);
+      // A file that is gone for now is still whose it was.
+      if (same) row.home ??= old.home;
+      row.media_json = a.media === undefined ? keptMedia(old?.media_json ?? null, moved) : mediaJson(a.media, `assets.${i}.media`);
+      return { row, old, moved };
     });
-    const get = db.prepare('SELECT * FROM gs_assets WHERE game_id = ? AND id = ?');
     const upsert = db.prepare(`INSERT INTO gs_assets (game_id, id, name, category, stage, licence, source, tool, model, path, media_json, home, file_at, file_size, file_mtime, file_hash, file_commit)
       VALUES (@game_id, @id, @name, @category, @stage, @licence, @source, @tool, @model, @path, @media_json, @home, @file_at, @file_size, @file_mtime, @file_hash, @file_commit)
       ON CONFLICT(game_id, id) DO UPDATE SET name = excluded.name, category = excluded.category, stage = excluded.stage,
@@ -522,12 +593,8 @@ export function importAssets(gameId: string, assets: AssetInput[], opts: ImportO
         media_json = excluded.media_json, home = excluded.home, file_at = excluded.file_at, file_size = excluded.file_size,
         file_mtime = excluded.file_mtime, file_hash = excluded.file_hash, file_commit = excluded.file_commit`);
     let added = 0; let updated = 0; let unchanged = 0;
-    for (const r of rows) {
-      const old = get.get(gameId, r.id) as AssetRow | undefined;
+    for (const { row: r, old, moved } of rows) {
       if (!old) { added++; upsert.run(r); continue; }
-      // A file that is gone for now is still whose it was.
-      r.home ??= old.home;
-      const moved = keepPrint(r, old);
       const same = !moved && old.name === r.name && ASSET_FIELDS.every((f) => old[f] === r[f]) && (old.media_json ?? null) === r.media_json && (old.home ?? null) === r.home;
       // The same content under a new date, or a row from before prints were kept: stored quietly.
       if (same) { unchanged++; if ((old.file_mtime ?? null) !== r.file_mtime) upsert.run(r); continue; }
@@ -834,13 +901,13 @@ export function recordOwnerAction(gameId: string, input: OwnerAction, opts: Writ
       if (kind === 'answer') {
         const a = value ?? refuse('value (the answer) is required');
         // The owner may re-answer a decision they locked; it stays locked.
-        Object.assign(next, { state: cur.state === 'locked' ? 'locked' : 'confirmed', answer: a, proposal: null, decided_by: DECIDED_BY_OWNER, decided_at: at });
+        Object.assign(next, { state: cur.state === 'locked' ? 'locked' : 'confirmed', answer: a, proposal: null, reason: keptReason(db, cur, a), decided_by: DECIDED_BY_OWNER, decided_at: at });
         Object.assign(payload, { value: a, applied: `Answered: ${a}` });
         line = { who: DECIDED_BY_OWNER, kind: 'owner-action', dimension, from: cur.answer, to: a, what: `You answered: ${label}` };
       } else if (kind === 'decide-for-me') {
         if (cur.state === 'locked') refuse(`${dimension} is locked; move it to confirmed first`, 409);
         if (cur.proposal) {
-          Object.assign(next, { state: 'confirmed', answer: cur.proposal, proposal: null, decided_by: DECIDED_BY_AGENT, decided_at: at });
+          Object.assign(next, { state: 'confirmed', answer: cur.proposal, proposal: null, reason: keptReason(db, cur, cur.proposal), decided_by: DECIDED_BY_AGENT, decided_at: at });
           Object.assign(payload, { applied: `Accepted the proposal: ${cur.proposal}` });
           line = { who: DECIDED_BY_OWNER, kind: 'owner-action', dimension, from: cur.answer, to: cur.proposal, what: `You let Claude Code decide: ${label}` };
         } else {
@@ -849,7 +916,7 @@ export function recordOwnerAction(gameId: string, input: OwnerAction, opts: Writ
         }
       } else {
         const to = (OWNER_MOVES as readonly string[]).includes(value ?? '') ? value as (typeof OWNER_MOVES)[number] : refuse(`value must be one of: ${OWNER_MOVES.join(', ')}`);
-        if (to === 'open') Object.assign(next, { state: 'open', answer: null, proposal: null, decided_by: null, decided_at: null });
+        if (to === 'open') Object.assign(next, { state: 'open', answer: null, proposal: null, reason: null, decided_by: null, decided_at: null });
         else if (to === 'na') Object.assign(next, { state: 'na', answer: null, proposal: null, reason: 'Marked not needed by you', decided_by: DECIDED_BY_OWNER, decided_at: at });
         else {
           const read = text(input.draft, 'draft');
@@ -857,7 +924,7 @@ export function recordOwnerAction(gameId: string, input: OwnerAction, opts: Writ
           // A draft on a decision that already had an answer replaces it: confirming a proposed decision confirms the draft.
           const drafted = read !== undefined || cur.state === 'proposed' ? cur.proposal : null;
           const a = drafted ?? cur.answer ?? cur.proposal ?? refuse(`${dimension} has no answer or proposal to ${to === 'locked' ? 'lock' : 'confirm'}`, 409);
-          Object.assign(next, { state: to, answer: a, proposal: null, decided_by: DECIDED_BY_OWNER, decided_at: at });
+          Object.assign(next, { state: to, answer: a, proposal: null, reason: keptReason(db, cur, a), decided_by: DECIDED_BY_OWNER, decided_at: at });
         }
         Object.assign(payload, { applied: `Moved from ${cur.state} to ${to}` });
         line = { who: DECIDED_BY_OWNER, kind: 'owner-action', dimension, from: cur.state, to, what: `You moved ${label} to ${to}` };
@@ -939,19 +1006,22 @@ export function ackInbox(gameId: string, input: { id: string; state: 'applied' |
 
 /**
  * A WRITE: every pending item whose `expires_at` is at or before `now` becomes `expired`, with a history line each.
- * `opts.gameId` limits it to one game; without it, every game is swept.
+ * `opts.gameId` limits it to one game; without it, every game is swept. Every read of the status comes through here, so
+ * it takes the write lock only when something is due.
  */
 export function expireInbox(now: Date, opts: WriteOpts & { gameId?: string } = {}): WriteResult<{ expired: string[] }> {
   const db = opts.db ?? getStatusDb();
   if (opts.db) ensureStatusTables(db);
   const at = now.toISOString();
+  const due = () => (opts.gameId
+    ? db.prepare(`SELECT * FROM gs_inbox WHERE state = 'pending' AND expires_at <= ? AND game_id = ?`).all(at, opts.gameId)
+    : db.prepare(`SELECT * FROM gs_inbox WHERE state = 'pending' AND expires_at <= ?`).all(at)) as InboxRow[];
   let rows: InboxRow[];
   try {
+    if (due().length === 0) return { ok: true, data: { expired: [] } };
     rows = db.transaction(() => {
-      const due = (opts.gameId
-        ? db.prepare(`SELECT * FROM gs_inbox WHERE state = 'pending' AND expires_at <= ? AND game_id = ?`).all(at, opts.gameId)
-        : db.prepare(`SELECT * FROM gs_inbox WHERE state = 'pending' AND expires_at <= ?`).all(at)) as InboxRow[];
-      for (const r of due) {
+      const late = due();
+      for (const r of late) {
         db.prepare(`UPDATE gs_inbox SET state = 'expired', settled_at = ?, settled_note = 'expired' WHERE id = ? AND state = 'pending'`).run(at, r.id);
         appendHistory(db, r.game_id, at, {
           who: 'Poof', kind: 'inbox-expired', dimension: r.dimension ?? undefined,
@@ -961,12 +1031,13 @@ export function expireInbox(now: Date, opts: WriteOpts & { gameId?: string } = {
         });
         if (r.kind === 'thought') thoughtNotRead(db, r, at, INBOX_TTL_MS / 86_400_000);
       }
-      return due;
-    })();
+      return late;
+    }).immediate();
   } catch (e) {
+    logger.error('[status] expiring clicks failed, nothing was changed:', e);
     return { ok: false, error: `inbox expiry failed, nothing was changed: ${e instanceof Error ? e.message : String(e)}`, status: 500 };
   }
-  for (const g of new Set(rows.map((r) => r.game_id))) publishStatusChanged(g, at);
+  if (!db.inTransaction) for (const g of new Set(rows.map((r) => r.game_id))) publishStatusChanged(g, at);
   return { ok: true, data: { expired: rows.map((r) => r.id) } };
 }
 

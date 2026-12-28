@@ -7,6 +7,7 @@ import { coverOf } from './docket';
 import { Icon } from './Icon';
 import { PickButton, Question, type MatterProps } from './parts';
 import { atStr } from './json';
+import { WordlessAnswers } from './WordlessAnswers';
 import m from './Matters.module.css';
 import ui from './ui.module.css';
 
@@ -17,7 +18,10 @@ export function ConflictMatter({ e, d, q, media, pick, jump, compare }: MatterPr
   return (
     <>
       <Question title={ask}
-        aside={canCompare ? <button type="button" className={`${ui.btn} ${ui.bordered}`} onClick={() => compare(undefined, true)}><Icon name="wipe" size={18} /> Slide compare</button> : null}
+        aside={<>
+          {canCompare ? <button type="button" className={`${ui.btn} ${ui.bordered}`} onClick={() => compare(undefined, true)}><Icon name="wipe" size={18} /> Slide compare</button> : null}
+          <WordlessAnswers e={e} q={q} pick={pick} after={e.choices.length} />
+        </>}
         lede={op?.title !== ask ? op?.title : atStr(op, 'cause')} />
       <div className={m.duel}>
         {e.choices.map((c, i) => {

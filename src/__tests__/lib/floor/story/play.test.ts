@@ -48,7 +48,7 @@ const read = (): FloorGame => { const g = floorGame(G); if (!g.ok) throw new Err
 
 async function walk(): Promise<string> {
   const [row] = findStoryGraphs('main', G);
-  const job = startWalkJob(row.graph, { seed: 1, samples: 40, graphHash: row.hash });
+  const job = startWalkJob(row.graph!, { seed: 1, samples: 40, graphHash: row.hash });
   await vi.waitFor(() => expect(getWalkJob(job.id)?.state).toBe('done'), { timeout: 10000 });
   return job.id;
 }

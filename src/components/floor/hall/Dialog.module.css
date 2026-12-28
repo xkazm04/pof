@@ -24,6 +24,9 @@
 .shortcut kbd { width: 102px; height: 28px; }
 .agenthero { display: flex; align-items: center; gap: 14px; }
 .agenthero img { width: 84px; mix-blend-mode: var(--art-blend); }
+.ticks { list-style: none; max-height: 48vh; overflow: auto; padding: 8px 16px; }
+.ticks label { display: flex; align-items: baseline; gap: 12px; padding: 8px 2px; cursor: pointer; }
+.ticks input { width: 17px; height: 17px; flex: none; accent-color: var(--a); transform: translateY(3px); }
 .editor { width: 100%; background: var(--base); padding: 12px 14px; border: 1px solid var(--line-2); border-radius: var(--r); resize: vertical; font-size: 16px; }
 
 .wide .body.pair { --panes: 2; }

@@ -341,7 +341,7 @@ Attach machine-written results (test reports, build logs, evidence JSON) to thei
 - Settled decision: \`{ op: "writeDecision", dimension, action: "evidence", evidence: { name, passed, runRef?, checked? } }\`.
 - Otherwise: \`{ op: "addEvidence", dimension, name, passed, runRef?, checked? }\`.
 \`checked\` is when the check ran; older than what it covers: open a problem.
-Rerun a check under the same \`name\` (no date or run number in it): while any check's newest result fails, the decision is not proven. \`runRef\` names the report or log: without a file Poof can read, a pass is only reported. Changed file? Rerun.
+Rerun a check under the same \`name\` (no date or run number): while any check's newest result fails, the decision is not proven. \`runRef\` names the report or log: without a file Poof can read, a pass is only reported. File or answer changed? Rerun.
 
 ## (f) Import assets
 To make one, read guide topic \`assets\`. A file has one of two homes; \`pof_game_where\` names both folders.
@@ -375,8 +375,8 @@ Never restate what Poof derives. **Ask, never invent**: every number comes from 
 ## The game's records
 What the game is made of goes into collections you name in its own words, each a room with a page per record.
 \`{ op: "setRecords", collection: "<slug>", label, one?, group?, about?, parts?: ["Concept", "Model", "Prefab"], records: [{ id, name, category?, tags?, summary?, image?, files?, links?, data?, parts?, source? }] }\`
-- \`parts\` are the steps every record goes through, in order. A record reports each: \`{ "Model": { state: done|partial|todo|na, note?, proof?, data? } }\`. \`proof\` names the file showing it; \`done\` without one Poof can read shows as Reported done (\`notProven\` lists them). A part you do not know stays out: it reads unknown, not missing. No parts: give the record a \`state\`.
-- \`data\` is free: the values the game itself uses, under its own names. Short values become columns and filters.
+- \`parts\`: the steps of every record, in order. Report each: \`{ "Model": { state: done|partial|todo|na, note?, proof?, data? } }\`. \`proof\` names the file showing it; \`done\` without one Poof can read, or with one changed since, shows as Reported done (\`notProven\` lists them): look at the file, then report again. Leave out a part you do not know: it reads unknown. No parts: give the record a \`state\`.
+- \`data\` is free: the game's own values and names. Short values become columns and filters.
 - \`links:[{collection,id,why?}]\`: \`collection\`: yours or a room (characters|acts|quests|achievements|enemies|abilities|\`asset-files\`|group|catalog); \`id\`: id/name-as-id/file name. Dead: \`linksNotFound\`.
 - \`files\` and \`image\` are paths (f). The answer's \`notFound\` names those in neither folder: fix them.
 - A field left out stays, \`null\` clears it. At most 500 records a call. \`group\`: equipment, story, assets, gameplay or core.
@@ -465,7 +465,7 @@ const WRITE_FIELDS: Record<string, unknown> = {
   checked: { type: 'string', description: 'addEvidence: when the check ran (ISO instant).' },
   assets: {
     type: 'array',
-    description: 'importAssets: one record per file; id = the repo-relative path (1..256 letters, digits, spaces, ".", "_", "-", "/"; no ".."). '
+    description: 'importAssets: one record per file; id = the repo-relative path (1..256 letters, digits, spaces, ".", "_", "-", "/"; no ".."). A field left out stays as stored, "" clears it. '
       + '`media`: a media file\'s facts, measured at ingest: { type, basis: real|derived, from, for?: { node, id, stage? }, kind?, cells?, frames?, durationMs?, poster?, peaks? (0..1), w?, h?, bytes?, timing?, text?, temp?, concept?, note?, order? }.',
     items: obj({
       id: STR, name: STR, category: STR, stage: STR, licence: STR, source: STR, tool: STR, model: STR, path: STR,

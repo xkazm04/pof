@@ -51,7 +51,9 @@ under another id.
 
 Poof stores only the id, the folder, the date and the last title it read (`registered_games`). **The manifest is read again every time**, so
 the game's repo stays the truth. A game whose folder is gone or whose manifest broke stays in the list, under that title, with its
-`problem`. `GET .../where` and `.../records` answer 409 for it and 404 for an id Poof does not know; the other routes answer 404 with the reason.
+`problem`. A route under `/api/games/[gameId]` that needs the game itself asks `routeGame` (`game-status/routeGame.ts`): 409 for such a
+game, with the advice to keep its id, and 404 for an id Poof does not know, naming the one probably meant. The Floor Plan's own reads
+(`.../floor/*`) answer 404 with the reason. What Poof itself keeps, the status and the inbox, is still served for a game it cannot read.
 
 **A network path** (`\\server\share`, `//server/share`, `\\?\UNC\...`) is refused when a folder is registered or moved to,
 from the text alone and before any file call, because Windows signs in to the server when such a path is only looked at. A
@@ -111,7 +113,19 @@ A game's own tools run its checks and write one JSON file per check; Poof dates 
 
 `GET /api/games/gtai/build-health` gives the same for every kind of a Godot game at once (`src/lib/games/godot/`: lint, unit and scenario tests, parity, selftest, bench, export
 audit, achievements), with a total and the bench limits (`p99CpuMs`, `low1Fps`, `worstSwapMs`). `?lane=<id>` reads a lane's worktree.
-It answers for built-in games only. **No page shows either reader yet**; they are feature B3 of [floor-first-scope.md](floor-first-scope.md).
+It answers for built-in games only, and no page shows it.
+
+**The room Tech shows the newest result of every check** (`src/lib/games/evidence/gameChecks.ts`, `src/lib/floor/read/ownChecks.ts`), of any game with a folder, also when no
+agent has reported on it. The rules of the room differ from the verdicts above in one point, because a page has to say more than one word:
+
+- **A result carries the version it is about**: the commit the game is at, "N commits ago", one that is not in its history, or not known. Only a pass at the
+  current commit is a pass; an older one reads "Passed then" and has not the mark of a pass.
+- **A failure stands until the same check passes**, also after new commits, as a failing check of a decision does. It counts on the plan's tile and in the
+  room's band, and the band says how many results are not about the game as it is now.
+- **A file is a check when it names an evidence format** in its first 4 KB. Everything else in the folder (telemetry, pictures) is left alone. A check that can not be
+  read keeps its place with the reason.
+- **A check of the same name as a reported pass or fail** (`recordMetric`) stands for both on the tile.
+- Git is asked again when a file, `HEAD` or its log moved. When git gives no answer in time the version is not known, and the next read asks again.
 
 ## Where a game stands, and its lanes
 
@@ -279,7 +293,10 @@ them, line by line, in play order. The page itself is described in [ui-shell.md]
   line; `recast`: the speaker has a cast voice and it is another one), and the queue, the line view (`TakeView.reason`),
   export (skipped / stale-in-game lines carry the reason) and `voice.mjs` all read it. Casting a different voice
   un-proves the character's lines (a re-cast event, registry `game-dialogue-voice-pipeline`); approving a take that
-  is not current is refused 409 with the reason (`approval.ts`).
+  is not current is refused 409 with the reason (`approval.ts`). **An approval that no longer counts is said, never
+  shown as "no takes"**: `lostApproval` gives the approved take and its stale reason, the queue row reads "approval
+  lost" with why (`QueueEntry.lost`), the status counts `lostLines`, a button leads to the next such line, and the open
+  line says when it was approved and, after a text edit, what the old take says (`voiceLineState.tsx`).
   **Cast before render**: a speaker with no cast voice has no proven lines. A take from an uncast
   candidate (`pickVoice` still falls back to the newest candidate, so the owner can audition on real lines) reads
   reason `audition`: the line view labels it "audition", its Approve is disabled with the reason, the verdict route
@@ -294,6 +311,11 @@ them, line by line, in play order. The page itself is described in [ui-shell.md]
   setting to the voice's profile; an explicit override is recorded on the take (and, differing from the profile, makes
   that take `profile-changed`). `staleReason` compares the take's recipe to its voice's CURRENT profile (model exactly,
   speed/stability/style within 0.001); a null profile never invalidates, so a voice without one behaves as before.
+  **The cost is said before the press** (`editCost.ts`; `GET voice?view=cost`, read-only): how many approved lines a cast or a
+  profile edit un-proves, about how many characters one new take of each is, and how many approvals count again when an
+  earlier voice is cast back. It asks `lineState` about the voices as they would be, so it can not differ from what the
+  edit does. The Cast tab, the take profile and a casting round show it; Generate shows its own characters and says when
+  no take of it could be approved (another voice than the cast one, another model than the profile's).
   A profile edit therefore re-proves lines by regeneration only: a model change is a re-cast event (registry
   `game-dialogue-voice-pipeline`), a pace change a render change (`line-id-catalog-and-revision-diff`).
 - **Provider** (`src/lib/audio-gen/providers/elevenlabs-speech.ts`, the `tts` kind): `/v1/text-to-speech/{voice_id}`
@@ -307,16 +329,19 @@ them, line by line, in play order. The page itself is described in [ui-shell.md]
   browser fetch and signed with a per-process secret (10 minutes). The CLI and agent tools are refused 403
   (`src/__tests__/api/voice-gate.test.ts`). The limit is written down: a local process that forges browser
   headers passes; the gate stops accidents and the agent path, not an adversary. In the page, **Approve unlocks
-  only after the take has been played through** (80 %, `voiceAudio.tsx` `HEARD_FRACTION`): a UI guard against
+  only after the take has been played through as the game plays it** (80 % of it really played, `wasHeard` in
+  `voiceAudio.tsx`: moving the position is not hearing; the provider original does not count, because export writes the
+  game's version, and a take that can not be made as the game plays it stays locked with that reason): a UI guard against
   approving unheard audio (registry `hitl-approval`, rubber-stamping), not part of the server gate; Reject stays open.
-  Cast works the same way for a voice with a preview (a stock voice has none and is judged by its takes).
+  A take that was heard stays so while the page is open. Cast works the same way for a voice with a preview (a stock
+  voice has none and is judged by its takes).
   The page (`src/components/workroom/gate.ts`) renews its token at half-life and on focus or
   visibility, keeps a still-good one when a renewal fails, and sends a write once more, with a new token, only when it
   was refused for the token alone (`GATE_TOKEN_REFUSED`, `OPERATOR_TOKEN_REFUSED` in `gateHeader.ts`). Every Voice
   write carries it. Typed text is kept per field in sessionStorage until the server takes it (`workroom/keptText.ts`),
   the selected line moves only by the owner's click, and a cast that could not be saved at the provider keeps saying
   so (`voice/castUnsaved.tsx`) until it is saved at the first take or dismissed.
-- **Routes** (`/api/games/gtai/voice`): `GET` (room state; `?view=status`; `?view=verdicts&since=<ms>`, the owner's
+- **Routes** (`/api/games/gtai/voice`): `GET` (room state; `?view=status`; `?view=cost`; `?view=verdicts&since=<ms>`, the owner's
   verdicts and notes with each take's line and direction, read-only), `lines` (one line + bible + takes),
   `takes` (generate k; the new takes are then read back in the background by `scripts/voice/readback.py`, one
   Python process per batch, offline HF cache, off under `NODE_ENV=test` and with `POF_VOICE_READBACK=0`),
@@ -356,7 +381,9 @@ them, line by line, in play order. The page itself is described in [ui-shell.md]
 - **Export** (`exportQuest`): only proven lines, mp3 to mastered Ogg Vorbis (ffmpeg; ElevenLabs has no ogg output) at
   `<gameRoot>/project/assets/audio/voice/<quest>/<line>.ogg`, and the game's
   `project/quests/<quest>/quest.json` line gets `audio: "res://…ogg"` (a String: the game's `quest_voice.gd` plays
-  `audio` only when it is a String) and `audioTake: { takeId, voiceId, model }` beside it. Unproven lines are not
+  `audio` only when it is a String) and `audioTake: { takeId, voiceId, model }` beside it. A proven line the
+  game's quest file does not have yet is reported (`not-in-game`) and no file is written for it; a quest file that can not
+  be read stops the export before anything is written. Unproven lines are not
   touched, so a temp voice the game's audio lane set stays until its line is proven here. A line an earlier
   export left in the game (`audioTake`) whose take is no longer proven (text edit, re-cast) is listed as
   `stale` in the report and left as is: what the game plays is the owner's call. The game root is
@@ -374,9 +401,23 @@ them, line by line, in play order. The page itself is described in [ui-shell.md]
   tone filters (`TREATMENT_FILTERS`: highpass, lowpass, bandpass, equalizer, acompressor, volume) are
   accepted, anything else is refused, named in the report, and that voice exports untreated.
 - **UI:** `/voice?g=<game>` (`src/components/voice/`; its frame is shared with `/art`): Queue (grouped by quest,
-  progress per quest, Export: one run per quest, the note names each skipped line under its reason, `exportNote.ts`), Line (text, speaker, bible, takes as players, approve or reject with a note,
-  generate k takes with a direction; "Next to judge" jumps to the next line whose takes wait for a verdict), Cast
-  (voices with previews, cast, design from the bible). Players are native `<audio controls>` (`voiceAudio.tsx`); a
+  progress per quest, Export: one run per quest, the note names each skipped line under its reason, `exportNote.ts`), Line (text, speaker, takes as players, then the bible and generate k takes with a direction), Cast
+  (voices with previews, cast, design from the bible). In a wide window the queue scrolls in itself beside the open line;
+  in a narrow one the two stack. A line the owner opens is brought into the window in both, and the jumps stay over its
+  takes (`voiceQueueTab.tsx`). **One pass over the waiting takes** (`voiceTakes.tsx`): the page opens on the first line
+  that waits for a verdict; "Hear the N waiting takes" plays them one after another through their own players
+  (`clipRun.ts`: a pause, another clip or a clip that does not load ends the run, and a failed one is named); "Approve and
+  next" opens the next line that waits, says what was proven and puts the focus on its own "Hear" button. The other takes
+  of a proven line stay unjudged: nothing is rejected that the owner did not reject. When no take waits, the same step
+  goes to the next speaker who can be cast; the page says how many lines wait for a verdict, for a voice (and whose) and
+  for takes (`leftToDo` in `voiceQueue.tsx`), and the Hall says how many wait for a verdict in one line that leads here
+  (`read/hall/takes.ts`). **Cast on the line** (`castHere.tsx`): a line whose speaker has no cast voice
+  shows that speaker's candidates, or a way to ask for voices when there is none to hear. Hearing the preview or an
+  audition through unlocks Cast, and the auditions in that voice count at once, with no new render. A re-cast stays on
+  the Cast tab. **Hear the scene** (`voiceScene.tsx`): the story lines of the open line's beat play in play order, as the
+  game plays them, each with its approved take, else the newest one that waits for a verdict (`waitingTakeId`). A line with
+  nothing to hear stays in the list with its reason; barks fire on their own tags, so they stand apart and play alone. It
+  judges nothing: a take heard there counts as heard on its line. Players are native `<audio controls>` (`voiceAudio.tsx`); a
   source that fails to load says why instead of looking silent. A take plays **as the game plays it** by default
   (`audio?takeId=&as=game`, `asGame.ts`: the export master, rendered once per take and target into
   `<voiceDir>/as-game/`), so the owner judges the level and device filter the player hears and compares takes

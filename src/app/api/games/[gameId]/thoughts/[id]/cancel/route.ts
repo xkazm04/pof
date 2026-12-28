@@ -6,7 +6,7 @@
  * Answers `{ thought }`; an ended thought is a 409.
  */
 import type { NextRequest } from 'next/server';
-import { apiError, apiSuccess } from '@/lib/api-utils';
+import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
 import { isWellFormedGameId } from '@/lib/games/types';
 import { statusGateRefusal } from '@/lib/game-status/gate';
 import { cancelThought, getThought } from '@/lib/dispatch/thoughtStore';
@@ -32,6 +32,6 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     if (!r.ok) return apiError(r.error, r.status);
     return apiSuccess({ thought: r.data.thought });
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'cancelling the thought failed', 500);
+    return apiFault(e, 'cancelling the thought failed');
   }
 }

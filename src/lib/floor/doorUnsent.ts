@@ -41,6 +41,8 @@ const Handed = z.object({
 
 const Unsent = z.object({
   text: z.string(),
+  /** The sentence a page put in `text`. One that can not be read leaves the words the owner's. */
+  said: z.string().nullable().catch(null),
   kind: z.enum(THOUGHT_KINDS).nullable(),
   worker: z.enum(THOUGHT_WORKERS),
   records: Handed.nullable(),

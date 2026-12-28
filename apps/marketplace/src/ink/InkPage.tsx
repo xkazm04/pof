@@ -132,8 +132,8 @@ function Footer() {
         </svg>
         <span>Scroll to unpack</span>
       </button>
-      <button id="inspect" aria-label="Explore the stylised illustration and details">
-        <span>Stylised art</span>
+      <button id="inspect" aria-label="Explore the stylized illustration and details">
+        <span>Stylized art</span>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M2 9V2h7M15 2h7v7M22 15v7h-7M9 22H2v-7" fill="none" stroke="currentColor" strokeWidth="2.5" />
         </svg>
@@ -191,7 +191,7 @@ export function InkPage({ frameworks }: { frameworks: readonly string[] }) {
         <Footer />
       </div>
       <noscript>
-        <p className="caption">Stylised art</p>
+        <p className="caption">Stylized art</p>
       </noscript>
       <AgentPlain />
       <Details />

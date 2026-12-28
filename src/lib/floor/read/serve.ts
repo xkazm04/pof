@@ -24,6 +24,7 @@ import { isWellFormedGameId } from '@/lib/games/types';
 import { resolveGame } from '@/lib/games/registered/registeredGames';
 import { dbBase, tracked, type Deps } from './deps';
 import { floorGame, type FloorError, type FloorGame, type FloorGameOpts } from './game';
+import { primeHistory } from './gameHistory';
 import { inboxDue, tagOf, type Answer, type FloorMemo } from './memo';
 
 export type FloorBuild<T> = (game: FloorGame) => Result<T | null, FloorError> | Promise<Result<T | null, FloorError>>;
@@ -80,6 +81,7 @@ export async function serveFloor<T>(gameId: string, what: string, schema: z.ZodT
       const hit = memo.get(name, key);
       if (hit) return answer(hit, now, started, 'kept', opts);
     }
+    if (!own) await primeHistory(gameId, now);
     const run = tracked(() => {
       const game = floorGame(gameId, { ...opts.game, now });
       return game.ok ? build(game.data) : game;

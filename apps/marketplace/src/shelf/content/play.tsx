@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 export type Vignette = readonly [string, string, string, string, string];
 
 export const VIGNETTES: Readonly<Record<string, Vignette>> = {
-  g011: ['A councillor buys a blank page of your ledger. He wants it to stay blank.', 'Take the coin', 'Keep the page', 'By dawn three other councillors have paid you to write on it.', 'He bows. The guards outside are suddenly at your service.'],
+  g011: ['A councilor buys a blank page of your ledger. He wants it to stay blank.', 'Take the coin', 'Keep the page', 'By dawn three other councilors have paid you to write on it.', 'He bows. The guards outside are suddenly at your service.'],
   g013: ['Your map has grown an island overnight. The bank claims it as collateral.', 'Fold it under', 'Name the island', 'The island vanishes. So does your left pocket.', 'The first settlers arrive with a deed bearing your signature.'],
   g015: ['A guest asks for the room you lived in as a child.', 'Hand over a key', 'Call the manager', 'Upstairs, your father’s radio starts playing.', 'Your own voice answers from under the desk.'],
   g017: ['The god of beans demands rain. The god of laundry has just hung out the sheets.', 'Order a shower', 'Call for sunshine', 'The bean crop doubles. The laundry declares war.', 'A small, indignant thundercloud moves into your shoe.'],
@@ -17,17 +17,17 @@ export const VIGNETTES: Readonly<Record<string, Vignette>> = {
   g023: ['The vendor offers you a face nobody remembers.', 'Put it on', 'Offer your own', 'The guards look straight through you. So does your sister.', 'The vendor smiles at you with your mother’s eyes.'],
   g025: ['Three knocks on the door. Below the kitchen, a spoon hits the floor.', 'Drop the dishes', 'Answer the door', 'Porcelain covers the noise. Your brother starts laughing from nerves.', 'It’s the baker. He has brought bread for one extra guest.'],
   g027: ['Between songs, the pianist slips you a note in your own handwriting.', 'Sing the note', 'Tuck it away', 'Three people get up to leave. The blackmailer stays.', 'The pianist begins a tune you promised never to sing again.'],
-  g029: ['Your neighbour has a photograph of your old house.', 'Ask about the tree', 'Change the subject', 'She was the one who planted it. She knows exactly who you are.', 'She slips the photograph under your cup and leaves.'],
+  g029: ['Your neighbor has a photograph of your old house.', 'Ask about the tree', 'Change the subject', 'She was the one who planted it. She knows exactly who you are.', 'She slips the photograph under your cup and leaves.'],
   g031: ['Grandmother wrote “a handful of summer” in the margin.', 'Ask the gardener', 'Ask the baker', 'She gives you seven warm plums and asks for a seat at the table.', 'He presses a jar of candied lemon peel into your hands.'],
-  g033: ['The groom’s family have eaten the table plan.', 'Seat them together', 'Bring out the cake', 'The first dance starts early. Nobody remembers the feud until dinner.', 'The moths arrive in a cloud of sugar and good intentions.'],
-  g035: ['There is enough power left for a single record.', 'Play a lullaby', 'Read out names', 'All over the city, bedroom lights go out. The grid holds.', 'Every name answers at once. The tower begins to glow.'],
+  g033: ['The groom’s family has eaten the seating chart.', 'Seat them together', 'Bring out the cake', 'The first dance starts early. Nobody remembers the feud until dinner.', 'The moths arrive in a cloud of sugar and good intentions.'],
+  g035: ['There is enough power left for a single record.', 'Play a lullaby', 'Read names aloud', 'All over the city, bedroom lights go out. The grid holds.', 'Every name answers at once. The tower begins to glow.'],
   g037: ['The doctor and the gravedigger arrive for the last bottle.', 'Trust the doctor', 'Trust the digger', 'At dawn the doctor returns with the recipe, written on a cuff.', 'He carries it up the hill to the only well still open.'],
   g039: ['The clock has struck thirteen. The witness swears it has no bell.', 'Inspect the dial', 'Listen again', 'The minute hand points to a line of dust on the wall.', 'A chime answers from the witness’s pocket.'],
   g000: ['A ship appears in the margin of your ledger. It has no name.', 'Write your name', 'Leave it blank', 'Wet boots on the stairs. The keeper who steps inside has your face.', 'At dawn the ship is gone. The page smells of oranges and salt.'],
   g002: ['Someone on line three is broadcasting tomorrow’s weather in your voice.', 'Put them on air', 'Cut the feed', 'Every radio in town goes quiet. Outside, it starts to snow.', 'The studio clock jumps ahead a day. You can still hear breathing.'],
   g004: ['A glass pear holds the first day of school. Your brother wants it back.', 'Pick the pear', 'Let it grow', 'The glass shatters in your hands. Suddenly you remember his name.', 'By spring, the garden is full of school bells.'],
-  g005: ['A brass key turns up beneath the pier. The mayor’s boots are still wet.', 'Follow the mayor', 'Try the boathouse', 'He walks straight into the sea. The tide retreats another mile.', 'The harbour map on the wall has your house circled.'],
-  g007: ['The defendant has eaten the evidence. The judge offers you a biscuit.', 'Take the biscuit', 'Object', '“An accomplice!” squeaks the clerk, triumphantly.', 'The jury of twelve rolls into a single indignant ball.'],
+  g005: ['A brass key turns up beneath the pier. The mayor’s boots are still wet.', 'Follow the mayor', 'Try the boathouse', 'He walks straight into the sea. The tide retreats another mile.', 'The harbor map on the wall has your house circled.'],
+  g007: ['The defendant has eaten the evidence. The judge offers you a cookie.', 'Take the cookie', 'Object', '“An accomplice!” squeaks the clerk, triumphantly.', 'The jury of twelve rolls into a single indignant ball.'],
   g009: ['Your last passenger is carrying a lit lantern. The dead travel in darkness.', 'Blow it out', 'Let it burn', 'A second boat bumps softly into yours. Nobody is rowing.', 'On the far bank, an entire village lights up in reply.'],
 };
 
@@ -36,7 +36,7 @@ export type Ending = readonly [string, string, string, string];
 
 export const ENDINGS: Readonly<Record<string, readonly [Ending, Ending]>> = {
   g000: [
-    ['Give up the lamp', 'Ask for a name', 'The light doubles. For once, every ship finds the harbour.', '“Yours,” says the keeper. The ledger closes on your fingers.'],
+    ['Give up the lamp', 'Ask for a name', 'The light doubles. For once, every ship finds the harbor.', '“Yours,” says the keeper. The ledger closes on your fingers.'],
     ['Follow the scent', 'Tear out the page', 'At the foot of the stairs, a whole orchard sways with the tide.', 'A tiny paper boat drifts away with the last of the fog.'],
   ],
   g002: [
@@ -48,12 +48,12 @@ export const ENDINGS: Readonly<Record<string, readonly [Ending, Ending]>> = {
     ['Ring the smallest', 'Close the gates', 'Your brother turns up with a lunchbox big enough for two.', 'All night the teachers knock. By morning the fruit is ripe.'],
   ],
   g005: [
-    ['Follow his steps', 'Look behind you', 'The town you find under the harbour has just elected a new mayor.', 'Every door in town stands open. On the pier lies a second key.'],
-    ['Go home', 'Turn the map over', 'The key fits. The mayor is sitting in your kitchen, drying his boots.', 'The other side is a plan of the harbour at high tide. Your house is a boat.'],
+    ['Follow his steps', 'Look behind you', 'The town you find under the harbor has just elected a new mayor.', 'Every door in town stands open. On the pier lies a second key.'],
+    ['Go home', 'Turn the map over', 'The key fits. The mayor is sitting in your kitchen, drying his boots.', 'The other side is a plan of the harbor at high tide. Your house is a boat.'],
   ],
   g007: [
     ['Share it', 'Swallow the rest', 'The court declares a recess for tea. The crumbs are put on probation.', 'The judge sentences you both to bake another batch.'],
-    ['Call a recess', 'Roll them outside', 'Nobody unrolls until the biscuit tin is empty. Case dismissed.', 'The court settles at the foot of a hedge. The defendant wins on home turf.'],
+    ['Call a recess', 'Roll them outside', 'Nobody unrolls until the cookie jar is empty. Case dismissed.', 'The court settles at the foot of a hedge. The defendant wins on home turf.'],
   ],
 };
 

@@ -25,7 +25,7 @@ export function Masthead({ stage, home, current = 'first' }: { stage: Stage; hom
   return (
     <>
       <a className="skip" href="#main">
-        Skip to the page
+        Skip to content
       </a>
       <header>
         <div className="mast">

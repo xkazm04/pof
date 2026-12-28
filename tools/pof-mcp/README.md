@@ -118,6 +118,10 @@ Put the path of your own Poof folder in `args`:
 }
 ```
 
+Two places need no path of yours. A session opened in the Poof folder itself gets the tools from the `.mcp.json` there,
+which starts `scripts/pof-mcp.mjs`. Poof gives them to its own hidden runs (`src/lib/dispatch/pofMcpConfig.ts`). Both use
+what `npm run build` made in this folder, or in the main checkout for a git worktree, and say so when it is not built.
+
 The address is `POF_APP_ORIGIN`, else `POOF_APP_ORIGIN`, else `PORT`, else `http://127.0.0.1:3001` (the inbox hook reads
 the same two variables and default). When Poof runs with `POF_OPERATOR_TOKEN`, set the same token in this `env` block.
 

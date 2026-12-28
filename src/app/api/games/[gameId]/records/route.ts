@@ -9,13 +9,12 @@
  * Read-only. Writes go through `POST .../status/write` (`setRecords`, `removeRecords`).
  */
 import type { NextRequest } from 'next/server';
-import { apiError, apiSuccess } from '@/lib/api-utils';
+import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
+import { routeGame } from '@/lib/game-status/routeGame';
 import { cannotRead } from '@/lib/game-status/damaged';
 import { fileReader, partProof, type ProofRead } from '@/lib/game-status/proof';
 import { getGameRecord, listCollections, listGameRecords, type GameRecord } from '@/lib/game-status/records';
 import { getStatusDb } from '@/lib/game-status/statusDb';
-import { unreadableGameRefusal } from '@/lib/game-status/gameRefusal';
-import { resolveGame } from '@/lib/games/registered/registeredGames';
 
 type Ctx = { params: Promise<{ gameId: string }> };
 const PAGE = 200;
@@ -34,12 +33,9 @@ const briefOf = (read: ProofRead) => (r: GameRecord) => ({
 
 export async function GET(req: NextRequest, ctx: Ctx) {
   try {
-    const { gameId } = await ctx.params;
-    const game = resolveGame(gameId);
-    if (!game.ok) {
-      const no = unreadableGameRefusal(gameId, game.error);
-      return apiError(no.error, no.status);
-    }
+    const g = await routeGame(ctx);
+    if (!g.ok) return g.res;
+    const { gameId } = g;
     const q = req.nextUrl.searchParams, id = q.get('collection'), record = q.get('id');
     const read = fileReader(gameId);
     const db = getStatusDb(), collections = listCollections(db, gameId);
@@ -55,6 +51,6 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     const bad = all.filter((r) => r.unreadable).map((r) => r.name);
     return apiSuccess({ gameId, collection, records: here.map(briefOf(read)), ...(bad.length ? { note: `${cannotRead('record', bad)} Write them again with setRecords.` } : {}), ...(from + here.length < all.length ? { next: from + here.length } : {}) });
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'records GET failed', 500);
+    return apiFault(e, 'records GET failed');
   }
 }

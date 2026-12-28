@@ -34,7 +34,7 @@ export function judgeTake(db: Database.Database, takeId: string, verdict: 'appro
     const t = setVerdict(db, takeId, verdict, note, at);
     if (to) queueVerdicts(db, to, was.questId, at);
     return t;
-  })();
+  }).immediate();
   announceVoice(db, was.gameId, at);
   if (to) announceInbox(to, at);
   return take;
@@ -53,7 +53,7 @@ export function castByOwner(db: Database.Database, voiceId: string, at = Date.no
       applied: `You cast "${was.name.slice(0, 80)}" for ${nameOf(was.characterId)}`,
     });
     return v;
-  })();
+  }).immediate();
   announceVoice(db, was.gameId, at);
   announceInbox(to, at);
   return voice;

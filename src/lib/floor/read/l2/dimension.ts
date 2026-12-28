@@ -16,7 +16,7 @@ import { isSettled, type DecisionState } from '@/lib/floor/states';
 import type { HallDecision } from '@/lib/floor/types';
 import type { EvidenceRow, ProblemRow } from '@/lib/game-status/statusDb';
 import { wireDimension } from '@/lib/game-status/snapshot';
-import { fileReader } from '@/lib/game-status/proof';
+import { fileReader, ofAnotherAnswer, standingAnswer } from '@/lib/game-status/proof';
 import { compact, trunc } from '../derive';
 import { hasTable, type FloorGame } from '../game';
 import { realDirsOf } from '../once';
@@ -28,6 +28,7 @@ import { buildL1 } from '../l1';
 import { moneyRows } from '../l1/moneyFlows';
 import { MODEL_DECISIONS } from '../l1/spend';
 import { DECISION_ROOMS } from '../l1/snapshot';
+import { ownChecks } from '../ownChecks';
 import { openOf } from '../proof/open';
 import { asItem, type L2Entry } from './entry';
 import type { L2Family, L2IndexEntry } from './family';
@@ -39,7 +40,7 @@ const KIND = 'dimension';
 function cardRooms(game: FloorGame, snap: StatusSnapshot): [string, readonly string[]][] {
   const taken = new Set(snap.production?.inventory.map((i) => i.id) ?? []);
   const rooms = Object.entries(DECISION_ROOMS).filter(([room]) => !(room === 'economy' && moneyRows(game).length));
-  if (snap.production?.metrics.length) rooms.push(['tech', ['tech']]);
+  if (snap.production?.metrics.length || ownChecks(game).length) rooms.push(['tech', ['tech']]);
   rooms.push(['llm-cost', MODEL_DECISIONS]);
   return rooms.filter(([room]) => !taken.has(room));
 }
@@ -143,7 +144,7 @@ function page(game: FloorGame, id: string): L2Entry | null {
   const checks = linesOn<EvidenceRow>(game, 'gs_evidence', id, (e) => e.at).map((e) => {
     const at = e.checked ?? e.at, newest = !seen.has(e.name);
     seen.add(e.name);
-    return compact({ name: trunc(e.name, 4000) ?? 'Check', passed: e.passed === 1, at, ref: trunc(e.run_ref, 4000), open: openOf(game, e.run_ref), stale: isStaleCheck(at, changedAt) || undefined, content: newest ? file.content(e) : undefined });
+    return compact({ name: trunc(e.name, 4000) ?? 'Check', passed: e.passed === 1, at, ref: trunc(e.run_ref, 4000), open: openOf(game, e.run_ref), stale: isStaleCheck(at, changedAt) || ofAnotherAnswer(e, standingAnswer(snap.dimensions[id])) || undefined, content: newest ? file.content(e) : undefined });
   });
   const item = asItem(`${KIND}/${id}`, compact({
     kind: KIND, l1: { node: shows[0] ?? reaches[0] ?? 'vision', id, name: d.label }, title: d.label, dimension: id,

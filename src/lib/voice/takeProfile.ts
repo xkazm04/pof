@@ -21,6 +21,12 @@ export const profileMatches = (s: TakeSettings, p: TakeProfile): boolean =>
   && Math.abs(s.stability - p.stability) <= PROFILE_EPSILON
   && Math.abs(s.style - p.style) <= PROFILE_EPSILON;
 
+/** A stored recipe with every value a comparison needs. Its range is checked when it is saved, not again when it is read. */
+export const isProfile = (x: object | null): x is TakeProfile => {
+  const p = x as Partial<TakeProfile> | null;
+  return typeof p?.model === 'string' && [p.speed, p.stability, p.style].every(Number.isFinite);
+};
+
 export const describeProfile = (p: TakeProfile | null | undefined): string =>
   p ? `${p.model}, speed ${p.speed}, stability ${p.stability}, style ${p.style}` : 'none';
 

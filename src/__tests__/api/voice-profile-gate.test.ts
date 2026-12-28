@@ -8,6 +8,7 @@ vi.hoisted(() => {
   process.env.POF_VOICE_DIR = `${dir}/pof-vitest/voice-profile-gate-${process.pid}-${started}/voice`;
 });
 import { NextRequest } from 'next/server';
+import { GET as roomGET } from '@/app/api/games/[gameId]/voice/route';
 import { GET as gateGET } from '@/app/api/games/[gameId]/voice/gate/route';
 import { GET as voicesGET, POST as voicesPOST } from '@/app/api/games/[gameId]/voice/voices/route';
 import { POST as castPOST } from '@/app/api/games/[gameId]/voice/voices/cast/route';
@@ -52,6 +53,19 @@ describe('take profile gate', () => {
     expect((ok.data?.voice as { takeProfile: unknown }).takeProfile).toEqual(PROFILE);
     expect((await profilePOST(req('/voices/profile', { voiceId, profile: { ...PROFILE, speed: 5 } }, h), ctx)).status).toBe(400);
     expect((await json(await profilePOST(req('/voices/profile', { voiceId, profile: null }, h), ctx))).success).toBe(true);
+  });
+
+  it('says what an edit would cost without a token and without making it; a bad profile or voice is refused', async () => {
+    const cost = (query: string) => roomGET(req(`?view=cost${query}`), ctx);
+    expect((await json(await cost(''))).data).toEqual({ casts: {} });
+    const ask = `&voiceId=${voiceId}&profile=`;
+    expect((await json(await cost(ask + encodeURIComponent(JSON.stringify(PROFILE))))).data).toEqual({ cost: { unproves: 0, proves: 0, chars: 0 } });
+    expect((await cost(ask + 'null')).status).toBe(200);
+    expect((await cost(ask + encodeURIComponent(JSON.stringify({ ...PROFILE, speed: 5 })))).status).toBe(400);
+    expect((await cost(`&voiceId=${voiceId}`)).status).toBe(400);
+    expect((await cost('&voiceId=nobody&profile=null')).status).toBe(404);
+    const voices = (await json(await voicesGET(req('/voices'), ctx))).data?.voices as Array<{ takeProfile: unknown }>;
+    expect(voices[0].takeProfile).toBeNull();
   });
 
   it('voice.mjs only prints profiles: no profile route in the CLI', async () => {

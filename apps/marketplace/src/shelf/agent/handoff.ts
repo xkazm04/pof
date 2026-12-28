@@ -40,7 +40,7 @@ export const PLUGIN_COMMANDS: readonly [string, string] = [`/plugin marketplace 
 export const AGENT_STEPS: readonly string[] = [
   'Fetch a light copy of Poof from GitHub, not the whole studio: about 40 MB with all 16 starters, plus about 320 MB of tools it installs.',
   'Create your game in its own folder on your computer.',
-  'Open it so you can play it straight away.',
+  'Open it so you can play it right away.',
   'Ask you a few questions and change the game as you answer.',
   'Offer the full Poof studio later, if you want it.',
 ];

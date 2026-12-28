@@ -90,6 +90,22 @@ describe('line queue', () => {
     expect(st.next[0].lineId).toBe('z2');
   });
 
+  it('names the newest take that waits for a verdict, whatever else the line has', async () => {
+    syncQueue(db, 'gtai', root);
+    const at = () => queueEntries(db, 'gtai', syncQueue(db, 'gtai', root)).find((e) => e.lineId === 'z1')!.waitingTakeId;
+    const make = (n: number) => generateTakes(db, { gameId: 'gtai', questId: 'zulu', lineId: 'z1', n, direction: '' }, { ...deps, now: () => (clock += 1) });
+    let clock = 0;
+    addStockCandidate(db, 'gtai', 'dock-guard', 'stock-g', 'Chris', null);
+    await make(1);
+    expect(at()).toBeNull(); // nobody is cast: an audition waits for no verdict
+    castVoice(db, listVoices(db, 'gtai')[0].id);
+    const r = await make(2);
+    if (!r.ok) throw new Error(r.error);
+    expect(at()).toBe(r.data[1].id);
+    setVerdict(db, r.data[1].id, 'approved', null);
+    expect(at()).toBe(r.data[0].id);
+  });
+
   it('keeps the takes already made when a later one fails, and says why it stopped; none made is an error', async () => {
     syncQueue(db, 'gtai', root);
     castVoice(db, addStockCandidate(db, 'gtai', 'dock-guard', 'stock-g', 'Chris', null).id);

@@ -1,6 +1,6 @@
 /** A report room under a search: words that match nothing say so, and nothing recorded is dropped in silence. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { ReportView } from '@/components/floor/rooms/report/ReportView';
 import type { FloorL1 } from '@/lib/floor/types';
 
@@ -21,6 +21,13 @@ describe('a report room', () => {
     const said = text(room('research', { facts: [fps], lists: [{ title: 'Papers', items: ['Steering'], source: 'x' }] }), 'frames');
     expect(said).toContain('Frames per second');
     expect(said).not.toContain('Papers');
+  });
+
+  it('of facts and lists only can be reached and scrolled with the keyboard, and offers no search for decisions', () => {
+    text(room('research', { facts: [fps], lists: [{ title: 'Papers', items: ['Steering'], source: 'x' }] }), '');
+    expect(screen.getByRole('region', { name: 'research' }).tabIndex).toBe(0);
+    expect(screen.getByPlaceholderText('Search this room')).toBeTruthy();
+    expect(screen.queryByPlaceholderText('Search decisions')).toBeNull();
   });
 
   it('keeps a spend line it cannot read as an amount', () => {

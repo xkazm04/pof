@@ -15,7 +15,7 @@ export function CoverImage({ game, sizes, lazy = false, alt }: { game: ShelfGame
       src={game.art.src}
       srcSet={game.art.srcSet}
       sizes={sizes}
-      alt={alt ?? `${game.title} · stylised gameplay art`}
+      alt={alt ?? `${game.title} · stylized gameplay art`}
       decoding="async"
       {...(lazy ? { loading: 'lazy' as const } : {})}
     />
@@ -58,7 +58,7 @@ export function GameScene({ game: g, catalog, stage, act }: { game: ShelfGame; c
         <CoverImage game={g} sizes="(min-width:761px) 50vw, 100vw" />
         <ZoomButton label="Expand gameplay art" onClick={(el) => act.open('zoom', g.id, el)} />
         <div className="over-copy">
-          <div className="eyebrow">Sample game · Stylised gameplay art</div>
+          <div className="eyebrow">Sample game · Stylized gameplay art</div>
           <h2 className={g.title.length > 20 ? 'long' : ''}>{g.title}</h2>
           <strong>By {g.maker}</strong>
         </div>
@@ -82,7 +82,7 @@ export function GameScene({ game: g, catalog, stage, act }: { game: ShelfGame; c
             <h3>{AI_LABELS[g.ai.mode]}</h3>
             <p>
               {RUNTIME_SHORT[g.ai.mode]}{' '}
-              {g.ai.mode === 'none' ? '' : g.ai.fallback === 'authored' ? 'Authored text takes over without a model.' : 'A model is required to play.'}
+              {g.ai.mode === 'none' ? '' : g.ai.fallback === 'authored' ? 'Prewritten text takes over when there is no model.' : 'A model is required to play.'}
             </p>
           </div>
           <div>
@@ -126,7 +126,7 @@ export function CertScene({ game: g, catalog, act }: { game: ShelfGame; catalog:
   return (
     <article className="certificate">
       <div className="cert-plate">
-        <img src="/art/shelf/cert.webp" alt="Certifier key art" />
+        <img src="/art/shelf/cert.webp" alt="Illustration of the certifier" />
         <div>
           <span className="stamp">Sample certificate</span>
           <h2>{g.title}</h2>
@@ -141,8 +141,8 @@ export function CertScene({ game: g, catalog, act }: { game: ShelfGame; catalog:
           <div>
             <h3>Human approval · Sample</h3>
             <p>
-              How certification is meant to work: the maker’s report meets a one-time challenge, the marketplace repeats the cheap checks and spot-checks
-              the rest, and a person decides. This certificate is a sample.
+              How certification is meant to work: the marketplace answers the maker’s report with a one-time challenge, repeats the quick
+              checks and spot-checks the rest, then a person decides. This certificate is a sample.
             </p>
           </div>
         </div>
@@ -189,10 +189,10 @@ export function DevScene({ real, index, act }: { real: RealGame; index: number; 
         ))}
       </div>
       <p>
-        A longer game, still being made with Poof. A top-down crime sandbox with a cast of about 30 and a branching campaign, where soul-ghosts trail Rivet
-        through a city printed in two inks. A Godot project.
+        A longer game, still being made with Poof. A top-down crime sandbox with a cast of about 30 and a branching campaign, where soul-ghosts trail
+        Rivet, the hero, through a city printed in two inks. Built in Godot.
       </p>
-      <p className="fine">Concept art and target frames, not gameplay. It is not on the marketplace.</p>
+      <p className="fine">Concept art and target frames, not gameplay. The game is not on the marketplace.</p>
     </div>
   );
 }
@@ -201,7 +201,7 @@ export function ZoomScene({ game, real, index }: { game: ShelfGame | undefined; 
   return (
     <figure>
       <img src={game ? game.art.src : real.art[index]?.src} alt={game ? `${game.title}, enlarged` : `${real.title} concept art ${index + 1}, enlarged`} />
-      <figcaption>{game ? `${game.title} · Sample · stylised gameplay art` : `${real.title} · In development in Poof · Concept art`}</figcaption>
+      <figcaption>{game ? `${game.title} · Sample · stylized gameplay art` : `${real.title} · In development in Poof · Concept art`}</figcaption>
     </figure>
   );
 }
@@ -252,7 +252,7 @@ export function DobScene({ act, onAdult }: { act: LayerActions; onAdult: () => v
           <Icon name="lock" size={16} /> Adult category · 18+
         </div>
         <h2>Confirm your age</h2>
-        <p>Enter your date of birth to see the adult sample games. The date is checked here in the page, never stored, and gone when this closes.</p>
+        <p>Enter your date of birth to see the adult sample games. The date is checked on this page, never stored, and forgotten when this window closes.</p>
         <form id="birth" noValidate onSubmit={submit}>
           <label>
             Date of birth

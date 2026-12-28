@@ -19,7 +19,7 @@ function Ask({ request, onAnswer }: { request: DeviceRequest; onAnswer: (allow: 
   return (
     <li className={s.ask}>
       <p className={s.line}>
-        A device asks to answer for you. Code <b className={s.code}>{request.code}</b>. It says it is {'\u201C'}{request.name}{'\u201D'} (not verified).
+        A device asks to open this Poof and answer for you. Code <b className={s.code}>{request.code}</b>. It says it is {'\u201C'}{request.name}{'\u201D'} (not verified).
         Allow it only if it shows the same code.
       </p>
       <button type="button" className={s.button} onClick={() => onAnswer(false)}>Refuse</button>

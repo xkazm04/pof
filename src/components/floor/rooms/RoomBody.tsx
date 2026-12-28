@@ -12,12 +12,13 @@ import { floorHref } from '@/lib/floor/url';
 import type { RoomSummary } from '../plan/summary';
 import type { Entry } from './model/catalog';
 import { economyKpis, extraColumns, ledgerItems } from './model/story';
-import { groupBy, shortFacet } from './model/text';
+import { fmt, groupBy, shortFacet } from './model/text';
 import { roomIndex } from './model/visibleIds';
 import { CoverageStrip, type StripHandle } from './mast/CoverageStrip';
 import { DecisionMarker, Figures, MastKpis, RoomMast } from './mast/RoomMast';
 import { EconomyLedger } from './economy/EconomyLedger';
 import { decisionsOf, leadFirst } from './report/decisionModel';
+import { checkCounts } from './report/GameChecks';
 import { ReportView } from './report/ReportView';
 import { Punchcard } from './punchcard/Punchcard';
 import { COLUMN_SPECS } from './punchcard/StoryCells';
@@ -157,9 +158,10 @@ export function RoomBody(p: RoomBodyProps) {
   else if (shown.cards?.length) {
     const groups = groupBy(shown.cards, (c) => c.state).sort((x, y) => Number(y[0] === 'misses') - Number(x[0] === 'misses'));
     side = <MastKpis items={groups.map(([st, list]) => ({ key: st, n: String(list.length), label: <StatePill raw={st} /> }))} picked={info} onPick={(st) => setInfo((v) => (v === st ? 'all' : st))} />;
-  } else if (shown.node !== 'llm-cost') {
+  } else if (shown.checks) side = <MastKpis items={checkCounts(shown.checks).map((x) => ({ key: x.key, n: String(x.n), label: x.label }))} />;
+  else if (shown.node !== 'llm-cost') {
     // The spend room draws its own figures, formatted; the mast does not repeat them.
-    side = <MastKpis items={(shown.facts ?? []).slice(0, 3).map((f, i) => ({ key: `f${i}`, n: f.value === undefined ? '?' : String(f.value), label: f.label }))} />;
+    side = <MastKpis items={(shown.facts ?? []).slice(0, 3).map((f, i) => ({ key: `f${i}`, n: f.value === undefined ? '?' : typeof f.value === 'number' ? fmt(f.value) : f.value, label: f.label }))} />;
   }
 
   return (

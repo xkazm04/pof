@@ -164,7 +164,7 @@ export function Poster({ ids, initial = 3 }: { ids: readonly string[]; initial?:
         <h2>First collection</h2>
         <i />
         <span className="eyebrow">
-          <Icon name="star" /> Nine sample games · Stylised gameplay art
+          <Icon name="star" /> Nine sample games · Stylized gameplay art
         </span>
       </div>
       <div className="strip" role="group" aria-label="Select a cover">

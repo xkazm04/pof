@@ -8,7 +8,7 @@
  * channels are followed as well, from now on.
  */
 import type { NextRequest } from 'next/server';
-import { apiError } from '@/lib/api-utils';
+import { apiError, withRoute } from '@/lib/api-utils';
 import { UI_TIMEOUTS } from '@/lib/constants';
 import { isWellFormedGameId } from '@/lib/games/types';
 import { lastStatusSeq, subscribeStatus, type StatusChangedEvent } from '@/lib/game-status/events';
@@ -28,7 +28,7 @@ function cursorOf(req: NextRequest): number {
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
-export async function GET(req: NextRequest, ctx: Ctx) {
+export const GET = withRoute(async (req: NextRequest, ctx: Ctx) => {
   const { gameId } = await ctx.params;
   // A game with no status yet may still be streamed: the page waits for the agent's first write (onboarding).
   if (!isWellFormedGameId(gameId)) return apiError('Unknown game', 404);
@@ -73,4 +73,4 @@ export async function GET(req: NextRequest, ctx: Ctx) {
       'X-Accel-Buffering': 'no',
     },
   });
-}
+}, 'Unable to open the stream');

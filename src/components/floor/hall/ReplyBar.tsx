@@ -5,7 +5,7 @@
 import { forwardRef } from 'react';
 import type { Entry } from './docket';
 import type { Draft, ReplyMode, ReplyPlan } from './reply';
-import { isPlainAnswer, isReadOnly, modesOf } from './reply';
+import { isPlainAnswer, isReadOnly, modesOf, wordlessPick } from './reply';
 import { finishLabel, finishable, keptOf } from './finish';
 import { Icon } from './Icon';
 import w from './Work.module.css';
@@ -85,7 +85,7 @@ export const ReplyBar = forwardRef<HTMLTextAreaElement, ReplyBarProps>(function 
   return (
     <div className={w.dock} data-role="hall-reply-bar">
       <div className={w.dockRow}>
-        {plain || dismiss ? <><span className={ui.by}>{dismiss ? 'The agent could not apply this.' : 'Write your answer above.'}</span><span className={ui.spacer} /></> : (
+        {plain || dismiss ? <><span className={ui.by}>{dismiss ? 'The agent could not apply this.' : wordlessPick(e, q) ? 'What you write above goes with it.' : 'Write your answer above, or choose 1 or 2.'}</span><span className={ui.spacer} /></> : (
           <div className={w.compose}>
             {modes.length > 1 ? (
               <label className={w.mode}>

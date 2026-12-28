@@ -31,7 +31,7 @@ describe('the story guide', () => {
     const story = FloorStorySchema.parse(buildStory(game.data));
     expect(story.quests.map((q) => [q.id, q.act, q.needs])).toEqual([['lamp-oil', 'act1', []], ['first-light', 'act1', ['lamp-oil']]]);
     expect(story.problems).toEqual([]);
-    expect(story.notRecorded).toEqual({ act: 0, place: 0, line: 0, needs: 0 });
+    expect(story.notRecorded).toEqual({ act: 0, place: 0, line: 0, needs: 0, order: 0 });
     for (const word of ['act', 'place', 'storyline', 'needs', 'after', 'steps', 'choice']) expect(STORY_GUIDE).toContain(`\`${word}\``);
   });
 });

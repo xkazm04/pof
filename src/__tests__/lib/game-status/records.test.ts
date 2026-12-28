@@ -100,6 +100,13 @@ describe('removeRecords', () => {
     expect(listCollections(db, g)).toEqual([]);
   });
 
+  it('counts an id that is named twice once, in the answer and in the history', () => {
+    const g = freshGame();
+    setRecords(g, props, T(1));
+    expect(removeRecords(g, { collection: 'pickups', ids: ['coin', 'coin'], reason: 'Cut' }, T(2))).toMatchObject({ ok: true, data: { removed: 1, total: 1 } });
+    expect(history(g).at(-1)).toBe('records-removed: Pickups: 1 removed (Coin): Cut');
+  });
+
   it('never touches another game', () => {
     const a = freshGame(), b = freshGame();
     setRecords(a, props, T(1)); setRecords(b, props, T(1));

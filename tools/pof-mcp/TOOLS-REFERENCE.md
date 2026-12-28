@@ -62,7 +62,7 @@ Attach machine-written results (test reports, build logs, evidence JSON) to thei
 - Settled decision: `{ op: "writeDecision", dimension, action: "evidence", evidence: { name, passed, runRef?, checked? } }`.
 - Otherwise: `{ op: "addEvidence", dimension, name, passed, runRef?, checked? }`.
 `checked` is when the check ran; older than what it covers: open a problem.
-Rerun a check under the same `name` (no date or run number in it): while any check's newest result fails, the decision is not proven. `runRef` names the report or log: without a file Poof can read, a pass is only reported. Changed file? Rerun.
+Rerun a check under the same `name` (no date or run number): while any check's newest result fails, the decision is not proven. `runRef` names the report or log: without a file Poof can read, a pass is only reported. File or answer changed? Rerun.
 
 ## (f) Import assets
 To make one, read guide topic `assets`. A file has one of two homes; `pof_game_where` names both folders.
@@ -118,7 +118,7 @@ One write to a game's project status (passes through to the app's write door; ev
 - `passed`: boolean — addEvidence: did the check pass.
 - `runRef`: string — addEvidence: the report or log the check wrote, a path in the game's folder or Poof's. Without a file Poof can read, a pass is only reported.
 - `checked`: string — addEvidence: when the check ran (ISO instant).
-- `assets`: array of object — importAssets: one record per file; id = the repo-relative path (1..256 letters, digits, spaces, ".", "_", "-", "/"; no ".."). `media`: a media file's facts, measured at ingest: { type, basis: real|derived, from, for?: { node, id, stage? }, kind?, cells?, frames?, durationMs?, poster?, peaks? (0..1), w?, h?, bytes?, timing?, text?, temp?, concept?, note?, order? }.
+- `assets`: array of object — importAssets: one record per file; id = the repo-relative path (1..256 letters, digits, spaces, ".", "_", "-", "/"; no ".."). A field left out stays as stored, "" clears it. `media`: a media file's facts, measured at ingest: { type, basis: real|derived, from, for?: { node, id, stage? }, kind?, cells?, frames?, durationMs?, poster?, peaks? (0..1), w?, h?, bytes?, timing?, text?, temp?, concept?, note?, order? }.
 - `groups`: array of object — setStructure: the plan's groups (wings), { id, label, order }.
 - `areas`: array of object — setStructure: every area of the plan, { id, group, label, state (measured, partial, decision-only, no-source, not-in-genre, proposed), symbol?, lot?: { x, y } (the Hall is 0,0; omit for the nearest free lot), size?: S|M|L, source?, note? }.
 - `lore`: object — setLore: the whole pof.lore/1 document (asOf, characters, places, timeline, factions, threads, gaps, sources), sent as the body. changeLore: { asOf, characters?, places?, timeline?, factions?, threads?, gaps?, sources?, remove?: { <section>: ids } }. poof_status_guide { topic: "lore" } says how.

@@ -23,7 +23,7 @@ function Owned({ gameId }: { gameId: string }) {
   return (
     <>
       {(said ?? error) && <p role="status">{said ?? error}</p>}
-      {list && list.devices.length === 0 && <p>No other device can answer. A device on your network asks from its own screen.</p>}
+      {list && list.devices.length === 0 && <p>No other device can open this Poof. A device on your network asks from its own screen.</p>}
       {list && list.devices.length > 0 && <ul className={s.devices}>{list.devices.map((d) => <Device key={d.id} device={d} onRemove={() => remove(d.id)} />)}</ul>}
       <p className={s.note}>A removed device is refused from its next request on. Over plain http, somebody who can read your network{'\u2019'}s traffic could copy a device{'\u2019'}s access.</p>
     </>
@@ -31,7 +31,7 @@ function Owned({ gameId }: { gameId: string }) {
 }
 
 const elsewhere = (me: DeviceMe): string =>
-  `${me.canAct ? 'This device is allowed to answer.' : 'This device can look, not answer.'} Devices are listed and removed on the computer Poof runs on.`;
+  `${me.canAct ? 'This device is allowed to look and answer.' : 'This device can look, not answer.'} Devices are listed and removed on the computer Poof runs on.`;
 
 export function DevicesSection({ gameId }: { gameId: string }) {
   const { me } = useDeviceMe();

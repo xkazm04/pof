@@ -104,7 +104,7 @@ export function crateSide(base: CanvasImageSource & { readonly height: number },
     g.save(); g.translate(c.width * .5, c.height * .5); g.fillStyle = INK; g.globalAlpha = .92;
     for (const s of [-1, 1]) { g.save(); g.translate(s * c.width * .2, 0); const u = h * .1; g.beginPath(); g.moveTo(0, -1.9 * u); g.lineTo(1.05 * u, -.5 * u); g.lineTo(.42 * u, -.5 * u); g.lineTo(.42 * u, 1.1 * u); g.lineTo(-.42 * u, 1.1 * u); g.lineTo(-.42 * u, -.5 * u); g.lineTo(-1.05 * u, -.5 * u); g.fill(); g.restore(); }
     g.fillRect(-c.width * .32, h * .145, c.width * .64, h * .025);
-    g.font = `${h * .1}px Anton, Impact`; g.textAlign = 'center'; g.fillText('THIS WAY UP', 0, h * .29); g.restore();
+    g.font = `${h * .1}px Anton, Impact`; g.textAlign = 'center'; g.fillText('THIS SIDE UP', 0, h * .29); g.restore();
   }
   return c;
 }

@@ -41,6 +41,15 @@ export const STALE_REASON_WORDS: Record<StaleReason, string> = {
   'profile-changed': "stale: rendered with a recipe that is not the voice's take profile now",
 };
 
+/** Why an approval no longer counts, as the owner reads it after "approval lost:" (client-safe). */
+export const LOST_REASON_WORDS: Record<StaleReason, string> = {
+  'text-edited': 'the text changed',
+  'wrong-speaker': 'another character speaks the line now',
+  recast: 'another voice was cast',
+  audition: 'no voice is cast for this speaker now',
+  'profile-changed': 'the voice\u2019s settings changed or can not be read',
+};
+
 export interface VoicePreview {
   /** The provider's temporary design id (`generated_voice_id`). */
   generatedVoiceId: string | null;
@@ -64,6 +73,8 @@ export interface VoiceRow {
   updatedAt: number;
   /** The render recipe decided for this voice (set on the Cast tab, gated); null/absent = none decided. */
   takeProfile?: TakeProfile | null;
+  /** A recipe was decided and its stored text can no longer be read: no take counts as made with it until it is saved again or cleared. */
+  profileUnreadable?: true;
 }
 
 /** A cast voice's take profile: the settings every take for it defaults to, and an approval is bound to. */
@@ -73,6 +84,10 @@ export interface TakeProfile {
   stability: number;
   style: number;
 }
+
+/** Why nothing is made or approved for a voice whose stored take profile can not be read. */
+export const profileLost = (name: string): string =>
+  `The take profile of ${name} can not be read. Save it again on the Cast tab, or clear it.`;
 
 export interface QueueLine {
   gameId: string;
@@ -164,6 +179,9 @@ export interface VoiceChange {
   at: number;
 }
 
+/** What an edit of a voice does to the lines that are proven now. `chars`: the text of the ones it un-proves, once each. */
+export interface EditCost { unproves: number; proves: number; chars: number }
+
 export interface VerdictEvent {
   takeId: string;
   verdict: TakeVerdict;
@@ -186,6 +204,10 @@ export interface QueueEntry extends QueueLine {
   takes: number;
   pending: number;
   approvedTakeId: string | null;
+  /** The newest current take that waits for a verdict, also on a line that is proven; null when none does. */
+  waitingTakeId: string | null;
+  /** The owner approved a take of this line and it no longer counts: why. Null when the line is proven, or never was. */
+  lost: StaleReason | null;
   /** Takes of this line that are auditions (the speaker has no cast voice): heard, never proven. */
   auditions: number;
   /** Current takes a screen flags: read-back over READBACK_FLAG_WER or a pause over SILENCE_FLAG_MS. */
@@ -208,6 +230,8 @@ export interface VoiceStatusView {
   quests: QuestProgress[];
   next: QueueEntry[];
   chars: number;
+  /** Lines that were proven and are not now (`QueueEntry.lost`): each needs a new take, and the owner's word on it. */
+  lostLines: number;
   /** Lines with at least one flagged current take (listen for garbled words / a dropout). */
   flaggedLines: number;
   /** Lines with at least one current take that was never screened (read-back failed or off). */

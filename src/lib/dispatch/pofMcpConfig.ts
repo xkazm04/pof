@@ -1,11 +1,12 @@
 /**
  * Server-only (fs): the MCP config a Claude session Poof starts is spawned with (a thought's turn).
  *
- * `<dir>/mcp.json` holds ONLY the pof-mcp server, copied from the PoF repo's `.mcp.json` entry, with
- * `POF_APP_ORIGIN` set to the origin the owner reached PoF on (so the tools call back into THIS server, on its
- * port) and `POF_OPERATOR_TOKEN` passed through when PoF runs with one (the tools' privileged POSTs need it).
+ * `<dir>/mcp.json` holds ONLY the pof-mcp server: the one built in this Poof's own folder (a path somebody wrote down is
+ * right on one computer), run by the Node that runs Poof, with `POF_APP_ORIGIN` set to the origin the owner reached PoF
+ * on (so the tools call back into THIS server, on its port) and `POF_OPERATOR_TOKEN` passed through when PoF runs with
+ * one (the tools' privileged POSTs need it).
  * The spawn adds `--strict-mcp-config`, so no ambient server (the UE MCP, a user server) reaches the session.
- * The file is rewritten only when its content would change (a new origin, a new token, a moved server entry).
+ * The file is rewritten only when its content would change (a new origin, a new token, a moved Poof).
  *
  * The folder derives from `resolveDbPath` (`~/.pof/studio` by default), so a test that redirects `POF_DB_PATH`
  * redirects it too; `POF_STUDIO_DIR` overrides it outright. Folder and variable keep the Studio's name: files exist there.
@@ -20,6 +21,9 @@ import { ok, err, type Result } from '@/types/result';
 type Env = Readonly<Record<string, string | undefined>>;
 
 const POF_MCP_SERVER = 'pof-mcp';
+/** Where the tools are in a checkout; `npm run build` there makes the file (it is not in git). */
+const TOOLS_DIR = path.join('tools', POF_MCP_SERVER);
+const serverIn = (checkout: string) => path.join(checkout, TOOLS_DIR, 'dist', 'index.js');
 /** The tool groups a thought is shown: what it reads and writes for the Floor Plan. A model council spends a call per seat, so only the owner's own session starts one. */
 const THOUGHT_TOOL_GROUPS = 'status,decide,story';
 
@@ -37,37 +41,42 @@ const ORIGIN = /^https?:\/\/[A-Za-z0-9.-]+(:\d{1,5})?$|^https?:\/\/\[[0-9A-Fa-f:
 
 export interface PofMcpDeps {
   env?: Env;
-  /** The PoF repo root whose `.mcp.json` names pof-mcp. Default `resolveGamesRoot(env)`. */
+  /** The PoF repo root that holds `tools/pof-mcp`. Default `resolveGamesRoot(env)`. */
   repoRoot?: string;
+}
+
+const rootOf = (deps: PofMcpDeps) => path.resolve(deps.repoRoot ?? resolveGamesRoot(deps.env ?? process.env));
+
+/** The main checkout around a git worktree (there `.git` is a file that names it), else null. */
+function mainCheckout(root: string): string | null {
+  try {
+    const main = /^gitdir:\s*(.+?)[\\/]\.git[\\/]worktrees[\\/]/m.exec(fs.readFileSync(path.join(root, '.git'), 'utf8'))?.[1];
+    return main ? path.resolve(root, main) : null;
+  } catch { return null; }
+}
+
+/** The built tools of this Poof, or null. A worktree is never installed: without its own it uses the main checkout's. */
+function builtServer(root: string): string | null {
+  const main = mainCheckout(root);
+  return [serverIn(root), ...(main ? [serverIn(main)] : [])].find((file) => fs.existsSync(file)) ?? null;
 }
 
 /**
  * Write (or keep) `mcp.json` for `origin`; returns its path, or why it cannot be written.
- * `changed` says whether the file was (re)written.
+ * `changed` says whether the file was (re)written. Tools that are not built yet do not stop it: the address the owner
+ * is on is kept for the turn that starts once they are (`pofMcpConfigForTurn` refuses until then).
  */
 export function ensurePofMcpConfig(origin: string, deps: PofMcpDeps = {}): Result<{ path: string; changed: boolean }, string> {
   const env = deps.env ?? process.env;
   if (!ORIGIN.test(origin)) return err(`refused an MCP origin that is not http(s)://host[:port]: ${JSON.stringify(origin)}`);
-  const source = path.join(deps.repoRoot ?? resolveGamesRoot(env), '.mcp.json');
-  let entry: unknown;
-  try {
-    const doc = JSON.parse(fs.readFileSync(source, 'utf8')) as { mcpServers?: Record<string, unknown> };
-    entry = doc.mcpServers?.[POF_MCP_SERVER];
-  } catch (e) {
-    return err(`cannot read ${source}: ${e instanceof Error ? e.message : 'parse failed'}`);
-  }
-  if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
-    return err(`${source} declares no "${POF_MCP_SERVER}" server under mcpServers`);
-  }
-  const server = entry as Record<string, unknown>;
-  const baseEnv = typeof server.env === 'object' && server.env !== null && !Array.isArray(server.env)
-    ? (server.env as Record<string, string>) : {};
-  const token = env.POF_OPERATOR_TOKEN;
+  const root = rootOf(deps), token = env.POF_OPERATOR_TOKEN;
   const config = {
     mcpServers: {
       [POF_MCP_SERVER]: {
-        ...server,
-        env: { POF_MCP_TOOL_GROUPS: THOUGHT_TOOL_GROUPS, ...baseEnv, POF_APP_ORIGIN: origin, ...(token ? { POF_OPERATOR_TOKEN: token } : {}) },
+        type: 'stdio',
+        command: process.execPath,
+        args: [builtServer(root) ?? serverIn(root)],
+        env: { POF_MCP_TOOL_GROUPS: THOUGHT_TOOL_GROUPS, POF_APP_ORIGIN: origin, ...(token ? { POF_OPERATOR_TOKEN: token } : {}) },
       },
     },
   };
@@ -98,9 +107,12 @@ function originOnDisk(env: Env): string | null {
 /**
  * The config path a turn spawns with. The routes that send, resume or review a thought write it for the origin the
  * owner is on (`ensurePofMcpConfig`); a turn the runner starts by itself keeps that origin, or takes the server's own.
- * Written again each time, so a new operator token or server entry reaches the next turn.
+ * Written again each time, so a new operator token reaches the next turn. Refused while the tools are not built: a
+ * session without them can hand nothing in, and would spend its whole budget of turns before anybody heard of it.
  */
 export function pofMcpConfigForTurn(deps: PofMcpDeps = {}): Result<string, string> {
+  const root = rootOf(deps);
+  if (!builtServer(root)) return err(`Poof's own tools are not built yet, and without them the run cannot hand its work in. In ${path.join(root, TOOLS_DIR)} run "npm install", then "npm run build". Then press Resume`);
   const r = ensurePofMcpConfig(originOnDisk(deps.env ?? process.env) ?? getAppOrigin(), deps);
   return r.ok ? ok(r.data.path) : r;
 }

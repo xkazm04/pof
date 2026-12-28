@@ -1,9 +1,10 @@
 /** Playing through the imported story and adding a story file, on the Story map. Every write is faked. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { STATUS_GATE_HEADER } from '@/lib/game-status/gateHeader';
 import { forgetStoryViews } from '@/components/floor/story/session';
 import { forgetPlays } from '@/components/floor/story/play/session';
+import { thoughtMemory } from '@/components/floor/thoughts/thoughtMemory';
 import type { FloorStory } from '@/lib/floor/model/story';
 import type { StoryPlay } from '@/lib/floor/model/storyPlay';
 import { bigStory } from './bigStory';
@@ -37,7 +38,7 @@ beforeEach(() => {
     return a instanceof Response ? a : okay(a);
   }));
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); thoughtMemory.forget(); vi.unstubAllGlobals(); });
 
 const running = { jobId: 'j1', state: 'running', progress: { done: 500, total: 2000 } };
 const button = (name: string) => screen.getByRole('button', { name });
@@ -74,6 +75,10 @@ describe('playing through the story', () => {
     expect(mark(c, 'q0-1').hasAttribute('data-lead')).toBe(false);
     await click(mark(c, 'q0-0'));
     expect(c.querySelector('[data-role="story-quest"]')?.textContent).toContain('In 2,000 plays nobody reached it.');
+    // A thought about it carries the lead, and that it is only one.
+    act(() => thoughtMemory.change('smoke-run', { canHand: true }));
+    act(() => thoughtMemory.attachOpen('smoke-run'));
+    expect(thoughtMemory.of('smoke-run').text).toMatch(/In 2,000 plays nobody reached it\. That is a lead from playing the story through, not proof\. $/);
   });
 
   it('stops with the token and says so', async () => {

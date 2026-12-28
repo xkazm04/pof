@@ -59,7 +59,7 @@ describe('a column that two processes add at the same moment', () => {
 
   it('no store adds a column by hand: the shared helper looks again under the write lock', () => {
     // db.ts is the bootstrap: it upgrades the whole file under one lock of its own.
-    const own = new Set(['db.ts', 'db-utils.ts']);
+    const own = new Set(['db.ts', 'db-tables.ts']);
     const byHand = fs.globSync('**/*.ts', { cwd: 'src/lib' })
       .filter((f) => !own.has(f) && /ALTER TABLE .+ ADD COLUMN/.test(fs.readFileSync(path.join('src/lib', f), 'utf8').replace(/^\s*(\*|\/\/).*$/gm, '')));
     expect(byHand).toEqual([]);

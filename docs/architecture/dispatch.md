@@ -49,7 +49,8 @@ Rules the store keeps (`thoughtStore.ts`):
 - **The Daily run entry mirrors the thought** (`writeWork` from `productionWrites.ts`, inside the same transaction,
   with its own `work-logged` line skipped): `running` and `applying` -> `running` (note "Working on: <part>",
   "Applying: ..."); `review` ("Waiting for your review: <part>"), `stuck`, `interrupted` -> `paused`; `done` -> `done`; `failed`
-  and `cancelled` -> `failed` ("Cancelled by you"). A `thoughtProgress` note lands on the run's note.
+  and `cancelled` -> `failed` ("Cancelled by you"). A `thoughtProgress` note lands on the run's note, and the thought's page in the Hall shows it with its age, beside how
+  long the part has been worked (`thoughtNow` in `floor/read/hall/operations.ts`).
 - **Turns reset** to 0 whenever the thought moves to another part or a part is sent back; each part's budget is its
   `budgetTurns`, else `RECIPE_DEFAULT_BUDGET` (`partBudget`).
 - **History** uses the four thought kinds, in the owner's words: `thought-sent` ("Thought sent: ..."), `thought-part`
@@ -93,10 +94,10 @@ Answers: `{ thought, next?, runner? }`.
 
 For a `session` thought the "Then the runner" column does not happen (no `runner` in the answer): the store has queued
 the news in the inbox, and Resume sets the thought `running` again, or `applying` when its last part is approved
-(`resumeSessionThought`). A `running` or `applying` session thought resumes too once the session has read every message
-(no pending item; `canTellSessionAgain` in `thoughtPending.ts`), for a session that read one and vanished: its state and
+(`resumeSessionThought`). A `running` or `applying` session thought resumes too once the session has read the last message
+(`canTellSessionAgain` in `thoughtPending.ts`: no pending item, or something touched the thought after it was queued), for a session that read one and vanished: its state and
 parts stay as they are, `resumed` is queued ("Told your session again: ...") and the history gets a line. With a message
-still pending: 409 "your session has not read the last message yet".
+still unread: 409 "your session has not read the last message yet".
 
 ## Records handed over
 
@@ -118,7 +119,7 @@ drawn on staged data or in a room with no records.
 | `report` | Room | The brief says |
 | --- | --- | --- |
 | `records` | the game's own collection | `setRecords` with only these ids (nothing else changes), the steps by id |
-| `assets` | Asset files | `importAssets`, which rewrites each sent asset whole: give every field |
+| `assets` | Asset files | `importAssets` with only these ids, each with its name: a field left out stays, an empty text clears it |
 | `inventory`, `characters`, `acts`, `achievements`, `economy` | a part of the production record | `setProduction` replaces that part whole: read it first, change only these, send all of it with `basedOn` |
 | `none` | read from the game's files or Poof's stores (quests, dialogue, combat, catalogs) | no status write; name the ids in the thought's items |
 | `lore` | Lore, entries and holes | `changeLore` with only these ("An entry of the lore") |
@@ -243,7 +244,7 @@ them through, and `poof_status_guide` carries a `## Thoughts` section on how to 
 
 | Op | Body | Effect |
 | --- | --- | --- |
-| `submitPart` | `{ thoughtId, partIndex, items, title?, by? }` | The current part, in `running` or `sent-back` (else 409). Items must be exactly the recipe part's `produces` ids, with their types (400 names the expected ids). A fit's part 0 needs `setRecipe` first (409). Gate `review` -> part and thought `review` (`next: 'wait'`); gate `auto` -> part `approved`, next part `running` (`next: 'continue'`). |
+| `submitPart` | `{ thoughtId, partIndex, items, title?, by? }` | The current part, in `running` or `sent-back` (else 409). Items must be exactly the recipe part's `produces` ids, with their types (400 names the expected ids). An item that says `picked` is refused (400): only the owner's click picks. A fit's part 0 needs `setRecipe` first (409). Gate `review` -> part and thought `review` (`next: 'wait'`); gate `auto` -> part `approved`, next part `running` (`next: 'continue'`). From a session of Poof's own run that outlived a Poof restart, an `auto` part is kept the same way, but the thought stays `interrupted` (`next: 'wait'`): no run is there to start the next part, so the owner's Resume does. |
 | `thoughtProgress` | `{ thoughtId, note, by? }` | A heartbeat: the note goes on the Daily run entry. No state change, no history line. |
 | `setRecipe` | `{ thoughtId, recipe, by? }` | Only on a fit thought, while part 0 is being worked; the recipe's kind must be the thought's. Stored on the thought until part 0 is approved. |
 | `finishThought` | `{ thoughtId, commit?, checks?, by? }` | Only on a `session` thought that is `applying` ("A session thought"). |
@@ -256,7 +257,7 @@ and `listLiveThoughts(gameId?)`.
 
 ## Files
 
-`GET /api/games/[gameId]/thoughts/[id]/file?path=` serves a thought's pictures and audio (`.png .jpg .jpeg .webp .gif .mp3 .wav .ogg .m4a`, at most 16 MB) from its worktree until the merge, then from the game folder; for a `session` thought from the game folder, else from Poof's folder for the game. The path must be relative, without `..`, and inside the root after links are followed.
+`GET /api/games/[gameId]/thoughts/[id]/file?path=` serves a thought's pictures and audio (`.png .jpg .jpeg .webp .gif .mp3 .wav .ogg .m4a`, at most 16 MB) from its worktree until the merge, then from the game folder; for a `session` thought from the game folder, else from Poof's folder for the game. The path must be relative, without `..`, and inside the root after links are followed. The rule is `findThoughtFile` (`thoughtFiles.ts`), used in three places: this route; the Hall's read, which sends each file's stamp so that a picture made again under its old name has a new address (`&v=`) and an open page asks for it; and `handInRefusal` (`handIn.ts`), which answers a `submitPart` 400 when a picture or sound is missing, of another type, too large or outside, or when an item holds nothing. Every such path is named and nothing is stored, so the agent can hand the part in again.
 
 ## Snapshot
 
@@ -273,18 +274,33 @@ For `poof` thoughts only. `src/lib/dispatch/runner.ts` runs them; `thoughtWorktr
 - **One door.** `startThought` / `continueThought(why)` are the only entry points. The door registers the run
   synchronously (before any await), so a second call for the same thought refuses ("a turn is already running").
   An owner's answer (approve, send back) that arrives while the session that handed the part in is still closing is kept
-  on that run and acted on when it ends, so it is never refused or lost.
+  on that run and acted on when it ends, so it is never refused or lost. Once that session has given its result it gets 5
+  more seconds to close, then what it left running (a server, a watch) is ended: the answer does not wait for it.
   `liveThoughtTurns(gameId?)` counts live runs (an apply counts as one). No cap: each part's `budgetTurns`
   (default `RECIPE_DEFAULT_BUDGET` = 40) is the bound.
+- **No tools, no run.** A session without pof-mcp can hand nothing in and would spend its whole budget of turns. So the
+  door asks for the built tools (`pofMcpConfigForTurn`) before it makes a worktree or starts a session, and again before
+  each turn. Missing: the thought is `stuck`, the reason names the folder and the two commands that build them, the route
+  answers it as `runner`, and Resume runs the thought once they are there.
 - **Worktree.** `<game root>-wt/thought-<id>` on branch `thought/<id>`, cut from the game's main branch (the
   built-in game's configured `base`, else `main`, else `master`, else the main checkout's branch). Any game: `gameRootFor` covers built-in and
   `pof.game.json` games. A kept branch with no worktree gets one again; an existing worktree is reused.
+  It is locked (`git worktree add --lock`) until the checkout, the submodules and the prep files are all in. One found still
+  locked so was cut short: no agent worked in it, and it is made again. A failed preparation removes what it left.
 - **A turn.** Prepare the worktree, snapshot the fence (`thoughtFence.ts`: the game's main checkout's uncommitted changes and the worktree's branch only; not the Poof repo, which parallel sessions edit, and not the game's HEAD, which other thoughts' merges move), build the brief, spawn with cli-service
-  `startExecution`: cwd = worktree, `--resume <sessionId>` after the first turn, the MCP config of `dispatch/pofMcpConfig.ts` (pof-mcp only,
-  `--strict-mcp-config`), logs in `~/.pof/dispatch/logs` (beside the DB, never in the worktree), model from
+  `startExecution`: cwd = worktree, `--resume <sessionId>` after the first turn, the MCP config of `dispatch/pofMcpConfig.ts` (pof-mcp only, the one built in
+  this Poof's `tools/pof-mcp`, or in the main checkout when Poof runs from a git worktree; `--strict-mcp-config`), logs in `~/.pof/dispatch/logs` (beside the DB, never in the worktree), model from
   `thoughtModel()` (Opus at medium effort, unless `model_policy` holds another choice). The session id is saved on `init`; `turns + 1` before each spawn.
+- **The end of a turn** is the end of its session's process, not its first result. A session that leaves subagents or
+  commands in the background gives a result, goes on when they report and gives another; the last one counts. Only then
+  the fence is checked and the next turn starts, so a thought never has two sessions in its worktree. The brief tells the
+  agent to stop its servers before it ends a turn; one it forgets holds the turn until the owner answers the part, or
+  until the run's 100 minutes are over.
 - **After a turn.** (A recipe Poof saved in the game folder during the turn is not a breach: `isSavedRecipe`.) Fence breach -> `stuck` with the paths named + problem `thought-fence` (dimension `ship.agents`).
-  A turn that errors or ends without a result -> `stuck`, unless the part was already handed in: then it keeps waiting
+  The session's conversation is gone (Claude Code deletes old ones, and a part can wait for weeks) -> its id is dropped,
+  the turn is not counted and a new session starts at once with the whole brief, the approved parts and picks, the
+  owner's note, and the advice to look at what the branch holds (`buildThoughtFreshPrompt`).
+  A turn that errors or ends without a result -> `stuck` with what the session said (a limit, a refused login), unless the part was already handed in: then it keeps waiting
   for the owner and the error is logged. Else read the thought: part in `review` -> wait; the part
   index moved (an auto part approved inside the turn) -> next part at once, fresh budget; part still
   `running`/`sent-back` -> another turn with a nudge until the budget, then `stuck` "turn budget reached".
@@ -292,14 +308,16 @@ For `poof` thoughts only. `src/lib/dispatch/runner.ts` runs them; `thoughtWorktr
   (pick n -> n variants as a Decision Studio exploration, explorationId on the item), `thoughtProgress` /
   `submitPart` through `poof_status_write`, subagents for independent items, work and commit only in the worktree.
   No recipe yet: the fit brief (Poof's default recipe as JSON, `setRecipe`, then `submitPart` part 0 with item
-  `recipe`). Later turns: the next part, the owner's send-back note, Resume, or the budget nudge.
+  `recipe`). Later turns: the next part, the owner's send-back note, Resume, or the budget nudge. The next part and Resume
+  name the approved parts and the variant the owner picked on each (id, label, file); a send-back names the one picked before it.
 - **Resume** (`stuck`/`interrupted`): turns reset, part `running`; a thought whose last part is approved re-applies.
 - **Apply** (`continueThought(id, 'apply')`, thought `applying`): each `recipe.apply.gates` command runs in the
   worktree through the shell (15 min each). Green: uncommitted worktree changes are committed on the branch (never while
   the worktree has an unfinished merge), then the branch merges into the main branch FROM the main checkout
   (fast-forward when possible, else a merge commit; a conflict is aborted, leaving the checkout as it was) only when that
-  checkout is on the main branch with no tracked change. Merged -> `done`, the worktree is removed (top-level junctions
-  unlinked first, then `git worktree remove --force`, which submodules need), the branch is kept.
+  checkout is on the main branch with no tracked change. Merged -> `done`, the worktree is removed (every link in
+  it is taken out first, at any depth, because git deletes through a junction; one that can not be keeps the worktree. Then
+  `git worktree remove --force`, which submodules need), the branch is kept.
 - **The commands are read before they run.** `apply.gates` is shell an agent wrote. Where the owner's click leads to it
   (approving the last part or a fitted recipe; resuming, or telling a session again, once the last part is approved:
   `gateClick` in `gateCommands.ts`), the Hall shows every command in full, hidden and direction-changing characters

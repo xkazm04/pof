@@ -143,7 +143,7 @@ export function rgba01(hex: string): [number, number, number, number] {
   let h = hex.replace(/^#/, '');
   if (h.length === 3 || h.length === 4) h = [...h].map((c) => c + c).join('');
   if (h.length === 6) h += 'ff';
-  if (!/^[0-9a-f]{8}$/i.test(h)) throw new Error(`not a hex colour token: ${hex}`);
+  if (!/^[0-9a-f]{8}$/i.test(h)) throw new Error(`not a hex color token: ${hex}`);
   const n = (i: number) => parseInt(h.slice(i, i + 2), 16) / 255;
   return [n(0), n(2), n(4), n(6)];
 }

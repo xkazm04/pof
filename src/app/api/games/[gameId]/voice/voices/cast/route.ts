@@ -3,7 +3,7 @@
  * casting a character's voice is the owner's click in the Voice room, never a CLI or agent call.
  */
 import type { NextRequest } from 'next/server';
-import { apiError, apiSuccess } from '@/lib/api-utils';
+import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
 import { writeCastingLog } from '@/lib/voice/castingView';
 import { getVoiceDb, questRoot, VOICE_GAMES } from '@/lib/voice/conn';
 import { gateRefusal } from '@/lib/voice/gate';
@@ -27,6 +27,6 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     // The log names the cast voice, also one cast outside a round (null when the character has no rounds).
     return apiSuccess({ voice, log: writeCastingLog(db, questRoot(), gameId, v.characterId) });
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'voice cast POST failed', 500);
+    return apiFault(e, 'voice cast POST failed');
   }
 }

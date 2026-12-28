@@ -10,12 +10,20 @@
  *
  * A measured key replaces what the agent gave for it (the file is the truth); a file Poof cannot find or read keeps
  * the agent's values and is reported in `unmeasured` with the reason, never filled with a guess.
+ *
+ * An import that names no `path` or no `media` means the stored ones (`MeasureDeps.stored`): a GIF or a sound whose file
+ * is another one now is measured again under the facts it was registered with.
  */
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 import { pofGameDir, resolveGameFile, type PlacesDeps } from '@/lib/floor/read/places';
+import { printOf } from '@/lib/floor/read/fingerprint';
+import { AssetMediaSchema, withoutMeasured } from './assetMedia';
+import { storedJson } from './damaged';
+import { assetPath } from './stamps';
+import type { AssetRow } from './statusDb';
 
 export const PEAK_BUCKETS = 200;
 /** Sample rate the audio is decoded at for peaks (enough for a 200-bar waveform, small to hold). */
@@ -97,11 +105,26 @@ export interface MeasureReport { measured: number; unmeasured: { id: string; rea
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
 
-async function measureOne(gameId: string, a: Obj, deps: PlacesDeps): Promise<{ asset: Obj; reason?: string; measured: boolean }> {
-  const media = a.media;
-  if (!isObj(media) || (media.type !== 'gif' && media.type !== 'audio')) return { asset: a, measured: false };
-  const rel = typeof a.path === 'string' ? a.path : typeof a.id === 'string' ? a.id : undefined;
+export interface MeasureDeps extends PlacesDeps { /** The stored row of an asset of this game. */ stored?: (id: string) => AssetRow | undefined }
+
+/** The stored facts of an asset whose import names none, when the file is not the one they were measured from. */
+function factsToRenew(gameId: string, old: AssetRow | undefined, rel: string, deps: PlacesDeps): Obj | undefined {
+  if (!old?.media_json) return undefined;
+  const json = storedJson(old.media_json), media = json.ok ? AssetMediaSchema.safeParse(json.value) : undefined;
+  const f = media?.success ? resolveGameFile(gameId, rel, deps) : undefined;
+  // Its size and time are enough here: nothing is hashed.
+  const now = f?.ok ? printOf(f.data.abs, { left: 0 }) : undefined;
+  if (!media?.success || !now) return undefined;
+  if ((old.path ?? old.id) === rel && old.file_size === now.size && old.file_mtime === now.mtime) return undefined;
+  return { ...withoutMeasured(media.data), ...(media.data.bytes === undefined ? {} : { bytes: now.size }) };
+}
+
+async function measureOne(gameId: string, a: Obj, deps: MeasureDeps): Promise<{ asset: Obj; reason?: string; measured: boolean }> {
+  const old = typeof a.id === 'string' ? deps.stored?.(a.id) : undefined;
+  const rel = assetPath(a, old);
   if (!rel) return { asset: a, measured: false };
+  const media = a.media === undefined ? factsToRenew(gameId, old, rel, deps) : a.media;
+  if (!isObj(media) || (media.type !== 'gif' && media.type !== 'audio')) return { asset: a, measured: false };
   const ext = rel.toLowerCase().split('.').pop() ?? '';
   if (media.type === 'audio' && !AUDIO_EXT.has(ext)) return { asset: a, measured: false, reason: `audio .${ext} is not measured (mp3, ogg, wav)` };
   if (media.type === 'gif' && ext !== 'gif') return { asset: a, measured: false, reason: `a gif record names a .${ext} file` };
@@ -125,7 +148,7 @@ async function measureOne(gameId: string, a: Obj, deps: PlacesDeps): Promise<{ a
  * The assets with their GIF and audio facts measured from the files (input order kept). Anything that is not an
  * array of objects is passed through untouched: `importAssets` refuses it with its own message.
  */
-export async function withMeasuredMedia(gameId: string, assets: unknown, deps: PlacesDeps = {}): Promise<{ assets: unknown; report: MeasureReport }> {
+export async function withMeasuredMedia(gameId: string, assets: unknown, deps: MeasureDeps = {}): Promise<{ assets: unknown; report: MeasureReport }> {
   const report: MeasureReport = { measured: 0, unmeasured: [] };
   if (!Array.isArray(assets)) return { assets, report };
   const out: unknown[] = [...assets];

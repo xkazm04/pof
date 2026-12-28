@@ -29,7 +29,7 @@ describe('the grid', () => {
     await click(cell(c, 1, 0));
     expect(at()).toBe('combat-lab/pair:w-1~e-0');
     expect(cell(c, 1, 0).getAttribute('aria-current')).toBe('true');
-    expect(cell(c, 1, 1).dataset.mark).toBe('line');
+    expect([cell(c, 1, 1).dataset.mark, cell(c, 0, 0).dataset.mark]).toEqual(['line', 'column']);
     await click(cell(c, -1, 1));
     expect(at()).toBe('combat-lab/enemy:e-1');
     await click(cell(c, 0, -1));
@@ -67,11 +67,22 @@ describe('the grid', () => {
     const older = { ...data.results[0], id: 'old', title: 'First try', ranAt: { iso: '2026-11-01T00:00:00.000Z', from: 'file' as const } };
     const c = await mountLab({ ...data, results: [data.results[0], older] });
     const run = within(c as HTMLElement).getByLabelText('Test run') as HTMLSelectElement;
-    expect([...run.options].map((o) => o.textContent)).toEqual(['Every weapon against every enemy (1 December 2026)', 'First try (1 November 2026)']);
+    expect([...run.options].map((o) => o.textContent)).toEqual(['1 December 2026: Every weapon against every enemy', '1 November 2026: First try']);
     const front = cell(c, 0, 0).getAttribute('aria-label');
     await click(button(c, 'From behind') as HTMLElement);
     expect(button(c, 'From behind')?.getAttribute('aria-pressed')).toBe('true');
     expect(cell(c, 0, 0).getAttribute('aria-label')?.split(':')[0]).toBe(front?.split(':')[0]);
+  });
+
+  it('gives the same seconds the same shade from the front and from behind', async () => {
+    const views = [{ id: 'f', label: 'Front', rows: [[1, 2, 3, 4]] }, { id: 'r', label: 'Rear', rows: [[1, 20, 30, 40]] }];
+    const c = await mountLab(tiny([[1, 2, 3, 4]], { views }));
+    const slowest = () => Math.max(...[0, 1, 2, 3].map((i) => Number(cell(c, 0, i).dataset.look)));
+    const key = c.querySelector('[data-role="combat-key"]')?.textContent;
+    expect(slowest()).toBe(3);
+    await click(button(c, 'Rear') as HTMLElement);
+    expect(slowest()).toBe(5);
+    expect(c.querySelector('[data-role="combat-key"]')?.textContent).toBe(key);
   });
 
   it('orders weapons by the chosen enemy, else by the middle value of the row, and keeps the order when a pair is pressed', async () => {

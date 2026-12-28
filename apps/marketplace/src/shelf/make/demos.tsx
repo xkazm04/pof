@@ -21,7 +21,7 @@ export function SweepDemo({ seed }: { seed: number }) {
   const ghosts = sweepGhosts(seed);
   const line = sweepLine;
   return (
-    <svg className="demo sweep" viewBox="0 0 320 118" role="img" aria-label="Illustration of a balance sweep: five tuning variants of difficulty over one run, one kept.">
+    <svg className="demo sweep" viewBox="0 0 320 118" role="img" aria-label="Illustration of a balance sweep: several difficulty curves for one run, with one of them kept.">
       <path d="M10 108H312M10 8V108" className="sw-axis" />
       <path d="M10 46H312" className="sw-band" />
       <path d="M10 26H312" className="sw-band" />
@@ -39,7 +39,7 @@ const E: readonly (readonly [number, number])[] = [[0, 1], [0, 2], [1, 3], [1, 4
 
 export function WalkDemo() {
   return (
-    <svg className="demo walk" viewBox="0 0 320 120" role="img" aria-label="Illustration of a story walk: nine scenes, every branch followed, one dead end found and joined back.">
+    <svg className="demo walk" viewBox="0 0 320 120" role="img" aria-label="Illustration of a story walk: nine scenes, every branch followed, one dead end found and reconnected.">
       {E.map(([a, b]) => {
         const [ax, ay] = N[a]!;
         const [bx, by] = N[b]!;

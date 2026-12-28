@@ -9,6 +9,7 @@ import { StatusTag } from '@/components/ui/StatusTag';
 import { RoomButton } from '@/components/workroom/controls';
 import type { RoundView } from '@/lib/voice/castingDb';
 import { useRoundDraft } from './castingDraft';
+import { costWords, useCastCosts } from './voiceRoomData';
 import { CastingRow } from './castingRow';
 
 const when = (ms: number) => new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -31,6 +32,8 @@ export function OpenRound({ r, gate, onChanged, lineageName }: {
   r: RoundView; gate: string | null; onChanged: () => void; lineageName: (id: string) => string | null;
 }) {
   const d = useRoundDraft(r, gate, onChanged);
+  const { read } = useCastCosts();
+  const cost = d.castId && read.kind === 'ready' ? costWords(read.data.casts[d.castId]) : null;
   const castLabel = d.castId ? r.candidates.find((c) => c.voice.id === d.castId)?.candidate.label : null;
   const counts = (['cast', 'iterate', 'decline'] as const).map((p) => [p, Object.values(d.draft.picks).filter((x) => x === p).length] as const).filter(([, n]) => n);
   return (
@@ -60,6 +63,7 @@ export function OpenRound({ r, gate, onChanged, lineageName }: {
           </MicroLabel>
         </div>
       </div>
+      <span role="status" data-testid="casting-cost" style={{ fontSize: 15, color: 'var(--partial-ink)' }}>{cost ?? ''}</span>
       {d.error && <span role="alert" style={{ fontSize: 15, color: 'var(--signal-bad-ink)' }}>{d.error}</span>}
     </section>
   );

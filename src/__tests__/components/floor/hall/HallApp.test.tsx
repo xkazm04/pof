@@ -34,7 +34,7 @@ describe('HallApp', () => {
     expect(c.querySelectorAll('[data-role="hall-docket-item"]').length).toBeGreaterThan(0);
     expect(text(c, '[data-role="hall-question"]')).toBe('Choose which camera the genre means');
     expect(c.querySelectorAll('[data-role="hall-conflict-answer"]').length).toBe(2);
-    expect(text(c, '[data-testid="hall-says"]')).toMatch(/Choose 1 or 2 first/);
+    expect(text(c, '[data-testid="hall-says"]')).toMatch(/Choose 1 to 3 first/);
   });
 
   it('Pillars of Fortune has no decision source and says so; its stale reviews take a recheck', async () => {

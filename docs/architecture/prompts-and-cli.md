@@ -21,14 +21,23 @@ stream-json output. The thought runner is its one caller.
   file's servers), `logDir`. With `logDir` set, a missing working folder is an error, never created.
 - **It runs without permission questions** (`--dangerously-skip-permissions`). What limits it is the worktree it works in and
   the fence that is checked after each turn (`src/lib/dispatch/thoughtFence.ts`).
-- **It uses the subscription.** `ANTHROPIC_API_KEY` is taken out of its environment.
-- **On Windows** it starts through `claude.cmd`. `quoteArgsForCmd` quotes an argument with a space and refuses one that holds
+- **It uses the subscription.** What would bill an account instead, and the marks of a Claude session Poof itself was started
+  from, are taken out of its environment (`CLAUDE_STRIP_ENV` of `@pof-std/bridge`, one list for every start of `claude`).
+  Everything else stays, `POF_OPERATOR_TOKEN` and the provider keys too: a game's own tools and recipes read them.
+- **It waits for its subagents.** Claude Code gives up on background subagents after 10 minutes and throws their work away;
+  `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0` takes that limit off, and the 100 minutes below are the bound.
+- **On Windows** it starts `claude` through cmd.exe, which finds the npm shim as well as the native install. `quoteArgsForCmd` quotes an argument with a space and refuses one that holds
   a character cmd.exe would act on.
 - **Events**: `init`, `text`, `tool_use`, `tool_result`, `result`, `error`. An exit with code 0 and no result is an error.
+  A failed run says why (`runFailure`, `result-metrics.ts`): `detail` holds the CLI's own words, or the last it printed, and
+  `conversationGone` is set when the session to resume is no longer on this computer (Claude Code deletes old ones).
+  A `result` is not the end: a run that left work in the background goes on and gives another. The run is over when its
+  process closes.
 - **It ends** after 100 minutes at the latest (`UI_TIMEOUTS.cliExecutionTimeout`), or with `abortExecution`; both stop the whole
   process tree (`src/lib/process-tree-kill.ts`, on Windows `killTree` of `@pof-std/bridge` with the run's start time, so a
   process that was just starting is ended too).
-- **It costs one row** in `cli_spend`, whatever the end was ([state-and-persistence.md](state-and-persistence.md)). A run
+- **It costs one row** in `cli_spend`, whatever the end was ([state-and-persistence.md](state-and-persistence.md)),
+  written when it is over: the cost of its last result, the tokens and working time of all its results. A run
   that ends without its result (stopped, killed) has no cost: it stores 0, read as "not known", with the tokens its
   messages reported before it stopped. A run names its game only as a thought's part (`sessionKey` `<game>/<thought>`);
   `spendShare.ts` counts a game's known share from that and gives no game any part of the rest.

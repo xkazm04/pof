@@ -78,6 +78,55 @@ Counts: 12 read (index + file listings; 6 skimmed as off-genre), 2 solid, 2 part
 - **Verification gaps acknowledged:** no physical phone or gamepad testing; Safari/Firefox untested (HublotCheung/iron-veil:docs/VALIDATION-v7.md Limits).
 - **Licence friction:** iron-veil is "noncommercial learning, all rights reserved"; overheat uses CC0 OpenGameArt audio with a credits test (takJohn/overheat:scripts/credits.test.mjs, HublotCheung/iron-veil:LICENSE). Copy patterns only.
 
+## First-hand: Stitcher, built and ended (December 2026)
+
+Not from the sweep: our own trial. A flying ten-metre mech against several enemies on an open coast, Godot 4.7.2, all bodies, moves
+and effects made in code. Begun 2026-12-22, last night of work 2026-12-26 to 27, ended by the owner on 2026-12-27 after playing it:
+"Stitcher is weakest of the three [...] the game itself has no hope to be developed into a real game through the movement feel, weapon
+and combat feel." Repo `stitcher` (local), tag `push-best` = `f69c94d`; the code's map is `docs/ARCHITECTURE.md` there.
+
+**What the last night changed, and what it did not.** 70 rounds, three builders, one judge model at a time:
+
+| Measured | First round | Last round | Target |
+|---|---|---|---|
+| Speed on the ground / of the charge | 40 / 46 m/s | 63 / 100 m/s | 60-75 / 95 and more |
+| Damage while the enemy is staggered | x1 | x1.9 | x1.8-2 |
+| View beside the line to the enemy, beyond 35 m | 40 deg | 20 deg | 20 or less |
+| Time in which the view turns by itself too fast | 10.3 % | 1.6 % | 3 or less |
+| Joints that jerk with no cause, per minute | 146 | 1.9 in round 25, then the check fell silent; 7.6 in the game's own notes at the end | 3 or less |
+| Attacks the body tells in the first 40 % of the wind-up | 64 % | 29 % | 90 or more |
+| Goals met | 1 of 14 | 29 of 44 | |
+| Judges' mark for motion, of 10 | 5.3 (first judge) | 4.7 (second judge) | |
+
+The reference values (speeds, stagger, boost) were met and the feel was not. The numbers describe a fight without certain faults; none of
+them says that moving and hitting is fun.
+
+**What we would do differently** (our reading; the owner named only movement, weapon and combat feel):
+
+- Nobody but bots and film judges tried the feel between the owner's sessions. One mech, one weapon and one enemy in the owner's hands
+  should have come first, and nothing else until they liked it.
+- Complaints were answered with rules: keep the player level, make the enemy wait, turn the salvo, six views for one claw attack.
+  `game/open` and `game/mech` hold about 32,800 lines for three kinds of enemy. Each rule repaired a moment and took some control away.
+- Wind-ups became harder to read while joints became smoother. Watch both numbers together.
+
+**Parts worth reading again.** None was tried outside Stitcher; read what a file expects of its fight before moving it.
+
+| File in `stitcher` | What it does |
+|---|---|
+| `game/mech/inertia.gd`, `game/tests/inertia_rules.gd` | every joint keeps its speed when a move is cut into another; 132 lines and the rules that test it |
+| `game/open/balance.gd` | one stagger bar that every weapon fills, for both sides |
+| `game/open/turns.gd`, `game/open/escort.gd` | who may attack now; where the second enemy waits so that he stays out of the duel |
+| `game/open/yard_view.gd`, `game/data/view_data.gd` | the pilot's view and the pictures of a blow; good ideas, too many constants |
+| `game/open/outlines.gd` | how much of the enemy is hidden, asked of the drawn bones |
+| `game/open/veils.gd` | a wall between lens and fight pales away whole |
+| `game/open/in_the_water.gd` | a fighter's image in the water says where and how high he flies |
+| `game/open/joints.gd`, `moments.gd`, `gauge.gd` | instruments: jerks, attacks and hits with their times, all samples of a fight |
+| `tools/bar.mjs`, `tools/watch.mjs`, `docs/BAR.md` | goals as checks over three seeded fights; one film of an ordinary fight with a list of its moments |
+| `docs/research/feel.md`, `docs/research/camera.md` | how the reference game moves, staggers and frames, in numbers |
+
+General lessons are in the ai-registry, domain `game-production`: `combat-camera-framing`, `reactive-character-motion`
+(carry-joint-speed-through-a-cut) and `unattended-build-loop` (relative-wins-need-an-absolute-mark, prove-which-build-was-judged).
+
 ## What Poof should do for this genre
 
 - Generate each playable mech as a data row (HP, speed, accel, two weapons, special, cooldowns) and validate that the roster spans at least 3 distinct archetypes on 3 axes (armor/speed/damage); reject rosters where one mech dominates on all.
@@ -88,6 +137,10 @@ Counts: 12 read (index + file listings; 6 skimmed as off-genre), 2 solid, 2 part
 - Add a combat-feel checklist as validators: input buffer, coyote/hit-grace, hitstop, invulnerability after spawn/respawn, bullet-graze dedupe against hit.
 - Ship a headless playthrough (keyboard sim) with a result record (tests passed, JS errors, untested devices) as acceptance, not just "it builds"; separate sim, view, audio modules with an ownership table.
 - Include a visual cohesion rules file (projectile style matches weapon type; shots spawn at hardpoints; no sprite upscaling) in the art prompts, and keep a credits/licence check test for imported audio.
+- Start with one mech, one weapon and one enemy on flat ground, and add nothing until the owner has played it and likes how it moves, hits and is hit; passed checks, matched reference numbers and a judge's preference do not replace that (Stitcher met its speed and stagger targets and was ended for its feel).
+- Let the owner set camera distance and lens with a controller in the hand before any framing rule is written, record them in body heights of the player's mech, then open the angle to the enemy only as the gap closes.
+- Answer a complaint about feel by changing the move, its timing or its weight, not by adding a rule that steers, levels or waits for the player; list such assists and remove those nobody misses.
+- Let one last step own the continuity of all joints when moves are cut into each other, drive the striking limb by the clock so it is there when the hit counts, and measure how early the body tells an attack before and after.
 
 ## Registry leads
 

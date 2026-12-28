@@ -27,6 +27,7 @@ import { checkOutDir, checkRefs, fileAreaRoot } from '@/lib/council/area';
 import {
   failOpenOutputs, insertRun, outDirUsed, readRun, readRuns, runOwnerPid, setRevealed, updateOutput, updateRunState, type OutputPatch,
 } from '@/lib/council/councilDb';
+import { hideMakers } from '@/lib/council/makerNames';
 import { SEAT_EFFORTS, SUPPORTED_CLIS, labelFor } from '@/lib/council/presets';
 import { attemptJob, judgeJob, parseScores, sourceItem, synthesisJob, type SourceItem } from '@/lib/council/prompts';
 import { acquireSlot, pidAlive } from '@/lib/council/slots';
@@ -374,7 +375,7 @@ async function runSeat(plan: Plan, run: CouncilRun, output: CouncilOutput, seat:
     if (planned.judged) {
       const scores = parseScores(r.json, planned.judged.map((j) => j.id));
       if (!scores.ok) {
-        fail({ error: scores.error, ...(r.text !== undefined ? { text: r.text } : {}) });
+        fail({ error: scores.error, ...(r.text !== undefined ? { text: r.text } : {}), ...(r.usage ? { usage: r.usage } : {}) });
         return;
       }
       succeed({ scores: scores.data, ...(r.usage ? { usage: r.usage } : {}) });
@@ -461,15 +462,6 @@ function settleOrphan(run: CouncilRun): CouncilRun {
   return readRun(run.id) ?? run;
 }
 
-/** Words that name a model or its maker: an error text says them though no seat is named. */
-const MAKER_WORDS = /\b(claude|codex|anthropic|openai|chatgpt|gpt)\b/gi;
-
-function scrub(text: string, seats: readonly Seat[]): string {
-  let out = text;
-  for (const s of seats) for (const word of [s.model, s.label]) if (word) out = out.split(word).join('<seat>');
-  return out.replace(MAKER_WORDS, '<seat>');
-}
-
 /** The run as a reader may see it: while blind and not revealed, no seat identity at all. */
 export function presentRun(run: CouncilRun, reveal = false): CouncilRun {
   if (!run.blind || run.revealedAt !== undefined || reveal) return run;
@@ -477,7 +469,7 @@ export function presentRun(run: CouncilRun, reveal = false): CouncilRun {
     ...run,
     seats: [],
     // `log` is dropped too: the transcript names the model.
-    outputs: run.outputs.map(({ log: _log, ...o }) => ({ ...o, seatId: '', ...(o.error !== undefined ? { error: scrub(o.error, run.seats) } : {}) })),
+    outputs: run.outputs.map(({ log: _log, ...o }) => ({ ...o, seatId: '', ...(o.error !== undefined ? { error: hideMakers(o.error, run.seats) } : {}) })),
   };
 }
 
@@ -549,6 +541,13 @@ export function listRuns(opts: { origin?: string; limit?: number } = {}): Counci
   return readRuns(opts).map((r) => presentRun(settleOrphan(r)));
 }
 
+/** What a cancel answers: the run as it stands, or that its seats belong to another server and still work. */
+function afterCancel(id: string): Result<CouncilRun, string> {
+  const run = getRun(id);
+  if (run && ownedElsewhere(run)) return { ok: false, error: `council run ${id} is worked on by another Poof server on this machine; cancel it there` };
+  return run ? { ok: true, data: run } : { ok: false, error: `no council run ${id}` };
+}
+
 /** Cancel a live run: kills every child by PID and waits for the kills. A finished run is returned unchanged. */
 export async function cancelRun(id: string): Promise<Result<CouncilRun, string>> {
   const active = registry().get(id);
@@ -557,9 +556,7 @@ export async function cancelRun(id: string): Promise<Result<CouncilRun, string>>
     active.controller.abort();
     await active.done;
   }
-  const run = getRun(id);
-  if (run && ownedElsewhere(run)) return { ok: false, error: `council run ${id} is worked on by another Poof server on this machine; cancel it there` };
-  return run ? { ok: true, data: run } : { ok: false, error: `no council run ${id}` };
+  return afterCancel(id);
 }
 
 /**
@@ -568,7 +565,7 @@ export async function cancelRun(id: string): Promise<Result<CouncilRun, string>>
  * seat's abort reaches `runChild`'s reaper) before this answers. The output ends `failed` with
  * `error: 'cancelled: <reason>'`, keeping a spike/image seat's work so far as a `partial` output.
  * `seat` is the seat id (`s2`) or the output's label (`B`, for blind runs). A seat that already finished, or a
- * run that is no longer live, is answered unchanged.
+ * run that is no longer live, is answered unchanged; a seat another Poof server works on is an error, as for `cancelRun`.
  */
 export async function cancelSeat(runId: string, seat: string, reason?: string): Promise<Result<CouncilRun, string>> {
   const why = (reason ?? '').trim().slice(0, MAX_REASON) || DEFAULT_CANCEL_REASON;
@@ -576,14 +573,14 @@ export async function cancelSeat(runId: string, seat: string, reason?: string): 
   if (!stored) return { ok: false, error: `no council run ${runId}` };
   const output = stored.outputs.find((o) => o.seatId === seat) ?? stored.outputs.find((o) => o.label === seat);
   if (!output) return { ok: false, error: `council run ${runId} has no seat or output label "${seat}"` };
+  if (output.state !== 'pending' && output.state !== 'running') return { ok: true, data: getRun(runId) ?? stored };
   const live = registry().get(runId)?.seats.get(output.seatId);
-  if (live && (output.state === 'pending' || output.state === 'running')) {
+  if (live) {
     live.cancelReason ??= why;
     live.controller.abort();
     await live.done;
   }
-  const run = getRun(runId);
-  return run ? { ok: true, data: run } : { ok: false, error: `no council run ${runId}` };
+  return afterCancel(runId);
 }
 
 /** The PIDs one seat of a live run has spawned (for diagnostics and tests). */

@@ -11,6 +11,15 @@ export const capital = (s: string): string => (s ? s.charAt(0).toUpperCase() + s
 /** "Act 1" for `act1` or `act-1`; any other name as it was written. */
 export const actTitle = (s: string): string => (/^act[-_ ]?\d+$/i.test(s) ? s.replace(/^act[-_ ]?/i, 'Act ') : /^[a-z0-9]+(-[a-z0-9]+)*$/.test(s) ? capital(spoken(s)) : s);
 
+const ROMAN = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii'];
+/** The word and the number of "Act 3", `act-3`, "Chapter IV: The Storm"; `null` for a name that says no order. */
+export function numbered(name: string): { word: string; n: number } | null {
+  const digits = /^(\p{L}+)[\s._-]*(\d+)(?![\p{L}\d])/u.exec(name), roman = /^(\p{L}+)[\s._-]+([ivx]+)(?![\p{L}\d])/iu.exec(name);
+  if (digits) return { word: digits[1].toLowerCase(), n: Number(digits[2]) };
+  const n = roman ? ROMAN.indexOf(roman[2].toLowerCase()) + 1 : 0;
+  return n ? { word: roman![1].toLowerCase(), n } : null;
+}
+
 export const quoted = (s: string): string => `\u201C${s}\u201D`;
 
 export const STEPS_MAX = 12;

@@ -4,7 +4,7 @@
  * (`gate.ts`). The headless CLI and agent tools never hold one; there is no other path to a verdict.
  */
 import type { NextRequest } from 'next/server';
-import { apiError, apiSuccess } from '@/lib/api-utils';
+import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
 import { getVoiceDb, questRoot, VOICE_GAMES } from '@/lib/voice/conn';
 import { gateRefusal } from '@/lib/voice/gate';
 import { getLine, getTake } from '@/lib/voice/voice-db';
@@ -40,6 +40,6 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     const vctx = voiceCtx(db, gameId);
     return apiSuccess({ take: t && line ? takeView(t, staleReason(t, line, vctx)) : null });
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'voice verdict POST failed', 500);
+    return apiFault(e, 'voice verdict POST failed');
   }
 }

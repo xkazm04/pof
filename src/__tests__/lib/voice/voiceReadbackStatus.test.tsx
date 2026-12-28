@@ -172,7 +172,7 @@ describe('the room', () => {
     readbackText: null, readbackWer: null, chars: 1, verdict: 'pending', verdictNote: null, verdictAt: null, createdAt: 1, stale: false, reason: null,
   };
   const show = (over: Partial<TakeView>) => {
-    render(<VoiceGame gameId="gtai"><VoiceTake take={{ ...TAKE, ...over }} voiceName="Chris" gate={{ token: 'T', error: null }} onChanged={() => {}} /></VoiceGame>);
+    render(<VoiceGame gameId="gtai"><VoiceTake take={{ ...TAKE, ...over }} n={1} voiceName="Chris" gate={{ token: 'T', error: null }} heard onHeard={() => {}} onChanged={() => {}} onNext={null} /></VoiceGame>);
     const el = screen.getByTestId('voice-readback');
     return { text: el.textContent ?? '', status: el.getAttribute('data-readback') };
   };

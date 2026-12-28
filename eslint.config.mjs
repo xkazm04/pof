@@ -1,7 +1,9 @@
 import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
+import jsonCell from "./scripts/eslint/jsonCell.mjs";
 import noGluedAlpha from "./scripts/eslint/noGluedAlpha.mjs";
+import writeLock from "./scripts/eslint/writeLock.mjs";
 
 // The hex-colour selector and the 12px legibility-floor selectors, shared by the app-wide rule and the
 // stricter Floor Plan override (below).
@@ -50,7 +52,7 @@ const eslintConfig = defineConfig([
   ...nextTs,
   {
     // An error from the start: no file had one left when the rule came (2026-12-23).
-    plugins: { poof: { rules: { "no-glued-alpha": noGluedAlpha } } },
+    plugins: { poof: { rules: { "no-glued-alpha": noGluedAlpha, "write-lock": writeLock, "json-cell": jsonCell } } },
     // Every rule is an error: a clean lint prints nothing, so one new finding is seen. What was there on 2026-12-24 is counted per
     // file and rule in eslint-suppressions.json; a count may only go down (`npm run lint:prune` after fixing one). Never add to it.
     linterOptions: { reportUnusedDisableDirectives: "error" },
@@ -76,6 +78,8 @@ const eslintConfig = defineConfig([
     rules: {
       // Hardcoded hex colors: use chart-colors.ts tokens or CSS variables instead.
       "no-restricted-syntax": ["error", ...HEX_COLOUR, ...LEGIBILITY_FLOOR],
+      "poof/write-lock": "error",
+      "poof/json-cell": "error",
     },
   },
   // The file the rule sends everyone to: it holds the colours.
