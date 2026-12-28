@@ -12,6 +12,7 @@
  *  - Stable lots: an area only the derivation names (new data since the override) is appended with no lot, so it
  *    takes the nearest free lot and nothing the override placed moves.
  */
+import { RULES_ROOM } from '@/lib/game-status/ruleRoom';
 import { FloorStructureSchema, type FloorStructure } from '@pof-std/contracts';
 import type { FloorL0, FloorL0Area } from '@/lib/floor/types';
 import { isAreaMeasured } from '@/lib/floor/states';
@@ -49,9 +50,14 @@ export function applyStructure(derived: FloorL0Area[], stored: StoredStructure |
   const areas: FloorL0Area[] = [];
   for (const o of s.areas) {
     const d = byId.get(o.id);
+    if (o.id === RULES_ROOM && !d) continue;
     const place = { group: o.group, label: o.label, ...(o.symbol ? { symbol: o.symbol } : {}), ...(o.lot ? { lot: o.lot } : {}), ...(o.size ? { size: o.size } : {}) };
     if (d) {
       const keep = isAreaMeasured(d.state) || isAreaMeasured(o.state);
+      if (d.id === RULES_ROOM) {
+        place.group = groups.has(d.group) ? d.group : fallbackGroup;
+        place.label = d.label;
+      }
       areas.push({ ...d, ...place, state: keep ? d.state : o.state, ...(!keep && o.note ? { note: o.note } : {}), ...(o.source && !d.source ? { source: o.source } : {}) });
       byId.delete(o.id);
       continue;

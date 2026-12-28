@@ -46,7 +46,8 @@ import type { FindHandle } from './find/FindDialog';
 import type { FindDoc } from './find/findIndex';
 import type { LoreSelection } from './lore/LoreBoard';
 import { stepOut, useLorePane } from './lore/onePane';
-import { loadLayer, useLayerCode } from './shell/layers';
+import { RULES_ROOM } from '@/lib/game-status/ruleRoom';
+import { loadLayer, RulesLayer, useLayerCode } from './shell/layers';
 import { AddMenu, FindDialog, Footer, HallApp, Header, KeysDialog, L2Page, LoreBoard, PlanView, ProposeMenu, RoomPage, ThisPoofDialog } from './shell/parts';
 import { isMatter, onePaneNow } from './hall/onePane';
 import { OwnPlaceLayer } from './shell/OwnPlaceLayer';
@@ -55,6 +56,7 @@ import type { FloorAt, HallKind } from '@/lib/floor/url';
 import { wholeShared } from '@/lib/floor/sharedNote';
 import { LORE_ROOM, useLoreRoom } from './shell/useLoreRoom';
 
+const RULES_ROOM_AT = { layer: 'room', room: RULES_ROOM } as const;
 export interface FloorAppProps {
   /** `null` = not known yet (the server's render, or a link whose game is still being looked up). */
   gameId: string | null;
@@ -110,7 +112,8 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
 
   const inLore = useLoreRoom(ok?.source ?? null, l0, gameId, at);
   const place = useOwnPlace(at, gameId), { own } = place;
-  const roomShown = at.layer === 'room' || inLore || !!own;
+  const inRules = (at.layer === 'room' || at.layer === 'item') && at.room === RULES_ROOM;
+  const roomShown = at.layer === 'room' || inLore || !!own || inRules;
   const loreRecord = inLore && isLoreRecord(at);
 
   const say = useCallback((text: string) => toast.current?.say(text), []);
@@ -119,7 +122,7 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
   const [planSeen, setPlanSeen] = useState(at.layer === 'plan');
   if (at.layer === 'plan' && !planSeen) setPlanSeen(true);
   const [kept, setKept] = useState<string | null>(null);
-  const roomId = at.layer === 'room' && !inLore && !own ? at.room : null;
+  const roomId = at.layer === 'room' && !inLore && !own && !inRules ? at.room : null;
   if (roomId && kept !== roomId) setKept(roomId);
   // Another game, however it was reached (the switcher, Find, Back): nothing chosen in the last one carries over.
   const [shownGame, setShownGame] = useState(gameId);
@@ -273,14 +276,14 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
 
   // Esc walks one step back; a button that names the room goes to that room.
   const recordNav = useMemo(() => ({ onBack: back, onRoom: () => { if (at.layer === 'item') upToRoom(at.room); } }), [back, upToRoom, at]);
-  const { name: itemName, steps } = useOpenRecord(ok?.source ?? null, gameId, place.recordAt, inLore);
+  const { name: itemName, steps } = useOpenRecord(ok?.source ?? null, gameId, inRules ? RULES_ROOM_AT : place.recordAt, inLore);
   // A lore row that is only selected is a state of the board: the place is still the room, and Esc clears the selection.
   const loreSelected = inLore && at.layer === 'item' && !isLoreRecord(at);
   // A lore record opened from elsewhere goes back there, so the key does not promise the board.
   // On a phone the lore board and a chosen entry are panes: the key steps out of them as the room's own Esc does.
   const lorePane = useLorePane(loreSelected);
   const lorePanes = inLore && !loreRecord && lorePane.one && lorePane.pane !== 'holes';
-  const esc = own ? own.esc : lorePanes ? 'Back' : loreSelected ? 'Clear selection' : inLore && at.layer === 'item' ? (backsOntoRoom(LORE_ROOM) ? 'Lore' : 'Back') : 'Floor Plan';
+  const esc = own ? own.esc : inRules && at.layer === 'item' ? 'Back' : lorePanes ? 'Back' : loreSelected ? 'Clear selection' : inLore && at.layer === 'item' ? (backsOntoRoom(LORE_ROOM) ? 'Lore' : 'Back') : 'Floor Plan';
   const onEsc = useStable(() => { if (own) own.stepBack(back); else if (lorePanes) stepOut(loreSelected, at, () => onLoreSelect(null)); else if (loreSelected) onLoreSelect(null); else back(); });
   usePageTitle(placeTitle(loreSelected ? { layer: 'room', room: LORE_ROOM } : at, ok?.l0.meta.title ?? title, own?.title ?? crumbRoom?.label, own ? undefined : itemName));
   const selection = useMemo(() => (at.layer === 'item' ? { kind: at.kind as LoreSelection['kind'], key: at.key } : null), [at]);
@@ -343,6 +346,10 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
               <LoreBoard {...surfaceProps} room={LORE_ROOM} onOpen={onOpen} onBack={back} onSelect={onLoreSelect} artUrl={artUrl} selection={selection} />
             </div>
           )}
+          {surfaceProps && inRules &&
+            <div className={styles.layer} tabIndex={-1} data-current-layer>
+              <RulesLayer {...surfaceProps} ruleId={at.layer === 'item' ? at.key : undefined} onOpen={onOpen} onBack={back} />
+            </div>}
           {surfaceProps && own && <OwnPlaceLayer {...surfaceProps} place={place} className={styles.layer} onBack={back} />}
           {surfaceProps && kept && (
             <Activity key={`${gameId}:${kept}`} mode={roomId === kept ? 'visible' : 'hidden'}>
@@ -352,7 +359,7 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
               </div>
             </Activity>
           )}
-          {surfaceProps && at.layer === 'item' && !inLore && !own && (
+          {surfaceProps && at.layer === 'item' && !inLore && !own && !inRules && (
             <div className={styles.layer} tabIndex={-1} data-current-layer>
               <L2Page {...surfaceProps} room={at.room} kind={at.kind} itemKey={at.key} {...recordNav} onOpen={onOpen} />
             </div>
@@ -370,7 +377,7 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
           onLens={onLens} onWing={toWing} onDemo={toggleDemo} onLevel={goLevel} onZoom={zoomBy} />
       )}
       {roomShown && model && (
-        <Footer mode="room" keysOpen={keysOpen} onKeys={toggleKeys} art={art} esc={esc} onBack={onEsc} ownKey={inLore || !!own} {...foot} {...place.foot} />
+        <Footer mode="room" keysOpen={keysOpen} onKeys={toggleKeys} art={art} esc={esc} onBack={onEsc} ownKey={inLore || !!own || inRules} {...foot} {...place.foot} />
       )}
       {!model && (at.layer === 'plan' || roomShown) && <div className={styles.footless} />}
       <Toast handle={toast} />

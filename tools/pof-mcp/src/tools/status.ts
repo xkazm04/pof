@@ -36,7 +36,7 @@ import { DECISION_STATES, STATUS_PARTS, decisionRows, statusPart, turnRead, type
 /** Mirrors `STATUS_WRITE_OPS` in the write route. */
 const isProductionPart = (part: string): part is ProductionPart => (PRODUCTION_PARTS as readonly string[]).includes(part);
 
-export const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView', 'setProduction', 'logWork', 'recordMetric', 'submitPart', 'thoughtProgress', 'setRecipe', 'finishThought', 'setStructure', 'setLore', 'changeLore', 'setSurvey', 'setRecords', 'removeRecords', 'recordCombat', 'removeCombat'] as const;
+export const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView', 'setProduction', 'logWork', 'recordMetric', 'submitPart', 'thoughtProgress', 'setRecipe', 'finishThought', 'setStructure', 'setLore', 'changeLore', 'setSurvey', 'setRecords', 'removeRecords', 'setRules', 'removeRules', 'recordCombat', 'removeCombat'] as const;
 /** The Floor Plan v2 document ops whose payload rides in one object field (`lore`, `survey`), spread into the body. */
 export const FLOOR_DOC_FIELDS = { setLore: 'lore', setSurvey: 'survey' } as const;
 /** Mirrors `AREA_STATES` in `@pof-std/contracts` `floor.ts` (an area's honesty on the Floor Plan). */
@@ -79,11 +79,12 @@ export const statusPaths = {
   story: (g: string) => `/api/games/${g}/floor/story`,
   combat: (g: string) => `/api/games/${g}/floor/combat`,
   floor: (g: string) => `/api/games/${g}/floor`,
+  rules: (g: string, q: Record<string, string | undefined>) => `/api/games/${g}/rules${qs(q)}`,
   records: (g: string, q: Record<string, string | undefined>) => `/api/games/${g}/records${qs(q)}`,
 } as const;
 
 /** The subjects `poof_status_guide` has a long part about; `assets` is read from a document on each call. */
-const TOPICS = ['lore', 'story', 'combat', 'assets', 'new-game', 'production'] as const;
+const TOPICS = ['lore', 'story', 'combat', 'assets', 'new-game', 'production', 'rules'] as const;
 
 /** The most entries any one list in a bounded read carries; the rest are counted, never silently dropped. */
 export const LIST_CAP = 40;
@@ -330,6 +331,31 @@ Each part given replaces that part whole. Items take \`proof\` like record parts
 
 // ── the guide ────────────────────────────────────────────────────────────────────────────────────────────────
 
+export const RULES_GUIDE = `# Design rules
+
+Write a rule when the owner decided something many records must keep to. Never change a rule just to pass a check.
+After changing records and before saying the work is done, read poof_rules_get { gameId, state: "broken" }.
+Read unknown results too. They tell you which facts Poof still needs.
+
+Use poof_status_write with op "setRules" and a rules array. Each rule has id, title, collection, must,
+and optionally why, weight ("must" or "should"), and where (filters with path and one of is, not or has).
+Each line below is one example of a must, to put in a rule whose collection is "weapons".
+
+- {"kind":"has","path":"summary"}
+- {"kind":"number","path":"data.damage","max":100}
+- {"kind":"one-of","path":"tags","values":["fire","ice"]}
+- {"kind":"unique","path":"name"}
+- {"kind":"links-to","to":"items","min":1}
+- {"kind":"linked-from","from":"quests","where":[{"path":"tags","is":["main"]}]}
+- {"kind":"total","path":"data.damage","max":300,"by":"category"}
+- {"kind":"count","min":3,"by":"category"}
+- {"kind":"no-circle"}
+- {"kind":"never-says","words":["placeholder"]}
+- {"kind":"beside","path":"data.level","is":">=","to":"items","other":"data.level"}
+
+When the owner retires rules, use op "removeRules" with ids and a reason. Open an individual rule with
+poof_rules_get { gameId, rule } to see every finding.`;
+
 export const STATUS_GUIDE = `# Poof project status: onboarding and upkeep
 
 You keep a game's project status in Poof: its decisions, problems, evidence and assets. The owner sees it on the Floor Plan and clicks there; every click waits for you in an inbox. Work in this order.
@@ -403,6 +429,8 @@ What the game is made of goes into collections you name in its own words, each a
 
 ## Production
 \`{ op: "setProduction", acts?, characters?, inventory?, metrics?, economy?, achievements? }\`: each part given replaces that part whole, parts left out keep what is stored; Poof counts everything. To change one thing: read the part (\`poof_status_get { part }\`), change it, write the whole part back with \`basedOn: { <part>: mark }\`; \`removed\` names what was dropped. Items take \`proof\` like record parts. \`state\` everywhere: done (in the game), partial (TEMP or incomplete), todo, na.
+If the owner decided what many records must keep to, read the guide topic rules. Read broken rules after changing records and before saying the work is done.
+
 Before writing a part, read its shape: \`poof_status_guide { topic: "production" }\` (acts, characters, inventory, economy, achievements).
 When work lands, rewrite the part that changed.
 
@@ -462,7 +490,7 @@ const WRITE_FIELDS: Record<string, unknown> = {
   },
   value: { description: 'writeDecision confirm/change/lock: the answer. recordMetric: the measured number, or a version string.', anyOf: [{ type: 'string' }, { type: 'number' }] },
   proposal: { type: 'string', description: 'writeDecision propose (or ask): the drafted answer.' },
-  reason: { type: 'string', description: 'writeDecision: why (required for na and block). setStructure: why the structure overrides (or clears) the derived one (required). removeRecords: why they go (required).' },
+  reason: { type: 'string', description: 'writeDecision: why (required for na and block). setStructure: why the structure overrides (or clears) the derived one (required). removeRecords / removeRules: why they go (required).' },
   source: { type: 'string', description: 'writeDecision: where the answer came from, a repo-relative path plus line or key, or "chat". Kept when omitted.' },
   by: { type: 'string', description: 'Who decided: "Claude Code" (the default), "you" (the owner) or a person\'s name.' },
   evidence: { ...obj({ name: STR, passed: BOOL, runRef: STR, checked: STR }, ['name', 'passed']), description: 'writeDecision with action evidence: the check, fields as addEvidence\'s.' },
@@ -521,6 +549,7 @@ const WRITE_FIELDS: Record<string, unknown> = {
     items: obj({ label: STR, date: { type: 'string', description: 'YYYY-MM-DD' }, done: BOOL }, ['label', 'date']),
   },
   target: { description: `setView: an area id (${AREA_IDS.join(', ')}) or a decision id ("story.cast"). recordMetric: the number to meet.`, anyOf: [{ type: 'string' }, { type: 'number' }] },
+  rules: { type: 'array', minItems: 1, maxItems: 200, items: { type: 'object' }, description: 'setRules: design rules, see guide topic rules.' },
   label: { type: 'string', description: 'recordMetric: the indicator\'s name ("FPS 1% low"). setRecords: the room\'s name ("Weather presets"). Required the first time.' },
   collection: { type: 'string', description: 'setRecords / removeRecords: the collection id, a slug you choose ("items", "weather-presets").' },
   one: { type: 'string', description: 'setRecords: what one record is called ("Weather preset").' },
@@ -533,7 +562,7 @@ const WRITE_FIELDS: Record<string, unknown> = {
       + 'data? (free: the game\'s own values), parts? ({ "<part>": { state: done|partial|todo|na, note?, proof?, data? } }), source? }. A field left out stays, null clears it.',
     items: { type: 'object', properties: { id: STR, name: STR, summary: STR, data: { type: 'object' }, parts: { type: 'object' } }, required: ['id'] },
   },
-  ids: { type: 'array', items: STR, maxItems: 500, description: 'removeRecords: the records to take out.' },
+  ids: { type: 'array', items: STR, maxItems: 500, description: 'removeRecords / removeRules: the ids to take out.' },
   all: { type: 'boolean', description: 'removeRecords: true takes out the whole collection (instead of ids).' },
   unit: { type: 'string', description: 'recordMetric: "fps", "ms", "MB", "%"...' },
   better: { type: 'string', enum: ['higher', 'lower'], description: 'recordMetric: which way is better (with target).' },
@@ -610,12 +639,12 @@ export const STATUS_TOOLS: ToolDef[] = [
     annotations: readOnly('Poof status: guide'),
     description:
       'The procedure for onboarding a game into Poof\'s project status and keeping it current: register, read before writing, draft decisions from files with sources, flag problems, import evidence and assets, mark not-needed, ask one question at a time, record what the game is made of, hand over measured combat tests (topic "combat"), process the inbox every turn, and fill the Floor Plan\'s rooms. Read it once before the first status write of a session. Before writing quests, read topic "story".',
-    inputSchema: obj({ topic: { type: 'string', enum: [...TOPICS], description: 'The long part about one subject: lore = the story world (pof.lore/1); story = how a quest gets on the Story map; combat = how a measured combat test gets into the Combat lab; assets = the scripts that make pictures, meshes and motion, what each needs and which cost money; new-game = a game that is only an idea yet; production = the shape of each part setProduction takes.' } }),
+    inputSchema: obj({ topic: { type: 'string', enum: [...TOPICS], description: 'The long part about one subject: lore = the story world (pof.lore/1); story = how a quest gets on the Story map; combat = how a measured combat test gets into the Combat lab; assets = the scripts that make pictures, meshes and motion, what each needs and which cost money; new-game = a game that is only an idea yet; production = the shape of each part setProduction takes; rules = design agreements checked against records.' } }),
     example: { args: {}, note: 'Read-only; returns the guide text from this server.' },
     handler: async (args) => {
       if (args.topic === undefined) return STATUS_GUIDE;
       const topic = oneOf(args, 'topic', TOPICS);
-      return topic === 'assets' ? assetGuide() : { lore: LORE_GUIDE, story: STORY_GUIDE, combat: COMBAT_GUIDE, 'new-game': NEW_GAME_GUIDE, production: PRODUCTION_GUIDE }[topic];
+      return topic === 'assets' ? assetGuide() : { lore: LORE_GUIDE, story: STORY_GUIDE, combat: COMBAT_GUIDE, 'new-game': NEW_GAME_GUIDE, production: PRODUCTION_GUIDE, rules: RULES_GUIDE }[topic];
     },
   },
   {
@@ -623,7 +652,7 @@ export const STATUS_TOOLS: ToolDef[] = [
     annotations: readOnly('Poof status: read'),
     description:
       'Call it at the start of every turn. With only gameId it answers where the game stands: `next` (what to do, in order, who must act and with which call), what the owner did (`owner`, in full with poof_inbox), '
-      + 'every decision by id with its state and a short answer, the claims that do not stand (`unproven`), running and planned work, live thoughts and anything unreadable. '
+      + 'every decision by id with its state and a short answer, the claims that do not stand (`unproven`), running and planned work, live thoughts, anything unreadable, and brokenMustRules when a required design rule is broken. '
       + 'Pass `dimension` for one decision in full (answer, proposal, reason, provenance, problems, history); `state` and/or `area` for those decisions with their questions and answers; '
       + '`part` for every open problem, every work run, or what the rooms draw (meta, areas, assets, production counts), or one part of the stored production in full (acts, characters, inventory, metrics, economy, achievements) in the shape setProduction takes, with its `mark`; `part: "lore"` for the stored story world (ids and open holes; with `section` its entries; with `id` one, in changeLore\'s shape); `part: "story"` for the Story map (counts, what is not recorded, the problems; with `id` one quest, what it needs and opens); `part: "combat"` for the measured combat tests (counts, date, what may be old, what was not measured; with `id` one weapon\'s or enemy\'s row); `thought` for one thought: the owner\'s words, its parts and the brief to work it by.',
     inputSchema: obj({
@@ -695,6 +724,7 @@ export const STATUS_TOOLS: ToolDef[] = [
       + 'for a thought: submitPart { thoughtId, partIndex, items, title? }, thoughtProgress { thoughtId, note } (a heartbeat), setRecipe { thoughtId, recipe } (part 0 of a fit), finishThought { thoughtId, commit?, checks? } (its end, after the last approval); '
       + 'the Floor Plan: setStructure { groups, areas, reason } or { clear: true, reason } (the area structure), setLore { lore } (the pof.lore/1 document), changeLore { lore: { asOf, the entries that change, remove? } } (some entries of the stored lore), setSurvey { survey } (the pof.survey/1 map captures); '
       + 'the game\'s own records: setRecords { collection, label?, one?, group?, about?, parts?, records? }, removeRecords { collection, ids | all, reason }. '
+      + 'Design rules: setRules { rules }, removeRules { ids, reason }. See guide topic rules. '
       + 'A refusal comes back as an error with the app\'s message word for word: fix the call, do not retry it unchanged. Read poof_status_guide first.',
     inputSchema: obj({ gameId: GAME_ID, op: { type: 'string', enum: [...STATUS_WRITE_OPS], description: 'Which write.' }, ...WRITE_FIELDS }, ['gameId', 'op']),
     handler: async (args, pof) => {
@@ -716,6 +746,20 @@ export const STATUS_TOOLS: ToolDef[] = [
       }
       return pof.post(statusPaths.write(gameId), body);
     },
+  },
+  {
+    name: 'poof_rules_get',
+    annotations: readOnly('Poof status: read design rules'),
+    description: 'Read design rules and their current findings. Read broken rules after changing records and before declaring work done. Use rule for every finding, or collection and record together for that record.',
+    inputSchema: obj({
+      gameId: GAME_ID, state: { type: 'string', enum: ['holds', 'broken', 'unknown'] },
+      rule: STR, collection: STR, record: STR,
+    }, ['gameId']),
+    example: { args: { gameId: EXAMPLE_GAME, state: 'broken' }, note: 'Read the rules that the current records break.' },
+    handler: async (args, pof) => pof.get(statusPaths.rules(gameIdArg(args), {
+      state: optStr(args, 'state'), rule: optStr(args, 'rule'),
+      collection: optStr(args, 'collection'), record: optStr(args, 'record'),
+    })),
   },
   {
     name: 'poof_records_get',

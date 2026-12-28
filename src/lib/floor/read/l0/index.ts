@@ -9,6 +9,8 @@
  *    are dev only (`NODE_ENV !== 'production'`), taken from the approved fixture, labelled `illustrative` and kept
  *    to areas the plan draws.
  */
+import { checkGameRules, ruleCounts } from '@/lib/game-status/rules';
+import { RULES_ROOM } from '@/lib/game-status/ruleRoom';
 import type { FloorL0, FloorL0Area } from '@/lib/floor/types';
 import { floorFixture, isFixtureGameId } from '@/lib/floor/fixtures';
 import { workRoomsOf } from '@/lib/workroom/workrooms';
@@ -89,6 +91,20 @@ function deriveAreas(game: FloorGame): FloorL0Area[] {
   const snap = [...snapshotAreas(game).filter((a) => !named.has(a.id)), ...own];
   const ids = new Set(snap.map((a) => a.id));
   const out = withDamage(game, foldMergedAreas([...snap, ...catalogAreas(game).filter((a) => !ids.has(a.id))]));
+  const { results } = checkGameRules(game.db, game.id);
+  if (results.length) {
+    const { holds, broken, unknown } = ruleCounts(results);
+    const group = storedStructure(game)?.structure.areas.find((a) => a.id === 'vision')?.group ?? 'core';
+    out.push({
+      id: RULES_ROOM, label: 'Design rules', group, state: 'measured',
+      metrics: [
+        { label: 'hold', counts: 'rules', value: holds },
+        { label: 'broken', counts: 'rules', value: broken },
+        { label: 'not known', counts: 'rules', value: unknown },
+      ],
+      note: holds + ' hold, ' + broken + ' broken, ' + unknown + ' not known',
+    });
+  }
   if (out.length) out.push(llmCostArea(game));
   return out;
 }

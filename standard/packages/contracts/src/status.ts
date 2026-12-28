@@ -65,7 +65,7 @@ export const HistoryKindSchema = z.enum([
   'problem-opened', 'problem-fixed', 'assets-imported', 'meta-set', 'view-set',
   'owner-action', 'inbox-settled', 'inbox-expired', 'production-set', 'work-logged',
   'thought-sent', 'thought-part', 'thought-reviewed', 'thought-ended',
-  'structure-set', 'lore-set', 'survey-set', 'records-set', 'records-removed',
+  'structure-set', 'lore-set', 'survey-set', 'records-set', 'records-removed', 'rules-set', 'rules-removed',
 ]);
 export type HistoryKind = z.infer<typeof HistoryKindSchema>;
 
@@ -474,6 +474,8 @@ export const StatusSnapshotSchema = z
     /** Newest first, capped (the store keeps every line). */
     history: z.array(HistoryEntrySchema),
     ranking: z.string().min(1),
+    /** Required design rules currently broken, when any are. */
+    brokenMustRules: z.number().int().positive().optional(),
     inbox: InboxSummarySchema,
     assets: AssetSummarySchema,
     /** Keyed by view target (area or dimension id); `{}` when the agent has written none. */

@@ -3,6 +3,7 @@
  * which rooms they make, their records, and how far a record is. What the writer reported is never graded here; a part
  * reported done whose proof does not stand (`@/lib/game-status/proof`) reads Reported done, not Done.
  */
+import { RULES_ROOM } from '@/lib/game-status/ruleRoom';
 import { DEFAULT_GROUPS, storedStructure } from './l0/structure';
 import type { L1Coverage } from '@/lib/floor/types';
 import { listCollections, listGameRecords, type Collection, type GameRecord } from '@/lib/game-status/records';
@@ -18,6 +19,7 @@ export interface OwnRoom { room: string; label: string; group: string; collectio
 
 /** Rooms a file of the game or another write already fills: a collection of the same id gets a room beside it. */
 function isTaken(game: FloorGame, id: string): boolean {
+  if (id === RULES_ROOM) return true;
   if (game.snapshot?.production?.inventory.some((g) => g.id === id) || gameCatalogs(game).has(id)) return true;
   if (id === 'quests') return questLedgerId(game) !== undefined;
   if (id !== 'enemies' && id !== 'abilities') return false;

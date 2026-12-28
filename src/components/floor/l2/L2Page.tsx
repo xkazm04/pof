@@ -46,6 +46,7 @@ import { recordTarget } from './recordTarget';
 import { surfaceOf } from './surfaces';
 import s from './L2Page.module.css';
 import { recordTitle } from './recordTitle';
+import { RecordRules } from '@/components/floor/rules/RecordRules';
 
 export interface L2PageProps {
   source: FloorSource;
@@ -228,6 +229,7 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
       </nav>
       <OpenThoughtLine source={source} gameId={gameId} target={target} />
       {body}
+      {page?.item.kind === 'pipeline' && page.item.own && <RecordRules source={source} gameId={gameId} {...page.item.own} onOpen={onOpen} />}
       {page && ctx ? <LinkNotes ctx={ctx} item={page.item} /> : null}
       {dialog && 'browse' in dialog
         ? <BrowseDialog dir={dir} kind={kind} current={itemKey} onClose={close} onPick={(e) => { close(); onOpen(e.room, e.kind, e.key); }} onRetry={() => setListAttempt((n) => n + 1)} />

@@ -94,6 +94,7 @@ The tools (`poof_*`) appear only in the **next session** started in that folder;
 | `poof_game_register` | `POST /api/games` `{ "root": "<game folder>" }` |
 | `poof_status_get` | `GET /api/games/<id>/status` |
 | `poof_status_write` | `POST /api/games/<id>/status/write` |
+| `poof_rules_get` | `GET /api/games/<id>/rules` (filter by state, rule, or collection and record) |
 | `poof_records_get` | `GET /api/games/<id>/records` (`?collection=<id>`, `&id=<record>`) |
 | `poof_inbox` | `GET /api/games/<id>/status/inbox?state=pending` |
 | `poof_inbox_ack` | `POST /api/games/<id>/status/inbox/ack` `{ "id", "state": "applied" \| "failed", "note" }` |
@@ -110,6 +111,8 @@ Call `poof_status_guide`. It is the authoritative procedure. It covers:
 - importing evidence and assets;
 - asking the user, one question at a time, about what no file answers;
 - starting every turn with `poof_status_get` (what to do next) and processing the inbox.
+
+Read `poof_status_guide { topic: "rules" }` when the owner decides something many records must keep to. Read broken rules after changing records and before reporting work done.
 
 Before you change what you already wrote, read it: `poof_records_get` for records, `poof_status_get { gameId, part }` for a part of the production (`acts`, `characters`, `inventory`, ...). `setProduction` replaces each part you give whole.
 

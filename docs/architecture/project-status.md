@@ -152,6 +152,15 @@ kinds, engines or genres is assumed. Poof draws one room for each collection and
 Readers: `src/lib/floor/read/ownRecords.ts` and its three layers ([floor-plan.md](floor-plan.md)). The stored catalogs of the two
 built-in games are another, older store (`src/lib/records/`); a registered game has none.
 
+## Design rules
+
+[Design rules](design-rules.md) keep design agreements beside the records they govern. `setRules { rules, by? }` adds or
+replaces rules in one write and reports the states found for that batch. `removeRules { ids, reason, by? }` retires rules
+together. Both write to `gs_rules` and record changed batches in history as `rules-set` or `rules-removed`.
+
+The application checks the current records on each read. A broken rule is shown in Design rules and on the relevant
+record pages. The turn read carries `brokenMustRules` when any required rule is broken.
+
 ## Combat tests
 
 How long each weapon takes to kill each enemy, **as the game itself measured it**. Poof never calculates a time to kill and no number is
@@ -372,6 +381,7 @@ facts themselves. An agent has no reason to write one today.
 | GET | `/api/games/[gameId]/status/inbox?state=pending` | `requireOperator` | `{ items, studio, hasStatus }`, oldest first: `items` the clicks and thoughts (a Studio pick carries `payload.pick`; a question ended with several kept is one item whose `payload.pick.kept` lists every option with its files), `studio` the requests and notices ([decision-studio.md](decision-studio.md)). Without `state=pending`, the stored items only. An id Poof does not know is refused |
 | POST | `/api/games/[gameId]/status/inbox/ack` | `requireOperator` | `{ id, state, note?, by? }`; also settles the `rq-` and `nt-` ids of `studio` |
 | GET | `/api/games/[gameId]/thoughts/[id]` | `requireOperator` | `{ thought, brief? }` ([dispatch.md](dispatch.md)) |
+| GET | `/api/games/[gameId]/rules` | - | current rules and findings, filterable by state, rule id, or collection and record |
 | GET | `/api/games/[gameId]/records` | - | the game's collections with their parts and counts; `?collection=<id>&from=<n>` a page of 200 records with the state of each part, and `next`; `&id=<record>` one record in full |
 | GET | `/api/games/[gameId]/files/media?path=<relative>` | - | one picture, sound, video or 3D model from the game root or `~/.pof/games/<id>/`, Range supported. Limits: 64 MB, a model 128 MB, a video 4 GB. `&w=<width>` answers with a small WebP, of a video with a still of it (404 when none can be made, never the video) (`serveMedia`, `src/lib/floor/read/media.ts`) |
 | GET | `/api/games/[gameId]/floor` | - | `FloorL0`: the plan (derived areas + the `setStructure` override, the Hall's figures) |
@@ -405,6 +415,7 @@ It mirrors the lists it names (write ops, decision actions, area ids, the game i
 | `poof_game_register {root}` | `POST /api/games` | registers the folder holding `pof.game.json` |
 | `poof_status_get {gameId, dimension?, state?, area?, part?, id?, from?, thought?}` | `GET .../status` (+ `.../status/inbox` for the turn read); `thought`: `GET .../thoughts/<id>` | with only `gameId` the turn read: `next` (order in `next.ts`), the owner's waiting items in short, every decision by id, unproven claims, open work, what is unreadable; `dimension` one decision in full, `state`/`area` those decisions, `part` problems, work, rooms, or one stored production part in full with its `mark` (`productionParts.ts`), `thought` one thought with its brief |
 | `poof_status_write {gameId, op, ...}` | `POST .../status/write` | none: a passthrough; a refusal is the route's message word for word |
+| `poof_rules_get {gameId, state?, rule?, collection?, record?}` | `GET .../rules` | none. Read broken rules after changing records and before reporting work done |
 | `poof_records_get {gameId, collection?, id?, from?}` | `GET .../records` | none: the agent reads what is stored before it changes it |
 | `poof_inbox {gameId}` | `GET .../status/inbox?state=pending` (+ the snapshot, for names) | each click, request and notice phrased as `said` + `todo`, the owner's note in `said`; never acks |
 | `poof_inbox_ack {gameId, id, state, note}` | `POST .../status/inbox/ack` | `note` is required |

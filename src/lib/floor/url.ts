@@ -20,6 +20,7 @@
 import { err, ok, type Result } from '@/types/result';
 import { isWellFormedGameId } from '@/lib/games/types';
 import { L2_KINDS } from './model/l2Kinds';
+import { RULE_KIND, RULES_ROOM } from '@/lib/game-status/ruleRoom';
 import { COMBAT_KINDS } from './combat/room';
 
 export const FLOOR_PATH = '/';
@@ -76,6 +77,7 @@ export function decodeAt(raw: string | null): Result<FloorAt> {
     return ok({ layer: 'hall', item: { kind: kind as HallKind, id: key } });
   }
   if (rest === null) return ok({ layer: 'room', room: head });
+  if (head === RULES_ROOM && kind === RULE_KIND) return ok({ layer: 'item', room: head, kind, key });
   if (!ITEM_KINDS.includes(kind)) return err(`at: "${kind}" is not a record kind (${ITEM_KINDS.join(', ')})`);
   return ok({ layer: 'item', room: head, kind, key });
 }

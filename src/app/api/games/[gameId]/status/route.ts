@@ -4,6 +4,8 @@
  * first facts, an id Poof does not know is refused and told how to register. Runs inbox expiry first (a write).
  * Docs: `docs/architecture/project-status.md`.
  */
+import { checkGameRules } from '@/lib/game-status/rules';
+import { getStatusDb } from '@/lib/game-status/statusDb';
 import type { NextRequest } from 'next/server';
 import { apiError, apiSuccess } from '@/lib/api-utils';
 import { unknownGame } from '@/lib/game-status/gameRefusal';
@@ -21,7 +23,12 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
       return apiError(unknownGame(gameId)
         ?? `${gameId} has no project status yet: it is registered, and poof_status_write { op: "setMeta" } writes its first facts`, 404);
     }
-    return apiSuccess(snap);
+    const { rules, results } = checkGameRules(getStatusDb(), gameId);
+    const brokenMustRules = results.filter((result, index) => {
+      const rule = rules[index];
+      return result.state === 'broken' && !rule.unreadable && rule.weight === 'must';
+    }).length;
+    return apiSuccess({ ...snap, ...(brokenMustRules ? { brokenMustRules } : {}) });
   } catch (e) {
     return apiError(e instanceof Error ? e.message : 'status GET failed', 500);
   }

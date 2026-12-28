@@ -58,6 +58,7 @@ export function turnRead(snapshot: unknown, gameId: string, owner: OwnerRead): R
   return {
     gameId,
     asOf: snap.asOf,
+    ...(typeof snap.brokenMustRules === 'number' && snap.brokenMustRules > 0 ? { brokenMustRules: snap.brokenMustRules } : {}),
     ...(isObj(snap.readiness) ? { readiness: snap.readiness } : {}),
     next: nextSteps({ gameId, snap, owner: { count: items.length, ...(owner.clicks ? { clicks: owner.clicks } : {}), ...(owner.unread ? { unread: owner.unread } : {}) } }),
     owner: items.slice(0, OWNER_SHOWN).map((i) => ({ id: i.id, what: cut(i.said, OWNER_LINE) })),

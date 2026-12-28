@@ -42,6 +42,7 @@ game ([project-status.md](project-status.md), "Two homes for files"). Why the ap
 | Pages, work rooms, styling | [ui-shell.md](ui-shell.md) | `src/app`, `src/components`, `src/lib/shell` |
 | Floor Plan and Hall | [floor-plan.md](floor-plan.md) | `src/components/floor`, `src/lib/floor` |
 | The facts about a game: decisions, problems, evidence, records, assets, work | [project-status.md](project-status.md) | `src/lib/game-status` |
+| Design rules checked against the game records | [design-rules.md](design-rules.md) | `src/lib/game-status/ruleCheck.ts`, `src/components/floor/rules` |
 | Games, their folders, and what is read from them (quests, voice, art, combat) | [game-workspaces.md](game-workspaces.md) | `src/lib/games`, `src/lib/voice` |
 | Explorations, rounds and council runs | [decision-studio.md](decision-studio.md) | `src/lib/decision-studio`, `src/lib/council` |
 | Thoughts: the owner's direction, worked by an agent in its own worktree | [dispatch.md](dispatch.md) | `src/lib/dispatch` |

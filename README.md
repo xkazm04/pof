@@ -22,7 +22,7 @@ it proven: that takes a file Poof can read, from a commit Poof can name.
 
 | Page | What it is for |
 |---|---|
-| `/` | **the Floor Plan**: the plan, a room for each area, the records in it, the game's lore, the story map with what each choice changes, the Combat lab's measured time to kill, and the Hall |
+| `/` | **the Floor Plan**: the plan, a room for each area, the records in it, design rules checked against the game's records, the game's lore, the story map with what each choice changes, the Combat lab's measured time to kill, and the Hall |
 | `/voice` | listen to recorded lines and approve them, cast the parts |
 | `/art` | look at old picture rounds (pictures are judged in the Hall) |
 

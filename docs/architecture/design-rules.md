@@ -9,6 +9,8 @@ A **design rule** is one sentence of the game's design in a form that Poof can c
 checks it at every read and says, for each rule, whether it **holds**, is **broken** and where, or **is not known**. What a
 rule could not look at is never counted as fine.
 
+Rules live in Poof's existing SQLite database. The rule check reads the current records and keeps no separate results.
+
 ## 1. A rule (`src/lib/game-status/ruleShape.ts`, client-safe)
 
 `RuleSchema` (zod, strict) and the type `Rule`:
@@ -117,9 +119,11 @@ created by `ensureStatusTables`.
 - `poof_status_write` names the two ops, and `poof_status_guide { topic: "rules" }` says when to write a rule (when the owner decided
   something that many records must keep to; never to pass a check), shows one example of each kind, and says to read the
   broken rules after changing records and before saying that work is done.
-- The turn read (`poof_status_get` with only `gameId`) says how many `must` rules are broken, when any is.
+- The turn read (`poof_status_get` with only `gameId`) says how many `must` rules are broken, when any is, as `brokenMustRules`.
 
 ## 6. The pages
+
+The room is `/?g=<game>&at=design-rules` and a rule opens at `at=design-rules/rule:<id>`.
 
 - **A room "Design rules"** on the Floor Plan, in the group where the game's vision stands, as soon as the game has a rule. At rest it
   says how many hold, are broken and are not known. Its list is the rules, broken ones first, and a rule's page shows the

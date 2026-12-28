@@ -11,6 +11,7 @@ where does the game stand, what needs the owner, where to go. This page describe
 | L2 | one record, on the Desk | `floor/l2/` | `read/l2/` |
 | Lore | the room `codex`, the Stripboard | `floor/lore/` | the game's agent-written lore document |
 | Story map | the place `story-map`: one board of every quest | `floor/story/` | `read/story/` |
+| Design rules | the room `design-rules` in the Vision group, with counts and a page for every rule | `floor/rules/` | `game-status/rules.ts` |
 | Combat lab | the place `combat-lab`: the measured time to kill, weapon by enemy | `floor/combat/` | `read/combat/` |
 | Hall | what waits for the owner | `floor/hall/` | `read/hall/` |
 
@@ -248,6 +249,7 @@ One encoder, `src/lib/floor/url.ts`:
 | `codex/<cast\|place\|thread\|faction\|event\|hole\|act>:<id>` | a selection on the lore board |
 | `codex/<cast\|place\|thread\|faction>:<id>/record` | that lore row's full record |
 | `story-map`, `story-map/quest:<id>` | the Story map; a chosen quest |
+| `design-rules`, `design-rules/rule:<id>` | the design rules room and one rule with all its findings |
 | `combat-lab`, `combat-lab/pair:<weapon>~<enemy>`, `.../weapon:<id>`, `.../enemy:<id>` | the Combat lab; a chosen pair, weapon or enemy |
 | `hall`, `hall/<kind>:<id>` | the Hall, or one item in it |
 
@@ -308,6 +310,10 @@ back, to what the record was opened from. An entry without `g` belongs to whiche
 
 An `at=` that can not be read is rewritten to the plan and the page band says so until the owner moves. A well-formed room
 or record the game does not have is said by the room or the record page.
+
+The [Design rules](design-rules.md) tile appears when the game has a stored rule. It counts rules that hold, are broken, or
+are not known. The room lists broken rules first. A rule page gives its reason and author, and record findings open
+those records. A record page links back to the rules it breaks.
 
 ## L1: a room
 

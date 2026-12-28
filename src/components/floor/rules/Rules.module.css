@@ -1,0 +1,22 @@
+﻿.room, .record {
+  padding: 1.5rem;
+}
+
+.room {
+  overflow: auto;
+  height: 100%;
+}
+
+.room li, .record li {
+  margin-block: .5rem;
+}
+
+.room button, .record button {
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.room button:focus-visible, .record button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}

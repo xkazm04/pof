@@ -10,6 +10,7 @@
  * `Suspense` on the page for 0.3 s, also when the code came after 50 ms.
  */
 import { memo, useEffect, useState, type ComponentType, type ReactNode } from 'react';
+import { RULES_ROOM } from '@/lib/game-status/ruleRoom';
 import { COMBAT_ROOM } from '@/lib/floor/combat/room';
 import { STORY_ROOM } from '@/lib/floor/story/room';
 import type { FloorAt } from '@/lib/floor/url';
@@ -43,6 +44,7 @@ const room = onDemand(() => import('../rooms/RoomPage').then((m) => m.default), 
 const lore = onDemand(() => import('../lore/LoreBoard').then((m) => m.default), <LayerSkeleton layer="room" word="Opening the story&#8230;" />);
 const story = onDemand(() => import('../story/StoryLayer').then((m) => m.StoryLayer), <LayerSkeleton layer="room" word="Opening the Story map&#8230;" />);
 const combat = onDemand(() => import('../combat/CombatLayer').then((m) => m.CombatLayer), <LayerSkeleton layer="room" word="Opening the Combat lab&#8230;" />);
+const rules = onDemand(() => import('../rules/RulesLayer').then((m) => m.RulesLayer), <LayerSkeleton layer="room" word="Opening Design rules&#8230;" />);
 const item = onDemand(() => import('../l2/L2Page').then((m) => m.default), <LayerSkeleton layer="item" word="Opening the record&#8230;" />);
 const hall = onDemand(() => import('../hall/HallApp').then((m) => m.default), <LayerSkeleton layer="hall" word="Opening the Hall&#8230;" />);
 // Find lies over the page: the shell closes it and says so when it can not load.
@@ -52,14 +54,16 @@ const find = onDemand(() => import('../find/FindDialog').then((m) => m.FindDialo
 export const RoomSurface = room.Layer, LoreSurface = lore.Layer, RecordSurface = item.Layer, HallSurface = hall.Layer, FindSurface = find.Layer;
 export const StoryLayer = memo(story.Layer), CombatLayer = memo(combat.Layer);
 
-const LAYERS = { room, lore, story, combat, item, hall, find };
+export const RulesLayer = memo(rules.Layer);
+
+const LAYERS = { rules, room, lore, story, combat, item, hall, find };
 export type LayerName = keyof typeof LAYERS;
 
 /** Fetch a layer's code ahead of its use; `false` when it could not be loaded (the layer itself asks again, and says so). */
 export const loadLayer = (name: LayerName): Promise<boolean> => (LAYERS[name].load() as Promise<unknown>).then(() => true, () => false);
 
 const LORE_ROOM = 'codex';
-const OWN: Readonly<Record<string, LayerName>> = { [LORE_ROOM]: 'lore', [STORY_ROOM]: 'story', [COMBAT_ROOM]: 'combat' };
+const OWN: Readonly<Record<string, LayerName>> = { [RULES_ROOM]: 'rules', [LORE_ROOM]: 'lore', [STORY_ROOM]: 'story', [COMBAT_ROOM]: 'combat' };
 /** What draws a room: three have a layer of their own. */
 export const layerOf = (room: string): LayerName => OWN[room] ?? 'room';
 
@@ -78,7 +82,7 @@ function loadRest(): () => void {
   const idle = typeof requestIdleCallback === 'function' ? requestIdleCallback : (cb: () => void) => setTimeout(cb, 0);
   const next = (names: LayerName[]) => { if (names.length) idle(() => { if (!stopped) void loadLayer(names[0]).then(() => next(names.slice(1))); }); };
   // Find first: what is typed before its field is there would be lost.
-  next(['find', 'hall', 'room', 'item', 'lore', 'story', 'combat']);
+  next(['find', 'hall', 'room', 'item', 'lore', 'story', 'combat', 'rules']);
   return () => { stopped = true; };
 }
 

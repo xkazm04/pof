@@ -141,13 +141,13 @@ test('importAssets takes every media fact the app stores, and names each one', (
 // ── registration & annotations ───────────────────────────────────────────────────────────────────────────────
 
 test('the status tools are registered in the status group with honest annotations', () => {
-  const names = ['poof_status_guide', 'poof_status_get', 'poof_status_write', 'poof_records_get', 'poof_inbox', 'poof_inbox_ack', 'poof_game_register', 'pof_game_where'];
+  const names = ['poof_status_guide', 'poof_status_get', 'poof_status_write', 'poof_rules_get', 'poof_records_get', 'poof_inbox', 'poof_inbox_ack', 'poof_game_register', 'pof_game_where'];
   assert.deepEqual(STATUS_TOOLS.map((t) => t.name), names);
   for (const n of names) {
     assert.ok(TOOLS.some((t) => t.name === n), `${n} missing from TOOLS`);
     assert.equal(groupOf(n), 'status');
   }
-  for (const n of ['poof_status_guide', 'poof_status_get', 'poof_records_get', 'poof_inbox', 'pof_game_where']) assert.equal(tool(n).annotations.readOnlyHint, true, `${n} reads`);
+  for (const n of ['poof_status_guide', 'poof_status_get', 'poof_rules_get', 'poof_records_get', 'poof_inbox', 'pof_game_where']) assert.equal(tool(n).annotations.readOnlyHint, true, `${n} reads`);
   for (const n of ['poof_status_write', 'poof_inbox_ack', 'poof_game_register']) {
     assert.equal(tool(n).annotations.readOnlyHint, false, `${n} writes`);
     assert.equal(tool(n).example, undefined, 'a write tool carries no static example');
@@ -698,4 +698,25 @@ test('several kept options are all named, each with its note and files, and coun
   assert.match(out.said, /kept 3 options for "Which frames\?" \(look\.art\), and all 3 are the answer: round 1 A: "Shot 1A" \(they wrote: "sharp"\); round 1 C: "Shot 1C"; round 2 B: "Shot 2B"\. On the other options: round 1 B dropped/);
   assert.deepEqual(out.pick.kept.map((k: any) => [k.round, k.option, k.files.length]), [[1, 'A', 1], [1, 'C', 13], [2, 'B', 1]]);
   assert.match(out.pick.kept[1].moreFiles, /17 more: pof_decide_list/);
+});
+
+test('design rules use the shared routes and bring broken must rules into the turn read', async () => {
+  const m = mock(({ path }) => path.endsWith('/status') ? { ...snapshot(), brokenMustRules: 3 } : { ok: true });
+  const read = tool('poof_rules_get').handler;
+  await read({ gameId: 'demo', state: 'broken' }, m.pof);
+  await read({ gameId: 'demo', collection: 'items', record: 'Item.Sword:1' }, m.pof);
+  await read({ gameId: 'demo', rule: 'damage' }, m.pof);
+  assert.deepEqual(m.calls.map((x) => x.path), [
+    '/api/games/demo/rules?state=broken', '/api/games/demo/rules?collection=items&record=Item.Sword%3A1', '/api/games/demo/rules?rule=damage',
+  ]);
+  const rules = [{ id: 'named', title: 'Items have names', collection: 'items', must: { kind: 'has', path: 'name' } }];
+  const write = tool('poof_status_write').handler;
+  await write({ gameId: 'demo', op: 'setRules', rules }, m.pof);
+  await write({ gameId: 'demo', op: 'removeRules', ids: ['named'], reason: 'Retired' }, m.pof);
+  assert.deepEqual(m.calls.slice(3).map((x) => x.body), [{ op: 'setRules', rules }, { op: 'removeRules', ids: ['named'], reason: 'Retired' }]);
+  assert.equal((await tool('poof_status_get').handler({ gameId: 'demo' }, m.pof) as Record<string, unknown>).brokenMustRules, 3);
+  const guide = String(await tool('poof_status_guide').handler({ topic: 'rules' }, m.pof));
+  assert.equal([...guide.matchAll(/"kind":"/g)].length, 11);
+  assert.match(guide, /owner decided/);
+  assert.match(guide, /before saying the work is done/);
 });
