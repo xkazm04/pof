@@ -156,7 +156,7 @@ export function saveStoryGraph(
 ): Result<{ status: SaveStatus; summary: StoryGraphSummary }, SaveRefusal> {
   const db = getStoryDb();
   const now = Date.now();
-  const tx = db.transaction(() => {
+  const outcome = db.transaction(() => {
     const prev = db.prepare('SELECT id, revision, hash, created_at FROM story_graphs WHERE project = ? AND graph_id = ?').get(graph.project, graph.graphId) as
       | Pick<Row, 'id' | 'revision' | 'hash' | 'created_at'>
       | undefined;
@@ -196,8 +196,7 @@ export function saveStoryGraph(
       now,
     );
     return ok(prev ? ('replaced' as const) : ('created' as const));
-  });
-  const outcome = tx();
+  }).immediate();
   if (!outcome.ok) return outcome;
   const row = db.prepare(`SELECT ${SUMMARY_COLS} FROM story_graphs WHERE project = ? AND graph_id = ?`).get(graph.project, graph.graphId) as Omit<Row, 'json'>;
   return ok({ status: outcome.data, summary: toSummary(row) });

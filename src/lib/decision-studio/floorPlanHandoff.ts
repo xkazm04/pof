@@ -86,7 +86,7 @@ export function handOff(gameId: string, opts: { now?: Date } = {}): StudioResult
       db.prepare(`INSERT INTO studio_requests (id, game_id, exploration_id, direction, kind, state, created_at, settled_at, note)
         VALUES (?, ?, '', ?, ?, 'pending', ?, NULL, NULL)`).run(requestId, gameId, handoffDirection(gameId, workId), HANDOFF_KIND, now.toISOString());
       return { ok: true, data: { floorPlanUrl: url, phase, workId, requestId } };
-    })();
+    }).immediate();
     // The request row is not a status write: the page is told once everything is in.
     if (res.ok && !res.data.already && !db.inTransaction) publishStatusChanged(gameId, now.toISOString());
     return res;

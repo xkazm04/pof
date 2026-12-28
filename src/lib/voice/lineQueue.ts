@@ -81,7 +81,7 @@ export function syncQueue(db: Database.Database, gameId: string, root: string, a
       });
     });
     markAbsentExcept(db, gameId, keep, at);
-  })();
+  }).immediate();
   if (said() !== before) announceVoice(db, gameId, at);
   seen.set(`${gameId}|${root}`, stamp);
   return listLines(db, gameId);

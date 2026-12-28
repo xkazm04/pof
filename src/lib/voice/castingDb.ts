@@ -155,7 +155,7 @@ export function submitRound(db: Db, roundId: string, verdicts: readonly Submitte
       ...(cast ? { cast } : {}), ...(note ? { note: note.slice(0, 4000) } : {}),
       applied: `You judged round ${round.roundNo} for ${nameOf(round.characterId)}: ${cast ? `cast "${cast.name.slice(0, 80)}"` : `nobody cast, ${iterate} to iterate, ${declined} declined`}`,
     });
-  })();
+  }).immediate();
   announceVoice(db, round.gameId, at);
   announceInbox(to, at);
   return { ok: true, round: getRound(db, roundId)! };

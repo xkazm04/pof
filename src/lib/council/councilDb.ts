@@ -134,7 +134,7 @@ export function insertRun(run: CouncilRun, ownerPid: number = process.pid): void
       ended_at: run.endedAt ?? null, owner_pid: ownerPid,
     });
     for (const o of run.outputs) insOut.run({ id: o.id, run_id: run.id, seat_id: o.seatId, label: o.label, state: o.state, kind: o.kind });
-  })();
+  }).immediate();
 }
 
 /** True when a run was ever given this folder. Windows names the same folder in any case. */

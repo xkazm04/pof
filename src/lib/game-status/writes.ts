@@ -116,7 +116,8 @@ export interface Change<T> { value: T; changed: boolean }
 
 /**
  * Validate the game id, then run `body` in one transaction. A `Refusal` (or any throw) rolls everything back.
- * `status.changed` is published after the commit, and only when the body changed something.
+ * `status.changed` is published after the commit, and only when the body changed something. Inside another transaction
+ * nothing is committed yet: the outer write announces.
  */
 export function run<T>(gameId: string, opts: WriteOpts, body: (db: Database.Database, at: string) => Change<T>): WriteResult<T> {
   if (!isWellFormedGameId(gameId)) return { ok: false, error: `"${gameId}" is not a game id`, status: 400 };
@@ -125,13 +126,13 @@ export function run<T>(gameId: string, opts: WriteOpts, body: (db: Database.Data
   const at = (opts.now ?? new Date()).toISOString();
   let out: Change<T>;
   try {
-    out = db.transaction(() => body(db, at))();
+    out = db.transaction(() => body(db, at)).immediate();
   } catch (e) {
     if (e instanceof Refusal) return { ok: false, error: e.message, status: e.status };
     logger.error(`[status] a write for ${gameId} failed, nothing was changed:`, e);
     return { ok: false, error: `status write failed, nothing was changed: ${e instanceof Error ? e.message : String(e)}`, status: 500 };
   }
-  if (out.changed) publishStatusChanged(gameId, at);
+  if (out.changed && !db.inTransaction) publishStatusChanged(gameId, at);
   return { ok: true, data: out.value };
 }
 
@@ -941,19 +942,22 @@ export function ackInbox(gameId: string, input: { id: string; state: 'applied' |
 
 /**
  * A WRITE: every pending item whose `expires_at` is at or before `now` becomes `expired`, with a history line each.
- * `opts.gameId` limits it to one game; without it, every game is swept.
+ * `opts.gameId` limits it to one game; without it, every game is swept. Every read of the status comes through here, so
+ * it takes the write lock only when something is due.
  */
 export function expireInbox(now: Date, opts: WriteOpts & { gameId?: string } = {}): WriteResult<{ expired: string[] }> {
   const db = opts.db ?? getStatusDb();
   if (opts.db) ensureStatusTables(db);
   const at = now.toISOString();
+  const due = () => (opts.gameId
+    ? db.prepare(`SELECT * FROM gs_inbox WHERE state = 'pending' AND expires_at <= ? AND game_id = ?`).all(at, opts.gameId)
+    : db.prepare(`SELECT * FROM gs_inbox WHERE state = 'pending' AND expires_at <= ?`).all(at)) as InboxRow[];
   let rows: InboxRow[];
   try {
+    if (due().length === 0) return { ok: true, data: { expired: [] } };
     rows = db.transaction(() => {
-      const due = (opts.gameId
-        ? db.prepare(`SELECT * FROM gs_inbox WHERE state = 'pending' AND expires_at <= ? AND game_id = ?`).all(at, opts.gameId)
-        : db.prepare(`SELECT * FROM gs_inbox WHERE state = 'pending' AND expires_at <= ?`).all(at)) as InboxRow[];
-      for (const r of due) {
+      const late = due();
+      for (const r of late) {
         db.prepare(`UPDATE gs_inbox SET state = 'expired', settled_at = ?, settled_note = 'expired' WHERE id = ? AND state = 'pending'`).run(at, r.id);
         appendHistory(db, r.game_id, at, {
           who: 'Poof', kind: 'inbox-expired', dimension: r.dimension ?? undefined,
@@ -963,13 +967,13 @@ export function expireInbox(now: Date, opts: WriteOpts & { gameId?: string } = {
         });
         if (r.kind === 'thought') thoughtNotRead(db, r, at, INBOX_TTL_MS / 86_400_000);
       }
-      return due;
-    })();
+      return late;
+    }).immediate();
   } catch (e) {
     logger.error('[status] expiring clicks failed, nothing was changed:', e);
     return { ok: false, error: `inbox expiry failed, nothing was changed: ${e instanceof Error ? e.message : String(e)}`, status: 500 };
   }
-  for (const g of new Set(rows.map((r) => r.game_id))) publishStatusChanged(g, at);
+  if (!db.inTransaction) for (const g of new Set(rows.map((r) => r.game_id))) publishStatusChanged(g, at);
   return { ok: true, data: { expired: rows.map((r) => r.id) } };
 }
 

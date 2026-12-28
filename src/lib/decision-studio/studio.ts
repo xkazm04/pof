@@ -178,7 +178,7 @@ export function openExploration(gameId: string, asked: string, question: string,
       db.prepare(`INSERT INTO studio_explorations (id, game_id, dimension, question, state, picked_variant_id, created_at, updated_at, opened_by)
         VALUES (?, ?, ?, ?, 'exploring', NULL, ?, ?, ?)`).run(id, gameId, dimension, q, at, at, by ?? null);
       return toExploration(db, explorationRow(db, gameId, id));
-    })();
+    }).immediate();
   });
   if (res.ok) announce(gameId, opts.now);
   return res;
@@ -317,7 +317,7 @@ export function addRound(
       if (cur.state !== 'exploring') refuse(`exploration ${ex.id} is ${cur.state}; rounds are added only while it is exploring`, 409);
       insertRound(db, ex.id, roundId, at, { direction, by: input.by, blind: input.blind === true, ...(councilRunId ? { councilRunId } : {}) }, placed);
       return toExploration(db, explorationRow(db, gameId, ex.id));
-    })();
+    }).immediate();
   });
   if (!res.ok && createdDir) {
     try { fs.rmSync(createdDir, { recursive: true, force: true }); } catch { /* best effort */ }
@@ -520,7 +520,7 @@ export function submit(gameId: string, s: StudioSubmit, opts: { now?: Date } = {
           : pickAnswer(override ? override.replace(/\s+/g, ' ') : v.summary, ex.dimension, v.n, v.label, note);
         db.prepare(`UPDATE studio_explorations SET state = 'picked', picked_variant_id = ?, picked_ids_json = ?, updated_at = ? WHERE id = ?`)
           .run(pickedId, kept ? JSON.stringify(kept.map((k) => k.id)) : null, at, ex.id);
-        // Last statement of the transaction: the owner door commits with the pick or not at all.
+        // Nested in this transaction: the owner door commits with the pick or not at all.
         const r = recordOwnerAction(gameId, { kind: 'answer', dimension: ex.dimension, value }, { now: new Date(at) });
         if (!r.ok) refuse(`the pick was not recorded: ${r.error}`, r.status);
         out.inboxId = r.data.inboxId;
@@ -574,7 +574,7 @@ export function submit(gameId: string, s: StudioSubmit, opts: { now?: Date } = {
       if (cleanVerdicts.length || override || note || more) db.prepare('UPDATE studio_explorations SET updated_at = ? WHERE id = ?').run(at, ex.id);
       wrote = changes() !== before;
       return { ...out, exploration: toExploration(db, explorationRow(db, gameId, ex.id)) };
-    })();
+    }).immediate();
   });
   if (!res.ok) return res;
 
@@ -695,7 +695,7 @@ export function syncRounds(gameId: string, now: Date = new Date()): number {
           const o = landRun(row, run, now);
           settle.run(o.state, o.note ?? null, now.toISOString(), row.run_id);
           return o;
-        })();
+        }).immediate();
         settled += 1;
         if (out.state === 'landed') landed += 1;
       } catch (e) {

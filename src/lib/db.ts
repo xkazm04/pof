@@ -656,7 +656,7 @@ function migrateFeatureMatrixProjectKey(database: Database.Database): void {
     );
   }
 
-  const rebuild = database.transaction(() => {
+  database.transaction(() => {
     if (target) {
       database.prepare("UPDATE feature_matrix SET project_id = ? WHERE project_id = ''").run(target);
       database.prepare("UPDATE review_snapshots SET project_id = ? WHERE project_id = ''").run(target);
@@ -682,9 +682,7 @@ function migrateFeatureMatrixProjectKey(database: Database.Database): void {
 
     database.exec('DROP TABLE feature_matrix');
     database.exec('ALTER TABLE feature_matrix_projectkey RENAME TO feature_matrix');
-  });
-
-  rebuild();
+  }).immediate();
 
   const featuresAfter = countRows(database, 'feature_matrix');
   const snapshotsAfter = countRows(database, 'review_snapshots');
@@ -770,7 +768,7 @@ function migrateFeatureMatrixImprovedStatus(database: Database.Database): void {
   const copyList = FEATURE_MATRIX_COLUMN_LIST.filter((c) => present.has(c)).join(', ');
   const rowsBefore = countRows(database, 'feature_matrix');
 
-  const rebuild = database.transaction(() => {
+  database.transaction(() => {
     database.exec(featureMatrixDdl(IMPROVED_REBUILD_TABLE, 'UNIQUE(module_id, feature_name)'));
     database.exec(
       `INSERT INTO ${IMPROVED_REBUILD_TABLE} (${copyList}) SELECT ${copyList} FROM feature_matrix`,
@@ -786,9 +784,7 @@ function migrateFeatureMatrixImprovedStatus(database: Database.Database): void {
 
     database.exec('DROP TABLE feature_matrix');
     database.exec(`ALTER TABLE ${IMPROVED_REBUILD_TABLE} RENAME TO feature_matrix`);
-  });
-
-  rebuild();
+  }).immediate();
 
   logger.info(
     `[db] feature_matrix rebuilt for the 'improved' status: ${rowsBefore} row(s) copied by name ` +
@@ -823,7 +819,7 @@ function migrateSessionAnalyticsIsoDefaults(database: Database.Database): void {
   const copyList = SESSION_ANALYTICS_COLUMN_LIST.filter((c) => present.has(c)).join(', ');
   const rowsBefore = countRows(database, 'session_analytics');
 
-  const rebuild = database.transaction(() => {
+  database.transaction(() => {
     database.exec(`
       CREATE TABLE ${SESSION_ANALYTICS_REBUILD_TABLE} (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -861,9 +857,7 @@ function migrateSessionAnalyticsIsoDefaults(database: Database.Database): void {
     database.exec(
       "UPDATE session_analytics SET completed_at = replace(completed_at, ' ', 'T') || 'Z' WHERE completed_at LIKE '% %'",
     );
-  });
-
-  rebuild();
+  }).immediate();
 
   logger.info(
     `[db] session_analytics rebuilt onto the ISO timestamp defaults: ${rowsBefore} row(s) copied by name.`,

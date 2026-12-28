@@ -328,7 +328,7 @@ function migrateDimensionIds(db: Database.Database): void {
         db.prepare(`UPDATE ${table} SET dimension = ? WHERE dimension = ?`).run(to, from);
       }
     }
-  })();
+  }).immediate();
 }
 
 // Keyed on the live handle (the one-DDL-per-handle rule) so a swapped connection re-runs the DDL.

@@ -2660,6 +2660,7 @@
         "scripts/dev-inspector/inject-source-loc.cjs",
         "scripts/dev-inspector/source-loc-loader.cjs",
         "scripts/eslint/noGluedAlpha.mjs",
+        "scripts/eslint/writeLock.mjs",
         "scripts/extract_mixamo_token.py",
         "scripts/fleet-memory-cap.mjs",
         "scripts/guard-tests.mjs",
@@ -4183,6 +4184,7 @@
     "files": 3059,
     "files": 3061,
     "files": 3062,
+    "files": 3058,
     "groups": 5,
     "use_cases": 0
   },

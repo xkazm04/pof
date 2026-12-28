@@ -95,7 +95,7 @@ export function setTakeProfile(db: Db, id: string, profile: TakeProfile | null, 
     const v = getVoice(db, id);
     if (v) recordChange(db, v, 'profile', v.takeProfile, profile, at);
     db.prepare('UPDATE voice_voices SET takeProfile=?, updatedAt=? WHERE id=?').run(profile ? JSON.stringify(profile) : null, at, id);
-  })();
+  }).immediate();
   const v = getVoice(db, id);
   if (v) announceVoice(db, v.gameId, at);
 }
@@ -108,7 +108,7 @@ export function castVoice(db: Db, id: string, at = Date.now()): VoiceRow | null 
     recordChange(db, v, 'cast', was?.id ?? null, id, at);
     db.prepare("UPDATE voice_voices SET status='candidate', updatedAt=? WHERE gameId=? AND characterId=? AND status='cast'").run(at, v.gameId, v.characterId);
     db.prepare("UPDATE voice_voices SET status='cast', updatedAt=? WHERE id=?").run(at, id);
-  })();
+  }).immediate();
   announceVoice(db, v.gameId, at);
   return getVoice(db, id);
 }
@@ -181,7 +181,7 @@ export function setVerdict(db: Db, takeId: string, verdict: 'approved' | 'reject
     }
     db.prepare('UPDATE voice_takes SET verdict=?, verdictNote=?, verdictAt=? WHERE id=?').run(verdict, note, at, takeId);
     log.run(takeId, verdict, note, at);
-  })();
+  }).immediate();
   announceVoice(db, t.gameId, at);
   return getTake(db, takeId);
 }

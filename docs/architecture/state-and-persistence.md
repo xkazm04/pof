@@ -40,9 +40,11 @@ Each module creates its own tables on first use:
 
 ### Rules for reading and writing
 
-- A write that touches several rows is one transaction. An event goes out after the commit: a write that changes what
-  the Floor Plan shows publishes `status.changed` for the game (`publishStatusChanged`), and one that changed nothing
-  stays quiet.
+- A write that touches several rows is one transaction, and it takes the write lock when it begins: `db.transaction(fn).immediate()`
+  (the lint rule `poof/write-lock`). A plain call that reads first loses its write when another process commits in between: SQLite
+  refuses it at once, without the busy wait. Slow work (files, git) is done before the transaction opens.
+- An event goes out after the commit: a write that changes what the Floor Plan shows publishes `status.changed` for the game
+  (`publishStatusChanged`), and one that changed nothing stays quiet. A write inside another transaction says nothing; the outer one does.
 - **A JSON column is parsed with a guard** (`readJsonCell`, or a zod schema). A damaged row keeps its place in the list by its
   id; it never empties the page.
 - **An unreadable store is not an empty one**: say so ([floor-plan.md](floor-plan.md), "A store that fails").
