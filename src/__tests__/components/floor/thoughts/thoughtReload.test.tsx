@@ -36,6 +36,21 @@ describe('a reload of the tab', () => {
     expect(thoughtMemory.of('g2').text).toBe('Other game');
   });
 
+  it('still tells a sentence of the page from the words of the owner', () => {
+    const about = (id: string) => {
+      thoughtMemory.change('g1', { canHand: true });
+      thoughtMemory.look('g1', { room: 'quests', roomName: 'Quests', id, name: id, open: [], steps: [], says: `${id} waits.` });
+      thoughtMemory.attachOpen('g1');
+      return thoughtMemory.of('g1').text;
+    };
+    expect(about('Rope')).toBe('Rope waits. ');
+    reload();
+    expect(about('Lamp')).toBe('Lamp waits. ');
+    thoughtMemory.change('g1', { text: 'Lamp waits. Leave it out.' });
+    reload();
+    expect(about('Rope')).toBe('Lamp waits. Leave it out.');
+  });
+
   it('does not offer a sent thought again', async () => {
     const handle = createRef<ThoughtsHandle>();
     render(<Thoughts handle={handle} gameId="g1" title="Ember" />);

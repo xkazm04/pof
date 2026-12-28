@@ -57,6 +57,8 @@ export interface ThoughtKept {
   kind: ThoughtKind | null;
   worker: ThoughtWorker;
   sending: boolean;
+  /** The sentence a page put in `text`. While `text` is still that, it is not the owner's, and never outlives its record. */
+  said: string | null;
   /** The records the thought is about; `null` = about none. */
   records: Handed | null;
   /** The other choice: what `records` was before a record's page took its place. Never sent; one press brings it back. */
@@ -71,12 +73,12 @@ export interface ThoughtKept {
   sent: (ThoughtSent & { worker: ThoughtWorker }) | null;
 }
 
-const EMPTY: ThoughtKept = { text: '', kind: null, worker: 'session', sending: false, records: null, other: null, asked: false, canHand: false, error: null, sent: null };
+const EMPTY: ThoughtKept = { text: '', said: null, kind: null, worker: 'session', sending: false, records: null, other: null, asked: false, canHand: false, error: null, sent: null };
 const STORE = 'pof:thought:';
 /** Said after a reload of a thought that had left and got no reply before the page went. */
 export const THOUGHT_MAYBE_SENT = 'The page was reloaded before Poof replied, so this thought may have been recorded. Look in the Hall before you send it again. Your words are still here.';
 /** The fields a change of which is written to the tab. */
-const KEPT_FIELDS = ['text', 'kind', 'worker', 'records', 'other', 'sending', 'error'] as const;
+const KEPT_FIELDS = ['text', 'said', 'kind', 'worker', 'records', 'other', 'sending', 'error'] as const;
 
 const asHanded = (h: UnsentHanded | null): Handed | null => h && { ...h, out: new Set(h.out), part: h.part as Handed['part'] };
 const asStored = (h: Handed | null) => h && { ...h, out: [...h.out] };
@@ -84,15 +86,15 @@ const asStored = (h: Handed | null) => h && { ...h, out: [...h.out] };
 function stored(gameId: string): ThoughtKept {
   const u = unsentThought(readTab(STORE + gameId));
   if (!u) return EMPTY;
-  const { text, kind, worker } = u;
-  return { ...EMPTY, text, kind, worker, records: asHanded(u.records), other: asHanded(u.other), error: u.unsure ? THOUGHT_MAYBE_SENT : null };
+  const { text, said, kind, worker } = u;
+  return { ...EMPTY, text, said, kind, worker, records: asHanded(u.records), other: asHanded(u.other), error: u.unsure ? THOUGHT_MAYBE_SENT : null };
 }
 
 /** Never `sending` or an answer of the server. Nothing typed and nothing handed = no entry, so a sent thought is gone. */
 function keep(gameId: string, k: ThoughtKept): void {
   const unsure = k.sending || k.error === THOUGHT_UNANSWERED || k.error === THOUGHT_MAYBE_SENT;
   writeTab(STORE + gameId, k.text || k.records || k.other
-    ? JSON.stringify({ text: k.text, kind: k.kind, worker: k.worker, records: asStored(k.records), other: asStored(k.other), unsure })
+    ? JSON.stringify({ text: k.text, said: k.said, kind: k.kind, worker: k.worker, records: asStored(k.records), other: asStored(k.other), unsure })
     : null);
 }
 
@@ -100,9 +102,7 @@ const kept = new Map<string, ThoughtKept>();
 const listeners = new Set<() => void>();
 /** The record on screen, per game. Outside the kept state: opening a page draws nothing new. */
 const looking = new Map<string, RecordTarget>();
-/** The sentence a page put in the composer, per game. While it is unchanged it is not the owner's, and never outlives its record. */
-const pageWords = new Map<string, string>();
-const ownWords = (gameId: string, k: ThoughtKept): string => (k.text === pageWords.get(gameId) ? '' : k.text);
+const ownWords = (k: ThoughtKept): string => (k.text === k.said ? '' : k.text);
 
 /** The step the address names, when the record has it. */
 function stepShown(steps: readonly string[]): { slug: string; name: string } | undefined {
@@ -139,7 +139,7 @@ export const thoughtMemory = {
   },
   /** A room hands its listed records over: they replace any kept ones, the owner's words stay, and the composer opens. */
   handOver(gameId: string, handed: Omit<Handed, 'out'>): void {
-    thoughtMemory.change(gameId, { text: ownWords(gameId, thoughtMemory.of(gameId)), records: { ...handed, out: new Set() }, other: null, kind: null, asked: true, error: null });
+    thoughtMemory.change(gameId, { text: ownWords(thoughtMemory.of(gameId)), said: null, records: { ...handed, out: new Set() }, other: null, kind: null, asked: true, error: null });
   },
   /** The record page on screen says which record it is; `null` when it is left. */
   look(gameId: string, target: RecordTarget | null): void {
@@ -165,9 +165,8 @@ export const thoughtMemory = {
     };
     const same = k.records?.room === t.room && k.records.items.length === 1 && k.records.items[0].id === t.id;
     const list = [k.records, k.other].find((h) => h && h.from !== 'page' && !(h.items.length === 1 && h.items[0].id === t.id)) ?? null;
-    const own = ownWords(gameId, k), text = own.trim() || !t.says ? own : `${t.says} `;
-    if (text && text !== own) pageWords.set(gameId, text); else pageWords.delete(gameId);
-    thoughtMemory.change(gameId, { text, records, other: list, error: null, ...(same ? {} : { kind: null }) });
+    const own = ownWords(k), said = own.trim() || !t.says ? null : `${t.says} `;
+    thoughtMemory.change(gameId, { text: said ?? own, said, records, other: list, error: null, ...(same ? {} : { kind: null }) });
   },
   /** The button on a record's page: attach the record and open the composer. */
   tell(gameId: string): void {
@@ -193,11 +192,11 @@ export const thoughtMemory = {
     // A list that waited beside the sent record is still unsent: it is the choice again.
     const waiting = thoughtMemory.of(gameId).other;
     const left = waiting && waiting.from !== 'page' ? waiting : null;
-    thoughtMemory.change(gameId, r.ok ? { sending: false, text: '', kind: null, records: left, other: null, sent: { ...r.data, worker } } : { sending: false, error: r.error });
+    thoughtMemory.change(gameId, r.ok ? { sending: false, text: '', said: null, kind: null, records: left, other: null, sent: { ...r.data, worker } } : { sending: false, error: r.error });
     return r.ok;
   },
   /** The page goes away and comes back: only what the tab keeps is left (tests). */
-  reload(): void { kept.clear(); looking.clear(); pageWords.clear(); for (const cb of listeners) cb(); },
+  reload(): void { kept.clear(); looking.clear(); for (const cb of listeners) cb(); },
   /** Everything, for every game (tests: one visit per test). */
   forget(): void { for (const id of kept.keys()) writeTab(STORE + id, null); thoughtMemory.reload(); },
 };

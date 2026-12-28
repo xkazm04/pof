@@ -22,7 +22,7 @@ import s from './Story.module.css';
 function wrongWith(q: StoryQuest, leads: readonly StoryLeadItem[] = []): string {
   return [
     ...(q.stuck ? [`\u201C${q.title}\u201D can not be reached. ${q.stuck.say}`] : []),
-    ...(leads.length ? [`From playing it through, a lead and not proof: ${leads.map((x) => x.say).join(' ')}`] : []),
+    ...(leads.length ? [`${leads.map((x) => x.say).join(' ')} That is a lead from playing the story through, not proof.`] : []),
   ].join(' ');
 }
 
