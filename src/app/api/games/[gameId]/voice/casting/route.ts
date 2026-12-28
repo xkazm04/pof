@@ -7,7 +7,7 @@
  * `./verdict` and `./close`. Never a clone of a real person's voice (description only, no reference audio).
  */
 import type { NextRequest } from 'next/server';
-import { apiError, apiSuccess } from '@/lib/api-utils';
+import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
 import { getVoiceDb, questRoot, VOICE_GAMES } from '@/lib/voice/conn';
 import { syncQueue } from '@/lib/voice/lineQueue';
@@ -30,7 +30,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     if (!ID.test(character)) return apiError('character must be a lowercase id', 400);
     return apiSuccess({ ...castingView(db, questRoot(), gameId, character), demand });
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'voice casting GET failed', 500);
+    return apiFault(e, 'voice casting GET failed');
   }
 }
 
@@ -73,6 +73,6 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     const log = writeCastingLog(db, questRoot(), gameId, b.characterId);
     return apiSuccess({ ...r.data, log });
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'voice casting POST failed', 500);
+    return apiFault(e, 'voice casting POST failed');
   }
 }

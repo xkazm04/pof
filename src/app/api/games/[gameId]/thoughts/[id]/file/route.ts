@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import { Readable } from 'node:stream';
 import type { NextRequest } from 'next/server';
-import { apiError } from '@/lib/api-utils';
+import { apiError, apiFault } from '@/lib/api-utils';
 import { findThoughtFile, thoughtFolders } from '@/lib/dispatch/thoughtFiles';
 import { getRunState, getThought } from '@/lib/dispatch/thoughtStore';
 import { pofGameDir } from '@/lib/floor/read/places';
@@ -42,6 +42,6 @@ export async function GET(req: NextRequest, ctx: Ctx) {
       headers: { 'Content-Type': file.data.type, 'Content-Length': String(file.data.size), 'Cache-Control': 'private, max-age=60', 'X-Content-Type-Options': 'nosniff' },
     });
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'thought file GET failed', 500);
+    return apiFault(e, 'thought file GET failed');
   }
 }

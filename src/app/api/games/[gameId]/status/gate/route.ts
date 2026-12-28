@@ -4,17 +4,17 @@
  * The page sends it back as `x-poof-gate` on `POST .../status/actions` and re-fetches it before `expiresAt`.
  */
 import type { NextRequest } from 'next/server';
-import { apiError, apiSuccess } from '@/lib/api-utils';
+import { apiError, apiSuccess, withRoute } from '@/lib/api-utils';
 import { isWellFormedGameId } from '@/lib/games/types';
 import { isBrowserFetch, mintGateToken, notThePage } from '@/lib/voice/gate';
 
 type Ctx = { params: Promise<{ gameId: string }> };
 
-export async function GET(req: NextRequest, ctx: Ctx) {
+export const GET = withRoute(async (req: NextRequest, ctx: Ctx) => {
   const { gameId } = await ctx.params;
   if (!isWellFormedGameId(gameId)) return apiError('Unknown game', 404);
   if (!isBrowserFetch(req.headers)) {
     return apiError(notThePage(req.headers, 'Human gate: the Floor Plan token is issued only to the Floor Plan page in a browser.'), 403);
   }
   return apiSuccess(mintGateToken());
-}
+}, 'Unable to give a page token');

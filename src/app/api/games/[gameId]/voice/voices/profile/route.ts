@@ -5,7 +5,7 @@
  * how many lines the edit un-proved (their approved take was rendered with the old recipe).
  */
 import type { NextRequest } from 'next/server';
-import { apiError, apiSuccess } from '@/lib/api-utils';
+import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
 import { writeCastingLog } from '@/lib/voice/castingView';
 import { getVoiceDb, questRoot, VOICE_GAMES } from '@/lib/voice/conn';
 import { gateRefusal } from '@/lib/voice/gate';
@@ -25,6 +25,6 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     if (r.ok) writeCastingLog(getVoiceDb(), questRoot(), gameId, r.voice.characterId); // it lists the profile changes
     return r.ok ? apiSuccess({ voice: r.voice, unproven: r.unproven }) : apiError(r.error, r.status);
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'voice profile POST failed', 500);
+    return apiFault(e, 'voice profile POST failed');
   }
 }

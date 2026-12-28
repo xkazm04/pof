@@ -22,6 +22,7 @@ import {
   type DecisionState, type HistoryKind, type InboxKind, type Milestone, type ProblemAction, type ViewBlock,
 } from '@pof-std/contracts';
 import { z } from 'zod';
+import { logger } from '@/lib/logger';
 import { builtInGame } from '@/lib/games/registry';
 import { closeGameId } from './gameRefusal';
 import { isWellFormedGameId } from '@/lib/games/types';
@@ -127,6 +128,7 @@ export function run<T>(gameId: string, opts: WriteOpts, body: (db: Database.Data
     out = db.transaction(() => body(db, at))();
   } catch (e) {
     if (e instanceof Refusal) return { ok: false, error: e.message, status: e.status };
+    logger.error(`[status] a write for ${gameId} failed, nothing was changed:`, e);
     return { ok: false, error: `status write failed, nothing was changed: ${e instanceof Error ? e.message : String(e)}`, status: 500 };
   }
   if (out.changed) publishStatusChanged(gameId, at);
@@ -964,6 +966,7 @@ export function expireInbox(now: Date, opts: WriteOpts & { gameId?: string } = {
       return due;
     })();
   } catch (e) {
+    logger.error('[status] expiring clicks failed, nothing was changed:', e);
     return { ok: false, error: `inbox expiry failed, nothing was changed: ${e instanceof Error ? e.message : String(e)}`, status: 500 };
   }
   for (const g of new Set(rows.map((r) => r.game_id))) publishStatusChanged(g, at);

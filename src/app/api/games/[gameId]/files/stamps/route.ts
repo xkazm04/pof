@@ -4,7 +4,7 @@
  * names hundreds of paths, so a device that may only look can ask too. The path rules are those of `files/media`; a file that may not be served is left out.
  */
 import type { NextRequest } from 'next/server';
-import { apiError, apiSuccess } from '@/lib/api-utils';
+import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
 import { refuseCrossSite } from '@/lib/api-auth';
 import { isWellFormedGameId } from '@/lib/games/types';
 import { resolveGame } from '@/lib/games/registered/registeredGames';
@@ -23,6 +23,6 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     if (!Array.isArray(paths) || paths.some((p) => typeof p !== 'string')) return apiError('paths must be a list of file paths', 400);
     return apiSuccess({ now: Date.now(), files: mediaStamps(gameId, paths as string[]) });
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'media stamps failed', 500);
+    return apiFault(e, 'media stamps failed');
   }
 }

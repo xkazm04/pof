@@ -7,7 +7,7 @@
  * (the studio GET is not either). A malformed `since` is 400.
  */
 import type { NextRequest } from 'next/server';
-import { apiError } from '@/lib/api-utils';
+import { apiFault } from '@/lib/api-utils';
 import { respondStudio, studioGame, type GameCtx } from '@/lib/decision-studio/routeHelpers';
 import { listAnswers } from '@/lib/decision-studio/studio';
 
@@ -18,6 +18,6 @@ export async function GET(req: NextRequest, ctx: GameCtx) {
     const since = req.nextUrl.searchParams.get('since') ?? undefined;
     return respondStudio(listAnswers(g.gameId, since));
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'reading the answers failed', 500);
+    return apiFault(e, 'reading the answers failed');
   }
 }

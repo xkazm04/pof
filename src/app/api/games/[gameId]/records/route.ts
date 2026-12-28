@@ -9,7 +9,7 @@
  * Read-only. Writes go through `POST .../status/write` (`setRecords`, `removeRecords`).
  */
 import type { NextRequest } from 'next/server';
-import { apiError, apiSuccess } from '@/lib/api-utils';
+import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
 import { cannotRead } from '@/lib/game-status/damaged';
 import { fileReader, partProof, type ProofRead } from '@/lib/game-status/proof';
 import { getGameRecord, listCollections, listGameRecords, type GameRecord } from '@/lib/game-status/records';
@@ -55,6 +55,6 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     const bad = all.filter((r) => r.unreadable).map((r) => r.name);
     return apiSuccess({ gameId, collection, records: here.map(briefOf(read)), ...(bad.length ? { note: `${cannotRead('record', bad)} Write them again with setRecords.` } : {}), ...(from + here.length < all.length ? { next: from + here.length } : {}) });
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'records GET failed', 500);
+    return apiFault(e, 'records GET failed');
   }
 }

@@ -47,7 +47,10 @@ Answers are `{ success: true, data }` or `{ success: false, error }` (`src/types
 |---|---|
 | `apiSuccess(data, status?)`, `apiError(message, status?, details?)` | `apiFetch<T>(url, init?)` returns the data, throws on an error |
 | `readJsonObject(req)`: a body that is not a JSON object is a 400 | `tryApiFetch<T>(url, init?)` returns a `Result<T, string>` |
-| `withRoute(handler, fallback)`: a throw is logged and becomes a 500 | an answer that is not JSON reads "Request failed (HTTP n)" |
+| `withRoute(handler, fallback)`, or `apiFault(e, fallback)` in a handler's own `catch`: a throw is logged and becomes a 500 | an answer that is not JSON reads "Request failed (HTTP n)" |
+
+No fault stays silent: `src/__tests__/api/route-faults.test.ts` calls every handler with a request and a database that throw, and expects the
+envelope and a line in the log. A 500 that a write module answers itself (`run` in `game-status/writes.ts`, `guard` in the Studio) is logged there.
 
 `fileResponse` (`src/lib/file-response.ts`) serves a file with byte ranges, for sounds and clips.
 

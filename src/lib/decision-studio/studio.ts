@@ -59,6 +59,7 @@ function guard<T>(fn: () => T, failed = 'studio write failed, nothing was change
     return { ok: true, data: fn() };
   } catch (e) {
     if (e instanceof Refusal) return { ok: false, error: e.message, status: e.status };
+    logger.error(`[studio] ${failed}:`, e);
     return { ok: false, error: `${failed}: ${e instanceof Error ? e.message : String(e)}`, status: 500 };
   }
 }

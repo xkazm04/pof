@@ -5,7 +5,7 @@
  */
 import type { NextRequest } from 'next/server';
 import { requireOperator } from '@/lib/api-auth';
-import { apiError, apiSuccess } from '@/lib/api-utils';
+import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
 import { sessionBrief } from '@/lib/dispatch/sessionBrief';
 import { getThought } from '@/lib/dispatch/thoughtStore';
 import { resolveGame } from '@/lib/games/registered/registeredGames';
@@ -29,6 +29,6 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     const { records, ...rest } = thought;
     return apiSuccess({ thought: records ? rest : thought, brief });
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'reading the thought failed', 500);
+    return apiFault(e, 'reading the thought failed');
   }
 }

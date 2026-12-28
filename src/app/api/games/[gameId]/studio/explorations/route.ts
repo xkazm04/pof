@@ -6,7 +6,7 @@
  */
 import type { NextRequest } from 'next/server';
 import { requireOperator } from '@/lib/api-auth';
-import { apiError, apiSuccess, readJsonObject } from '@/lib/api-utils';
+import { apiError, apiFault, apiSuccess, readJsonObject } from '@/lib/api-utils';
 import { studioGame, type GameCtx } from '@/lib/decision-studio/routeHelpers';
 import { hasStatus } from '@/lib/game-status/snapshot';
 import { settledNotice } from '@/lib/decision-studio/settledNotice';
@@ -28,6 +28,6 @@ export async function POST(req: NextRequest, ctx: GameCtx) {
     if (!r.ok) return apiError(r.error, r.status);
     return apiSuccess({ exploration: r.data, ...settledNotice(g.gameId, r.data.dimension) }, 201);
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'opening the exploration failed', 500);
+    return apiFault(e, 'opening the exploration failed');
   }
 }

@@ -5,7 +5,7 @@
  */
 import type { NextRequest } from 'next/server';
 import { requireOperator } from '@/lib/api-auth';
-import { apiError, apiSuccess } from '@/lib/api-utils';
+import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
 import { settleStudioItem } from '@/lib/decision-studio/ownerWaiting';
 import { isWellFormedGameId } from '@/lib/games/types';
 import { ackInbox } from '@/lib/game-status/writes';
@@ -31,6 +31,6 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     if (!r.ok) return apiError(r.error, r.status);
     return apiSuccess(r.data);
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'inbox ack failed', 500);
+    return apiFault(e, 'inbox ack failed');
   }
 }

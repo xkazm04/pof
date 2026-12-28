@@ -11,7 +11,7 @@
 import type { NextRequest } from 'next/server';
 import { InboxStateSchema, type InboxItem } from '@pof-std/contracts';
 import { requireOperator } from '@/lib/api-auth';
-import { apiError, apiSuccess } from '@/lib/api-utils';
+import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
 import { looseObject } from '@/lib/floor/door';
 import { pickDetail } from '@/lib/decision-studio/ownerPick';
 import { listStudioWaiting } from '@/lib/decision-studio/ownerWaiting';
@@ -63,6 +63,6 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     });
     return apiSuccess({ items: picked, studio: listStudioWaiting(gameId), hasStatus: hasStatus(gameId) });
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'inbox GET failed', 500);
+    return apiFault(e, 'inbox GET failed');
   }
 }

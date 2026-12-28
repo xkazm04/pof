@@ -5,7 +5,7 @@
  * registered one (WP-H1) from its `pof.game.json` (`resolveGame`); an unknown game is 404, a known one whose folder cannot be read is 409, each with the reason.
  */
 import type { NextRequest } from 'next/server';
-import { apiError, apiSuccess } from '@/lib/api-utils';
+import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
 import { unreadableGameRefusal } from '@/lib/game-status/gameRefusal';
 import { resolveGame } from '@/lib/games/registered/registeredGames';
 import { readWhereItStands } from '@/lib/games/whereItStands';
@@ -22,6 +22,6 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
     }
     return apiSuccess(await readWhereItStands(game.data));
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'where GET failed', 500);
+    return apiFault(e, 'where GET failed');
   }
 }

@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { apiError, apiSuccess } from '@/lib/api-utils';
+import { apiError, apiSuccess, withRoute } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
 import { findStoryGraphs } from '@/lib/story/story-db-conn';
 import { DEFAULT_WALK_SAMPLES, MAX_WALK_SAMPLES, startWalkJob } from '@/lib/story/walk-jobs';
@@ -30,7 +30,7 @@ const bodySchema = z.strictObject({
  * evidence is `verified` against exactly that revision. Its findings are LEADS (state altitude),
  * never proven defects. Operator-guarded: it spends server CPU. Writes nothing to the DB.
  */
-export async function POST(req: NextRequest) {
+export const POST = withRoute(async (req: NextRequest) => {
   const denied = requireOperator(req);
   if (denied) return denied;
   let body: unknown;
@@ -45,20 +45,16 @@ export async function POST(req: NextRequest) {
   }
   const { graphId, project, seed = 1, samples = DEFAULT_WALK_SAMPLES, cohorts } = parsed.data;
   if (cohorts && new Set(cohorts.map((c) => c.id)).size !== cohorts.length) return apiError('cohort ids must be unique', 400);
-  try {
-    const rows = findStoryGraphs(graphId, project);
-    if (rows.length === 0) return apiError(`story graph ${graphId} not found`, 404);
-    if (rows.length > 1) {
-      const projects = rows.map((r) => r.project).join(', ');
-      return apiError(`graph id ${graphId} exists in several projects (${projects}); pass project`, 409);
-    }
-    const row = rows[0];
-    const job = startWalkJob(row.graph, { seed, samples, cohorts, graphHash: row.hash });
-    return apiSuccess(
-      { jobId: job.id, state: job.state, progress: job.progress, graphId: row.graphId, project: row.project, hash: row.hash, seed, samples },
-      202,
-    );
-  } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'failed to start the walk', 500);
+  const rows = findStoryGraphs(graphId, project);
+  if (rows.length === 0) return apiError(`story graph ${graphId} not found`, 404);
+  if (rows.length > 1) {
+    const projects = rows.map((r) => r.project).join(', ');
+    return apiError(`graph id ${graphId} exists in several projects (${projects}); pass project`, 409);
   }
-}
+  const row = rows[0];
+  const job = startWalkJob(row.graph, { seed, samples, cohorts, graphHash: row.hash });
+  return apiSuccess(
+    { jobId: job.id, state: job.state, progress: job.progress, graphId: row.graphId, project: row.project, hash: row.hash, seed, samples },
+    202,
+  );
+}, 'failed to start the walk');

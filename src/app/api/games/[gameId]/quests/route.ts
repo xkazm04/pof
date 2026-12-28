@@ -7,7 +7,7 @@
  * listed with its parse error, not hidden.
  */
 import type { NextRequest } from 'next/server';
-import { apiError, apiSuccess } from '@/lib/api-utils';
+import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
 import { contractsLedger } from '@/lib/games/quests/questLedger';
 
 type Ctx = { params: Promise<{ gameId: string }> };
@@ -28,6 +28,6 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
       blocked: quests.filter((q) => q.blocked).length,
     });
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'quests GET failed', 500);
+    return apiFault(e, 'quests GET failed');
   }
 }

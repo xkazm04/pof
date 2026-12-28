@@ -6,7 +6,7 @@
  * the same refs with `already: true` and writes nothing. Answers `HandoffResult`.
  */
 import type { NextRequest } from 'next/server';
-import { apiError } from '@/lib/api-utils';
+import { apiError, apiFault } from '@/lib/api-utils';
 import { statusGateRefusal } from '@/lib/game-status/gate';
 import { handOff } from '@/lib/decision-studio/floorPlanHandoff';
 import { respondStudio, studioGame, type GameCtx } from '@/lib/decision-studio/routeHelpers';
@@ -19,6 +19,6 @@ export async function POST(req: NextRequest, ctx: GameCtx) {
     if (refusal) return apiError(refusal.replace(/Floor Plan/g, 'Decision Studio'), 403);
     return respondStudio(handOff(g.gameId));
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'studio handoff failed', 500);
+    return apiFault(e, 'studio handoff failed');
   }
 }

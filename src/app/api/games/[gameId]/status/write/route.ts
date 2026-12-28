@@ -28,7 +28,7 @@
  */
 import type { NextRequest } from 'next/server';
 import { requireOperator } from '@/lib/api-auth';
-import { apiError, apiSuccess } from '@/lib/api-utils';
+import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
 import { isWellFormedGameId } from '@/lib/games/types';
 import { resolveGame } from '@/lib/games/registered/registeredGames';
 import {
@@ -114,6 +114,6 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     if (!r.ok) return apiError(r.error, r.status);
     return apiSuccess(r.data);
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'status write failed', 500);
+    return apiFault(e, 'status write failed');
   }
 }

@@ -10,7 +10,7 @@
  * A council run that does not start leaves its direction as a request to the agent (`requestId`, with `note` saying why).
  */
 import type { NextRequest } from 'next/server';
-import { apiError, readJsonObject } from '@/lib/api-utils';
+import { apiError, apiFault, readJsonObject } from '@/lib/api-utils';
 import { statusGateRefusal } from '@/lib/game-status/gate';
 import { respondStudio, studioGame, type GameCtx } from '@/lib/decision-studio/routeHelpers';
 import { submit } from '@/lib/decision-studio/studio';
@@ -26,6 +26,6 @@ export async function POST(req: NextRequest, ctx: GameCtx) {
     if (!body.ok) return body.error;
     return respondStudio(submit(g.gameId, body.data as unknown as StudioSubmit));
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'studio submit failed', 500);
+    return apiFault(e, 'studio submit failed');
   }
 }

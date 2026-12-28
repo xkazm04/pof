@@ -5,7 +5,7 @@
  */
 import fs from 'node:fs';
 import type { NextRequest } from 'next/server';
-import { apiError } from '@/lib/api-utils';
+import { apiError, apiFault } from '@/lib/api-utils';
 import { questRoot, VOICE_GAMES } from '@/lib/voice/conn';
 import { resolveArt } from '@/lib/voice/castingView';
 
@@ -26,6 +26,6 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     if (req.headers.get('if-none-match') === headers.ETag) return new Response(null, { status: 304, headers });
     return new Response(new Uint8Array(fs.readFileSync(file)), { headers });
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'voice casting art GET failed', 500);
+    return apiFault(e, 'voice casting art GET failed');
   }
 }

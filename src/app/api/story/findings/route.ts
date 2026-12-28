@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { apiError, apiSuccess } from '@/lib/api-utils';
+import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
 import { findStoryGraphs } from '@/lib/story/story-db-conn';
 import { countFindings, timeStoryValidation } from '@/lib/story/validate';
 
@@ -34,6 +34,6 @@ export async function GET(req: NextRequest) {
       durationMs: Math.round(durationMs * 100) / 100,
     });
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'failed to validate story graph', 500);
+    return apiFault(e, 'failed to validate story graph');
   }
 }

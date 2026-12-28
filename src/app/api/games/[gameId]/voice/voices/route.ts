@@ -5,7 +5,7 @@
  * Both only add CANDIDATES; casting is the gated `./cast`. Never a clone of a real person's voice.
  */
 import type { NextRequest } from 'next/server';
-import { apiError, apiSuccess } from '@/lib/api-utils';
+import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
 import { getVoiceDb, questRoot, VOICE_GAMES } from '@/lib/voice/conn';
 import { addStockCandidate, designBusy, designForCharacter } from '@/lib/voice/design';
@@ -21,7 +21,7 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
     if (!VOICE_GAMES.includes(gameId)) return apiError(`No voice room for ${gameId}`, 404);
     return apiSuccess({ voices: listVoices(getVoiceDb(), gameId) });
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'voice voices GET failed', 500);
+    return apiFault(e, 'voice voices GET failed');
   }
 }
 
@@ -48,6 +48,6 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     });
     return r.ok ? apiSuccess(r.data) : apiError(r.error, r.error === designBusy(b.characterId) ? 409 : 422);
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'voice voices POST failed', 500);
+    return apiFault(e, 'voice voices POST failed');
   }
 }

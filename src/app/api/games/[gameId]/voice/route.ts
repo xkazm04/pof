@@ -7,7 +7,7 @@
  * `&voiceId=&profile=<json|null>` what saving that take profile would (`editCost.ts`). It changes nothing.
  */
 import type { NextRequest } from 'next/server';
-import { apiError, apiSuccess } from '@/lib/api-utils';
+import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
 import { getVoiceDb, questRoot, VOICE_GAMES } from '@/lib/voice/conn';
 import { castCosts, profileCost } from '@/lib/voice/editCost';
 import { roomState } from '@/lib/voice/room';
@@ -37,6 +37,6 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     if (view === 'status') return apiSuccess(state.status);
     return apiSuccess(state);
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'voice GET failed', 500);
+    return apiFault(e, 'voice GET failed');
   }
 }

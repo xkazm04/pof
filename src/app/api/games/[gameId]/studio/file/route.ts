@@ -4,7 +4,7 @@
  * The path form `.../studio/file/<path...>` serves the same files and lets a spike's relative URLs resolve.
  */
 import type { NextRequest } from 'next/server';
-import { apiError } from '@/lib/api-utils';
+import { apiFault } from '@/lib/api-utils';
 import { serveAsk, serveStudioFile } from '@/lib/decision-studio/fileServe';
 import { studioGame, type GameCtx } from '@/lib/decision-studio/routeHelpers';
 
@@ -14,6 +14,6 @@ export async function GET(req: NextRequest, ctx: GameCtx) {
     if (!g.ok) return g.res;
     return await serveStudioFile(g.gameId, req.nextUrl.searchParams.get('path'), serveAsk(req));
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'studio file GET failed', 500);
+    return apiFault(e, 'studio file GET failed');
   }
 }
