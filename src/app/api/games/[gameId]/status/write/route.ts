@@ -38,6 +38,7 @@ import {
 import { addQuestEvidence, type QuestEvidenceInput } from '@/lib/game-status/questEvidence';
 import { logWork, recordMetric, setProduction, type MetricInput, type ProductionInput, type WorkInput } from '@/lib/game-status/productionWrites';
 import { setRecipe, submitPart, thoughtProgress } from '@/lib/dispatch/thoughtStore';
+import { handInRefusal } from '@/lib/dispatch/handIn';
 import { sessionBrief } from '@/lib/dispatch/sessionBrief';
 import { finishThought } from '@/lib/dispatch/sessionFinish';
 import { setStructure, setSurvey } from '@/lib/game-status/floorWrites';
@@ -72,8 +73,10 @@ const HANDLERS: Record<(typeof STATUS_WRITE_OPS)[number], (gameId: string, b: Bo
   setProduction: (g, b) => setProduction(g, b as ProductionInput),
   logWork: (g, b) => logWork(g, b as unknown as WorkInput),
   recordMetric: (g, b) => recordMetric(g, b as unknown as MetricInput),
-  // A session thought whose part runs on by itself gets the next part's brief in the same answer.
+  // A picture or sound the owner could not be shown refuses the part. A session thought whose part runs on by itself gets the next part's brief in the same answer.
   submitPart: (g, b) => {
+    const unseen = handInRefusal(g, b);
+    if (unseen) return { ok: false, error: unseen, status: 400 };
     const r = submitPart(g, b as unknown as SubmitPartBody);
     const brief = r.ok && r.data.next === 'continue' ? sessionBrief(g, r.data.thought.id) : undefined;
     return r.ok && brief ? { ...r, data: { ...r.data, brief } } : r;

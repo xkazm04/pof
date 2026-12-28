@@ -26,15 +26,15 @@ export interface ThoughtView {
 export const isThought = (e: Entry) => e.op?.kind === 'thought-recipe';
 export const WORKER_WORD = { session: 'your own session', poof: "Poof's agent" } as const;
 
-/** A file the thought made, served from its worktree until the merge. */
-const fileUrl = (e: Entry, path: string | undefined) => {
+/** A file the thought made, served from its worktree until the merge. With its stamp, a replaced file is a new address. */
+const fileUrl = (e: Entry, path: string | undefined, stamp: string | undefined) => {
   if (!path) return undefined;
   const [game, , thought] = e.id.split(':');
-  return `/api/games/${encodeURIComponent(game)}/thoughts/${encodeURIComponent(thought)}/file?path=${encodeURIComponent(path)}`;
+  return `/api/games/${encodeURIComponent(game)}/thoughts/${encodeURIComponent(thought)}/file?path=${encodeURIComponent(path)}${stamp ? `&v=${encodeURIComponent(stamp)}` : ''}`;
 };
 
 /** A thought file's address, or the game path of an asset (drawn through the game's media route). */
-const pictureOf = (e: Entry, v: unknown) => ({ image: fileUrl(e, atStr(v, 'image')) ?? atStr(v, 'gameImage'), noPicture: bool(at(v, 'noPicture')) });
+const pictureOf = (e: Entry, v: unknown) => ({ image: fileUrl(e, atStr(v, 'image'), atStr(v, 'imageStamp')) ?? atStr(v, 'gameImage'), noPicture: bool(at(v, 'noPicture')) });
 
 function itemOf(e: Entry, i: unknown): ThoughtItemView {
   const own = atArr(i, 'variants');
@@ -44,7 +44,7 @@ function itemOf(e: Entry, i: unknown): ThoughtItemView {
     : (e.studies?.[exploration ?? ''] ?? []).map((v) => ({ id: v.id, label: v.label, text: v.summary, image: v.cover?.path }));
   return {
     id: atStr(i, 'id') ?? '', label: atStr(i, 'label') ?? '', type: atStr(i, 'type') ?? 'text', text: atStr(i, 'text'),
-    ...pictureOf(e, i), audio: fileUrl(e, atStr(i, 'audio')),
+    ...pictureOf(e, i), audio: fileUrl(e, atStr(i, 'audio'), atStr(i, 'audioStamp')),
     files: atArr(i, 'files').filter((f): f is string => typeof f === 'string'),
     choices, needsPick: own.length > 0 || !!exploration, picked: atStr(i, 'picked'),
   };

@@ -12,6 +12,7 @@ import { logDamaged } from '@/lib/game-status/damaged';
 import { ProblemActionSchema, RecipeSchema, THOUGHT_ENDED, type ThoughtItem, type ThoughtState, type WorkState } from '@pof-std/contracts';
 import { APPLY_FAILED_MARK, applyStopOf } from '@/lib/dispatch/apply';
 import { commandsMark, gateClick, mergeBranchOf } from '@/lib/dispatch/gateCommands';
+import { findThoughtFile, thoughtFolders } from '@/lib/dispatch/thoughtFiles';
 import { canTellSessionAgain } from '@/lib/dispatch/thoughtPending';
 import { checkKey } from '@/lib/game-status/proof';
 import { wireDimension } from '@/lib/game-status/snapshot';
@@ -21,6 +22,7 @@ import { jsonOf, looseObject, parseWith } from '@/lib/floor/door';
 import { compact, trunc } from '@/lib/floor/read/derive';
 import { hasTable, type FloorGame } from '@/lib/floor/read/game';
 import { imagePath } from '@/lib/floor/read/l0/snapshotAreas';
+import { pofGameDir } from '@/lib/floor/read/places';
 import { catalogLabel } from '@/lib/records/vocabulary';
 import type { HallOperation } from '@/lib/floor/types';
 import { decisionId } from './decisions';
@@ -52,20 +54,26 @@ function thoughtWait(state: string, reason: string | null, parts: readonly Thoug
 const NOTE_MAX = 2000;
 
 /** The items of the part under review, each field bounded by the contract's own limit. */
-function reviewItems(game: FloorGame, json: string): Record<string, unknown>[] {
+function reviewItems(game: FloorGame, t: ThoughtRow, json: string): Record<string, unknown>[] {
   const raw = jsonOf(json);
   const list = raw.ok && Array.isArray(raw.data) ? raw.data as Partial<ThoughtItem>[] : [];
+  const folders = thoughtFolders(t, game.root, pofGameDir(game.id));
+  // A part made again keeps its file names: the stamp tells the page that a picture it already holds is another one now.
+  const stampOf = (rel: unknown) => {
+    const f = typeof rel === 'string' ? findThoughtFile(folders, rel) : undefined;
+    return f?.ok ? f.data.stamp : undefined;
+  };
   // `{ path }` is the thought's own file; `{ asset }` is a picture of the game, shown when the media route has it.
   const picture = (v: unknown): Record<string, unknown> => {
     const ref = v as { path?: unknown; asset?: unknown } | undefined;
     if (!ref) return {};
-    if (str(ref.path)) return { image: ref.path };
+    if (str(ref.path)) return compact({ image: ref.path, imageStamp: stampOf(ref.path) });
     const served = hasTable(game.db, 'gs_assets') ? imagePath(game, ref) : undefined;
     return served ? { gameImage: served } : { noPicture: true };
   };
   return list.slice(0, 12).map((i) => compact({
     id: str(i.id), label: trunc(i.label, 60), type: str(i.type), text: trunc(i.text, 8000),
-    ...picture(i.image), audio: trunc(i.audio, 400),
+    ...picture(i.image), audio: trunc(i.audio, 400), audioStamp: stampOf(i.audio),
     files: i.files?.slice(0, 60).map((f) => trunc(f, 400)),
     variants: i.variants?.slice(0, 6).map((v) => compact({ id: str(v.id), label: trunc(v.label, 60), text: trunc(v.text, 2000), ...picture(v.image) })),
     explorationId: str(i.explorationId), picked: str(i.picked),
@@ -92,7 +100,7 @@ function thoughtReview(game: FloorGame, t: ThoughtRow, parts: readonly ThoughtPa
       return compact({
         id: x.part_id, index: x.idx, title: trunc(x.title, 600), gate: trunc(x.gate, 600), state: x.state,
         note: trunc([unreadItems(game, t.id, x), str(own?.trim())].filter(Boolean).join(' ') || undefined, NOTE_MAX), applyFailed: trunc(str(failed?.trim()), NOTE_MAX),
-        items: answerable ? reviewItems(game, x.items_json) : undefined,
+        items: answerable ? reviewItems(game, t, x.items_json) : undefined,
       });
     }),
   };

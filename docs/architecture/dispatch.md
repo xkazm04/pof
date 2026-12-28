@@ -256,7 +256,7 @@ and `listLiveThoughts(gameId?)`.
 
 ## Files
 
-`GET /api/games/[gameId]/thoughts/[id]/file?path=` serves a thought's pictures and audio (`.png .jpg .jpeg .webp .gif .mp3 .wav .ogg .m4a`, at most 16 MB) from its worktree until the merge, then from the game folder; for a `session` thought from the game folder, else from Poof's folder for the game. The path must be relative, without `..`, and inside the root after links are followed.
+`GET /api/games/[gameId]/thoughts/[id]/file?path=` serves a thought's pictures and audio (`.png .jpg .jpeg .webp .gif .mp3 .wav .ogg .m4a`, at most 16 MB) from its worktree until the merge, then from the game folder; for a `session` thought from the game folder, else from Poof's folder for the game. The path must be relative, without `..`, and inside the root after links are followed. The rule is `findThoughtFile` (`thoughtFiles.ts`), used in three places: this route; the Hall's read, which sends each file's stamp so that a picture made again under its old name has a new address (`&v=`) and an open page asks for it; and `handInRefusal` (`handIn.ts`), which answers a `submitPart` 400 when a picture or sound is missing, of another type, too large or outside, or when an item holds nothing. Every such path is named and nothing is stored, so the agent can hand the part in again.
 
 ## Snapshot
 

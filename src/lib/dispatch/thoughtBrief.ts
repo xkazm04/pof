@@ -93,7 +93,7 @@ function produceLine(p: RecipeProduce, paths: string): string {
 }
 
 function submitLine(ctx: PartContext, ids: string[]): string {
-  return `When the part is ready, hand it in with \`poof_status_write { gameId: "${ctx.gameId}", op: "submitPart", thoughtId: "${ctx.thought.id}", partIndex: ${ctx.thought.partIndex}, items: [...] }\`, one item per id (${ids.map((i) => `\`${i}\``).join(', ')}), each with label, type and its content (text, image, audio, files, variants). Add \`title\` once you know a better name for the thought.`;
+  return `When the part is ready, hand it in with \`poof_status_write { gameId: "${ctx.gameId}", op: "submitPart", thoughtId: "${ctx.thought.id}", partIndex: ${ctx.thought.partIndex}, items: [...] }\`, one item per id (${ids.map((i) => `\`${i}\``).join(', ')}), each with label, type and its content (text, image, audio, files, variants). Poof refuses a picture or sound it does not find at the path you give. Add \`title\` once you know a better name for the thought.`;
 }
 
 /** The current part, in full: what it produces and how to hand it in. */
