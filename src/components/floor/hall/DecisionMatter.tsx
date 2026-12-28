@@ -3,7 +3,7 @@
  * change / later) or the owner's own answer, beside the art of its subject, what it depends on and what it unblocks.
  * A draft is never shown as an answer. Where the decision does not read as proven, it says why.
  */
-import type { Entry } from './docket';
+import { decisionOf } from './docket';
 import { Icon } from './Icon';
 import { Prose } from './Prose';
 import { Provenance } from './StudioMatter';
@@ -28,7 +28,7 @@ export function ArtPanel({ src }: { src: string }) {
 export function Deps({ e, d, jump }: Pick<MatterProps, 'e' | 'd' | 'jump'>) {
   const dec = e.decision;
   if (!dec) return null;
-  const of = (ids: string[]) => ids.map((k) => d.byId.get(k)).filter((x): x is Entry => !!x);
+  const of = (ids: string[]) => ids.map((k) => decisionOf(d, k));
   return (
     <>
       <Related label="Depends on" items={of(dec.dependsOn)} onJump={jump} />

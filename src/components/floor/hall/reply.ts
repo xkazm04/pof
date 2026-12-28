@@ -209,6 +209,9 @@ export function planOf(e: Entry, q: Draft): ReplyPlan {
     return { label: 'Confirm draft', valid: true, write: { door: 'status/actions', body, says: '' },
       says: `Enter confirms the agent's draft as your answer to ${label}.${withNote}` };
   }
+  if (!ex && dec?.answer && !dec.settled) {
+    return none('Confirm', `${label} is answered, and an open problem stops it. There is nothing to confirm here; "My answer" replaces the answer.`);
+  }
   const finish = finishable(e, q) ? ` ${finishLabel(keptOf(e, q).length)} (F) ends it with them.` : '';
   if (ex && (marked || note)) {
     return { label: 'Save feedback', valid: true, write: { door: 'studio/submit', body: submitBody(e, q, {}), says: '' },

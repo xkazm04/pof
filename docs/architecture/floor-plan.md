@@ -443,6 +443,11 @@ The Hall writes the owner's decisions (through the status, Studio and thought do
   yet waits for the agent, also after a reload. **Answer again** opens any of them for another answer. A click the agent
   could not apply is asked for until the owner answers its target again or presses **Dismiss**; its matter keeps the
   agent's reason either way (`read/hall/operations.ts`, `dealtWith`).
+- **The queue asks for the cheapest answer first** (`docket.ts`, `DECISION_RANK`): what takes one press (an option, a draft to
+  confirm) comes before what has to be written, and what rests on an unsettled decision comes last. In a group, the decision
+  that holds up the most others comes first and says how many ("Holds up 3"); its page names what it depends on and
+  unblocks, each with a way to it (`decisionOf`: the lists hold subjects, not Hall ids). A decision that is answered and
+  stopped by an open problem has nothing to confirm, so it is with the agent; a problem the owner must decide is its own item.
 - **Typed words are never lost unsent.** A note beside a conflict choice, a recheck, a review or a draft confirmation
   goes with the answer, and the reply bar says so; an ask without choices is answered in the owner's words. A write that
   did not carry some words leaves them in the draft (`reply.ts`, `unsentOf`).
