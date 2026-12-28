@@ -32,7 +32,7 @@ export function VoiceProfile({ v, gate, onChanged }: { v: VoiceRow; gate: string
   const box = { fontSize: 15, padding: '4px 6px', border: '1px solid var(--line)', borderRadius: 4, background: 'var(--surface)', color: 'var(--ink)', width: 76 } as const;
   return (
     <div data-testid="voice-profile" style={{ display: 'grid', gap: 4 }}>
-      <MicroLabel mono uppercase tone="muted">Take profile {v.takeProfile ? '' : '(none: provider defaults)'}</MicroLabel>
+      <MicroLabel mono uppercase tone="muted">Take profile {v.takeProfile ? '' : v.profileUnreadable ? '(can not be read: save it again, or clear it)' : '(none: provider defaults)'}</MicroLabel>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'end' }}>
         <label style={{ display: 'grid', gap: 2, fontSize: 14, color: 'var(--ink-3)' }}>Model
           <select data-testid="voice-profile-model" value={p.model} onChange={(e) => setP({ ...p, model: e.target.value })} style={{ ...box, width: 'auto' }}>
@@ -46,7 +46,7 @@ export function VoiceProfile({ v, gate, onChanged }: { v: VoiceRow; gate: string
           </label>
         ))}
         <RoomButton testId="voice-profile-save" disabled={!gate} onClick={() => void save(p)}>{cost?.unproves ? `Save and un-prove ${lines(cost.unproves)}` : 'Save profile'}</RoomButton>
-        {v.takeProfile && <RoomButton testId="voice-profile-clear" disabled={!gate} onClick={() => void save(null)}>Clear</RoomButton>}
+        {(v.takeProfile || v.profileUnreadable) && <RoomButton testId="voice-profile-clear" disabled={!gate} onClick={() => void save(null)}>Clear</RoomButton>}
       </div>
       <span role="status" data-testid="voice-profile-cost" style={{ fontSize: 14, color: 'var(--partial-ink)' }}>
         {!edited ? '' : read.kind === 'error' ? `What this un-proves is not known (${read.reason})` : costWords(cost) ?? ''}

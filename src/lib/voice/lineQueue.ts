@@ -110,8 +110,8 @@ export function staleReason(t: TakeRow, line: QueueLine, ctx: VoiceCtx): StaleRe
   const cast = ctx.cast.get(line.speaker) ?? null;
   if (cast === null) return 'audition';
   if (t.voiceId !== cast) return 'recast';
-  const profile = ctx.voices.get(t.voiceId)?.takeProfile;
-  if (profile && !profileMatches(t.settings, profile)) return 'profile-changed';
+  const voice = ctx.voices.get(t.voiceId);
+  if (voice?.profileUnreadable || (voice?.takeProfile && !profileMatches(t.settings, voice.takeProfile))) return 'profile-changed';
   return null;
 }
 

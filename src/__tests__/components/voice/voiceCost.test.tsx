@@ -78,6 +78,17 @@ describe('Cast and Save profile', () => {
     expect(posted).toEqual([]);
   });
 
+  it('a take profile that can not be read says so, loads a recipe one can save, and can be cleared', async () => {
+    const lost: VoiceRow = { ...CAST, takeProfile: null, profileUnreadable: true };
+    inGame(<VoiceCast queue={QUEUE} voices={[lost]} gate="T" onChanged={() => {}} />);
+    expect(screen.getByTestId('voice-profile').textContent).toContain('can not be read');
+    expect((screen.getByTestId('voice-profile-model') as HTMLSelectElement).value).toBe('eleven_v3');
+    expect(screen.queryByTestId('voice-profile-clear')).not.toBeNull();
+    fireEvent.click(screen.getByTestId('voice-profile-save'));
+    await waitFor(() => expect(posted.some((u) => u.endsWith('/voices/profile'))).toBe(true));
+    expect(neverApproved([lost], lost, null)).toMatch(/^The take profile of Voice v1 can not be read/);
+  });
+
   it('a round that casts another voice says it above the send', async () => {
     const round = {
       round: { id: 'r1', roundNo: 2, status: 'open', brief: 'b', sampleText: 's', createdAt: 1, ownerNote: null },

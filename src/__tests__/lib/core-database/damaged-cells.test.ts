@@ -20,10 +20,11 @@ import { logger } from '@/lib/logger';
 import { listStoryGraphs, saveStoryGraph } from '@/lib/story/story-db-conn';
 import type { StoryGraph } from '@/lib/story/types';
 import { addStockCandidate } from '@/lib/voice/design';
-import { queueEntries, syncQueue } from '@/lib/voice/lineQueue';
+import { approvalRefusal } from '@/lib/voice/approval';
+import { queueEntries, syncQueue, voiceCtx } from '@/lib/voice/lineQueue';
 import { editTakeProfile } from '@/lib/voice/profileEdit';
 import { generateTakes, type TakeDeps } from '@/lib/voice/takes';
-import { castVoice, createVoiceDb, getTake, listVoiceChanges, listVoices, setVerdict, verdictFeed } from '@/lib/voice/voice-db';
+import { castVoice, createVoiceDb, getTake, listLines, listVoiceChanges, listVoices, setVerdict, verdictFeed } from '@/lib/voice/voice-db';
 import { makeFixtureRoot, writeQuest } from '../voice/voiceFixture';
 
 afterAll(() => { getDb().close(); fs.rmSync(String(process.env.POF_VOICE_DIR), { recursive: true, force: true }); });
@@ -70,6 +71,21 @@ describe('the voice room', () => {
     expect(synth).not.toHaveBeenCalled();
     expect(editTakeProfile(db, 'gtai', root, made.voice, { model: 'eleven_v3', speed: 1, stability: 0.5, style: 0 }).ok).toBe(true);
     expect(line('z1').state).toBe('proven');
+  });
+
+  it('a damaged take profile stands for nothing: not a recipe to load, and not the match of a damaged take', async () => {
+    const made = await proven();
+    for (const bad of [HALF, '{"model":"eleven_v3"}', '[]']) {
+      db.prepare('UPDATE voice_voices SET takeProfile = ? WHERE id = ?').run(bad, made.voice);
+      expect(listVoices(db, 'gtai').find((v) => v.id === made.voice)).toMatchObject({ takeProfile: null, profileUnreadable: true });
+    }
+    db.prepare('UPDATE voice_takes SET settings = ? WHERE id = ?').run(HALF, made.take);
+    expect(line('z1').state).toBe('no-takes');
+    const z1 = listLines(db, 'gtai').find((l) => l.lineId === 'z1')!;
+    expect(approvalRefusal(getTake(db, made.take)!, z1, voiceCtx(db, 'gtai'))).toMatch(/^The take profile of Chris can not be read\./);
+    // Cleared, the voice has none again, and says so.
+    expect(editTakeProfile(db, 'gtai', root, made.voice, null).ok).toBe(true);
+    expect(listVoices(db, 'gtai').find((v) => v.id === made.voice)).not.toHaveProperty('profileUnreadable');
   });
 
   it('damaged settings, previews, purpose and history keep their rows', async () => {

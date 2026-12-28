@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from 'react';
 import { MicroLabel } from '@/components/ui/MicroLabel';
 import { RoomButton, RoomTextarea } from '@/components/workroom/controls';
 import { useKeptText } from '@/components/workroom/keptText';
-import type { VoiceRow } from '@/lib/voice/types';
+import { profileLost, type VoiceRow } from '@/lib/voice/types';
 import { useVoiceApi } from './voiceApi';
 import { useRun } from './runs';
 import { TAKE_MODELS, type LineKey } from './voiceRoomData';
@@ -23,6 +23,7 @@ export function neverApproved(voices: readonly VoiceRow[], target: VoiceRow | un
   if (!target) return null;
   if (!cast) return `These are auditions: nobody is cast for this speaker. They count once ${target.name} is cast.`;
   if (target.id !== cast.id) return `No take of this can be approved: ${cast.name} is cast for this speaker, not ${target.name}.`;
+  if (cast.profileUnreadable) return profileLost(cast.name);
   const profile = cast.takeProfile;
   return profile && model && model !== profile.model ? `No take of this can be approved: the take profile of ${cast.name} says ${profile.model}, not ${model}.` : null;
 }
@@ -87,7 +88,7 @@ export function VoiceGenerate({ line, text, voices, onGenerated }: {
         <span data-testid="voice-generate-cost" style={{ fontSize: 14, color: 'var(--ink-3)', alignSelf: 'center' }}>about {text.length * k} characters</span>
       </div>
       {vain && <span role="status" data-testid="voice-generate-vain" style={{ fontSize: 14, color: 'var(--partial-ink)' }}>{vain}</span>}
-      <span data-testid="voice-generate-profile" style={{ fontSize: 14, color: 'var(--ink-3)' }}>{profile ? `Takes default to ${target?.name}'s take profile: ${profile.model}, speed ${profile.speed}, stability ${profile.stability}, style ${profile.style}.` : 'No take profile on this voice: provider defaults.'}</span>
+      <span data-testid="voice-generate-profile" style={{ fontSize: 14, color: 'var(--ink-3)' }}>{profile ? `Takes default to ${target?.name}'s take profile: ${profile.model}, speed ${profile.speed}, stability ${profile.stability}, style ${profile.style}.` : target?.profileUnreadable ? '' : 'No take profile on this voice: provider defaults.'}</span>
       {voices.length === 0 && <span style={{ fontSize: 14, color: 'var(--partial-ink)' }}>No voice for this speaker yet: design one in Cast first.</span>}
       {msg && <span role={msg.ok ? 'status' : 'alert'} style={{ fontSize: 14, color: msg.ok ? 'var(--signal-ok)' : 'var(--signal-bad-ink)' }}>{msg.text}</span>}
     </div>

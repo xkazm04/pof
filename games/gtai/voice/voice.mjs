@@ -220,7 +220,7 @@ async function main() {
       const r = await call('/voices');
       const who = opt('character');
       for (const v of r.voices.filter((x) => !who || x.characterId === who)) {
-        out(`  ${pad(v.characterId, 20)} ${pad(v.status, 10)} ${pad(v.source, 9)} ${v.id} ${v.name}${v.takeProfile ? ` · profile ${v.takeProfile.model} speed ${v.takeProfile.speed} stab ${v.takeProfile.stability} style ${v.takeProfile.style}` : ''}`);
+        out(`  ${pad(v.characterId, 20)} ${pad(v.status, 10)} ${pad(v.source, 9)} ${v.id} ${v.name}${v.takeProfile ? ` · profile ${v.takeProfile.model} speed ${v.takeProfile.speed} stab ${v.takeProfile.stability} style ${v.takeProfile.style}` : v.profileUnreadable ? ' · its take profile can not be read' : ''}`);
       }
       return;
     }

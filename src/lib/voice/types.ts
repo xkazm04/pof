@@ -64,6 +64,8 @@ export interface VoiceRow {
   updatedAt: number;
   /** The render recipe decided for this voice (set on the Cast tab, gated); null/absent = none decided. */
   takeProfile?: TakeProfile | null;
+  /** A recipe was decided and its stored text can no longer be read: no take counts as made with it until it is saved again or cleared. */
+  profileUnreadable?: true;
 }
 
 /** A cast voice's take profile: the settings every take for it defaults to, and an approval is bound to. */
@@ -73,6 +75,10 @@ export interface TakeProfile {
   stability: number;
   style: number;
 }
+
+/** Why nothing is made or approved for a voice whose stored take profile can not be read. */
+export const profileLost = (name: string): string =>
+  `The take profile of ${name} can not be read. Save it again on the Cast tab, or clear it.`;
 
 export interface QueueLine {
   gameId: string;

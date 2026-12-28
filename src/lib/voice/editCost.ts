@@ -46,5 +46,5 @@ export function castCosts(db: Database.Database, gameId: string, root: string): 
 export function profileCost(db: Database.Database, gameId: string, root: string, voiceId: string, profile: TakeProfile | null): EditCost | null {
   const now = readNow(db, gameId, root);
   const v = now.ctx.voices.get(voiceId);
-  return v ? cost(now, { ...now.ctx, voices: new Map(now.ctx.voices).set(voiceId, { ...v, takeProfile: profile }) }) : null;
+  return v ? cost(now, { ...now.ctx, voices: new Map(now.ctx.voices).set(voiceId, { ...v, takeProfile: profile, profileUnreadable: undefined }) }) : null;
 }

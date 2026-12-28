@@ -8,6 +8,7 @@ import { addMissingColumns, readJsonCell } from '@/lib/db-utils';
 import { logDamaged, storedJson } from '@/lib/game-status/damaged';
 import { announceVoice } from '@/lib/voice/announce';
 import { readbackStateOf } from '@/lib/voice/readbackState';
+import { isProfile } from '@/lib/voice/takeProfile';
 import type { QueueLine, ReadbackStatus, TakeProfile, TakeRow, TakeSettings, VerdictEvent, VerdictFeedItem, VoiceChange, VoiceRow } from '@/lib/voice/types';
 
 type Db = Database.Database;
@@ -52,7 +53,7 @@ export function createVoiceDb(db: Db): void {
   });
 }
 
-/** A damaged recipe has a model no provider has: it matches no take, so nothing counts as proven by it. */
+/** The settings of a take that can not be read: a model no provider has, so they match no take profile. */
 const NOT_READABLE: TakeSettings = { model: 'not readable', stability: 0.5, similarityBoost: 0.75, style: 0, speed: 1 };
 
 /** A stored JSON cell. One that can not be read is logged and costs its own row this value, never the list. */
@@ -63,11 +64,14 @@ function cell<T extends object>(gameId: unknown, what: string, row: unknown, raw
   return otherwise;
 }
 
-const voiceOf = (r: Raw): VoiceRow => ({
-  ...(r as unknown as VoiceRow),
-  previews: cell(r.gameId, 'previews of the voice', r.id, r.previews, []),
-  takeProfile: r.takeProfile ? cell<TakeProfile>(r.gameId, 'take profile of the voice', r.id, r.takeProfile, NOT_READABLE) : null,
-});
+/** A damaged take profile is not the same as none: `profileUnreadable` says so, and no value stands in for it. */
+function voiceOf(r: Raw): VoiceRow {
+  const stored = r.takeProfile ? readJsonCell(r.takeProfile, false) : null;
+  const takeProfile = isProfile(stored) ? stored : null;
+  const lost = Boolean(r.takeProfile) && !takeProfile;
+  if (lost) logDamaged(String(r.gameId), 'take profile of the voice', String(r.id), String(r.takeProfile));
+  return { ...(r as unknown as VoiceRow), previews: cell(r.gameId, 'previews of the voice', r.id, r.previews, []), takeProfile, ...(lost ? { profileUnreadable: true as const } : {}) };
+}
 const lineOf = (r: Raw): QueueLine => {
   const { whenTags, ...rest } = r;
   return { ...(rest as unknown as QueueLine), purpose: cell(r.gameId, 'purpose of the line', r.lineId, r.purpose, []), when: cell(r.gameId, 'tags of the line', r.lineId, whenTags ?? '[]', []), present: r.present === 1 };
