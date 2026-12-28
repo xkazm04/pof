@@ -206,6 +206,17 @@ describe('recordMetric', () => {
     expect(metric('fps-low').value).toBe(METRIC_HISTORY_MAX + 5);
   });
 
+  it('words in place of a number are not said to miss the target', () => {
+    onboard();
+    must(recordMetric(G, { ...fps, value: 61 }, { db, now: at(1) }));
+    expect(must(recordMetric(G, { id: 'fps-low', value: 'not measured' }, { db, now: at(2) })).met).toBeUndefined();
+    must(recordMetric(G, { id: 'fps-low', value: 'still not measured' }, { db, now: at(3) }));
+    must(recordMetric(G, { id: 'fps-low', value: 40 }, { db, now: at(4) }));
+    expect(lines()).toEqual([
+      'Indicator recorded: Frame rate 61 fps', 'Frame rate can not be held against its target now: not measured', 'Frame rate misses its target: 40 fps',
+    ]);
+  });
+
   it('a text value is never put into the numeric history', () => {
     onboard();
     must(recordMetric(G, { id: 'engine', label: 'Godot', kind: 'stack', value: '4.7.1' }, { db, now: at(1) }));

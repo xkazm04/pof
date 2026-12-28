@@ -304,6 +304,20 @@ describe('validation', () => {
     expect(decision(g, 'vision.scope')).toMatchObject({ state: 'asked' });
   });
 
+  it('a blocked decision that was asked, then left for another question, is still blocked', () => {
+    const g = freshGame();
+    onboard(g);
+    writeDecision(g, { dimension: 'look.art', action: 'block', reason: 'Waits for the artist' });
+    writeDecision(g, { dimension: 'look.art', action: 'ask' });
+    writeDecision(g, { dimension: 'vision.scope', action: 'ask' });
+    expect(decision(g, 'look.art')).toMatchObject({ state: 'blocked', reason: 'Waits for the artist' });
+    writeDecision(g, { dimension: 'tech.engine', action: 'confirm', value: 'Godot' });
+    writeDecision(g, { dimension: 'tech.engine', action: 'block', reason: 'Licence unclear' });
+    writeDecision(g, { dimension: 'tech.engine', action: 'ask' });
+    writeDecision(g, { dimension: 'vision.scope', action: 'ask' });
+    expect(decision(g, 'tech.engine')).toMatchObject({ state: 'blocked', answer: 'Godot', reason: 'Licence unclear' });
+  });
+
   it('a confirmed answer that was asked again, then left for another question, is still confirmed', () => {
     const g = freshGame();
     onboard(g);

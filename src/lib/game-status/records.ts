@@ -266,7 +266,7 @@ export function removeRecords(gameId: string, input: unknown, opts: WriteOpts = 
     const parsed = runParse(RemoveSchema, input);
     if (!parsed.ok) return refuse(issuesText('', parsed.issues.slice(0, ISSUES_SHOWN)));
     const x = parsed.value, by = byOf(x.by), c = readCollection(db, gameId, x.collection) ?? refuse(`${gameId} has no collection "${x.collection}"`, 404);
-    const here = listGameRecords(db, gameId, c.id), ids = x.ids ?? here.map((r) => r.id);
+    const here = listGameRecords(db, gameId, c.id), ids = x.ids ? [...new Set(x.ids)] : here.map((r) => r.id);
     const lost = ids.filter((id) => !here.some((r) => r.id === id));
     if (lost.length) refuse(`"${c.id}" has no record ${lost.slice(0, 8).map((i) => `"${i}"`).join(', ')}${lost.length > 8 ? ` and ${lost.length - 8} more` : ''}`, 404);
     const mark = db.prepare('UPDATE gs_records SET removed_at = ?, removed_why = ? WHERE game_id = ? AND collection = ? AND id = ?');

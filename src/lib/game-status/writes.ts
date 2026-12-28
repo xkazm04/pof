@@ -168,13 +168,14 @@ export function storedAction(text: string | null): ProblemAction | undefined {
 
 /**
  * The state an asked decision goes back to when another one is asked. With a draft it is `proposed`. Without one it is
- * what it was before the ask: asking again about a settled answer must not reopen it.
+ * what it was before the ask: asking again about a settled answer must not reopen it, nor lift a block.
  */
 function stateBeforeAsk(db: Database.Database, d: DecisionRow): DecisionRow['state'] {
   if (d.proposal) return 'proposed';
   const row = db.prepare(`SELECT from_val FROM gs_history WHERE game_id = ? AND dimension = ? AND kind = 'decision-asked' AND from_val <> 'asked' ORDER BY id DESC LIMIT 1`)
     .get(d.game_id, d.dimension) as { from_val: string } | undefined;
   const was = row?.from_val;
+  if (was === 'blocked') return 'blocked';
   if (d.answer) return was === 'evidenced' ? 'evidenced' : 'confirmed';
   return was === 'na' ? 'na' : 'open';
 }
