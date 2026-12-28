@@ -4,7 +4,7 @@
  * else is `unknown`, never "ready". The status runs with the environment a seat gets, so it reports that sign-in.
  */
 import os from 'node:os';
-import { childEnv, findOnPath, runChild, type ChildResult } from '@pof-std/bridge';
+import { CLAUDE_STRIP_ENV, childEnv, findOnPath, runChild, type ChildResult } from '@pof-std/bridge';
 import { UI_TIMEOUTS } from '@/lib/constants';
 import type { CliStatus } from '@/lib/council/view';
 import type { SeatCli } from '@/lib/council/types';
@@ -12,7 +12,7 @@ import type { SeatCli } from '@/lib/council/types';
 type Probe = (cli: SeatCli) => Promise<CliStatus>;
 
 const STATUS_ARGS: Partial<Record<SeatCli, string[]>> = { claude: ['auth', 'status'], codex: ['login', 'status'] };
-const STRIP_ENV = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'OPENAI_API_KEY', 'CODEX_API_KEY'];
+const STRIP_ENV = [...CLAUDE_STRIP_ENV, 'OPENAI_API_KEY', 'CODEX_API_KEY'];
 
 /** What a status command's answer means. Exported for tests. */
 export function readStatus(cli: SeatCli, r: Pick<ChildResult, 'code' | 'stdout' | 'stderr'>): CliStatus {

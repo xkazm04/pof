@@ -18,12 +18,11 @@
 import { writeFile } from 'node:fs/promises';
 import fs from 'node:fs';
 import path from 'node:path';
-import { childEnv, parseClaudeResult, runChild, withTempDir } from '@pof-std/bridge';
+import { CLAUDE_STRIP_ENV, childEnv, parseClaudeResult, runChild, withTempDir } from '@pof-std/bridge';
 import type { Seat } from '@/lib/council/types';
 import { REFS_DIR, SPIKE_ENTRY, listOutputFiles, tailOf, uniqueDirs } from '@/lib/council/seats/common';
 import type { SeatAdapter, SeatContext, SeatJob, SeatResult, SeatTranscript } from '@/lib/council/seats/types';
 
-const STRIP_ENV = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT'];
 const SPIKE_TOOLS = 'Read,Write,Edit,Glob';
 const SPIKE_MAX_TURNS = '60';
 const READ_MAX_TURNS = '12';
@@ -111,7 +110,7 @@ export function copyRefsInto(images: readonly string[], seatDir: string): string
 export function claudeSeat(command = 'claude'): SeatAdapter {
   return {
     async run(seat: Seat, job: SeatJob, ctx: SeatContext): Promise<SeatResult> {
-      const env = childEnv(STRIP_ENV);
+      const env = childEnv(CLAUDE_STRIP_ENV);
       if (job.kind === 'image') {
         return { ok: false, error: 'a claude seat cannot make images (Claude Code has no image-generation tool); use a codex seat for image briefs' };
       }

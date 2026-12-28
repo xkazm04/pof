@@ -7,6 +7,7 @@ import { spawn, ChildProcess } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import { StringDecoder } from 'string_decoder';
+import { CLAUDE_STRIP_ENV, childEnv } from '@pof-std/bridge';
 import { UI_TIMEOUTS } from '@/lib/constants';
 import { extractResultMetrics, runFailure, type NormalizedUsage } from '@/lib/claude-terminal/result-metrics';
 import { killProcessTree } from '@/lib/process-tree-kill';
@@ -395,8 +396,10 @@ export function startExecution(
   if (!quoted.ok) return failBeforeSpawn(quoted.reason);
   const args = quoted.args;
 
-  const env = { ...process.env };
-  delete env.ANTHROPIC_API_KEY;
+  // The other keys stay: a game's own tools read them (`games/gtai/voice/voice.mjs` the operator token, the character
+  // recipe the picture key). No ceiling on waiting for subagents in the background (10 minutes by default, then their
+  // work is thrown away): the run's own timeout is the bound.
+  const env = { ...childEnv(CLAUDE_STRIP_ENV), CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: '0' };
 
   try {
     const childProcess = spawn(command, args, {

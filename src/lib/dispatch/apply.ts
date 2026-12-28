@@ -13,7 +13,7 @@
  * The caller (the runner) moves the thought and removes the worktree; this module never touches the store.
  */
 import { exec } from 'node:child_process';
-import { childEnv } from '@pof-std/bridge';
+import { CLAUDE_STRIP_ENV, childEnv } from '@pof-std/bridge';
 import { killProcessTree } from '@/lib/process-tree-kill';
 import { runGit, type GitRun } from '@/lib/dispatch/git';
 import { thoughtBranch, type ThoughtPaths } from '@/lib/dispatch/thoughtWorktree';
@@ -29,8 +29,7 @@ export type GateRun = (command: string, cwd: string, timeoutMs: number, signal?:
 
 /** A gate is a command an agent wrote: it gets no provider key and not Poof's own token. */
 const GATE_STRIP_ENV = [
-  'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'OPENAI_API_KEY', 'CODEX_API_KEY',
-  'ELEVENLABS_API_KEY', 'LEONARDO_API_KEY', 'POF_OPERATOR_TOKEN',
+  ...CLAUDE_STRIP_ENV, 'OPENAI_API_KEY', 'CODEX_API_KEY', 'ELEVENLABS_API_KEY', 'LEONARDO_API_KEY', 'POF_OPERATOR_TOKEN',
 ];
 
 /**

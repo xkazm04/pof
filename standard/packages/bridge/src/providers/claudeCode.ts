@@ -17,7 +17,8 @@ import { flattenMessages, parseJsonAnswer } from '../prompt.ts';
 import { childEnv, runChild, withTempDir } from './spawn.ts';
 import { probeVersion, providerError, tail, type BridgeProviderPlugin } from './types.ts';
 
-const STRIP_ENV = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT'];
+/** What every start of `claude` takes out of its environment: what bills an account instead of the subscription, and the marks of a session around it. */
+export const CLAUDE_STRIP_ENV: readonly string[] = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT'];
 
 export function claudeArgs(systemFile: string): string[] {
   return [
@@ -85,13 +86,13 @@ export function parseClaudeResult(
 export function claudeCodeProvider(command = 'claude'): BridgeProviderPlugin {
   return {
     id: 'claude-code',
-    available: () => probeVersion(command, childEnv(STRIP_ENV)),
+    available: () => probeVersion(command, childEnv(CLAUDE_STRIP_ENV)),
     run: (req: BridgeAiRequest, signal: AbortSignal) =>
       withTempDir(async (dir) => {
         const { system, prompt } = flattenMessages(req);
         const systemFile = join(dir, 'system.txt');
         await writeFile(systemFile, system, 'utf8');
-        const env = childEnv(STRIP_ENV);
+        const env = childEnv(CLAUDE_STRIP_ENV);
         if (req.maxOutputTokens !== undefined) env.CLAUDE_CODE_MAX_OUTPUT_TOKENS = String(req.maxOutputTokens);
         const r = await runChild({ command, args: claudeArgs(systemFile), stdin: prompt, cwd: dir, env, signal });
         if (r.aborted) return providerError('aborted');

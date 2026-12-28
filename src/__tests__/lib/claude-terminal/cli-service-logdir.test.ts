@@ -53,6 +53,18 @@ describe('startExecution — logDir / mcpConfigPath (Studio, additive)', () => {
     expect(args.slice(-3)).toEqual(['--mcp-config', 'C:/cfg/mcp.json', '--strict-mcp-config']);
   });
 
+  it('the session gets no key that bills an account and no mark of a session around Poof, and keeps what a game\'s tools read', () => {
+    const gone = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT'], kept = ['POF_OPERATOR_TOKEN', 'LEONARDO_API_KEY'];
+    for (const n of [...gone, ...kept]) vi.stubEnv(n, 'set');
+    try {
+      startExecution(TMP, 'p', undefined, undefined, { logDir: path.join(TMP, 'logs-env') });
+    } finally { vi.unstubAllEnvs(); }
+    const { env } = spawn.mock.calls[0][2] as { env: Record<string, string> };
+    expect([...gone, ...kept].filter((n) => n in env)).toEqual(kept);
+    expect(env.PATH ?? env.Path).toBeTruthy();
+    expect(env.CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS).toBe('0');
+  });
+
   it('without logDir, the long-standing behaviour holds: a missing cwd is created and the log is under it', () => {
     const cwd = path.join(TMP, 'fresh-project');
     const id = startExecution(cwd, 'p');

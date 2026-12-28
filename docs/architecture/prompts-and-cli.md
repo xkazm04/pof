@@ -21,7 +21,11 @@ stream-json output. The thought runner is its one caller.
   file's servers), `logDir`. With `logDir` set, a missing working folder is an error, never created.
 - **It runs without permission questions** (`--dangerously-skip-permissions`). What limits it is the worktree it works in and
   the fence that is checked after each turn (`src/lib/dispatch/thoughtFence.ts`).
-- **It uses the subscription.** `ANTHROPIC_API_KEY` is taken out of its environment.
+- **It uses the subscription.** What would bill an account instead, and the marks of a Claude session Poof itself was started
+  from, are taken out of its environment (`CLAUDE_STRIP_ENV` of `@pof-std/bridge`, one list for every start of `claude`).
+  Everything else stays, `POF_OPERATOR_TOKEN` and the provider keys too: a game's own tools and recipes read them.
+- **It waits for its subagents.** Claude Code gives up on background subagents after 10 minutes and throws their work away;
+  `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0` takes that limit off, and the 100 minutes below are the bound.
 - **On Windows** it starts `claude` through cmd.exe, which finds the npm shim as well as the native install. `quoteArgsForCmd` quotes an argument with a space and refuses one that holds
   a character cmd.exe would act on.
 - **Events**: `init`, `text`, `tool_use`, `tool_result`, `result`, `error`. An exit with code 0 and no result is an error.
