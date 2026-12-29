@@ -117,14 +117,15 @@ export interface Change<T> { value: T; changed: boolean }
  * Validate the game id, then run `body` in one transaction. A `Refusal` (or any throw) rolls everything back.
  * `status.changed` is published after the commit, and only when the body changed something.
  */
-export function run<T>(gameId: string, opts: WriteOpts, body: (db: Database.Database, at: string) => Change<T>): WriteResult<T> {
+export function run<T>(gameId: string, opts: WriteOpts, body: (db: Database.Database, at: string) => Change<T>, immediate = false): WriteResult<T> {
   if (!isWellFormedGameId(gameId)) return { ok: false, error: `"${gameId}" is not a game id`, status: 400 };
   const db = opts.db ?? getStatusDb();
   if (opts.db) ensureStatusTables(db);
   const at = (opts.now ?? new Date()).toISOString();
   let out: Change<T>;
   try {
-    out = db.transaction(() => body(db, at))();
+    const transaction = db.transaction(() => body(db, at));
+    out = immediate ? transaction.immediate() : transaction();
   } catch (e) {
     if (e instanceof Refusal) return { ok: false, error: e.message, status: e.status };
     return { ok: false, error: `status write failed, nothing was changed: ${e instanceof Error ? e.message : String(e)}`, status: 500 };

@@ -36,7 +36,7 @@ import { DECISION_STATES, STATUS_PARTS, decisionRows, statusPart, turnRead, type
 /** Mirrors `STATUS_WRITE_OPS` in the write route. */
 const isProductionPart = (part: string): part is ProductionPart => (PRODUCTION_PARTS as readonly string[]).includes(part);
 
-export const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView', 'setProduction', 'logWork', 'recordMetric', 'submitPart', 'thoughtProgress', 'setRecipe', 'finishThought', 'setStructure', 'setLore', 'changeLore', 'setSurvey', 'setRecords', 'removeRecords', 'setRules', 'removeRules', 'recordCombat', 'removeCombat', 'looked', 'report'] as const;
+export const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView', 'setProduction', 'logWork', 'recordMetric', 'submitPart', 'thoughtProgress', 'setRecipe', 'finishThought', 'setStructure', 'setLore', 'changeLore', 'setSurvey', 'setRecords', 'changeRecords', 'removeRecords', 'setRules', 'removeRules', 'recordCombat', 'removeCombat', 'looked', 'report'] as const;
 /** The Floor Plan v2 document ops whose payload rides in one object field (`lore`, `survey`), spread into the body. */
 export const FLOOR_DOC_FIELDS = { setLore: 'lore', setSurvey: 'survey' } as const;
 /** Mirrors `AREA_STATES` in `@pof-std/contracts` `floor.ts` (an area's honesty on the Floor Plan). */
@@ -425,7 +425,7 @@ What the game is made of goes into collections you name in its own words, each a
 - \`links:[{collection,id,why?}]\`: \`collection\`: yours or a room (characters|acts|quests|achievements|enemies|abilities|\`asset-files\`|group|catalog); \`id\`: id/name-as-id/file name. Dead: \`linksNotFound\`.
 - \`files\` and \`image\` are paths (f). The answer's \`notFound\` names those in neither folder: fix them.
 - A field left out stays, \`null\` clears it. At most 500 records a call. \`group\`: equipment, story, assets, gameplay or core.
-- Read first with \`poof_records_get\`; update when the game changes. \`{ op: "removeRecords", collection, ids | all: true, reason }\` takes out what the game dropped.
+- Search words and referenced ids with \`poof_records_get { text }\` as well as following links. Read whole pages, use \`changeRecords\` to edit the current records, then search again for words or ids that should be gone. \`{ op: "removeRecords", collection, ids | all: true, reason }\` takes out what the game dropped.
 
 ## Production
 \`{ op: "setProduction", acts?, characters?, inventory?, metrics?, economy?, achievements? }\`: each part given replaces that part whole, parts left out keep what is stored; Poof counts everything. To change one thing: read the part (\`poof_status_get { part }\`), change it, write the whole part back with \`basedOn: { <part>: mark }\`; \`removed\` names what was dropped. Items take \`proof\` like record parts. \`state\` everywhere: done (in the game), partial (TEMP or incomplete), todo, na.
@@ -490,7 +490,7 @@ const WRITE_FIELDS: Record<string, unknown> = {
   },
   value: { description: 'writeDecision confirm/change/lock: the answer. recordMetric: the measured number, or a version string.', anyOf: [{ type: 'string' }, { type: 'number' }] },
   proposal: { type: 'string', description: 'writeDecision propose (or ask): the drafted answer.' },
-  reason: { type: 'string', description: 'writeDecision: why (required for na and block). setStructure: why the structure overrides (or clears) the derived one (required). removeRecords / removeRules: why they go (required).' },
+  reason: { type: 'string', description: 'writeDecision: why (required for na and block). setStructure: why the structure overrides (or clears) the derived one (required). changeRecords / setRecords: why the records changed. removeRecords / removeRules: why they go (required).' },
   source: { type: 'string', description: 'writeDecision: where the answer came from, a repo-relative path plus line or key, or "chat". Kept when omitted.' },
   by: { type: 'string', description: 'Who decided: "Claude Code" (the default), "you" (the owner) or a person\'s name.' },
   evidence: { ...obj({ name: STR, passed: BOOL, runRef: STR, checked: STR }, ['name', 'passed']), description: 'writeDecision with action evidence: the check, fields as addEvidence\'s.' },
@@ -602,7 +602,21 @@ const WRITE_FIELDS: Record<string, unknown> = {
       + '{ id, name, kind: currency|source|sink|converter|flow, state: done|partial|proposed|todo|na, mode?, into?, from? (a currency id of this list), decision?, value? (only when a source states one), valueNote?, valueSource?, stateNote?, rungs?, quote (the sentence it is read from), source (where that sentence lives) }.',
     items: { type: 'object', properties: { id: STR, name: STR, kind: { type: 'string', enum: ['currency', 'source', 'sink', 'converter', 'flow'] }, state: { type: 'string', enum: ['done', 'partial', 'proposed', 'todo', 'na'] }, quote: STR, source: STR }, required: ['id', 'name', 'kind', 'state', 'quote', 'source'] },
   },
-  basedOn: { type: 'object', description: 'setProduction: { <part>: mark } from poof_status_get { part }. A part changed since is refused (409), nothing written.' },
+  basedOn: { anyOf: [{ type: 'integer', minimum: 0 }, { type: 'object' }], description: 'setRecords / removeRecords: asOf from poof_records_get. setProduction: { <part>: mark } from poof_status_get { part }. Intervening edits cause a 409 and leave the entire call unapplied.' },
+  changes: {
+    type: 'array', minItems: 1, maxItems: 500,
+    description: 'changeRecords: each entry patches the currently stored record atomically.',
+    items: obj({
+      collection: STR, id: STR,
+      text: { type: 'array', items: obj({ in: STR, from: STR, to: STR }, ['in', 'from', 'to']), description: 'Replace every literal occurrence in name, category, summary, source, or data.<path>.' },
+      set: { type: 'object', description: 'Set category, state or data.<path>. Null removes the value. Use numeric list indices and data["a.b"] for keys containing dots.' },
+      was: { type: 'object', description: 'Expected current values by field path. Null expects an absent value.' },
+      link: { type: 'array', items: obj({ collection: STR, id: STR, why: STR }, ['collection', 'id']) },
+      unlink: { type: 'array', items: obj({ collection: STR, id: STR, why: STR }, ['collection', 'id']) },
+      tag: { type: 'array', items: STR },
+      untag: { type: 'array', items: STR },
+    }, ['collection', 'id']),
+  },
   achievements: {
     type: 'object',
     description: 'setProduction: the game\'s achievements (replaces the stored part), written when the game has an achievements file or a decision plans them: '
@@ -772,7 +786,7 @@ export const STATUS_TOOLS: ToolDef[] = [
       + 'recordMetric { id, label?, kind?, value, unit?, target?, better?, device?, note?, at? } (one tech indicator as measured); '
       + 'for a thought: submitPart { thoughtId, partIndex, items, title? }, thoughtProgress { thoughtId, note } (a heartbeat), setRecipe { thoughtId, recipe } (part 0 of a fit), finishThought { thoughtId, commit?, checks? } (its end, after the last approval); '
       + 'the Floor Plan: setStructure { groups, areas, reason } or { clear: true, reason } (the area structure), setLore { lore } (the pof.lore/1 document), changeLore { lore: { asOf, the entries that change, remove? } } (some entries of the stored lore), setSurvey { survey } (the pof.survey/1 map captures); '
-      + 'the game\'s own records: setRecords { collection, label?, one?, group?, about?, parts?, records? }, removeRecords { collection, ids | all, reason }. '
+      + 'the game\'s own records: changeRecords { changes, reason? } patches current records, returning changed, unchanged and notMade. setRecords { collection, label?, one?, group?, about?, parts?, records?, basedOn?, reason? } creates or replaces fields. Without basedOn, changedBefore lists recent edits by other writers. removeRecords { collection, ids | all, reason, basedOn? } takes records away. '
       + 'Game net: looked { nodes, note?, by? }; report { title, made, task?, by? }. See guide topic net. '
       + 'Design rules: setRules { rules }, removeRules { ids, reason }. See guide topic rules. '
       + 'A refusal comes back as an error with the app\'s message word for word: fix the call, do not retry it unchanged. Read poof_status_guide first.',
@@ -815,14 +829,21 @@ export const STATUS_TOOLS: ToolDef[] = [
     name: 'poof_records_get',
     annotations: readOnly('Poof status: read the game\'s records'),
     description:
-      'The game\'s own records as stored. With no collection: every collection with its parts and count. With `collection`: its records by id and name with the state of each part, 200 at a time (`next` is the `from` of the following page). With `collection` and `id`: one record in full. '
+      'Use `text` to find words or referenced ids across collections, `whole` for full records, and `ids` to fetch up to 200 known records in full. Pass `next` back as `from` to continue. With `text`, `whole` matches only whole words as well as returning full hits. Use `notText` to exclude matches. ' +
+      'Without these options, list collections, browse one collection, or read one record by `collection` and `id`. '
       + '`state` is what was reported; `notProven` names the parts reported done that no readable file shows, with the reason. '
-      + 'Read before you change records with poof_status_write setRecords.',
+      + 'If `wholeUnavailable` appears, use `collection` and `id` for that record. Save `asOf` as `basedOn` when writing or removing whole records.',
     example: { args: { gameId: EXAMPLE_GAME }, note: 'Read-only; a game without records answers an empty list.' },
-    inputSchema: obj({ gameId: GAME_ID, collection: { type: 'string', description: 'A collection id from the list.' }, id: { type: 'string', description: 'A record id of that collection.' }, from: { type: 'integer', minimum: 0, description: 'Where the page starts.' } }, ['gameId']),
+    inputSchema: obj({ gameId: GAME_ID, collection: { type: 'string', description: 'A collection id from the list.' }, id: { type: 'string', description: 'A record id of that collection.' }, from: { type: 'integer', minimum: 0, description: 'Where the page starts.' },
+      text: STR, notText: STR, whole: { type: 'boolean' }, ids: { type: 'array', maxItems: 200, minItems: 1, items: STR },
+    }, ['gameId']),
     handler: async (args, pof) => {
       const gameId = gameIdArg(args), from = args.from;
-      return pof.get(statusPaths.records(gameId, { collection: optStr(args, 'collection'), id: optStr(args, 'id'), from: typeof from === 'number' ? String(from) : undefined }));
+      return pof.get(statusPaths.records(gameId, {
+        collection: optStr(args, 'collection'), id: optStr(args, 'id'), from: typeof from === 'number' ? String(from) : undefined,
+        text: optStr(args, 'text'), notText: optStr(args, 'notText'), whole: args.whole === true ? '1' : undefined,
+        ids: Array.isArray(args.ids) ? args.ids.join(',') : undefined,
+      }));
     },
   },
   {

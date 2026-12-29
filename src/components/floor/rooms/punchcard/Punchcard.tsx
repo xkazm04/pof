@@ -118,7 +118,7 @@ export function Punchcard(p: PunchcardProps) {
   const hand = (short: boolean) => <HandOverButton collection={p.collection} entries={overview ? idx.storyEntries : derived.visible} filter={listed} short={short} />;
 
   // A handful of records needs no search, sort or pages: the cards are the whole room.
-  if (view.mode === 'cards' && !punch.narrowed && total > 0) {
+  if (view.mode === 'cards' && !punch.narrowed && total > 0 && !idx.entries.some((d) => d.row.searchWords)) {
     return (
       <div className={s.content}>
         <div className={c.controls}>{p.tabs && <Tabs tabs={p.tabs} />}{hand(p.tabs !== null)}</div>
@@ -137,6 +137,7 @@ export function Punchcard(p: PunchcardProps) {
         onClearFilters={() => { punch.clearFilters(); toSearch(); }} onReset={() => { punch.reset(); toSearch(); }} />
     );
   }
+  else if (view.mode === 'cards') body = <Cards rows={rows} ctx={ctx} attrs={attrs} sel={view.sel} onRow={open} onHover={p.onHover} />;
   else if (overview) body = <ActsOverview idx={idx} acts={rows} ctx={ctx} onOpen={open} onAct={punch.chooseAct} onBeat={punch.locate} />;
   else if (view.mode === 'pictures') body = <Pictures rows={rows} ctx={ctx} sel={view.sel} place={punch.place} turn={turn} onRow={open} onImage={p.onImage} onHover={p.onHover} />;
   else {
@@ -168,6 +169,7 @@ export function Punchcard(p: PunchcardProps) {
         order={view.order} columnOrder={columnOrder(view.order, idx, ctx)} onOrder={punch.setOrder}
         modes={modes} mode={overview ? 'acts' : view.mode} story={idx.hasActs} onMode={punch.setMode} hand={hand(true)}
       />
+      {derived.found !== undefined ? <p role="status">{fmt(derived.found)} {derived.found === 1 ? 'record matches' : 'records match'}</p> : null}
       {tags.length > 0 && (
         <div className={c.aux}>
           {tags}

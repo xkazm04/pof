@@ -39,7 +39,7 @@ changes, the sword is to be looked at. Where the edges come from:
 | `decided-by` | a rule with `from` (a decision's dimension, a new optional field of a rule) | that decision; a problem to the decision of its dimension |
 | `told-in` | a character, quest or act | the lore entry of the same id or name, and a lore entry to every entry its own fields name |
 | `belongs-to` | a quest to its act; a character to the acts it is in; an achievement to the quest or record it names | |
-| `speaks-of` | a record, quest or lore entry | anything whose whole name stands in its text as whole words, in any case. Names of fewer than 5 characters, names that two nodes share, and an edge that another `how` already has are left out |
+| `speaks-of` | a record, quest or lore entry | anything whose whole name stands in its text as whole words, in any case. A shared name adds a hint to each matching node and the reason says the name is shared. A unique name must have at least five characters and have no existing direct edge for the pair |
 
 An unresolved link goes in `lost`. An unreadable record is a node with no edges from it. Nodes and edges
 come in a stable order. A quest backed by a game record keeps the record id and accepts its quest id as an alias. The net of 10,000 records with 5 links each is built in under 3 seconds, and kept as the other
@@ -63,7 +63,7 @@ walks the edges backwards from the start, `depth` 3 and `most` 200 when left out
 - `GET /api/games/[gameId]/net/affects?of=<node>[&of=...][&depth=1..6]`: `{ gameId, of, affected, more, unknown }`. No `of`, or a
   `depth` outside its range, is 400, a game that is not there 404. A node may also be written as a record's `collection/id`.
 - `GET /api/games/[gameId]/net/node?id=<node>`: the node, what it stands on and what stands on it, one step each, with page links and any unresolved references. Repeat `id` to receive those answers in a `nodes` array.
-- The answers of `setRecords`, `removeRecords`, `writeDecision` and `changeLore` say `affects: { count, sure, first: [up to 8 names with their ids] }`
+- The answers of `setRecords`, `changeRecords`, `removeRecords`, `writeDecision` and `changeLore` say `affects: { count, sure, first: [up to 8 names with their ids] }`
   when what they changed has something standing on it and impact can be read. An answer without a change says nothing.
 
 ## 4. What may no longer be true (`src/lib/game-net/stale.ts`; table `gs_looked`)

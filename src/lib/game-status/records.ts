@@ -5,6 +5,7 @@
  *  - `setRecords`: declares a collection (name, group, parts) and adds or updates records in it, in one transaction.
  *    A field left out stays, `null` clears it, a part that is named replaces that part (data it leaves out stays).
  *    Writing the same again changes nothing and leaves no history.
+ *  - `changeRecords`: applies field edits to the current record in one transaction, with one revision per change.
  *  - `removeRecords`: takes records out, with the reason. They are marked, not erased: a wrong removal is undone by
  *    clearing `removed_at`, and writing the id again starts a new record.
  *
@@ -12,6 +13,7 @@
  * found in neither, because a path that leads nowhere shows nothing.
  */
 import type Database from 'better-sqlite3';
+import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { runParse } from '@pof-std/contracts';
 import { logDamaged, storedJson } from './damaged';
@@ -20,7 +22,7 @@ import { catalogDecl, catalogLabel } from '@/lib/records/vocabulary';
 import { fileReader, partProof } from './proof';
 import type { CollectionRow, RecordRow } from './statusDb';
 import {
-  CollectionId, RECORD_CHARS_MAX, RECORDS_MAX, RecordId, SetRecordsSchema, TAKEN_ROOMS, partId,
+  CollectionId, RECORD_CHARS_MAX, RECORDS_MAX, RecordId, RecordInputSchema, RecordLinkSchema, RecordsMark, SetRecordsSchema, TAKEN_ROOMS, partId,
   type CollectionPart, type RecordBody, type RecordInput, type StoredPart,
 } from './recordShape';
 import { appendHistory, byOf, issuesText, refuse, run, touchMeta, type WriteOpts, type WriteResult } from './writes';
@@ -39,10 +41,13 @@ const Parts = z.array(z.looseObject({ id: z.string().min(1), label: z.string() }
 /** The shape readers rely on; anything else in a body is kept as it is. */
 const Body = z.looseObject({
   tags: z.array(z.string()).optional(),
+  category: z.string().optional(),
+  summary: z.string().optional(),
+  source: z.string().optional(),
   files: z.array(z.looseObject({ path: z.string() })).optional(),
-  links: z.array(z.looseObject({ collection: z.string(), id: z.string() })).optional(),
+  links: z.array(z.looseObject({ collection: z.string(), id: z.string(), why: z.string().optional() })).optional(),
   data: z.record(z.string(), z.unknown()).optional(),
-  parts: z.record(z.string(), z.looseObject({ state: z.string(), by: z.string(), at: z.string() })).optional(),
+  parts: z.record(z.string(), z.looseObject({ state: z.string(), by: z.string(), at: z.string(), note: z.string().optional() })).optional(),
 });
 
 function collectionOf(r: CollectionRow): Collection {
@@ -63,7 +68,7 @@ export function listCollections(db: Database.Database, gameId: string): (Collect
   return rows.filter((r) => counts.has(r.id)).map((r) => ({ ...collectionOf(r), count: counts.get(r.id) ?? 0 }));
 }
 
-function recordOf(r: RecordRow): GameRecord {
+export function recordOf(r: RecordRow): GameRecord {
   const about = { id: r.id, name: r.name || r.id, by: r.by, createdAt: r.created_at, updatedAt: r.updated_at };
   const json = storedJson(r.body_json), body = json.ok ? Body.safeParse(json.value) : undefined;
   if (body?.success) return { ...(json.ok ? json.value as RecordBody : {}), ...about };
@@ -91,6 +96,7 @@ export interface RecordsWriteOpts extends WriteOpts {
 
 export interface SetRecordsResult {
   collection: string;
+  changedBefore?: { id: string; name: string; who: string; at: string }[];
   added: number; updated: number; unchanged: number;
   /** Records in the collection now. */
   total: number;
@@ -177,6 +183,31 @@ function bodyOf(r: GameRecord | undefined): RecordBody {
   return b;
 }
 
+export function recordsMark(db: Database.Database, gameId: string): number {
+  return (db.prepare('SELECT coalesce(max(revision), 0) AS mark FROM gs_record_history WHERE game_id = ?').get(gameId) as { mark: number }).mark;
+}
+
+export function recordHistory(db: Database.Database, gameId: string, collection: string, id: string) {
+  return db.prepare('SELECT who, at, reason FROM gs_record_history WHERE game_id = ? AND collection = ? AND id = ? ORDER BY revision DESC')
+    .all(gameId, collection, id) as { who: string; at: string; reason: string }[];
+}
+
+function logRecord(db: Database.Database, gameId: string, collection: string, id: string, by: string, at: string, reason: string) {
+  db.prepare('INSERT INTO gs_record_history (game_id, collection, id, who, at, reason) VALUES (?, ?, ?, ?, ?, ?)').run(gameId, collection, id, by, at, reason);
+}
+
+function checkMark(db: Database.Database, gameId: string, collection: string, rows: RecordRow[], by: string | null, mark?: number) {
+  if (mark === undefined) return;
+  if (mark > recordsMark(db, gameId)) refuse('basedOn must come from a records read of this game');
+  const latest = db.prepare(`SELECT who, at FROM gs_record_history WHERE game_id = ? AND collection = ? AND id = ?
+    AND revision > ? AND who IS NOT ? ORDER BY revision DESC LIMIT 1`);
+  const conflicts = rows.flatMap((row) => {
+    const changed = latest.get(gameId, collection, row.id, mark, by) as { who: string; at: string } | undefined;
+    return changed ? [`${row.name} (${row.id}) by ${changed.who} at ${changed.at}`] : [];
+  });
+  if (conflicts.length) refuse('Records changed since basedOn: ' + conflicts.join('; '), 409);
+}
+
 export function setRecords(gameId: string, input: unknown, opts: RecordsWriteOpts = {}): WriteResult<SetRecordsResult> {
   return run<SetRecordsResult>(gameId, opts, (db, at) => {
     const parsed = runParse(SetRecordsSchema, input);
@@ -202,11 +233,18 @@ export function setRecords(gameId: string, input: unknown, opts: RecordsWriteOpt
       VALUES (@game_id, @collection, @id, @name, @body_json, @by, @at, @at, NULL, NULL, (SELECT coalesce(max(seq), 0) + 1 FROM gs_records WHERE game_id = @game_id AND collection = @collection))
       ON CONFLICT(game_id, collection, id) DO UPDATE SET name = excluded.name, body_json = excluded.body_json, by = excluded.by, updated_at = excluded.updated_at,
         created_at = CASE WHEN removed_at IS NULL THEN created_at ELSE excluded.created_at END, removed_at = NULL, removed_why = NULL`);
+    const rows = new Map(given.map(({ id: recordId }) => [recordId, rowOf.get(gameId, id, recordId) as RecordRow | undefined]));
+    checkMark(db, gameId, id, [...rows.values()].filter((row): row is RecordRow => !!row), x.by === undefined ? null : by, x.basedOn);
+    const changedBefore: NonNullable<SetRecordsResult['changedBefore']> = [];
+    const recentOther = db.prepare(`SELECT who, at FROM gs_record_history
+      WHERE game_id = ? AND collection = ? AND id = ? AND who IS NOT ? AND at >= ? AND at <= ?
+      ORDER BY revision DESC LIMIT 1`);
+    const cutoff = new Date(Date.parse(at) - 600_000).toISOString();
     given.forEach((r, i) => {
       const where = `records.${i}`;
       if (seen.has(r.id)) refuse(`${where}.id "${r.id}" appears twice`);
       seen.add(r.id);
-      const row = rowOf.get(gameId, id, r.id) as RecordRow | undefined;
+      const row = rows.get(r.id);
       const stored = row && row.removed_at === null ? recordOf(row) : undefined;
       // A damaged body has nothing to merge with: this write is the record, and is stored even when it says little.
       const was = stored?.unreadable ? undefined : stored;
@@ -222,13 +260,20 @@ export function setRecords(gameId: string, input: unknown, opts: RecordsWriteOpt
       }
       if (was && was.name === name && JSON.stringify(bodyOf(was)) === json) { count.unchanged++; return; }
       count[stored ? 'updated' : 'added']++;
+      if (x.basedOn === undefined && row) {
+        const writer = x.by === undefined ? null : by;
+        const recent = recentOther.get(gameId, id, row.id, writer, cutoff, at) as { who: string; at: string } | undefined;
+        const earlier = recent ?? (row.by !== writer && row.updated_at >= cutoff && row.updated_at <= at ? { who: row.by, at: row.updated_at } : undefined);
+        if (earlier) changedBefore.push({ id: row.id, name: row.name, ...earlier });
+      }
+      logRecord(db, gameId, id, r.id, by, at, x.reason ?? (stored ? 'Updated record' : 'Added record'));
       save.run({ game_id: gameId, collection: id, id: r.id, name, body_json: json, by, at });
     });
 
     const total = (db.prepare('SELECT count(*) AS n FROM gs_records WHERE game_id = ? AND collection = ? AND removed_at IS NULL').get(gameId, id) as { n: number }).n;
     const missing = [...paths].filter((p) => !resolveGameFile(gameId, p, places).ok);
     const value: SetRecordsResult = {
-      collection: id, ...count, total, ...(missing.length ? { notFound: missing.slice(0, 20) } : {}), ...(gaps.length ? { notProven: notProvenWords(gaps) } : {}),
+      collection: id, ...count, total, ...(x.basedOn === undefined ? { changedBefore } : {}), ...(missing.length ? { notFound: missing.slice(0, 20) } : {}), ...(gaps.length ? { notProven: notProvenWords(gaps) } : {}),
     };
     if (!redeclared && !count.added && !count.updated) return { value, changed: false };
     db.prepare(`INSERT INTO gs_collections (game_id, id, label, one, plan_group, about, parts_json, by, created_at, updated_at) VALUES (@game_id, @id, @label, @one, @group, @about, @parts, @by, @at, @at)
@@ -238,14 +283,169 @@ export function setRecords(gameId: string, input: unknown, opts: RecordsWriteOpt
     const did = [count.added ? `${count.added} new` : '', count.updated ? `${count.updated} updated` : ''].filter(Boolean).join(', ') || 'the room itself changed';
     appendHistory(db, gameId, at, { who: by, kind: 'records-set', what: `${next.label}: ${did} (${total} now)` });
     return { value, changed: true };
-  });
+  }, true);
+}
+
+/* ------------------------------------------------------------ changeRecords */
+
+const ChangeSchema = z.strictObject({
+  changes: z.array(z.strictObject({
+    collection: CollectionId, id: RecordId,
+    text: z.array(z.strictObject({ in: z.string().max(600), from: z.string().min(1), to: z.string() })).optional(),
+    set: z.record(z.string().max(600), z.json()).optional(),
+    was: z.record(z.string().max(600), z.json()).optional(),
+    link: z.array(RecordLinkSchema).max(80).optional(),
+    unlink: z.array(RecordLinkSchema).max(80).optional(),
+    tag: z.array(z.string().trim().min(1).max(60)).max(24).optional(),
+    untag: z.array(z.string().trim().min(1).max(60)).max(24).optional(),
+  })).min(1).max(RECORDS_MAX),
+  reason: z.string().trim().min(1).max(400).optional(),
+  by: z.string().optional(),
+});
+
+type RecordChange = z.infer<typeof ChangeSchema>['changes'][number];
+const TEXT_FIELDS = new Set(['name', 'category', 'summary', 'source']);
+const SET_FIELDS = new Set(['category', 'state']);
+
+function dataPath(field: string): string[] | undefined {
+  const segments = /(?:\.([^.["\]]+)|\[("(?:[^"\\]|\\.)*")\])/gy;
+  if (!field.startsWith('data')) return undefined;
+  segments.lastIndex = 4;
+  const keys = ['data'];
+  while (segments.lastIndex < field.length) {
+    const match = segments.exec(field);
+    if (!match) return undefined;
+    try {
+      keys.push(match[1] ?? JSON.parse(match[2]));
+    } catch {
+      return undefined;
+    }
+  }
+  return keys.length > 1 ? keys : undefined;
+}
+
+function readField(value: unknown, path: string[]): unknown {
+  for (const key of path) {
+    value = value && typeof value === 'object' && Object.hasOwn(value, key)
+      ? (value as Record<string, unknown>)[key] : undefined;
+  }
+  return value;
+}
+
+/** Work on the candidate only. Refusing any field discards the entire candidate. */
+function writeField(value: Record<string, unknown>, [key, ...tail]: string[], next: unknown): boolean {
+  const array = Array.isArray(value);
+  if (array && (!/^(0|[1-9]\d*)$/.test(key) || Number(key) > value.length)) return false;
+  const old = Object.hasOwn(value, key) ? value[key] : undefined;
+  if (tail.length) {
+    if (old === undefined && next === null) return true;
+    const child = old === undefined ? {} : old;
+    if (!child || typeof child !== 'object' || !writeField(child as Record<string, unknown>, tail, next)) return false;
+    next = child;
+  }
+  if (next === null && array) value.splice(Number(key), 1);
+  else if (next === null) delete value[key];
+  else Object.defineProperty(value, key, { value: next, enumerable: true, writable: true, configurable: true });
+  return true;
+}
+
+function patchRecord(record: GameRecord, change: RecordChange, collection: Collection) {
+  const before = { ...bodyOf(record), name: record.name };
+  const draft: Record<string, unknown> = structuredClone(before);
+  for (const [field, expected] of Object.entries(change.was ?? {})) {
+    const path = dataPath(field) ?? (TEXT_FIELDS.has(field) || SET_FIELDS.has(field) ? [field] : undefined);
+    const now = path && readField(before, path);
+    if (!path || !isDeepStrictEqual(now ?? null, expected)) return { why: field + ' no longer matches was', now: now ?? null };
+  }
+  for (const [field, value] of Object.entries(change.set ?? {})) {
+    const path = dataPath(field) ?? (SET_FIELDS.has(field) ? [field] : undefined);
+    if (!path || !writeField(draft, path, value)) return { why: field + ' cannot be set', now: path ? readField(before, path) ?? null : null };
+  }
+  for (const edit of change.text ?? []) {
+    const path = dataPath(edit.in) ?? (TEXT_FIELDS.has(edit.in) ? [edit.in] : undefined);
+    const value = path && readField(draft, path);
+    if (!path || typeof value !== 'string' || !value.includes(edit.from)) {
+      return { why: edit.in + ' does not contain the given text', now: path ? readField(before, path) ?? null : null };
+    }
+    if (!writeField(draft, path, value.replaceAll(edit.from, () => edit.to))) return { why: edit.in + ' cannot be set', now: value };
+  }
+  if (change.tag || change.untag) {
+    draft.tags = [...new Set([...(record.tags ?? []), ...change.tag ?? []])].filter((tag) => !change.untag?.includes(tag));
+  }
+  if (change.link || change.unlink) {
+    const matches = (a: { collection: string; id: string }, b: { collection: string; id: string }) => a.collection === b.collection && a.id === b.id;
+    const links = (record.links ?? []).filter((link) => !change.unlink?.some((item) => matches(link, item) && (item.why === undefined || item.why === link.why)));
+    for (const item of change.link ?? []) {
+      if (!links.some((link) => matches(link, item) && link.why === item.why)) links.push(item);
+    }
+    draft.links = links;
+  }
+  const { name, category, summary, source, state, tags, links, data } = draft;
+  const input = RecordInputSchema.safeParse({ id: record.id, name, category, summary, source, state, tags, links, data });
+  if (!input.success || (state !== undefined && (collection.partsUnreadable || collection.parts.length || record.parts))) {
+    return { why: input.success ? 'This collection takes its state from its parts' : z.prettifyError(input.error), now: before };
+  }
+  const { id: _id, name: newName, ...fields } = input.data;
+  const body: RecordBody = bodyOf(record);
+  for (const field of ['category', 'summary', 'source', 'state', 'tags', 'links', 'data'] as const) {
+    const value = fields[field];
+    if (value == null || (Array.isArray(value) && !value.length)) delete body[field];
+    else Object.assign(body, { [field]: value });
+  }
+  const json = JSON.stringify(body);
+  if (json.length > RECORD_CHARS_MAX) return { why: 'The changed record exceeds the record size limit', now: before };
+  return { body, json, name: newName ?? record.name };
+}
+
+export function changeRecords(gameId: string, input: unknown, opts: RecordsWriteOpts = {}) {
+  const parsed = ChangeSchema.safeParse(input);
+  if (!parsed.success) return { ok: false as const, status: 400 as const, error: z.prettifyError(parsed.error) };
+  const { changes, reason = 'Changed record' } = parsed.data;
+  return run(gameId, opts, (db, at) => {
+    const by = byOf(parsed.data.by);
+    const changed: { collection: string; id: string }[] = [], unchanged: typeof changed = [];
+    const notMade: { collection: string; id: string; why: string; now: unknown }[] = [];
+    const paths = new Set<string>();
+    const links: NonNullable<RecordBody['links']> = [];
+    const update = db.prepare('UPDATE gs_records SET name = ?, body_json = ?, by = ?, updated_at = ? WHERE game_id = ? AND collection = ? AND id = ?');
+    for (const change of changes) {
+      const { collection, id } = change, ref = { collection, id };
+      const stored = getGameRecord(db, gameId, collection, id);
+      const declared = readCollection(db, gameId, collection);
+      if (!stored || !declared || stored.unreadable) {
+        notMade.push({ ...ref, why: stored?.unreadable ? 'Record could not be read' : 'Record is gone', now: stored ?? null });
+        continue;
+      }
+      const result = patchRecord(stored, change, declared);
+      if ('why' in result) {
+        notMade.push({ ...ref, why: result.why!, now: result.now });
+        continue;
+      }
+      for (const path of pathsOf(result.body)) paths.add(path);
+      if (result.name === stored.name && isDeepStrictEqual(result.body, bodyOf(stored))) {
+        unchanged.push(ref);
+        continue;
+      }
+      update.run(result.name, result.json, by, at, gameId, collection, id);
+      logRecord(db, gameId, collection, id, by, at, reason);
+      changed.push(ref);
+    }
+    if (changed.length) {
+      touchMeta(db, gameId, at);
+      appendHistory(db, gameId, at, { who: by, kind: 'records-set', what: changed.length + ' record changes: ' + reason });
+    }
+    for (const { collection, id } of changed) links.push(...getGameRecord(db, gameId, collection, id)?.links ?? []);
+    const places = opts.places ?? placesOf(gameId);
+    const notFound = [...paths].filter((path) => !resolveGameFile(gameId, path, places).ok).slice(0, 20);
+    return { changed: !!changed.length, value: { changed, unchanged, notMade, links, ...(notFound.length ? { notFound } : {}) } };
+  }, true);
 }
 
 /* ------------------------------------------------------------ removeRecords */
 
 const RemoveSchema = z.strictObject({
   collection: CollectionId, ids: z.array(RecordId).min(1).max(RECORDS_MAX).optional(), all: z.literal(true).optional(),
-  reason: z.string().trim().min(1).max(400), by: z.string().optional(),
+  reason: z.string().trim().min(1).max(400), by: z.string().optional(), basedOn: RecordsMark.optional(),
 }).refine((x) => (x.ids === undefined) !== (x.all === undefined), { path: ['ids'], message: 'give ids, or all: true for the whole collection' });
 
 export function removeRecords(gameId: string, input: unknown, opts: WriteOpts = {}): WriteResult<{ collection: string; removed: number; total: number }> {
@@ -253,16 +453,22 @@ export function removeRecords(gameId: string, input: unknown, opts: WriteOpts = 
     const parsed = runParse(RemoveSchema, input);
     if (!parsed.ok) return refuse(issuesText('', parsed.issues.slice(0, ISSUES_SHOWN)));
     const x = parsed.value, by = byOf(x.by), c = readCollection(db, gameId, x.collection) ?? refuse(`${gameId} has no collection "${x.collection}"`, 404);
-    const here = listGameRecords(db, gameId, c.id), ids = x.ids ?? here.map((r) => r.id);
+    const here = listGameRecords(db, gameId, c.id), ids = x.ids ? [...new Set(x.ids)] : here.map((r) => r.id);
+    const targets = new Set(ids);
+    const rows = db.prepare('SELECT * FROM gs_records WHERE game_id = ? AND collection = ?').all(gameId, c.id) as RecordRow[];
+    checkMark(db, gameId, c.id, rows.filter((r) => x.all || targets.has(r.id)), x.by === undefined ? null : by, x.basedOn);
     const lost = ids.filter((id) => !here.some((r) => r.id === id));
     if (lost.length) refuse(`"${c.id}" has no record ${lost.slice(0, 8).map((i) => `"${i}"`).join(', ')}${lost.length > 8 ? ` and ${lost.length - 8} more` : ''}`, 404);
     const mark = db.prepare('UPDATE gs_records SET removed_at = ?, removed_why = ? WHERE game_id = ? AND collection = ? AND id = ?');
-    for (const id of ids) mark.run(at, x.reason, gameId, c.id, id);
+    for (const id of targets) {
+      mark.run(at, x.reason, gameId, c.id, id);
+      logRecord(db, gameId, c.id, id, by, at, x.reason);
+    }
     const names = here.filter((r) => ids.includes(r.id)).map((r) => r.name), total = here.length - ids.length;
     if (!ids.length) return { value: { collection: c.id, removed: 0, total }, changed: false };
     touchMeta(db, gameId, at);
     appendHistory(db, gameId, at, { who: by, kind: 'records-removed', what: `${c.label}: ${ids.length} removed (${names.slice(0, 6).join(', ')}${names.length > 6 ? ` and ${names.length - 6} more` : ''}): ${x.reason}` });
     return { value: { collection: c.id, removed: ids.length, total }, changed: true };
-  });
+  }, true);
 }
 

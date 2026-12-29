@@ -1403,6 +1403,7 @@
         "src/lib/game-status/productionRead.ts",
         "src/lib/game-status/productionWrites.ts",
         "src/lib/game-status/proof.ts",
+        "src/lib/game-status/recordSearch.ts",
         "src/lib/game-status/recordShape.ts",
         "src/lib/game-status/records.ts",
         "src/lib/game-status/ruleCheck.ts",
@@ -4220,7 +4221,7 @@
   },
   "stats": {
     "contexts": 35,
-    "files": 3113,
+    "files": 3114,
     "groups": 5,
     "use_cases": 0
   },

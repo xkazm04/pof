@@ -9,7 +9,7 @@ const TMP = vi.hoisted(() => {
   return dir;
 });
 
-import { getGameRecord, listCollections, listGameRecords, removeRecords, setRecords } from '@/lib/game-status/records';
+import { changeRecords, recordHistory, recordsMark, getGameRecord, listCollections, listGameRecords, removeRecords, setRecords } from '@/lib/game-status/records';
 import { getStatusDb } from '@/lib/game-status/statusDb';
 import { importAssets, setMeta } from '@/lib/game-status/writes';
 
@@ -81,6 +81,53 @@ describe('setRecords', () => {
     const g = freshGame();
     const files = ['Assets/Art/lantern.png', { path: 'concepts/lantern-sketch.png', what: 'First sketch' }, 'Assets/Art/gone.png'];
     expect(setRecords(g, { collection: 'pickups', label: 'Pickups', records: [{ id: 'lantern', name: 'Lantern', files }] }, T(1))).toMatchObject({ ok: true, data: { added: 1, notFound: ['Assets/Art/gone.png'] } });
+  });
+});
+
+describe('changeRecords', () => {
+  it.each([false, true])('preserves disjoint changes at the same timestamp (reverse order: %s)', (reverse) => {
+    const game = freshGame(), collection = 'pickups', id = 'lantern';
+    const at = T(1);
+    setRecords(game, props, at);
+    const basedOn = recordsMark(db, game);
+    const calls = [
+      { by: 'Ada', changes: [{ collection, id, was: { 'data.fuel': 'oil' }, set: { 'data.fuel': 'wax' } }] },
+      { by: 'Bo', changes: [{ collection, id, was: { 'data.range_m': 8 }, set: { 'data.range_m': 12 } }] },
+    ];
+    for (const call of reverse ? calls.reverse() : calls) {
+      expect(changeRecords(game, call, at)).toMatchObject({ ok: true, data: { changed: [{ collection, id }], notMade: [] } });
+    }
+    expect(getGameRecord(db, game, collection, id)?.data).toEqual({ fuel: 'wax', range_m: 12 });
+    expect(setRecords(game, { collection, basedOn, by: 'Ada', records: [{ id, data: { range_m: 8 } }] }, at))
+      .toMatchObject({ ok: false, status: 409, error: expect.stringContaining('Lantern (lantern) by Bo') });
+    const latest = recordsMark(db, game);
+    expect(removeRecords(game, { collection, ids: [id], basedOn: latest, by: 'Ada', reason: 'Take out the lantern' }, at)).toMatchObject({ ok: true });
+    expect(setRecords(game, { collection, basedOn: latest, by: 'Bo', records: [{ id, name: 'Lantern again' }] }, at))
+      .toMatchObject({ ok: false, status: 409, error: expect.stringContaining('by Ada') });
+  });
+
+  it('checks expectations, keeps changes atomic, and edits nested data, tags and links', () => {
+    const game = freshGame(), collection = 'pickups';
+    setRecords(game, { ...props, records: [{
+      ...lantern, summary: 'Oil oil oil', tags: ['old'],
+      links: [{ collection, id: 'coin', why: 'Old reference' }], data: { 'a.b': [{ fuel: 'oil', price: 4 }] },
+    }, { id: 'coin', name: 'Coin' }] }, T(1));
+    expect(changeRecords(game, { by: 'Ada', reason: 'Switch fuel', changes: [
+      { collection, id: 'coin', set: { category: 'Money' }, text: [{ in: 'name', from: 'Missing text', to: 'x' }] },
+      { collection, id: 'lantern', was: { 'data["a.b"].0.price': 4 }, set: { 'data["a.b"].0.price': null },
+        text: [{ in: 'data["a.b"].0.fuel', from: 'oil', to: 'wax' }, { in: 'summary', from: 'oil', to: '$&' }],
+        tag: ['new'], untag: ['old'], unlink: [{ collection, id: 'coin' }], link: [{ collection, id: 'coin', why: 'New reference' }] },
+      { collection, id: 'missing', tag: ['x'] },
+    ] }, T(2))).toMatchObject({ ok: true, data: {
+      changed: [{ id: 'lantern', collection }], unchanged: [], notMade: [{ id: 'coin', now: 'Coin' }, { id: 'missing', now: null }],
+    } });
+    expect(getGameRecord(db, game, collection, 'coin')?.category).toBeUndefined();
+    expect(getGameRecord(db, game, collection, 'lantern')).toMatchObject({
+      summary: 'Oil $& $&', data: { 'a.b': [{ fuel: 'wax' }] }, tags: ['new'], links: [{ collection, id: 'coin', why: 'New reference' }],
+    });
+    expect(recordHistory(db, game, collection, 'lantern')).toMatchObject([{ who: 'Ada', reason: 'Switch fuel' }, { who: 'agent', reason: 'Added record' }]);
+    expect(changeRecords(game, { changes: [{ collection, id: 'lantern', was: { 'data["a.b"].0.price': 4 }, tag: ['ignored'] }] }, T(2)))
+      .toMatchObject({ ok: true, data: { changed: [], notMade: [{ id: 'lantern', now: null }] } });
   });
 });
 

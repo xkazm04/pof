@@ -41,6 +41,7 @@ export const PipelineSchema = Open({
   stands: Text.optional(),
   /** Who reported the record, and when. */
   written: Text.optional(),
+  history: z.array(z.strictObject({ who: z.string(), at: z.string(), reason: z.string() })).optional(),
   /** Said when the overview rests on something a reader could mistake for more than it is. */
   caveat: Text.optional(),
 });

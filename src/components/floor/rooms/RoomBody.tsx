@@ -117,6 +117,7 @@ export function RoomBody(p: RoomBodyProps) {
 
   const query = rich ? punch.view.q : q;
   useRoomKeys({
+    searchRecords: shown.rows.some((row) => row.searchWords !== undefined),
     root: p.rootRef, strip, search, sheetOpen: sheet !== null, closeSheet: () => setSheet(null),
     query: () => query, clearQuery: () => (rich ? punch.setQuery('') : setQ('')),
     back: p.onBack, prev: p.onPrev, next: p.onNext,

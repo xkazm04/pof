@@ -15,7 +15,7 @@ export type KeyScope = (typeof KEY_SCOPES)[number];
 /** Modal scopes: nothing below them, not even a global key, receives a key. */
 export const MODAL_SCOPES: readonly KeyScope[] = ['dialog', 'find'];
 
-export const KEY_SURFACES = ['punchcard', 'lore', 'story', 'combat', 'lorerecord', 'questmap', 'diagram', 'picture', 'steps', 'match', 'keys'] as const;
+export const KEY_SURFACES = ['punchcard', 'record-collection', 'lore', 'story', 'combat', 'lorerecord', 'questmap', 'diagram', 'picture', 'steps', 'match', 'keys'] as const;
 export type KeySurface = (typeof KEY_SURFACES)[number];
 
 export interface KeyBinding {
@@ -66,6 +66,7 @@ export const FLOOR_BINDINGS: readonly KeyBinding[] = [
   { scope: 'room', keys: ['['], action: 'room.prev', label: 'Previous room in the wing', line: 'Previous or next room in the wing', source: 'app.js:1605' },
   { scope: 'room', keys: [']'], action: 'room.next', label: 'Next room in the wing', line: 'Previous or next room in the wing', source: 'app.js:1605' },
   { scope: 'room', keys: ['f'], action: 'room.search', label: 'Search this room', source: 'catalog.js:313' },
+  { scope: 'room', surface: 'record-collection', keys: ['/'], action: 'room.search', label: 'Search this collection', source: 'many-hands.md' },
   // One action per direction: a handler receives the binding, not the key (WP-U2, as WP-U4 did for 1-9).
   { scope: 'room', surface: 'punchcard', keys: ['ArrowUp'], action: 'room.up', label: 'The row above; on the coverage strip, the next entry', line: 'Move between rows or pictures, or along the coverage strip', source: 'room.js:364, 368-370' },
   { scope: 'room', surface: 'punchcard', keys: ['ArrowDown'], action: 'room.down', label: 'The row below; on the coverage strip, the previous entry', line: 'Move between rows or pictures, or along the coverage strip', source: 'room.js:364, 368-370' },

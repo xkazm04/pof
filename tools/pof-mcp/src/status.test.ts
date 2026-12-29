@@ -565,6 +565,7 @@ test('the guide covers (a)-(j), the records and whose a file is, stays under ~15
   for (const step of ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j']) assert.ok(STATUS_GUIDE.includes(`## (${step})`), `step (${step}) missing`);
   for (const h of ['## Rooms', '## The game\'s records', '## Production', '## Daily run']) assert.ok(STATUS_GUIDE.includes(h), `the ${h} section is missing`);
   for (const t of ['setRecords', 'removeRecords', 'poof_records_get', 'pof_game_where', 'notFound', 'linksNotFound', 'asset-files', 'unity', 'the game never reads it', 'previews/<its whole path>', 'No page draws a view']) assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
+  for (const t of ['Search words and referenced ids', 'Read whole pages', 'changeRecords', 'search again']) assert.ok(STATUS_GUIDE.includes(t), `the record workflow never says ${t}`);
   for (const t of ['setProduction', 'logWork', 'inventory', 'heartbeat']) assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
   for (const a of AREA_IDS) assert.ok(STATUS_GUIDE.includes(a), `the guide never names the ${a} area`);
   for (const t of ['launchLabel', 'milestones', 'missing', 'knowhow.tests']) assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
@@ -618,6 +619,18 @@ test('poof_records_get reads the list, a collection from a place in it, and one 
   await read({ gameId: 'demo', collection: 'items', from: 200 }, m.pof);
   await read({ gameId: 'demo', collection: 'items', id: 'Item.Sword:1' }, m.pof);
   assert.deepEqual(m.calls.map((x) => x.path), ['/api/games/demo/records', '/api/games/demo/records?collection=items&from=200', '/api/games/demo/records?collection=items&id=Item.Sword%3A1']);
+});
+
+test('record search and patch arguments reach the status API', async () => {
+  const m = mock(() => ({ ok: true }));
+  await tool('poof_records_get').handler({ gameId: 'demo', text: 'Eel', notText: 'salt', whole: true, ids: ['one', 'two'], from: 4 }, m.pof);
+  const query = new URL(m.calls[0].path, 'http://localhost').searchParams;
+  assert.deepEqual(Object.fromEntries(query), { text: 'Eel', notText: 'salt', whole: '1', ids: 'one,two', from: '4' });
+  const changes = [{ collection: 'items', id: 'one', set: { 'data.price': null } }];
+  await tool('poof_status_write').handler({ gameId: 'demo', op: 'changeRecords', changes, reason: 'Cut the price' }, m.pof);
+  assert.deepEqual(m.calls[1].body, { op: 'changeRecords', changes, reason: 'Cut the price' });
+  await tool('poof_status_write').handler({ gameId: 'demo', op: 'removeRecords', collection: 'items', ids: ['one'], basedOn: 0 }, m.pof);
+  assert.equal((m.calls[2].body as { basedOn: number }).basedOn, 0);
 });
 
 test('setRecords passes the records as given, nulls inside them included', async () => {

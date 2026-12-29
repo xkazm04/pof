@@ -129,6 +129,9 @@ function Record({ ctx, item }: { ctx: DeskContext; item: PipelineItem }) {
           <Panel key={`side${at}`} title="Where it stands" more={step ? 'More on this step' : 'More steps'}>
             {step ? <StepSide ctx={ctx} steps={steps} at={at} onPick={walk} /> : <RecordSide ctx={ctx} item={item} />}
             {!step && links.length ? <Section title="Connected" count={links.length}><div className={s.links}><LinksRow links={links} onOpen={ctx.open} /></div></Section> : null}
+            {!step && item.history?.length ? <Section title="History">
+              <ol>{item.history.map(({ who, at, reason }, index) => <li key={index}><time dateTime={at}>{new Date(at).toLocaleDateString()}</time>{' \u00b7 '}{who}{' \u00b7 '}{plain(reason)}</li>)}</ol>
+            </Section> : null}
             {!step ? <LinksUnread dir={ctx.dir} /> : null}
           </Panel>
         </Sheet>

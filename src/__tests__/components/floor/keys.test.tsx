@@ -50,6 +50,7 @@ describe('keymap registry', () => {
 
   it('global keys apply under non-modal scopes, unless the scope binds the key itself', () => {
     expect(action('/', { scopes: ['map'] })).toBe('find.open');
+    expect(action('/', { scopes: ['map', 'room'], surfaces: { room: 'record-collection' } })).toBe('room.search');
     expect(action('/', { scopes: ['map', 'room', 'item'] })).toBe('find.open');
     expect(action('/', { scopes: ['map', 'hall'] })).toBe('hall.search');
     expect(action('k', { scopes: ['map', 'hall'] }, { ctrlKey: true })).toBe('find.open');

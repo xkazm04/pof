@@ -95,7 +95,7 @@ The tools (`poof_*`) appear only in the **next session** started in that folder;
 | `poof_status_get` | `GET /api/games/<id>/status` |
 | `poof_status_write` | `POST /api/games/<id>/status/write` |
 | `poof_rules_get` | `GET /api/games/<id>/rules` (filter by state, rule, or collection and record) |
-| `poof_records_get` | `GET /api/games/<id>/records` (`?collection=<id>`, `&id=<record>`) |
+| `poof_records_get` | `GET /api/games/<id>/records` (`text`, `notText`, `whole`, `ids`, `collection`, `id`, `from`) |
 | `poof_inbox` | `GET /api/games/<id>/status/inbox?state=pending` |
 | `poof_inbox_ack` | `POST /api/games/<id>/status/inbox/ack` `{ "id", "state": "applied" \| "failed", "note" }` |
 
@@ -114,7 +114,7 @@ Call `poof_status_guide`. It is the authoritative procedure. It covers:
 
 Read `poof_status_guide { topic: "rules" }` when the owner decides something many records must keep to. Read broken rules after changing records and before reporting work done.
 
-Before you change what you already wrote, read it: `poof_records_get` for records, `poof_status_get { gameId, part }` for a part of the production (`acts`, `characters`, `inventory`, ...). `setProduction` replaces each part you give whole.
+Before editing records, search words and references with `poof_records_get` and read complete pages. Use `changeRecords` to edit the current records, then search again for words and ids that should be gone. For production, read `poof_status_get { gameId, part }` (`acts`, `characters`, `inventory`, ...). `setProduction` replaces each part you give whole.
 
 Without the tools, read the same text from `tools/pof-mcp/src/tools/status.ts` (the guide string), and make each call over HTTP as in step 2.
 

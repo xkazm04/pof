@@ -5,6 +5,7 @@
  */
 import type { Facet, FloorL0Area, FloorL1, L1Coverage, Row } from '@/lib/floor/types';
 import type { Collection, GameRecord } from '@/lib/game-status/records';
+import { recordWords } from '@/lib/game-status/recordSearch';
 import { cannotRead } from '@/lib/game-status/damaged';
 import type { CollectionPart, StoredPart } from '@/lib/game-status/recordShape';
 import type { ProofRead } from '@/lib/game-status/proof';
@@ -23,7 +24,7 @@ import { rowPicture, type RowPicture } from './pictures';
 import { F } from './snapshot';
 
 /** Names a room gives its own meaning: a record's data under one of them stays on its page. */
-const OWN_KEYS: ReadonlySet<string> = new Set(['id', 'name', 'code', 'subtitle', 'image', 'imageFrom', 'coverage', 'detail', 'kind', 'act', 'acts', 'beat', 'quest', 'order', 'state', 'origin', 'syn', 'tags', 'category', 'description', 'note', 'steps', 'text', 'key', 'home', 'shows', 'drawFrom', 'record', 'unreadable']);
+const OWN_KEYS: ReadonlySet<string> = new Set(['id', 'name', 'code', 'subtitle', 'image', 'imageFrom', 'coverage', 'detail', 'kind', 'act', 'acts', 'beat', 'quest', 'order', 'state', 'origin', 'syn', 'tags', 'category', 'description', 'note', 'steps', 'text', 'key', 'home', 'shows', 'drawFrom', 'record', 'unreadable', 'searchWords']);
 const COLUMNS_MAX = 8;
 const shown = (v: unknown): v is string | number | boolean => typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && v.length > 0 && v.length <= 60);
 
@@ -99,6 +100,7 @@ export function ownCollection(game: FloorGame, own: OwnRoom, area: FloorL0Area |
       ...recordPicture(game, r), coverage: cover(r), detail: Object.keys(detail).length ? detail : undefined,
       // How far the record is, as its tile counts it and its page says it: the room files it by this, never by its columns alone.
       record: recordState(c, r, file), unreadable: r.unreadable,
+      searchWords: r.unreadable ? [] : [...recordWords(r)].map(([, words]) => words),
     }) as Row;
   });
   const groups = tally(rows, (r) => (typeof r.category === 'string' ? r.category : undefined));
