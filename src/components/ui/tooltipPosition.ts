@@ -24,9 +24,11 @@ export function tooltipPosition(
   const fitsBelow = below + bubble.height <= view.height - EDGE;
   const onTop = placement === 'top' ? fitsAbove || !fitsBelow : fitsAbove && !fitsBelow;
   const centred = trigger.left + trigger.width / 2 - bubble.width / 2;
+  const horizontalSpace = view.width - bubble.width;
+  const x = horizontalSpace < 0 ? EDGE : Math.min(EDGE, horizontalSpace / 2);
   const y = Math.min(EDGE, Math.max(0, (view.height - bubble.height) / 2));
   return {
-    left: Math.round(Math.max(EDGE, Math.min(centred, view.width - EDGE - bubble.width))),
+    left: Math.max(x, Math.min(Math.round(centred), horizontalSpace - x)),
     top: Math.max(y, Math.min(Math.round(onTop ? above : below), view.height - y - bubble.height)),
   };
 }

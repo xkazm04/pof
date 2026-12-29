@@ -37,4 +37,5 @@ it('links the matching weapon name without linking a different Japanese name to 
   const sword = weapons.find((weapon) => weapon.id === 'trial-sword');
   expect(sword?.name).toBe('剣');
   expect(sword?.page).toBeUndefined();
+  expect(sword?.tell).toBeUndefined();
 });
