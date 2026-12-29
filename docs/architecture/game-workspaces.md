@@ -21,7 +21,7 @@ The facts an agent reports about a game are another matter: [project-status.md](
 | `combatLab`, `art`, `voice` | the settings of the Combat lab's files, `/art` and `/voice` |
 
 `resolveGame(id)` (server, `src/lib/games/registered/registeredGames.ts`) finds any game. `builtInGame(id)` (`registry.ts`) answers for the two built in and
-runs in the browser too. `GET /api/games` lists each real game once: `gtai` only when its folder is on this computer and no
+runs in the browser too. `GET /api/games` lists each real game once: `gtai` only when its path resolves to a directory and no
 registered game has that folder, `pof` never.
 
 **One folder, two ids.** RTAI is registered as `rtai` from the folder that the built-in `gtai` points at. Its voices, quests, art
@@ -70,7 +70,7 @@ or by a file's full path, so nothing of the old folder is served afterwards.
 ## The game's folder
 
 `gameRootFor(id)` (`src/lib/games/gameRoot.ts`): `POF_GAME_ROOT_<ID>` when it is set (id in capitals, `-` becomes `_`), else the registered folder, else a built-in's
-`engine.root` or one of its `otherRoots`. A set variable that points nowhere answers `null`: a typo must not read another checkout.
+`engine.root` or one of its `otherRoots`. A set variable whose path fails to resolve to a directory returns `null` without falling back.
 For a registered game the manifest is read from that folder too, and the owner cannot move the game from the page while it is set.
 `noGameRootReason(id)` says why there is none.
 
@@ -118,6 +118,7 @@ with a page, and the open questions. A reader that failed is named in `problems`
 
 Unattended runs of the game (`games/gtai/night/night.mjs --root <root>`) are read by `src/lib/games/runners/`: each root's `night.json`, schedule, lane states,
 cost and last commit. The Hall shows the lanes that run now, and the combat lab looks for tables in their worktrees. Nothing is written in a runner root.
+The board names an unreadable or damaged `state.json` on its lane and keeps the other lanes visible. A missing state file means no sessions have been recorded.
 When none of the named roots is on disk, the newest three night folders stand in.
 
 ## Quest packages (gtai)

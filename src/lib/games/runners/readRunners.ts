@@ -4,8 +4,8 @@
  * runner's own `lib.mjs` (`parseConfig`, `planTimes`, `phaseAt`) instead of shelling out to the CLI. Read-only:
  * it writes nothing, in any root. Never import into a client component; the wire shape is `runnerTypes.ts`.
  *
- * Every read is defensive: a root that is missing, a night.json that does not parse, a lane with no state.json
- * becomes an honest row with its reason, never a thrown error and never a fake zero.
+ * A missing root or invalid night.json gets its own error row. A lane with damaged state keeps its row
+ * with an explanation, and the other lanes keep their session data.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -126,14 +126,19 @@ interface StateFile { iterations?: Array<Partial<Omit<LaneIteration, 'isError'>>
 /** A lane's `state.json`: absent = no session has run; present but unusable = its sessions are unknown, and `problem` says so. */
 function stateOf(root: string, laneId: string): { state: StateFile; problem?: string } {
   const file = path.join(root, 'logs', laneId, 'state.json');
-  if (!fs.existsSync(file)) return { state: {} };
   const bad = (why: string) => ({ state: {}, problem: `logs/${laneId}/state.json can not be read (${why}); its sessions and cost are unknown` });
   try {
     const raw = readLaneJsonFile(file) as StateFile | null;
-    if (typeof raw !== 'object' || raw === null) return bad('not a JSON object');
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return bad('not a JSON object');
     if (raw.iterations !== undefined && !Array.isArray(raw.iterations)) return bad('iterations is not a list');
+    const invalid = raw.iterations?.findIndex((iteration) =>
+      iteration === null || typeof iteration !== 'object' || Array.isArray(iteration));
+    if (invalid !== undefined && invalid >= 0) return bad(`iterations[${invalid}] is not a JSON object`);
     return { state: raw };
-  } catch (e) { return bad(e instanceof Error ? e.message : 'read failed'); }
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { state: {} };
+    return bad(e instanceof Error ? e.message : 'read failed');
+  }
 }
 
 function reportOf(cwd: string): LaneReport | undefined {
