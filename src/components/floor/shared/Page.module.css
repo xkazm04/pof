@@ -50,7 +50,7 @@
 
 .facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; padding: 10px 0; border-block: 1px solid var(--line); color: var(--ink-2); font-size: 14px; }
 .found { display: grid; gap: 8px; }
-.found h2 { display: flex; align-items: baseline; gap: 8px; font: 700 13px/1.35 var(--font-label); letter-spacing: .06em; text-transform: var(--label-case); }
+.found h2, .study .found h3 { display: flex; align-items: baseline; gap: 8px; font: 700 13px/1.35 var(--font-label); letter-spacing: .06em; text-transform: var(--label-case); }
 .found h2 span { color: var(--ink-3); }
 .named { display: flex; flex-wrap: wrap; gap: 2px 12px; }
 .say { display: grid; gap: 6px; justify-items: start; padding: 20px; border: 1px dashed var(--line-2); border-radius: var(--radius-m, 10px); background: var(--paper); color: var(--ink-2); }
@@ -73,3 +73,15 @@
   .sums div { flex: 1; min-width: 0; padding-inline: 12px; }
   .room .back, .room .again, .record .again { min-height: 44px; }
 }
+
+/* Study results use the same controls and focus treatment in every room. */
+.study { display: grid; gap: 20px; min-width: 0; overflow-wrap: anywhere; }
+.study :is(section, form) { min-width: 0; }
+.controls { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.controls label { display: grid; gap: 4px; min-width: 0; max-width: 100%; }
+.controls :is(select, input) { box-sizing: border-box; max-width: 100%; min-height: 44px; padding: 6px; border: var(--edge-w) solid var(--line-2); border-radius: var(--radius-s); background: var(--paper); color: var(--ink); font: inherit; }
+.study button { justify-self: start; min-height: 44px; }
+.study :is(button:disabled, button[aria-disabled=true]) { color: var(--ink-3); cursor: default; }
+.study summary { cursor: pointer; }
+.study a { text-decoration: underline; text-underline-offset: 3px; }
+.study :is(a, button, select, input, summary, h3, [tabindex]):focus-visible { outline: calc(3 * var(--edge-w)) solid var(--focus); outline-offset: 2px; }

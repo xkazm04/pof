@@ -1,11 +1,11 @@
 import type { StudyRecord, StudyWorld } from '@/lib/studies/world';
 
-export interface Standout { node: string; name: string; value: number; says: string }
+interface Standout { node: string; name: string; value: number; says: string }
 export interface NumberField { path: string; label: string; count: number; missing: string[]; min: number; max: number; median: number; standouts: Standout[] }
 export interface NumberRow { node: string; name: string; category?: string; href?: string; values: Record<string, number> }
 export interface Numbers { collection: string; fields: NumberField[]; rows: NumberRow[] }
 
-export interface Worth { node: string; name: string; gain: number; cost: number; worth: number; beatenBy?: { node: string; name: string } }
+interface Worth { node: string; name: string; gain: number; cost: number; worth: number; beatenBy?: { node: string; name: string } }
 export interface WorthOf { list: Worth[]; left: { node: string; name: string; why: string }[] }
 export interface Break { from: string; to: string; says: string }
 

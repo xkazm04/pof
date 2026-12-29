@@ -1,10 +1,10 @@
 import { order } from '@/lib/game-net/net';
-import { StudyAsk, type StudyLine, type StudyWorld } from '@/lib/studies/world';
+import { nodesById, StudyAsk, type StudyLine, type StudyWorld } from '@/lib/studies/world';
 
 export type ChangeHow = 'added' | 'changed' | 'decided' | 'removed' | 'other';
 export interface Change { how: ChangeHow; name: string; at: string; who: string; says: string; node?: string; href?: string; from?: string; to?: string }
-export interface ChangeGroup { id: string; title: string; changes: Change[] }
-export interface Touched { node: string; name: string; href?: string; because: { node: string; name: string; why: string }[] }
+interface ChangeGroup { id: string; title: string; changes: Change[] }
+interface Touched { node: string; name: string; href?: string; because: { node: string; name: string; why: string }[] }
 export interface Since { from: string; to: string; counts: Record<ChangeHow, number>; groups: ChangeGroup[]; who: { who: string; count: number }[]; touched: Touched[] }
 
 const dayMs = 86_400_000;
@@ -36,14 +36,10 @@ export function dayOf(asked: string | null, now: string): string {
   return new Date(start).toISOString();
 }
 
-export function changesSince(world: StudyWorld, from: string): Since {
-  return answerSince(world, from, null);
-}
-
-export function answerSince(world: StudyWorld, from: string, person: string | null): Since {
+export function answerSince(world: StudyWorld, from: string, person: string | null = null): Since {
   const cutoff = time(from), end = time(world.now);
   const within = (ms: number) => Number.isFinite(ms) && ms >= cutoff && ms <= end;
-  const nodes = new Map(world.nodes.map((node) => [node.id, node]));
+  const nodes = nodesById(world);
   const group = (id: string, title: string): ChangeGroup => ({ id, title, changes: [] });
   const decisions = group('decisions', 'Decisions');
   const collections = new Map(world.collections.map(({ id, label }) => [id, group(id, label)]));

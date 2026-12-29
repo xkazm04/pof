@@ -20,9 +20,8 @@ on a page and for an agent through `poof_study_get`. It changes nothing and asks
 - `src/components/studies/<id>/Page.tsx` draws the answer. The frame around it (`StudiesRoom.tsx`) reads, and says when it is reading, when
   that failed and with what. The page is given `data`, `busy`, and `ask({ name: value })`, which asks again; it says itself
   when there is nothing to show. The rooms are `studies` and `study-<id>`.
-- Its look is the one of the pages beside the rooms: `src/components/floor/shared/Page.module.css` (`sums`, `list`, `found`, `facts`, `say`), and a CSS
+- Its look is the one of the pages beside the rooms: `src/components/floor/shared/Page.module.css` (`sums`, `list`, `found`, `facts`, `say`, and the study controls), and a CSS
   module of its own for what is not there, in tokens only. A node's name is a link where the node has an `href` (`NetDoor` in
   `src/components/floor/net/GameNet.tsx`). It works on a phone (390 px) and with the keyboard, and stays quick with 2,000 rows.
 
-**A study knows of no other.** It changes files only in its two folders, its tests (`src/__tests__/lib/studies/<id>.test.ts`,
-`src/__tests__/components/studies/<id>.test.tsx`) and its document. What is shared stands already.
+**A study knows of no other.** Its answer and page live in its own folders. Use the shared world lookups, room frame and styles across studies.

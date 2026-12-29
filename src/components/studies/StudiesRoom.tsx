@@ -61,6 +61,6 @@ function One({ gameId, id }: { gameId: string; id: StudyId }) {
   return <><Mast title={title} lead={lead} />
     {read.error && <div className={page.say}><p role="status">Could not read this study. {read.error}</p><button type="button" className={page.again} onClick={() => setAttempt((n) => n + 1)}>Retry</button></div>}
     {!read.error && read.data === undefined && <p role="status" className={page.say}>Reading the design&hellip;</p>}
-    {read.data !== undefined && !written(read.data) && <p className={page.say}>This study is not written yet.</p>}
+    {read.data !== undefined && !written(read.data) && <p role="status" className={page.say}>This study is not written yet.</p>}
     {drawn}</>;
 }

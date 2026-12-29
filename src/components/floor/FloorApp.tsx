@@ -1,16 +1,6 @@
 'use client';
 
-/**
- * The Floor Plan v2 root (port WP-U1): header, the layer the address names, footer. Routing reads `g` and `at`
- * through `@/lib/floor/url` (one history model, `shell/route.ts`): the plan, a room (`RoomPage`, `LoreBoard` for the
- * lore, `OwnPlaceLayer` for the Story map and the Combat lab), a record (`L2Page`) or the Hall (`HallApp`). Data comes through one `FloorSource` per game
- * (`shell/sources.ts`); the game's own theme applies through `applyTheme` (Studio dark never applies, decision 4), and
- * until it arrives the page wears the look this game had last time (`shell/paint.ts`).
- *
- * Every layer is memoised, behind its own boundary (`shell/parts`) and, but for the plan, loaded apart (`shell/layers`); every callback it gets
- * keeps its identity (`useStable`), so typing in Find, zooming and messages re-render only the part that shows them. The last room stays mounted, hidden, under its records: Back finds
- * its scroll, its filters and the row that was open.
- */
+/** The Floor Plan shell keeps the last room mounted under its records so Back restores its scroll and filters. */
 import { STALE_ROOM, STALE_TITLE } from '@/lib/game-net/place';
 import { inStudies, STUDIES, STUDIES_ROOM, STUDIES_TITLE, studyOf } from '@/lib/studies/list';
 import { PlaceLink } from '@/components/floor/shared/PlaceLink';
@@ -61,7 +51,7 @@ import { wholeShared } from '@/lib/floor/sharedNote';
 import { LORE_ROOM, useLoreRoom } from './shell/useLoreRoom';
 
 const RULES_ROOM_AT = { layer: 'room', room: RULES_ROOM } as const;
-export interface FloorAppProps {
+interface FloorAppProps {
   /** `null` = not known yet (the server's render, or a link whose game is still being looked up). */
   gameId: string | null;
   title: string;

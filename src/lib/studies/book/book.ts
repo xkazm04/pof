@@ -1,12 +1,12 @@
 import { order, words as tokens, type NetEdge } from '@/lib/game-net/net';
-import type { StudyNode, StudyRecord, StudyWorld } from '@/lib/studies/world';
+import { nodesById, type StudyNode, type StudyRecord, type StudyWorld } from '@/lib/studies/world';
 
 export const CHAPTERS = [
   ['decided', 'What was decided'], ['rules', 'What always holds'], ['world', 'The world'],
   ['people', 'The people'], ['story', 'The story'], ['things', 'The things in it'], ['open', 'What is open'],
 ] as const;
 
-export type ChapterId = typeof CHAPTERS[number][0];
+type ChapterId = typeof CHAPTERS[number][0];
 export interface BookEntry {
   node: string;
   name: string;
@@ -16,8 +16,8 @@ export interface BookEntry {
   refs: { node: string; name: string; why: string; href?: string }[];
   href?: string;
 }
-export interface BookPart { title: string; entries: BookEntry[] }
-export interface BookChapter { id: ChapterId; title: string; count: number; parts: BookPart[] }
+interface BookPart { title: string; entries: BookEntry[] }
+interface BookChapter { id: ChapterId; title: string; count: number; parts: BookPart[] }
 export interface Book { title: string; chapters: BookChapter[]; words: number; gaps: { chapter: ChapterId; says: string }[] }
 
 const DECIDED = new Set(['confirmed', 'locked', 'evidenced']);
@@ -60,7 +60,7 @@ export function bookWordCount(parts: BookPart[]): number {
 }
 
 export function bookOf(world: StudyWorld): Book {
-  const nodes = new Map(world.nodes.map((node) => [node.id, node]));
+  const nodes = nodesById(world);
   const records = new Map(world.records.map((record) => [record.node, record]));
   // Match the Story map's addRecordQuests, which classifies whole collections.
   const questCollections = new Set(['quests']);

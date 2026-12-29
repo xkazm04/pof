@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { existsSync, readFileSync } from 'node:fs';
-import { chromium } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { launchBrowser } from './browser';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, expect, it, vi } from 'vitest';
 import Page from '@/components/studies/loose-ends/Page';
@@ -110,11 +110,7 @@ it('pages through a 2,000-row answer with bounded DOM work', () => {
 });
 
 it('fits rows and keyboard controls in a 390 px Chromium viewport', async () => {
-  const executablePath = chromium.executablePath();
-  const browser = await chromium.launch({
-    ...(existsSync(executablePath) ? { executablePath } : { channel: 'chrome' }),
-    args: ['--disable-crash-reporter'],
-  });
+  const browser = await launchBrowser();
   try {
     const phone = await browser.newPage({ viewport: { width: 390, height: 844 } });
     const css = (file: string, classes: Record<string, string>) =>
@@ -123,7 +119,7 @@ it('fits rows and keyboard controls in a 390 px Chromium viewport', async () => 
       <Page {...props(large, 'kind=missing')} />
     </div></main>);
     await phone.setContent(`<!doctype html><meta charset="utf-8"><style>
-      body { margin: 0; --font-ui: sans-serif; --accent-2: blue; }
+      body { margin: 0; --font-ui: sans-serif; --focus: blue; --edge-w: 1px; }
       ${css('src/components/floor/shared/Page.module.css', shared)}
       ${css('src/components/studies/loose-ends/Page.module.css', styles)}
       </style>${markup}`);

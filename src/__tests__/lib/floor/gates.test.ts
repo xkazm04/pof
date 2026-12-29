@@ -1,5 +1,5 @@
 /**
- * Floor Plan v2 gates at zero (port plan section 7), over `src/components/floor/**` and `src/lib/floor/**`:
+ * Floor Plan v2 gates at zero (port plan section 7), over `src/components/floor/**` and the studies, including their readers:
  *  - every source file <= 400 lines (generated files and data fixtures excepted, by name);
  *  - no raw `keydown` listener or `onKeyDown` prop outside `components/floor/keys/` (one keymap with scopes);
  *  - no `JSON.parse` outside `src/lib/floor/door*.ts` (data crosses the boundary through zod, at the door);
@@ -11,7 +11,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const SRC = path.resolve(__dirname, '../../..');
-const ROOTS = ['components/floor', 'lib/floor'].map((r) => path.join(SRC, r));
+const ROOTS = ['components/floor', 'lib/floor', 'components/studies', 'lib/studies'].map((r) => path.join(SRC, r));
 
 function walk(dir: string): string[] {
   let out: string[] = [];

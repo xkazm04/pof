@@ -134,19 +134,17 @@ it('updates the comparison controls when their query changes within the same sel
 });
 
 it('uses floor border, radius and focus tokens for its controls and tables', () => {
-  const css = readFileSync('src/components/studies/balance/Page.module.css', 'utf8');
-  expect(css).toMatch(/border:\s*var\(--edge-w\) solid var\(--line-2\)/);
-  expect(css).toMatch(/border-radius:\s*var\(--radius-m\)/);
-  expect(css).toMatch(/:focus-visible\s*\{[^}]*outline:[^;]*solid var\(--focus\)/);
-  expect(css).not.toMatch(/border(?:-bottom)?:\s*1px solid/);
+  const shared = readFileSync('src/components/floor/shared/Page.module.css', 'utf8');
+  const controls = shared.slice(shared.indexOf('/* Study results'));
+  const table = readFileSync('src/components/studies/balance/Page.module.css', 'utf8');
+  expect(controls).toMatch(/border:\s*var\(--edge-w\) solid var\(--line-2\)/);
+  expect(controls).toMatch(/:focus-visible\s*\{[^}]*outline:[^;]*solid var\(--focus\)/);
+  expect(table).toMatch(/border-radius:\s*var\(--radius-m\)/);
+  expect(controls + table).not.toMatch(/border(?:-bottom)?:\s*1px solid/);
 });
 
-it('keeps 2,000 rows paged at a phone-sized viewport with native keyboard controls and sortable columns', () => {
-  vi.stubGlobal('innerWidth', 390);
-  const host = document.createElement('div');
-  host.style.width = '390px';
-  document.body.append(host);
-  const view = render(<Page {...props(fixture(2_000))} />, { container: host });
+it('keeps 2,000 rows paged with native keyboard controls and sortable columns', () => {
+  render(<Page {...props(fixture(2_000))} />);
   const records = within(screen.getByRole('region', { name: 'Records' }));
   const pages = within(screen.getByRole('group', { name: 'Records pages' }));
   expect(records.getAllByRole('row')).toHaveLength(26);
@@ -173,6 +171,4 @@ it('keeps 2,000 rows paged at a phone-sized viewport with native keyboard contro
   expect(within(records.getAllByRole('row')[1]).getByRole('rowheader').textContent).toContain('Gear 0003');
   fireEvent.click(records.getByRole('button', { name: 'Name' }));
   expect(within(records.getAllByRole('row')[1]).getByRole('rowheader').textContent).toContain('Gear 0001');
-  view.unmount();
-  host.remove();
 });

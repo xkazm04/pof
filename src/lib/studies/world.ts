@@ -13,7 +13,7 @@ export interface StudyRecord {
   createdAt: string; updatedAt: string; by: string; href?: string;
   unreadable?: true;
 }
-export interface StudyCollection { id: string; label: string; one?: string; about?: string }
+interface StudyCollection { id: string; label: string; one?: string; about?: string }
 /** One line of the game's history, the newest first. `about` is the decision it speaks of (`decision:<id>`). */
 export interface StudyLine { at: string; who: string; kind: string; what: string; about?: string; from?: string; to?: string }
 export interface StudyWorld {
@@ -31,5 +31,5 @@ export type Study = (world: StudyWorld, query: URLSearchParams) => unknown;
 
 /** What a study's page is given. `ask` sets or takes away (null) what it asks for; `data` stays the last answer until the next is there. */
 export interface StudyPageProps { gameId: string; data: unknown; query: URLSearchParams; busy: boolean; ask: (next: Record<string, string | null>) => void }
-/** Stands where a study is not written yet. */
-export const NOT_WRITTEN = { notWritten: true } as const;
+
+export const nodesById = (world: StudyWorld) => new Map(world.nodes.map((node) => [node.id, node]));

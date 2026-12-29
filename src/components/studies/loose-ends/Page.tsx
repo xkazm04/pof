@@ -36,7 +36,7 @@ export default function Page({ data, busy, query, ask }: StudyPageProps) {
   const limit = Number(query.get('limit') ?? '100');
   const any = END_KINDS.some((key) => counts[key] > 0);
 
-  return <section className={styles.study} aria-label="Loose ends results" aria-busy={busy}>
+  return <section className={page.study} aria-label="Loose ends results" aria-busy={busy}>
     <div className={`${page.sums} ${styles.filters}`} role="group" aria-label="Filter loose ends">
       {END_KINDS.map((key) => <button key={key} type="button" aria-pressed={kind === key} aria-disabled={busy}
         onClick={() => { if (!busy) ask({ kind: kind === key ? null : key, offset: null }); }}>
@@ -61,12 +61,12 @@ export default function Page({ data, busy, query, ask }: StudyPageProps) {
       </section>;
     })}
     {(offset > 0 || more > 0) && <nav className={page.facts} aria-label="Loose ends pages">
-      <button type="button" aria-disabled={busy || offset === 0}
+      <button className={page.again} type="button" aria-disabled={busy || offset === 0}
         onClick={() => { if (!busy && offset > 0) ask({ offset: offset > limit ? String(offset - limit) : null }); }}>
         Previous page
       </button>
       {ends.length > 0 && <span aria-live="polite">Showing {offset + 1}–{offset + ends.length}</span>}
-      <button type="button" aria-disabled={busy || more === 0}
+      <button className={page.again} type="button" aria-disabled={busy || more === 0}
         onClick={() => { if (!busy && more > 0) ask({ offset: String(offset + limit) }); }}>
         Show more
       </button>

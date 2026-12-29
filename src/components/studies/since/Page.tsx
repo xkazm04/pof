@@ -31,8 +31,8 @@ export default function Page({ data, query, busy, ask }: StudyPageProps) {
   const longer = ['7d', '30d', '365d', '3650d'].find((period) =>
     Date.parse(answer.to) - Number.parseInt(period) * 86_400_000 < Date.parse(answer.from));
 
-  return <div className={styles.study}>
-    <div className={page.facts}>
+  return <div className={page.study}>
+    <div className={page.controls}>
       <label>Time period
         <select value={['1d', '7d', '30d'].includes(since) ? since : 'custom'} onChange={(event) => {
           const value = event.currentTarget.value;
@@ -61,7 +61,7 @@ export default function Page({ data, query, busy, ask }: StudyPageProps) {
       </label>
     </div>
 
-    {busy && <p role="status">Reading changes&hellip;</p>}
+    {busy && <p role="status" className={page.say}>Reading changes&hellip;</p>}
     <div className={styles.results} aria-busy={busy}>
       <dl className={page.sums} aria-label="Change counts">
         {(Object.keys(kinds) as ChangeHow[]).map((how) => <div key={how}><dt>{kinds[how].word}</dt><dd>{answer.counts[how]}</dd></div>)}

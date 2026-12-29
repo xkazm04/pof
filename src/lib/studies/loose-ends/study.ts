@@ -1,4 +1,4 @@
-import { StudyAsk, type Study } from '../world';
+import { nodesById, StudyAsk, type Study } from '../world';
 import { END_KINDS, looseEnds, type End, type EndKind, type LooseEnds } from './ends';
 
 interface EndLink { node: string; name: string; href?: string }
@@ -31,7 +31,7 @@ export const study: Study = (world, query): LooseEndsAnswer => {
   const offset = integer(query, 'offset', 0, 0, Number.MAX_SAFE_INTEGER);
   const { counts, ends } = looseEnds(world);
   const selected = kind === null ? ends : ends.filter((end) => end.kind === kind);
-  const nodes = new Map(world.nodes.map((node) => [node.id, node]));
+  const nodes = nodesById(world);
   const links = (id: string) => {
     const href = nodes.get(id)?.href;
     return href ? { href } : {};

@@ -1,56 +1,28 @@
-.study {
-  display: grid;
-  gap: 16px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
 .filters {
   flex-wrap: wrap;
   gap: 4px;
   padding: 4px;
 }
 
-.study button,
-.study summary {
-  padding: 8px 12px;
-  border-radius: var(--radius-m, 10px);
-  cursor: pointer;
-}
-
-.study button[aria-pressed=true] {
+.filters button[aria-pressed=true] {
   background: var(--tint);
   box-shadow: inset 0 0 0 1px var(--ink-2);
 }
 
-.study button[aria-disabled=true] {
-  color: var(--ink-3);
-  cursor: default;
-}
-
-.study :is(a, button, summary):focus-visible {
-  outline: 3px solid var(--accent-2);
-  outline-offset: 2px;
-}
-
-.study a {
-  text-decoration: underline;
-}
-
-.study .rows > li {
+.rows.rows > li {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.study .rows > li p {
+.rows.rows > li p {
   grid-row: auto;
 }
 
-.study .related {
+.rows .related {
   border: 0;
   background: transparent;
 }
 
-.study .related li {
+.rows .related li {
   display: block;
   padding: 4px;
   border: 0;

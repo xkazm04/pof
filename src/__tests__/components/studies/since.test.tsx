@@ -1,6 +1,4 @@
-import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { chromium } from 'playwright';
+import { browserPath, bundleStudy, launchBrowser } from './browser';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import Page from '@/components/studies/since/Page';
@@ -108,53 +106,22 @@ it('opens the actual since room and forwards a page request to the endpoint', as
   await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
 });
 
-const browserPath = [
-  process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE, chromium.executablePath(),
-  'C:/Program Files/Google/Chrome/Application/chrome.exe',
-  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-].find((path) => path && existsSync(path));
-
 it.skipIf(!browserPath)('fits 390 px and opens 2,000 rows with the keyboard in Chromium', async () => {
-  const { build } = await import('vite');
   const changes = Array.from({ length: 2000 }, (_, i) => ({
     ...change, name: 'Lantern-' + i + '-'.repeat(80), says: 'Lantern-' + i + ' was changed.',
   }));
-  const entry = 'since-browser.tsx';
-  const built = await build({
-    configFile: false,
-    logLevel: 'error',
-    oxc: { jsx: { runtime: 'automatic' } },
-    resolve: { alias: [
-      { find: '@/lib/api-utils', replacement: 'since-browser-api' },
-      { find: '@', replacement: resolve('src') },
-    ] },
-    plugins: [{
-      name: entry,
-      resolveId: (id) => [entry, 'since-browser-api'].includes(id) ? '\0' + id : undefined,
-      load(id) {
-        if (id === '\0since-browser-api') return 'export function tryApiFetch() { throw new Error("Unexpected request"); }';
-        if (id !== '\0' + entry) return;
-        return `
-          import { createRoot } from 'react-dom/client';
-          import Page from '@/components/studies/since/Page';
-          import styles from '@/components/floor/shared/Page.module.css';
-          const data = ${JSON.stringify({ ...answer, groups: [{ id: 'items', title: 'Items', changes }] })};
-          createRoot(document.getElementById('root')).render(
-            <main className={styles.room}><div className={styles.page}>
-              <Page gameId="game" busy={false} query={new URLSearchParams()} ask={() => {}} data={data} />
-            </div></main>
-          );
-        `;
-      },
-    }],
-    build: { write: false, cssCodeSplit: false, rolldownOptions: { input: entry } },
-  });
-  if (Array.isArray(built) || !('output' in built)) throw new Error('Expected one browser bundle.');
-  const js = built.output.find((file) => file.type === 'chunk');
-  const css = built.output.find((file) => file.type === 'asset' && file.fileName.endsWith('.css'));
-  if (!js || css?.type !== 'asset') throw new Error('Expected browser JavaScript and CSS.');
-
-  const browser = await chromium.launch({ executablePath: browserPath });
+  const { js, css } = await bundleStudy(`
+    import { createRoot } from 'react-dom/client';
+    import Page from '@/components/studies/since/Page';
+    import styles from '@/components/floor/shared/Page.module.css';
+    const data = ${JSON.stringify({ ...answer, groups: [{ id: 'items', title: 'Items', changes }] })};
+    createRoot(document.getElementById('root')).render(
+    <main className={styles.room}><div className={styles.page}>
+    <Page gameId="game" busy={false} query={new URLSearchParams()} ask={() => {}} data={data} />
+    </div></main>
+    );
+  `);
+  const browser = await launchBrowser();
   try {
     const phone = await browser.newPage({ viewport: { width: 390, height: 800 } });
     await phone.route('**/*', (route) => route.request().url() !== 'http://since.test/' ? route.abort() : route.fulfill({
@@ -162,9 +129,9 @@ it.skipIf(!browserPath)('fits 390 px and opens 2,000 rows with the keyboard in C
       body: '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><div id="root"></div>',
     }));
     await phone.goto('http://since.test/');
-    await phone.addStyleTag({ content: ':root{--accent-2:blue;--line:gray;--font-ui:sans-serif}' + String(css.source) });
+    await phone.addStyleTag({ content: ':root{--focus:blue;--edge-w:1px;--line:gray;--font-ui:sans-serif}' + css });
     const browserError = phone.waitForEvent('pageerror').then((error) => { throw error; });
-    await phone.addScriptTag({ type: 'module', content: js.code });
+    await phone.addScriptTag({ type: 'module', content: js });
     const items = phone.getByRole('region', { name: 'Items' });
     const toggle = items.getByRole('button', { name: 'Show all (2000)' });
     await Promise.race([toggle.waitFor(), browserError]);

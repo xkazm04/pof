@@ -549,8 +549,8 @@ A game whose plan and Hall were both read and hold nothing says so (`plan/NewGam
 
 ## Gates
 
-`src/__tests__/lib/floor/gates.test.ts`: files of at most 400 lines, no `keydown` outside `keys/`, no `JSON.parse` outside
-`lib/floor/door*`, no text under 12 px, no colour literal in a CSS module. `src/__tests__/lib/floor/read/l2.test.ts` opens
+`src/__tests__/lib/floor/gates.test.ts` caps Floor Plan and study files at 400 lines and restricts `keydown` to `keys/` and `JSON.parse` to
+`lib/floor/door*`. CSS modules use colour tokens and keep text at 12 px or larger. `src/__tests__/lib/floor/read/l2.test.ts` opens
 every indexed page. In development one missing export makes every route answer 500, so create a file before importing it.
 
 ## Dependencies and review

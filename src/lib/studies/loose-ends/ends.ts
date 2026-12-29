@@ -1,5 +1,5 @@
 import { order } from '@/lib/game-net/net';
-import type { StudyNode, StudyWorld } from '../world';
+import { nodesById, type StudyNode, type StudyWorld } from '../world';
 
 export const END_KINDS = ['missing', 'waiting', 'twice', 'empty', 'alone'] as const;
 export type EndKind = typeof END_KINDS[number];
@@ -141,7 +141,7 @@ function duplicates(nodes: StudyNode[], neighbors: Map<string, Set<string>>) {
 }
 
 export function looseEnds(world: StudyWorld): LooseEnds {
-  const allNodes = new Map(world.nodes.map((node) => [node.id, node]));
+  const allNodes = nodesById(world);
   const unreadable = new Set(world.records.filter((record) => record.unreadable).map((record) => record.node));
   const nodes = world.nodes.filter((node) => !node.unreadable && !unreadable.has(node.id));
   const position = new Map(nodes.map((node, i) => [node.id, i]));

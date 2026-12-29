@@ -1,6 +1,5 @@
-import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { chromium } from 'playwright';
+import { bundleStudy, launchBrowser } from './browser';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import Page from '@/components/studies/book/Page';
@@ -118,46 +117,17 @@ it('draws the endpoint answer in the existing room and asks it for the selected 
 });
 
 it('fits the themed Studies room at 390 px and supports keyboard navigation and print with 2,000 entries', async () => {
-  const { build } = await import('vite');
-  const entry = 'virtual:book-browser.tsx';
-  const built = await build({
-    configFile: false,
-    logLevel: 'error',
-    oxc: { jsx: { runtime: 'automatic' } },
-    resolve: { alias: { '@': resolve('src') } },
-    plugins: [{
-      name: 'book-browser',
-      enforce: 'pre',
-      resolveId: (id) => [entry, 'next/server'].includes(id) ? '\0' + id : undefined,
-      load(id) {
-        // The shared API module also exports server response helpers. Keep Next's server runtime out of the browser.
-        if (id === '\0next/server') return 'export const NextResponse = undefined;';
-        if (id !== '\0' + entry) return;
-        return `
-        import { createRoot } from 'react-dom/client';
-        import { StudiesRoom } from '@/components/studies/StudiesRoom';
-        import '@/app/globals.css';
-        import '@/components/floor/tokens/tokens.generated.css';
-        import '@/components/floor/tokens/fonts.css';
-        createRoot(document.getElementById('root')).render(
-          <StudiesRoom gameId="tide" room="study-book" onBack={() => {}} />
-        );
-        `;
-      },
-    }],
-    build: { write: false, cssCodeSplit: false, rolldownOptions: { input: entry, output: { codeSplitting: false } } },
-  });
-  if (Array.isArray(built) || !('output' in built)) throw new Error('Expected one browser bundle.');
-  const js = built.output.find((file) => file.type === 'chunk');
-  const css = built.output.find((file) => file.type === 'asset' && file.fileName.endsWith('.css'));
-  if (!js || css?.type !== 'asset') throw new Error('Expected browser JavaScript and CSS.');
-
-  const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ?? [
-    chromium.executablePath(),
-    'C:/Program Files/Google/Chrome/Application/chrome.exe',
-    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-  ].find((path) => existsSync(path));
-  const browser = await chromium.launch({ executablePath });
+  const { js, css } = await bundleStudy(`
+    import { createRoot } from 'react-dom/client';
+    import { StudiesRoom } from '@/components/studies/StudiesRoom';
+    import '@/app/globals.css';
+    import '@/components/floor/tokens/tokens.generated.css';
+    import '@/components/floor/tokens/fonts.css';
+    createRoot(document.getElementById('root')).render(
+      <StudiesRoom gameId="tide" room="study-book" onBack={() => {}} />
+    );
+  `);
+  const browser = await launchBrowser();
   try {
     const phone = await browser.newPage({ viewport: { width: 390, height: 844 } });
     const input = world(2000);
@@ -177,9 +147,9 @@ it('fits the themed Studies room at 390 px and supports keyboard navigation and 
       ` });
     });
     await phone.goto('http://book.test/?g=tide&at=study-book');
-    await phone.addStyleTag({ content: String(css.source) });
+    await phone.addStyleTag({ content: css });
     const pageError = phone.waitForEvent('pageerror').then((error) => { throw error; });
-    await phone.addScriptTag({ type: 'module', content: js.code });
+    await phone.addScriptTag({ type: 'module', content: js });
     const room = phone.getByRole('main');
     const contents = room.getByRole('navigation', { name: 'Table of contents' });
     const chapter = contents.getByRole('link', { name: 'What always holds' });

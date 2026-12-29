@@ -8,7 +8,6 @@ import css from '@/components/studies/balance/Page.module.css';
 
 const PAGE_SIZE = 25;
 const comparisons = { gain: null, cost: null, along: null, path: null };
-const display = String;
 
 function fraction(value: number, min: number, max: number) {
   if (max === min) return 0.5;
@@ -45,7 +44,7 @@ function Fields({ fields, doors }: { fields: NumberField[]; doors: Map<string, s
     <tbody>{fields.map((field) => <tr key={field.path}>
       <th scope="row">{field.label}</th>
       <td>{field.count}{field.missing.length > 0 && <small>{field.missing.length} missing</small>}</td>
-      <td>{display(field.min)}</td><td>{display(field.median)}</td><td>{display(field.max)}</td>
+      <td>{String(field.min)}</td><td>{String(field.median)}</td><td>{String(field.max)}</td>
       <td>{field.standouts.length ? <details>
         <summary>{field.standouts.length} standout{field.standouts.length === 1 ? '' : 's'}</summary>
         <Paged items={field.standouts} label={field.label + ' standout'}>
@@ -68,10 +67,10 @@ function WorthList({ worth, doors }: { worth: WorthOf; doors: Map<string, string
       <thead><tr>{['Record', 'Gain', 'Cost', 'Gain / cost', 'Beaten by'].map((label) => <th key={label} scope="col">{label}</th>)}</tr></thead>
       <tbody>{items.map((row) => <tr key={row.node}>
         <th scope="row"><NetDoor href={doors.get(row.node)} name={row.name} /></th>
-        <td>{display(row.gain)}</td><td>{display(row.cost)}</td><td>{display(row.worth)}</td>
+        <td>{String(row.gain)}</td><td>{String(row.cost)}</td><td>{String(row.worth)}</td>
         <td>{row.beatenBy ? <NetDoor href={doors.get(row.beatenBy.node)} name={row.beatenBy.name} /> : '—'}</td>
       </tr>)}</tbody>
-    </Table>}</Paged> : <p className={page.say}>No records can be compared for worth.</p>}
+    </Table>}</Paged> : <p role="status" className={page.say}>No records can be compared for worth.</p>}
     {worth.left.length > 0 && <details>
       <summary>Left out of the comparison ({worth.left.length})</summary>
       <Paged items={worth.left} label="Excluded records">{(items) => <ul className={page.list}>
@@ -83,7 +82,7 @@ function WorthList({ worth, doors }: { worth: WorthOf; doors: Map<string, string
 
 function Trend({ numbers, along, path, breaks }: { numbers: Numbers; along: string; path: string; breaks: Break[] }) {
   const steps = stepsOf(numbers, along, path);
-  if (!steps.length) return <p className={page.say}>No records have both values.</p>;
+  if (!steps.length) return <p role="status" className={page.say}>No records have both values.</p>;
   const min = Math.min(...steps.map(({ value }) => value)), max = Math.max(...steps.map(({ value }) => value));
   const points = steps.map(({ at, value }) => ({
     at, x: 8 + 284 * fraction(at, steps[0].at, steps[steps.length - 1].at), y: 92 - 84 * fraction(value, min, max),
@@ -98,7 +97,7 @@ function Trend({ numbers, along, path, breaks }: { numbers: Numbers; along: stri
         return <line key={from} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />;
       })}
     </svg>
-    <p className={page.facts}>{along}: {display(steps[0].at)} to {display(steps[steps.length - 1].at)}. {path}: {display(min)} to {display(max)}.</p>
+    <p className={page.facts}>{along}: {String(steps[0].at)} to {String(steps[steps.length - 1].at)}. {path}: {String(min)} to {String(max)}.</p>
     {breaks.length ? <Paged items={breaks} label="Breaks">{(items) => <ul className={css.breaks}>
       {items.map(({ from, says }) => <li key={from}>{says}</li>)}
     </ul>}</Paged> : <p>No breaks in this trend.</p>}
@@ -131,7 +130,7 @@ function Records({ numbers }: { numbers: Numbers }) {
     <thead><tr>{header('Name', 'name')}{header('Category', 'category')}{numbers.fields.map((field) => header(field.label, 'value', field.path))}</tr></thead>
     <tbody>{items.map((row: NumberRow) => <tr key={row.node}>
       <th scope="row"><NetDoor href={row.href} name={row.name} /></th><td>{row.category ?? '—'}</td>
-      {numbers.fields.map(({ path }) => <td key={path}>{Object.hasOwn(row.values, path) ? display(row.values[path]) : '—'}</td>)}
+      {numbers.fields.map(({ path }) => <td key={path}>{Object.hasOwn(row.values, path) ? String(row.values[path]) : '—'}</td>)}
     </tr>)}</tbody>
   </Table>}</Paged>;
 }
@@ -154,7 +153,7 @@ function Comparison({ title, first, second, fields, query, ask, busy }: {
     event.preventDefault();
     if (a && b && !busy) ask({ [first[0]]: a, [second[0]]: b });
   }}>
-    <fieldset className={css.controls} disabled={busy}>
+    <fieldset className={page.controls} disabled={busy}>
       {choice(first, a, (next) => setDraft({ ...draft, a: next }))}
       {choice(second, b, (next) => setDraft({ ...draft, b: next }))}
       <button type="submit" className={page.again} disabled={!a || !b}>Compare</button>
@@ -168,9 +167,9 @@ export default function Page({ data, query, busy, ask }: StudyPageProps) {
   if (!numbers) return <p role="status" className={page.say}>No numeric fields in any collection. Give at least two records in a collection a number at the same path in their <code>data</code>.</p>;
   const category = query.get('category') ?? '';
   const selection = JSON.stringify([numbers.collection, category]);
-  return <div className={css.balance} aria-busy={busy}>
-    {busy && <p role="status">Updating balance…</p>}
-    <fieldset className={css.controls} disabled={busy} aria-label="Records to compare">
+  return <div className={page.study} aria-busy={busy}>
+    {busy && <p role="status" className={page.say}>Updating balance…</p>}
+    <fieldset className={page.controls} disabled={busy} aria-label="Records to compare">
       <label>Collection<select value={numbers.collection} onChange={(event) => ask({ collection: event.target.value, category: null, ...comparisons })}>
         {collections.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
       </select></label>
