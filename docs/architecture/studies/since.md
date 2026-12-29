@@ -17,6 +17,7 @@ export function dayOf(asked: string | null, now: string): string;
 
 - **The day:** `dayOf` takes a day (`2026-12-24`, from its first moment, UTC), a moment with a time zone, or `7d` (1 to 3650 days before now); nothing asked is `7d`. It answers with the moment as ISO text. What
   is no such thing, is no real day, or lies after now, is a `StudyAsk` with a sentence that shows the three ways.
+- Changes are read from the cutoff through the world's `now`, both inclusive. Stored SQLite times without a zone are read as UTC.
 - **Records:** made at or after `from`: `added`. Else changed at or after it: `changed`. One group for each collection, with its id and label.
 - **Decisions** (group `decisions`, "Decisions", the first): the history lines with `about` that have a `from` or a `to`. All lines of one decision in the time are one change: `from` of the oldest, `to` and `who` and `at` of the newest.
   When it stands again as it stood, it is none. `name` is the node's name, else the id without `decision:`.
@@ -30,4 +31,4 @@ export function dayOf(asked: string | null, now: string): string;
 `study` answers with `Since`, `?since=` being the day and `?who=` one name (its changes alone; `who` stays whole, `touched` follows from what is left). An unknown name has no changes; that is not an error.
 
 **The page:** the choice of the time (a day, a week, a month, a day of one's own) and of who; the counts; what changed by group, with the kind of change as a word and a sign, not only as a colour; then "Look at these again",
-the touched ones with their reasons. More than 20 in a group are folded behind "Show all". When nothing changed it says since when, and offers a longer time.
+the touched ones with their reasons. Change groups and the affected list show 20 rows until "Show all" is opened. When nothing changed it says since when, and offers a longer time.

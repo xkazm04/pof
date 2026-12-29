@@ -1,0 +1,39 @@
+.study, .results {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.study label { display: grid; min-width: 0; gap: 4px; }
+.date { display: flex; flex-wrap: wrap; align-items: end; gap: 4px 12px; }
+.study :is(select, input) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 6px 8px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-s);
+  font: inherit;
+}
+
+.study a { color: var(--accent-2); text-decoration: underline; text-underline-offset: 3px; }
+.study :is(a, select, input, button):focus-visible {
+  outline: 3px solid var(--accent-2);
+  outline-offset: 2px;
+}
+.study button { justify-self: start; min-height: 44px; margin-inline: 4px; }
+.results dl { flex-wrap: wrap; }
+.results dl > div { flex: 1 1 60px; min-width: 0; padding-inline: 8px; }
+.results li { content-visibility: auto; contain-intrinsic-block-size: auto 72px; }
+.results .change { grid-template-columns: 90px minmax(0, 1fr) minmax(0, 11rem); }
+.results .touched { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+.results .touched p { grid-row: auto; }
+
+@media (max-width: 640px) {
+  .results :is(.change, .touched) { grid-template-columns: minmax(0, 1fr); }
+  .study select { max-width: min(100%, 16rem); }
+}
