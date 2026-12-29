@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { affects } from '@/lib/game-net/affects';
 import { buildNet, type NetEdge, type NetNode } from '@/lib/game-net/net';
 import { stale } from '@/lib/game-net/stale';
-import { matchBrief, renderBrief } from '@/lib/game-net/brief';
+import { briefText, matchBrief, renderBrief } from '@/lib/game-net/brief';
 
 const n = (id: string, extra: Partial<NetNode> = {}): NetNode => ({ id, kind: 'record', name: id, text: '', ...extra });
 const e = (from: string, to: string, how: NetEdge['how'] = 'links'): NetEdge => ({ from, to, how, why: 'Because it uses it' });
@@ -62,6 +62,13 @@ describe('the game net', () => {
     expect(a.left).toEqual([{ part: 'Nodes', ask: '/api/games/demo/records', count: 2 }]);
   });
 
+  it('redacts a traversal path embedded in prose and keeps game-relative references', () => {
+    const text = briefText('Read assets/../../private.txt. Use assets/notes.txt.');
+    expect(text).not.toContain('assets/..');
+    expect(text).not.toContain('private.txt');
+    expect(text).toContain('assets/notes.txt');
+  });
+
   it('builds a 10,000-node net with five links per record in under three seconds', () => {
     const nodes = Array.from({ length: 10_000 }, (_, i) => n('record:things/' + i, { name: 'Record ' + i, text: 'This is a row of the game.' }));
     const edges = nodes.flatMap((node, i) => Array.from({ length: 5 }, (_, j) => e(node.id, nodes[(i + j + 1) % nodes.length].id)));
@@ -71,4 +78,14 @@ describe('the game net', () => {
     expect(net).toMatchObject({ lost: [] });
     expect(net.edges).toHaveLength(50_000);
   });
+});
+
+
+it('retains the first shortest path for descendants whose own edge makes both paths unsure', () => {
+  const net = buildNet(['root', 'a', 'b', 'join', 'child'].map((id) => n(id)), [
+    e('a', 'root', 'speaks-of'), e('b', 'root'), e('join', 'a'), e('join', 'b'), e('child', 'join', 'speaks-of'),
+  ]);
+  const { affected } = affects(net, ['root']);
+  expect(affected.find((row) => row.node === 'join')).toMatchObject({ sure: true, way: [{ to: 'b' }, { to: 'root' }] });
+  expect(affected.find((row) => row.node === 'child')).toMatchObject({ sure: false, way: [{ to: 'join' }, { to: 'a' }, { to: 'root' }] });
 });

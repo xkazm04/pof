@@ -334,7 +334,8 @@ facts themselves. An agent has no reason to write one today.
    dismissed (404 unknown, 409 another state); a second dismissal changes nothing.
 5. `expireInbox(now)` is a **write**: overdue pending items become `expired` with a history line. The snapshot, the
    inbox list and every ack run it first, so an expired click can never be acked back to life. An expired `thought`
-   item that no agent acted on since also moves its thought to `interrupted`, in the same transaction.
+   item that no agent acted on since also moves its thought to `interrupted`, in the same transaction. Net and brief
+   reads use a snapshot that skips inbox expiry.
 
 ## The snapshot rules
 
@@ -460,10 +461,10 @@ unmarked are sent as declined, and both places say so; with nobody cast, every v
 
 ## What the page writes
 
-The Hall is the only part of the Floor Plan that writes, and only through three doors, each with a fresh page token under `x-poof-gate`
+The Hall writes through three doors, each with a fresh page token under `x-poof-gate`
 (`src/lib/floor/hallWrites.ts`): `status/actions` (answer, decide for me, move, a problem's choice, a failed check),
 `studio/submit` (pick, own answer, verdicts, another round, set aside) and `studio/handoff`. None has an undo: a later answer replaces
-one that still waits.
+one that still waits. The stale room also writes through `status/write` with that page token when the owner clicks **Still true**.
 
 ## Game net writes and reads
 

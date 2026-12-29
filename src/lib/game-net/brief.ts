@@ -7,7 +7,7 @@ export interface BriefLeft { part: string; count: number; ask: string }
 
 /** Free text can include paths pasted by a reporter. Only relative references are carried into a brief. */
 export function briefText(text: string): string {
-  const absolute = /file:\/\/|\b[A-Za-z]:[\\/]|(?<![\p{L}\p{N}_.\/\\-])(?:\\|\/|~[\\/]|\.\.[\\/])/iu;
+  const absolute = /[\\/]\.\.(?=[\\/]|$)|file:\/\/|\b[A-Za-z]:[\\/]|(?<![\p{L}\p{N}_.\/\\-])(?:\\|\/|~[\\/]|\.\.[\\/])/iu;
   return sentences(text).map((sentence) => absolute.test(sentence) ? '[Path omitted.]' : sentence.trim()).join(' ');
 }
 
@@ -43,7 +43,7 @@ export function briefParts(net: GameNet, selected: NetNode[], stale: Stale[], ba
       return n && settled(n) ? [label(n)] : [];
     }), ask: base + '/status' },
     incoming: { part: 'What stands on them', items: impacted.map((r) => describe(r.node) + ' — ' + r.way[0].why + (r.sure ? '' : ' (name hint)')), ask },
-    outgoing: { part: 'What they stand on', items: outgoing.map((r) => describe(r.to) + ' — ' + r.why + (r.how === 'speaks-of' ? ' (name hint)' : '')), ask: base + '/net/node?id=' + encodeURIComponent(selected[0]?.id ?? '') },
+    outgoing: { part: 'What they stand on', items: outgoing.map((r) => describe(r.to) + ' — ' + r.why + (r.how === 'speaks-of' ? ' (name hint)' : '')), ask: base + '/net/node?' + selected.map((node) => 'id=' + encodeURIComponent(node.id)).join('&') },
     stale: { part: 'What may be out of date', items: stale.filter((r) => ids.has(r.node)).map((r) => describe(r.node) + ' — ' + r.because.map((cause) => describe(cause.node) + ' changed: ' + cause.why).join('. ')), ask: base + '/net/stale' },
     problems: { part: 'Open problems', items: net.edges.filter((r) => r.how === 'decided-by' && dimensions.has(r.to) && nodes.get(r.from)?.state === 'open' && r.from.startsWith('problem:')).map((r) => describe(r.from)), ask: base + '/status' },
     lore: { part: 'Lore', items: [...new Set(outgoing.filter((r) => r.how === 'told-in' && r.to.startsWith('lore:')).map((r) => describe(r.to)))], ask: base + '/floor/lore' },

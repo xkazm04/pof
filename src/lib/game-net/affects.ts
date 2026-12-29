@@ -16,8 +16,9 @@ export function affects(net: GameNet, start: readonly string[], opts: { depth?: 
   let layer: Affected[] = roots.filter((id) => ids.has(id)).map((node) => ({ node, steps: 0, way: [], sure: true }));
   const result = new Map<string, Affected>();
   for (let steps = 1; steps <= depth && layer.length; steps++) {
-    const next = new Map<string, Affected>();
+    const next: Affected[] = [];
     const reached = new Set<string>();
+    const reachedSure = new Set<string>();
     for (const parent of layer) {
       for (const { from, to, how, why } of incoming.get(parent.node) ?? []) {
         if (seen.has(from)) continue;
@@ -25,12 +26,14 @@ export function affects(net: GameNet, start: readonly string[], opts: { depth?: 
         const old = result.get(from);
         if (!old || (old.steps === steps && !old.sure && path.sure)) result.set(from, path);
         if (how === 'governed-by') continue;
-        if (!next.has(from) || (!next.get(from)!.sure && path.sure)) next.set(from, path);
+        // Preserve the first path as well as the first sure path. A later hint can tie them.
+        if (!reached.has(from) || (path.sure && !reachedSure.has(from))) next.push(path);
+        if (path.sure) reachedSure.add(from);
         reached.add(from);
       }
     }
     for (const id of reached) seen.add(id);
-    layer = [...next.values()];
+    layer = next;
   }
   return { affected: [...result.values()].slice(0, most), more: Math.max(0, result.size - most), unknown };
 }

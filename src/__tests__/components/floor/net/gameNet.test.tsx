@@ -35,14 +35,20 @@ it('shows direct doors, separates name hints and reads the brief only when opene
 });
 
 it('pages the stale list, opens both sides and records a gated owner review', async () => {
-  const mock = vi.fn((url: string) => {
+  let rows = Array.from({ length: 60 }, (_, i) => ({
+    node: i ? 'record:tools/lantern-' + i : node, name: i ? 'Lantern ' + i : 'Lantern', href,
+    because: [{ node: 'record:tools/tongs', name: 'Tongs', href: '/?g=sample&at=tools/pipeline:tools.tongs',
+      at: '2026-01-02T00:00:00.000Z', why: 'Uses these' }],
+  }));
+  const mock = vi.fn((url: string, init?: RequestInit) => {
     if (url.endsWith('/status/gate')) return pass({ token: 'browser-token' });
-    if (url.endsWith('/status/write')) return pass({ nodes: [node] });
-    return pass({ more: 1950, notKnown: 2, stale: Array.from({ length: 50 }, (_, i) => ({
-      node: i ? 'record:tools/lantern-' + i : node, name: i ? 'Lantern ' + i : 'Lantern', href,
-      because: [{ node: 'record:tools/tongs', name: 'Tongs', href: '/?g=sample&at=tools/pipeline:tools.tongs',
-        at: '2026-01-02T00:00:00.000Z', why: 'Uses these' }],
-    })) });
+    if (url.endsWith('/status/write')) {
+      const { nodes } = JSON.parse(String(init?.body)) as { nodes: string[] };
+      rows = rows.filter((row) => !nodes.includes(row.node));
+      return pass({ nodes });
+    }
+    const offset = Number(new URL(url, 'http://localhost').searchParams.get('offset'));
+    return pass({ more: Math.max(0, rows.length - offset - 50), notKnown: 2, stale: rows.slice(offset, offset + 50) });
   });
   vi.stubGlobal('fetch', mock);
   render(<StaleRoom gameId="sample" onBack={vi.fn()} />);
@@ -55,8 +61,16 @@ it('pages the stale list, opens both sides and records a gated owner review', as
     body: JSON.stringify({ op: 'looked', nodes: [node], by: 'owner' }),
     headers: expect.objectContaining({ 'x-poof-gate': 'browser-token' }),
   }));
+  expect(await screen.findByRole('link', { name: 'Lantern 50' })).toBeTruthy();
+  expect(screen.queryByRole('link', { name: 'Lantern' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-  expect(mock).toHaveBeenCalledWith(expect.stringContaining('offset=49'), undefined);
+  expect(await screen.findByRole('link', { name: 'Lantern 51' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Still true: Lantern 51' }));
+  expect(await screen.findByRole('link', { name: 'Lantern 52' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
+  expect(await screen.findByRole('link', { name: 'Lantern 50' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  expect(await screen.findByRole('link', { name: 'Lantern 52' })).toBeTruthy();
 });
 
 it('distinguishes a failed stale read from an empty one', async () => {
@@ -64,5 +78,18 @@ it('distinguishes a failed stale read from an empty one', async () => {
   render(<StaleRoom gameId="sample" onBack={vi.fn()} />);
   expect(await screen.findByText('Could not read the list. Offline')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByText('Nothing is currently flagged.')).toBeTruthy();
+});
+
+
+it('shows the empty state after reviewing the last entry', async () => {
+  let reviewed = false;
+  vi.stubGlobal('fetch', vi.fn((url: string) => {
+    if (url.endsWith('/status/gate')) return pass({ token: 'browser-token' });
+    if (url.endsWith('/status/write')) { reviewed = true; return pass({ nodes: [node] }); }
+    return pass({ stale: reviewed ? [] : [{ node, name: 'Lantern', because: [] }], more: 0, notKnown: 0 });
+  }));
+  render(<StaleRoom gameId="sample" onBack={vi.fn()} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Still true: Lantern' }));
   expect(await screen.findByText('Nothing is currently flagged.')).toBeTruthy();
 });

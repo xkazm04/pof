@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { impact, brokenFor } from '@/lib/game-net/answers';
 import { nodeId } from '@/lib/game-net/net';
-import { gameNet, lookedAt, type NetRead } from '@/lib/game-net/read';
+import { gameNet, lookedAt } from '@/lib/game-net/read';
 import { stale } from '@/lib/game-net/stale';
 import { writeWork } from '@/lib/game-status/productionWrites';
 import { achievementProof, fileReader, partProof } from '@/lib/game-status/proof';
@@ -13,7 +13,7 @@ import { fileCandidates } from '@/lib/floor/read/proofFile';
 
 const Node = z.string().trim().min(1).max(400);
 const Note = z.string().trim().min(1).max(4000);
-const Looked = z.strictObject({ nodes: z.array(Node).min(1).max(120), note: Note.optional(), by: Note.optional() });
+const Looked = z.strictObject({ nodes: z.array(Node).min(1).max(200), note: Note.optional(), by: Note.optional() });
 const Report = z.strictObject({
   title: z.string().trim().min(1).max(120),
   made: z.array(z.strictObject({ node: Node.optional(), files: z.array(RelPath).max(80).optional(), says: Note })).min(1).max(50),
@@ -55,7 +55,11 @@ export function report(gameId: string, input: unknown, opts: WriteOpts = {}) {
     const files = new Set(made.flatMap((item) => item.files ?? []));
     const claimed = new Set(made.flatMap((item) => item.node ? [view.aliases.get(nodeId(item.node)) ?? nodeId(item.node)] : []));
     const touched = new Set([...claimed].filter((id) => known.has(id)));
-    for (const path of files) for (const asset of view.assetsByPath.get(path) ?? []) touched.add(asset);
+    const fileAssets = new Set([...files].flatMap((path) => view.assetsByPath.get(path) ?? []));
+    for (const asset of fileAssets) touched.add(asset);
+    for (const edge of view.net.edges) {
+      if (edge.how === 'uses-file' && fileAssets.has(edge.to)) touched.add(edge.from);
+    }
     for (const [id, { record }] of view.records) {
       const paths = [...record.files?.map((f) => f.path) ?? [], ...Object.values(record.parts ?? {}).flatMap((p) => p.proof ? fileCandidates(p.proof) : []),
         record.image && 'path' in record.image ? record.image.path : undefined];
@@ -81,10 +85,12 @@ export function report(gameId: string, input: unknown, opts: WriteOpts = {}) {
       if (decision?.unproven) notProven.push(...decision.unproven.map((why) => id + ' — ' + why));
     }
     const affected = impact([view], [...touched]);
-    const related = affectsTouched(view, touched);
     const review = {
       affects: affected, rulesBroken: brokenFor(view, touched), notProven,
-      stale: stale(view.net, lookedAt({ db, id: gameId })).stale.filter((r) => related.has(r.node)),
+      stale: stale({
+        ...view.net,
+        edges: view.net.edges.filter(({ from, to }) => touched.has(from) || touched.has(to)),
+      }, lookedAt({ db, id: gameId })).stale,
     };
     const note = [
       ...(task ? ['Task: ' + task] : []),
@@ -100,20 +106,27 @@ export function report(gameId: string, input: unknown, opts: WriteOpts = {}) {
   });
 }
 
-function affectsTouched(view: NetRead, touched: ReadonlySet<string>) {
-  return new Set([...touched, ...view.net.edges.filter((e) => touched.has(e.to)).map((e) => e.from)]);
+function readImpactNet(gameId: string) {
+  try {
+    const view = gameNet(gameId);
+    return view.ok ? view.data : undefined;
+  } catch {
+    // Impact is advisory. A failed read must not change the result of the write.
+    return undefined;
+  }
 }
 
 export function writeImpact(gameId: string, op: string, write: () => WriteResult<unknown>): WriteResult<unknown> {
-  const before = requireNet(gameId, undefined);
+  const before = readImpactNet(gameId);
   const result = write();
-  if (!result.ok || !result.data || typeof result.data !== 'object') return result;
+  if (!before || !result.ok || !result.data || typeof result.data !== 'object') return result;
   const data = result.data as Record<string, unknown>;
   if (op === 'writeDecision' && data.historyId === undefined ||
       op === 'changeLore' && data.changed !== true ||
       op === 'setRecords' && !data.added && !data.updated ||
       op === 'removeRecords' && !data.removed) return result;
-  const after = requireNet(gameId, undefined);
+  const after = readImpactNet(gameId);
+  if (!after) return result;
   let starts: string[];
   if (op === 'writeDecision') {
     starts = [...after.decisionRows].flatMap(([dimension, row]) =>

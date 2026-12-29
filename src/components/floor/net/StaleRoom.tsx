@@ -13,10 +13,8 @@ interface StaleAnswer { stale: Entry[]; more: number; notKnown: number }
 const PAGE = 50;
 
 export function StaleRoom({ gameId, onBack }: { gameId: string; onBack: () => void }) {
-  const [pages, setPages] = useState([0]);
-  const offset = pages.at(-1)!;
+  const [offset, setOffset] = useState(0);
   const [attempt, setAttempt] = useState(0);
-  const [reviewed, setReviewed] = useState(new Set<string>());
   const [busy, setBusy] = useState<string>();
   const [notice, setNotice] = useState('');
   const base = netBase(gameId);
@@ -30,15 +28,15 @@ export function StaleRoom({ gameId, onBack }: { gameId: string; onBack: () => vo
       body: JSON.stringify({ op: 'looked', nodes: [row.node], by: 'owner' }),
     }) : gate;
     if (result.ok) {
-      setReviewed((ids) => new Set([...ids, row.node]));
+      if (read?.ok && read.data.stale.length === 1 && !read.data.more) setOffset(Math.max(0, offset - PAGE));
+      setAttempt((n) => n + 1);
       setNotice(row.name + ' marked still true.');
     } else setNotice('Could not mark still true. ' + result.error);
     setBusy(undefined);
   }
   const go = (forward: boolean) => {
-    setPages((old) => forward ? [...old, offset + PAGE - reviewed.size] : old.slice(0, -1));
+    setOffset((old) => old + (forward ? PAGE : -PAGE));
     setAttempt((n) => n + 1);
-    setReviewed(new Set());
   };
   return <main className={styles.room}>
     <button type="button" onClick={onBack}>Back</button>
@@ -54,12 +52,12 @@ export function StaleRoom({ gameId, onBack }: { gameId: string; onBack: () => vo
         <ul>{row.because.map((cause) => <li key={JSON.stringify(cause)}>
           <NetDoor href={cause.href} name={cause.name} /> changed on <time dateTime={cause.at}>{cause.at.slice(0, 10)}</time>. {cause.why}
         </li>)}</ul>
-        <button type="button" aria-label={'Still true: ' + row.name} disabled={!!busy || reviewed.has(row.node)}
-          onClick={() => void stillTrue(row)}>{reviewed.has(row.node) ? 'Reviewed' : busy === row.node ? 'Recording…' : 'Still true'}</button>
+        <button type="button" aria-label={'Still true: ' + row.name} disabled={!!busy}
+          onClick={() => void stillTrue(row)}>{busy === row.node ? 'Recording…' : 'Still true'}</button>
       </li>)}</ol>
     </>}
     <nav aria-label="Review pages">
-      <button type="button" disabled={pages.length < 2 || !!busy} onClick={() => go(false)}>Previous</button>
+      <button type="button" disabled={offset === 0 || !!busy} onClick={() => go(false)}>Previous</button>
       <button type="button" disabled={!read?.ok || !read.data.more || !!busy} onClick={() => go(true)}>Next</button>
     </nav>
   </main>;

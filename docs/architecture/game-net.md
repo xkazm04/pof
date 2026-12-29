@@ -62,9 +62,9 @@ walks the edges backwards from the start, `depth` 3 and `most` 200 when left out
 
 - `GET /api/games/[gameId]/net/affects?of=<node>[&of=...][&depth=1..6]`: `{ gameId, of, affected, more, unknown }`. No `of`, or a
   `depth` outside its range, is 400, a game that is not there 404. A node may also be written as a record's `collection/id`.
-- `GET /api/games/[gameId]/net/node?id=<node>`: the node, what it stands on and what stands on it, one step each, with page links and any unresolved references.
+- `GET /api/games/[gameId]/net/node?id=<node>`: the node, what it stands on and what stands on it, one step each, with page links and any unresolved references. Repeat `id` to receive those answers in a `nodes` array.
 - The answers of `setRecords`, `removeRecords`, `writeDecision` and `changeLore` say `affects: { count, sure, first: [up to 8 names with their ids] }`
-  when what they changed has something standing on it. An answer without a change says nothing.
+  when what they changed has something standing on it and impact can be read. An answer without a change says nothing.
 
 ## 4. What may no longer be true (`src/lib/game-net/stale.ts`; table `gs_looked`)
 

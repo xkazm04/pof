@@ -4,9 +4,9 @@ import { stampLoreEntries } from '@/lib/game-status/nodeTimes';
  * one history line, the same document again changes nothing. Poof counts the document itself (`loreCounts.ts`).
  */
 import { isDeepStrictEqual } from 'node:util';
-import { LoreWriteSchema, runParse, type Lore, type LoreWrite } from '@pof-std/contracts';
+import { LoreSchema, LoreWriteSchema, runParse, type Lore, type LoreWrite } from '@pof-std/contracts';
 import { byOf, refuse, run, type WriteOpts, type WriteResult } from './writes';
-import { writeDoc, type FloorWriteResult } from './floorWrites';
+import { floorDocRow, writeDoc, type FloorWriteResult } from './floorWrites';
 import { countLore } from './loreCounts';
 import { loreFaults, loreLinksNotFound, loreRefusal, loreShapeRefusal, type LoreFault } from './loreChecks';
 
@@ -75,11 +75,17 @@ export function setLore(gameId: string, input: Body, opts: WriteOpts = {}): Writ
     const { lore, links } = checkedLore(rows);
     if (lore.game !== undefined && lore.game !== gameId) refuse(`game is "${lore.game}" but the door names ${gameId}`);
     const c = lore.counts;
+    const old = floorDocRow(db, 'lore', gameId);
     const done = writeDoc(db, 'lore', gameId, lore, who, at, {
       kind: 'lore-set',
       what: `Lore set: ${plural(c.characters.total, 'character')}, ${plural(c.places.total, 'place')}, ${plural(c.timeline.total, 'event')}, ${plural(c.gaps.total, 'hole')}`,
     });
-    if (done.changed) stampLoreEntries(db, gameId, at, lore);
+    if (done.changed) {
+      let previous: unknown;
+      try { previous = old && JSON.parse(old.body_json); } catch { /* A full replacement also repairs unreadable lore. */ }
+      const parsed = LoreSchema.safeParse(previous);
+      stampLoreEntries(db, gameId, at, lore, parsed.success ? parsed.data : undefined, old?.updated_at);
+    }
     return { ...done, value: { ...done.value, ...answerExtras(figuresNote(lore, sent), links) } };
   });
 }

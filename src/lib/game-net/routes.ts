@@ -36,19 +36,19 @@ export const getAffects = route((query, { net, aliases }, gameId) => {
 });
 
 export const getNode = route((query, { net, doors, aliases }, gameId) => {
-  const asked = nodeId(query.get('id')?.trim() ?? '');
-  if (!validId(asked)) return apiError('Supply a node id', 400);
-  const id = aliases.get(asked) ?? asked;
+  const asked = query.getAll('id').map((id) => nodeId(id.trim()));
+  if (!asked.length || asked.some((id) => !validId(id))) return apiError('Supply a node id', 400);
+  const ids = asked.map((id) => aliases.get(id) ?? id);
   const nodes = new Map(net.nodes.map((n) => [n.id, n]));
-  const node = nodes.get(id);
-  if (!node) return apiError('Unknown node', 404);
+  if (ids.some((id) => !nodes.has(id))) return apiError('Unknown node', 404);
   const described = (key: string) => ({ node: nodes.get(key), href: doors.get(key) });
-  return apiSuccess({
-    gameId, ...described(id),
+  const describeNode = (id: string) => ({
+    ...described(id),
     standsOn: net.edges.filter((e) => e.from === id).map((e) => ({ ...e, ...described(e.to) })),
     standsOnIt: net.edges.filter((e) => e.to === id).map((e) => ({ ...e, ...described(e.from) })),
     lost: net.lost.filter((e) => e.from === id),
   });
+  return apiSuccess(ids.length === 1 ? { gameId, ...describeNode(ids[0]) } : { gameId, nodes: ids.map(describeNode) });
 });
 
 export const getStale = route((query, { net, doors }, gameId) => {

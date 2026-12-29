@@ -1,7 +1,7 @@
 /**
  * Server-only: `buildSnapshot(gameId, now)` reads a game's status store into `pof.status-snapshot/4`.
  *
- * It first runs `expireInbox(now)` for the game (a write), then reads. The rules (all from the tested generator,
+ * Outside net reads it first runs `expireInbox(now)` for the game (a write), then reads. The rules (all from the tested generator,
  * `simulate.py`, so the page shows what the golden-path rounds measured):
  *  - Effective state: an open `blocked` problem shows its decision as `blocked`; any open problem on a `proven`
  *    decision, or a check of it whose newest result fails (`./proof`), shows it as `confirmed` (the proof does not
@@ -125,8 +125,10 @@ export function buildSnapshot(gameId: string, now: Date = new Date(), opts: { db
   if (opts.db && !opts.net) ensureStatusTables(db);
   // Handed on only when it was given: the shared connection has its tables, and a given one is checked by each.
   const own = opts.db ? { db } : {};
-  const exp = expireInbox(now, { ...own, gameId });
-  if (!exp.ok) throw new Error(exp.error);
+  if (!opts.net) {
+    const exp = expireInbox(now, { ...own, gameId });
+    if (!exp.ok) throw new Error(exp.error);
+  }
 
   const meta = db.prepare('SELECT * FROM gs_meta WHERE game_id = ?').get(gameId) as MetaRow | undefined;
   if (!meta) return null;

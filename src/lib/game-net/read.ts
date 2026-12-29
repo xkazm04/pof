@@ -167,7 +167,7 @@ export function readNet(game: FloorGame) {
       if (item.trigger) {
         const record = 'record:' + item.trigger;
         const to = quests.get(item.trigger) ?? aliases.get('quest:' + item.trigger) ?? (records.has(record) ? record : namedTrigger.get(item.trigger));
-        if (to) edge(id, to, 'belongs-to', 'Achievement names this trigger');
+        edge(id, to ?? 'trigger:' + item.trigger, 'belongs-to', 'Achievement names this trigger');
       }
     }
     for (const [id, { record: r }] of records) {

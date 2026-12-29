@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { GET as GET_AFFECTS } from '@/app/api/games/[gameId]/net/affects/route';
 import { GET as GET_NODE } from '@/app/api/games/[gameId]/net/node/route';
@@ -9,7 +9,8 @@ import { GET as GET_BRIEF } from '@/app/api/games/[gameId]/brief/route';
 import { POST } from '@/app/api/games/[gameId]/status/write/route';
 import { registerGame } from '@/lib/games/registered/registeredGames';
 import { getStatusDb } from '@/lib/game-status/statusDb';
-import { gameNet } from '@/lib/game-net/read';
+import * as netRead from '@/lib/game-net/read';
+import { writeImpact } from '@/lib/game-net/writes';
 import { mintGateToken } from '@/lib/voice/gate';
 
 const gameId = 'game-net-fixture';
@@ -86,12 +87,12 @@ it('reads links, decisions, rules, impact, stale reviews and a bounded task brie
 });
 
 it('keeps the graph across unrelated table writes and builds a new one when a record changes', async () => {
-  const before = gameNet(gameId);
+  const before = netRead.gameNet(gameId);
   const db = getStatusDb();
   db.prepare("UPDATE gs_work SET note = 'Changed note' WHERE game_id = ?").run(gameId);
-  expect(gameNet(gameId)).toBe(before);
+  expect(netRead.gameNet(gameId)).toBe(before);
   await write({ op: 'setRecords', collection: 'fixtures', records: [{ id: 'light', summary: 'Updated prose.' }] });
-  expect(gameNet(gameId)).not.toBe(before);
+  expect(netRead.gameNet(gameId)).not.toBe(before);
 });
 
 it('assembles story and lore references, file use, and entry-level change dates', async () => {
@@ -104,6 +105,8 @@ it('assembles story and lore references, file use, and entry-level change dates'
     characters: [{ id: 'mara', name: 'Mara', acts: ['prologue'], facets: {} }],
     achievements: { source: 'Game', basis: { icon: 'Game', conditions: 'Game', implemented: 'Game' },
       items: [{ id: 'shore-keeper', name: 'Shore Keeper', trigger: 'walk',
+        stages: { icon: 'todo', conditions: 'todo', implemented: 'todo' } },
+      { id: 'lost-trigger', name: 'Lost Trigger', trigger: 'missing quest',
         stages: { icon: 'todo', conditions: 'todo', implemented: 'todo' } }] },
   })).toMatchObject({ status: 200 });
   expect(await write({ op: 'importAssets', assets: [{ id: 'lantern.txt', name: 'Lantern notes', path: 'lantern.txt' }] })).toMatchObject({ status: 200 });
@@ -111,6 +114,9 @@ it('assembles story and lore references, file use, and entry-level change dates'
     { id: 'walk', name: 'Walk the Shore', data: { act: 'prologue', needs: [] }, files: [{ path: 'lantern.txt' }] },
   ] })).toMatchObject({ status: 200 });
   const quest = await read(GET_NODE, '/net/node?id=quest:walk');
+  expect(quest.data.node.id).toBe('record:quests/walk');
+  expect((await read(GET_NODE, '/net/node?id=achievement:lost-trigger')).data.lost)
+    .toEqual([{ from: 'achievement:lost-trigger', to: 'trigger:missing quest', why: 'Achievement names this trigger' }]);
   expect(quest.data.standsOn).toEqual(expect.arrayContaining([
     expect.objectContaining({ to: 'act:prologue', how: 'belongs-to' }),
     expect.objectContaining({ to: 'asset:lantern.txt', how: 'uses-file' }),
@@ -132,4 +138,92 @@ it('assembles story and lore references, file use, and entry-level change dates'
   ]) } } });
   const after = await read(GET_NODE, '/net/node?id=lore:characters/mara');
   expect(after.data.node.at).toBe(before.data.node.at);
+});
+
+
+it('reads the net and brief without expiring an overdue inbox item or appending history', async () => {
+  expect(await write({ op: 'setMeta', pitch: 'Read-only fixture.' })).toMatchObject({ status: 200 });
+  const db = getStatusDb();
+  db.prepare(`INSERT INTO gs_inbox (id, game_id, created_at, kind, payload_json, state, expires_at)
+    VALUES ('overdue-net', ?, '2024-01-01', 'decision', '{}', 'pending', '2024-01-02')`).run(gameId);
+  const count = () => db.prepare('SELECT count(*) AS n FROM gs_history WHERE game_id = ?').get(gameId);
+  const state = () => db.prepare("SELECT state FROM gs_inbox WHERE id = 'overdue-net'").get();
+  const pitch = db.prepare('UPDATE gs_meta SET pitch = ? WHERE game_id = ?');
+  const before = count();
+  pitch.run('Cold net read.', gameId);
+  expect(await read(GET_AFFECTS, '/net/affects?of=fixtures/light')).toMatchObject({ status: 200 });
+  expect(state()).toEqual({ state: 'pending' });
+  pitch.run('Cold brief read.', gameId);
+  expect(await read(GET_BRIEF, '/brief?task=review')).toMatchObject({ status: 200 });
+  expect(state()).toEqual({ state: 'pending' });
+  expect(count()).toEqual(before);
+});
+
+it('reviews 200 nodes in one write', async () => {
+  const nodes = Array.from({ length: 200 }, (_, i) => 'review-batch/entry-' + i);
+  expect(await write({ op: 'setRecords', collection: 'review-batch', label: 'Batch', records: nodes.map((node) => {
+    const id = node.split('/')[1];
+    return { id, name: id };
+  }) })).toMatchObject({ status: 200 });
+  expect(await write({ op: 'looked', nodes })).toMatchObject({ status: 200, data: { nodes: nodes.map((node) => 'record:' + node) } });
+});
+
+it('answers the brief follow-up for outgoing connections of every subject', async () => {
+  expect(await write({ op: 'setRecords', collection: 'brief-scope', label: 'Brief scope', records: [
+    { id: 'first', name: 'First subject', links: [{ collection: 'brief-scope', id: 'short' }] },
+    { id: 'second', name: 'Second subject', links: [{ collection: 'brief-scope', id: 'long' }] },
+    { id: 'short', name: 'Short destination' },
+    { id: 'long', name: 'Long destination', summary: 'Long destination ' + 'because '.repeat(400) },
+  ] })).toMatchObject({ status: 200 });
+  const brief = await read(GET_BRIEF, '/brief?task=review&about=brief-scope/first&about=brief-scope/second&tokens=500');
+  const omitted = brief.data.left.find((part: { part: string }) => part.part === 'What they stand on');
+  expect(omitted).toBeDefined();
+  const answer = await read(GET_NODE, omitted.ask.slice(('/api/games/' + gameId).length));
+  expect(answer.data.nodes).toMatchObject([
+    { node: { id: 'record:brief-scope/first' }, standsOn: [{ to: 'record:brief-scope/short' }] },
+    { node: { id: 'record:brief-scope/second' }, standsOn: [{ to: 'record:brief-scope/long' }] },
+  ]);
+});
+
+it('reports image asset users and only stale causes related to the report', async () => {
+  expect(await write({ op: 'importAssets', assets: [{ id: 'report.png', name: 'Report image', path: 'report.png' }] }))
+    .toMatchObject({ status: 200 });
+  expect(await write({ op: 'setRecords', collection: 'report-scope', label: 'Report scope', parts: ['Design'], records: [
+    { id: 'reported', name: 'Reported' }, { id: 'unrelated', name: 'Unrelated' },
+    { id: 'picture', name: 'Picture', image: { asset: 'report.png' } },
+    { id: 'old', name: 'Old', links: [{ collection: 'report-scope', id: 'reported' }, { collection: 'report-scope', id: 'unrelated' }] },
+  ] })).toMatchObject({ status: 200 });
+  const db = getStatusDb();
+  const date = db.prepare("UPDATE gs_records SET updated_at = ? WHERE game_id = ? AND collection = 'report-scope' AND id = ?");
+  date.run('2024-01-01', gameId, 'old');
+  date.run('2024-01-02', gameId, 'reported');
+  date.run('2024-01-03', gameId, 'unrelated');
+  const report = () => write({ op: 'report', title: 'Update image and record', made: [
+    { files: ['report.png'], says: 'Updated file' }, { node: 'report-scope/reported', says: 'Reviewed record' },
+  ] });
+  const first = await report();
+  expect(first).toMatchObject({ status: 200, data: {
+    notProven: expect.arrayContaining([expect.stringContaining('record:report-scope/picture')]),
+  } });
+  expect(first.data.stale).toEqual(expect.arrayContaining([
+    expect.objectContaining({ node: 'record:report-scope/old', because: [
+      expect.objectContaining({ node: 'record:report-scope/reported' }),
+    ] }),
+  ]));
+  date.run('2024-01-02', gameId, 'old');
+  const second = await report();
+  expect(second.status).toBe(200);
+  expect(second.data.stale).not.toEqual(expect.arrayContaining([expect.objectContaining({ node: 'record:report-scope/old' })]));
+});
+
+it('preserves a successful write result when the follow-up impact read throws', () => {
+  const real = netRead.gameNet(gameId);
+  const net = vi.spyOn(netRead, 'gameNet').mockReturnValueOnce(real).mockImplementationOnce(() => { throw new Error('read failed'); });
+  const result = { ok: true as const, data: { collection: 'fixtures', added: 1 } };
+  const write = vi.fn(() => result);
+  try {
+    expect(writeImpact(gameId, 'setRecords', write)).toEqual(result);
+    expect(write).toHaveBeenCalledOnce();
+    expect(net).toHaveBeenCalledTimes(2);
+  } finally { net.mockRestore(); }
 });
