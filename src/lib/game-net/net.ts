@@ -19,14 +19,16 @@ export const words = (value: string) => value.toLowerCase().match(/[\p{L}\p{N}_]
 const sentenceBreaks = new Intl.Segmenter('en', { granularity: 'sentence' });
 export const sentences = (value: string) => [...sentenceBreaks.segment(value.trim())].map(({ segment }) => segment.trim());
 
-export function mentions(nodes: readonly NetNode[], allNames = false) {
+const nameKey = (name: string) => name.trim().normalize('NFC').toLowerCase();
+
+export function mentions(nodes: readonly NetNode[], includeShort = false) {
   const names = new Map<string, NetNode[]>();
   const byWords = new Map<string, { name: string; lead: number }[]>();
   const prefixes = new Set<string>();
   for (const node of nodes) {
-    const name = node.name.trim().toLowerCase();
+    const name = nameKey(node.name);
     const tokens = words(name);
-    if ((!allNames && name.length < 5) || !tokens.length) continue;
+    if ((!includeShort && name.length < 5) || !tokens.length) continue;
     const named = names.get(name);
     if (named) {
       named.push(node);
@@ -40,7 +42,7 @@ export function mentions(nodes: readonly NetNode[], allNames = false) {
   }
   const wholeWord = /[\p{L}\p{N}_]/u;
   return (value: string) => {
-    const lower = value.toLowerCase();
+    const lower = value.normalize('NFC').toLowerCase();
     const tokens = [...lower.matchAll(/[\p{L}\p{N}_]+/gu)];
     const found = new Set<NetNode>();
     for (let i = 0; i < tokens.length; i++) {
@@ -51,8 +53,7 @@ export function mentions(nodes: readonly NetNode[], allNames = false) {
           const start = tokens[i].index - lead;
           if (start < 0 || !lower.startsWith(name, start) ||
               wholeWord.test(lower.charAt(start - 1)) || wholeWord.test(lower.charAt(start + name.length))) continue;
-          const named = names.get(name)!;
-          if (allNames || named.length === 1) for (const node of named) found.add(node);
+          for (const node of names.get(name)!) found.add(node);
         }
         if (!prefixes.has(key)) break;
       }
@@ -80,12 +81,18 @@ export function buildNet(nodes: NetNode[], candidates: NetEdge[]): GameNet {
     pairs.get(from)!.add(to);
   };
   for (const edge of candidates) add(edge);
-  const named = mentions(nodes);
+  const named = mentions(nodes, true);
+  const nameCounts = new Map<string, number>();
+  for (const node of nodes) {
+    const key = nameKey(node.name);
+    nameCounts.set(key, (nameCounts.get(key) ?? 0) + 1);
+  }
   for (const node of nodes) {
     if (!['record', 'quest', 'lore'].includes(node.kind) || node.unreadable) continue;
     for (const target of named(node.text)) {
-      if (target.id === node.id || pairs.get(node.id)?.has(target.id)) continue;
-      add({ from: node.id, to: target.id, how: 'speaks-of', why: 'Names ' + target.name + ' in its text' });
+      const shared = (nameCounts.get(nameKey(target.name)) ?? 0) > 1;
+      if (target.id === node.id || (!shared && (nameKey(target.name).length < 5 || pairs.get(node.id)?.has(target.id)))) continue;
+      add({ from: node.id, to: target.id, how: 'speaks-of', why: 'Names ' + target.name + ' in its text' + (shared ? ' (shared name)' : '') });
     }
   }
   return {

@@ -276,6 +276,18 @@ export function ensureStatusTables(db: Database.Database): void {
       removed_why TEXT,
       PRIMARY KEY (game_id, collection, id)
     );
+    CREATE INDEX IF NOT EXISTS idx_gs_records_order ON gs_records(game_id, collection, seq);
+    CREATE TABLE IF NOT EXISTS gs_record_history (
+      revision INTEGER PRIMARY KEY AUTOINCREMENT,
+      game_id TEXT NOT NULL,
+      collection TEXT NOT NULL,
+      id TEXT NOT NULL,
+      who TEXT NOT NULL,
+      at TEXT NOT NULL,
+      reason TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_gs_record_history_game ON gs_record_history(game_id, revision);
+    CREATE INDEX IF NOT EXISTS idx_gs_record_history_record ON gs_record_history(game_id, collection, id, revision);
   `);
   addMissingMetaColumns(db);
   addMissingWorkColumns(db);

@@ -17,7 +17,12 @@ describe('the game net', () => {
     const edges = [e('source', 'missing'), e('source', 'three'), e('unreadable', 'one')];
     const net = buildNet(nodes, edges);
     expect(net).toEqual(buildNet([...nodes].reverse(), [...edges].reverse()));
-    expect(net.edges).toEqual([{ from: 'source', to: 'one', how: 'speaks-of', why: 'Names Forge Keeper in its text' }, e('source', 'three')]);
+    expect(net.edges).toEqual([
+      { from: 'source', to: 'five', how: 'speaks-of', why: 'Names amber coin in its text (shared name)' },
+      { from: 'source', to: 'four', how: 'speaks-of', why: 'Names Amber Coin in its text (shared name)' },
+      { from: 'source', to: 'one', how: 'speaks-of', why: 'Names Forge Keeper in its text' }, e('source', 'three'),
+    ]);
+    expect(affects(net, ['five']).affected).toEqual([expect.objectContaining({ node: 'source', sure: false })]);
     expect(net.lost).toEqual([{ from: 'source', to: 'missing', why: edges[0].why }]);
   });
 

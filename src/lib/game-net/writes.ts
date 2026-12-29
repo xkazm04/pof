@@ -124,7 +124,8 @@ export function writeImpact(gameId: string, op: string, write: () => WriteResult
   if (op === 'writeDecision' && data.historyId === undefined ||
       op === 'changeLore' && data.changed !== true ||
       op === 'setRecords' && !data.added && !data.updated ||
-      op === 'removeRecords' && !data.removed) return result;
+      op === 'removeRecords' && !data.removed ||
+      op === 'changeRecords' && !(data.changed as unknown[]).length) return result;
   const after = readImpactNet(gameId);
   if (!after) return result;
   let starts: string[];
@@ -136,6 +137,8 @@ export function writeImpact(gameId: string, op: string, write: () => WriteResult
     starts = after.net.nodes.filter((n) => n.kind === 'lore' && !isDeepStrictEqual(n, old.get(n.id))).map((n) => n.id);
     const keep = new Set(after.net.nodes.map((n) => n.id));
     starts.push(...[...old.keys()].filter((id) => !keep.has(id)));
+  } else if (op === 'changeRecords') {
+    starts = (data.changed as { collection: string; id: string }[]).map(({ collection, id }) => 'record:' + collection + '/' + id);
   } else {
     starts = [...new Set([...before.records.keys(), ...after.records.keys()])].filter((id) =>
       id.startsWith('record:' + data.collection + '/') && !isDeepStrictEqual(before.records.get(id)?.record, after.records.get(id)?.record));

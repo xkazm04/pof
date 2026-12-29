@@ -55,6 +55,7 @@ shown, and it is logged once for each content it had (`src/lib/game-status/damag
 | `gs_quest_evidence` | (rows) | quest, name, run_ref, checked, passed, at and the file columns of `gs_evidence`: tests of quests, never a decision's check |
 | `gs_assets` | `game_id, id` | name, category, stage, licence, source, tool, model, path, media_json (a media file's facts), home (`game`, `poof`, or null when the file was in neither folder: "Two homes for files"), file_at, file_size, file_mtime, file_hash, file_commit |
 | `gs_collections` | `game_id, id` | label, one (the word for one record), plan_group, about, parts_json (the parts every record goes through, in order) |
+| `gs_record_history` | `revision` | game, collection, record, writer, time and reason of each record change. The latest revision marks a game-wide record read |
 | `gs_records` | `game_id, collection, id` | seq, name, body_json (`RecordBody`), by, created_at, updated_at, removed_at, removed_why. **Removing marks a record, it does not erase it** |
 | `gs_combat` | `game_id, id` | title, file (the result file, relative), note, by, created_at, updated_at, removed_at, removed_why ("Combat tests") |
 | `gs_history` | autoincrement id | at, who, kind, dimension, from_val, to_val, what. **Append-only**: no code updates or deletes it, and two triggers make the database refuse it. |
@@ -111,8 +112,9 @@ refused with the reason it left.
 | `fixProblem` | `{ id, note?, by? }` | open -> fixed |
 | `addEvidence` | `{ dimension, name, passed, runRef?, checked?, by? }` | records a check result without moving the decision |
 | `addEvidence` | `{ quest, name, passed, runRef?, checked?, by? }` | records a test of a quest the game has, in `gs_quest_evidence` ([floor-plan.md](floor-plan.md)); exactly one of `dimension` and `quest` |
-| `setRecords` | `{ collection, label?, one?, group?, about?, parts?, records: [...], by? }` | declares a collection and adds or updates records in it ("The game's own records"). `label` is required the first time. The answer: `{ added, updated, unchanged, total, notFound? }`. History kind `records-set`, only when something changed |
-| `removeRecords` | `{ collection, ids \| all: true, reason, by? }` | takes records out, with the reason; history kind `records-removed` |
+| `setRecords` | `{ collection, label?, one?, group?, about?, parts?, records: [...], by?, reason?, basedOn? }` | declares a collection and adds or updates records in it ("The game's own records"). `label` is required the first time. The answer: `{ added, updated, unchanged, total, notFound? }`. History kind `records-set`, only when something changed |
+| `changeRecords` | `{ changes, reason?, by? }` | patches up to 500 records in their current state. Each entry is all or nothing. The answer lists `changed`, `unchanged`, `notMade` and any missing files and affected records |
+| `removeRecords` | `{ collection, ids \| all: true, reason, by?, basedOn? }` | takes records out, with the reason; history kind `records-removed` |
 | `recordCombat` | `{ id, title, file, note?, by? }` | points the Combat lab at a test's result file ("Combat tests"); the file is read once and refused when missing, in no known format or naming something twice. The answer counts `weapons, enemies, views, measured, stillAlive, notMeasured` and names `recordsNotFound`. History kind `records-set`, only when something changed |
 | `removeCombat` | `{ id, reason, by? }` | takes a recorded test away (the row is marked); history kind `records-removed` |
 | `importAssets` | `{ assets: [{ id, name, category?, stage?, licence?, source?, tool?, model?, path?, home?, media? }], by? }` | upsert by id; a re-import of the same records writes nothing (idempotent). The answer counts `homes { game, poof, notFound }`; a `home` that contradicts the folder is refused. **Media facts are measured at import** (`mediaFacts.ts` `withMeasuredMedia`, before the write): a GIF's per-frame ms, duration, size and a frame strip (`~/.pof/games/<id>/strips/<path>.strip.png`, `sharp`), an audio file's duration and `PEAK_BUCKETS` (200) peaks (`ffmpeg`). A measured key replaces the agent's; a file Poof cannot read keeps the agent's values and is named in the answer's `mediaFacts.unmeasured` |
@@ -146,7 +148,9 @@ kinds, engines or genres is assumed. Poof draws one room for each collection and
 - A part reported `done` whose proof does not stand reads **Reported done** on the Floor Plan, not Done
   ([floor-plan.md](floor-plan.md), "Reported done is a state of its own"). A record whose parts are all done or reported
   reads Reported done when any of them does.
-- Limits: 500 records in a call, 200,000 characters a record (`RECORDS_MAX`, `RECORD_CHARS_MAX`).
+- Limits: 500 records in a call and 200,000 characters for a stored record body.
+- To edit an existing record, use `changeRecords`. Give field paths in `set`, literal replacements in `text`, and the values you expect in `was`. Dotted keys can use brackets such as `data["a.b"]`. Numeric segments index lists. Use `link` and `unlink` for references and `tag` and `untag` for tags. The write reads the current record in the same transaction. An entry that fails comes back in `notMade` with its reason and current value.
+- Pass the records read's `asOf` as `basedOn` on `setRecords` or `removeRecords`. A conflicting record produces a 409 naming its writer and time, and the whole call rolls back. Without the mark, `setRecords` names other writers' changes from the previous ten minutes in `changedBefore`. Give each agent its own `by` to identify its writes.
 - A collection whose id is the name of a room that another source already fills gets a room beside it, `<id>-records`.
 
 Readers: `src/lib/floor/read/ownRecords.ts` and its three layers ([floor-plan.md](floor-plan.md)). The stored catalogs of the two
@@ -384,7 +388,7 @@ facts themselves. An agent has no reason to write one today.
 | POST | `/api/games/[gameId]/status/inbox/ack` | `requireOperator` | `{ id, state, note?, by? }`; also settles the `rq-` and `nt-` ids of `studio` |
 | GET | `/api/games/[gameId]/thoughts/[id]` | `requireOperator` | `{ thought, brief? }` ([dispatch.md](dispatch.md)) |
 | GET | `/api/games/[gameId]/rules` | - | current rules and findings, filterable by state, rule id, or collection and record |
-| GET | `/api/games/[gameId]/records` | - | the game's collections with their parts and counts; `?collection=<id>&from=<n>` a page of 200 records with the state of each part, and `next`; `&id=<record>` one record in full |
+| GET | `/api/games/[gameId]/records` | - | lists collections or pages of records, with `asOf`. `text` searches stored fields and referenced ids. `notText` excludes matches. `whole=1` returns full records and makes text match whole words. Use `ids` for up to 200 known IDs and `id` with `collection` for one complete record. Follow `next` using `from`. Search pages can hold notices for damaged records. `unreadableCount` gives their total across those pages and `found` counts readable matches. If a record alone exceeds the page budget once response metadata is included, `wholeUnavailable` directs the reader to the single-record call |
 | GET | `/api/games/[gameId]/files/media?path=<relative>` | - | one picture, sound, video or 3D model from the game root or `~/.pof/games/<id>/`, Range supported. Limits: 64 MB, a model 128 MB, a video 4 GB. `&w=<width>` answers with a small WebP, of a video with a still of it (404 when none can be made, never the video) (`serveMedia`, `src/lib/floor/read/media.ts`) |
 | GET | `/api/games/[gameId]/floor` | - | `FloorL0`: the plan (derived areas + the `setStructure` override, the Hall's figures) |
 | GET | `/api/games/[gameId]/floor/l1/[room]` | - | `FloorL1`: one room's collection, or `null` when no source fills it (a missing room is an absence, not a 404) |
@@ -418,7 +422,7 @@ It mirrors the lists it names (write ops, decision actions, area ids, the game i
 | `poof_status_get {gameId, dimension?, state?, area?, part?, id?, from?, thought?}` | `GET .../status` (+ `.../status/inbox` for the turn read); `thought`: `GET .../thoughts/<id>` | with only `gameId` the turn read: `next` (order in `next.ts`), the owner's waiting items in short, every decision by id, unproven claims, open work, what is unreadable, and `brokenMustRules` (the number of broken `must` rules, present when positive); `dimension` one decision in full, `state`/`area` those decisions, `part` problems, work, rooms, or one stored production part in full with its `mark` (`productionParts.ts`), `thought` one thought with its brief |
 | `poof_status_write {gameId, op, ...}` | `POST .../status/write` | none: a passthrough; a refusal is the route's message word for word |
 | `poof_rules_get {gameId, state?, rule?, collection?, record?}` | `GET .../rules` | none. Read broken rules after changing records and before reporting work done |
-| `poof_records_get {gameId, collection?, id?, from?}` | `GET .../records` | none: the agent reads what is stored before it changes it |
+| `poof_records_get {gameId, collection?, id?, ids?, text?, notText?, whole?, from?}` | `GET .../records` | none: the agent reads what is stored before it changes it |
 | `poof_inbox {gameId}` | `GET .../status/inbox?state=pending` (+ the snapshot, for names) | each click, request and notice phrased as `said` + `todo`, the owner's note in `said`; never acks |
 | `poof_inbox_ack {gameId, id, state, note}` | `POST .../status/inbox/ack` | `note` is required |
 

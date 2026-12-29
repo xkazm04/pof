@@ -3,9 +3,10 @@
 /**
  * The Sources dialog's body: what each part of the page rests on, the files it shows, and the record (a game's own as it
  * is stored, read when the dialog opens; any other only as far as the page holds it). This is
- * the place for file paths, table names and ids; the page itself says things in plain words.
+ * the place for source details, presented in the language of the record.
  */
 import { useEffect, useState, type ReactNode } from 'react';
+import { isInternalWording } from '@/lib/floor/read/internalWords';
 import { tryApiFetch } from '@/lib/api-utils';
 import type { FloorL2, JsonValue, MediaItem, Stage } from '@/lib/floor/types';
 import type { DeskContext } from './L2Page';
@@ -51,10 +52,17 @@ function WholeRecord({ gameId, own }: { gameId: string; own: { collection: strin
   }, [url, attempt]);
   if (read.state === 'loading') return <p role="status">Reading the stored record{'\u2026'}</p>;
   if (read.state === 'failed') {
-    return <><p role="alert">The stored record could not be read: {read.error}</p><p><button type="button" className={d.action} onClick={() => { setRead({ state: 'loading' }); setAttempt((n) => n + 1); }}>Try again</button></p></>;
+    const detail = read.error.includes(own.id) || isInternalWording(read.error) ? '' : ': ' + read.error;
+    return <><p role="alert">The stored record could not be read{detail}</p><p><button type="button" className={d.action} onClick={() => { setRead({ state: 'loading' }); setAttempt((n) => n + 1); }}>Try again</button></p></>;
   }
-  // `notProven` is the door's own reading, not something stored.
-  const record = Object.fromEntries(Object.entries(read.record).filter(([k]) => k !== 'notProven' && k !== 'unreadable'));
+  // The shelves and media controls already present the links and files. Keep their routing fields out of the text.
+  const record = Object.fromEntries(Object.entries(read.record).filter(([k]) =>
+    !['id', 'source', 'links', 'files', 'image', 'notProven', 'unreadable'].includes(k)));
+  const parts = obj(record.parts as JsonValue | undefined);
+  if (parts) record.parts = Object.fromEntries(Object.entries(parts).map(([key, value]) => {
+    const part = obj(value);
+    return [human(key), Object.fromEntries(Object.entries(part ?? {}).filter(([field]) => field !== 'proof'))];
+  }));
   const hidden = privates(record);
   return (
     <div data-role="stored-record">
@@ -113,7 +121,7 @@ export default function SourcesBody({ ctx, page }: { ctx: DeskContext; page: Flo
           <div className={s.pairs}>{written.map((x, i) => <div key={i}><b>{str(x.of)}</b><p>{str(x.text)}</p></div>)}</div>
         </>
       ) : null}
-      {stated.length ? <><Heading>Sources</Heading><ul className={s.list}>{stated.map((x) => <li key={x}>{x}</li>)}</ul></> : null}
+      {!own && stated.length ? <><Heading>Sources</Heading><ul className={s.list}>{stated.map((x) => <li key={x}>{x}</li>)}</ul></> : null}
       {files.length ? (
         <>
           <Heading>{`Files on this page \u00b7 ${files.length}`}</Heading>
@@ -124,16 +132,16 @@ export default function SourcesBody({ ctx, page }: { ctx: DeskContext; page: Flo
                 <div>
                   <b>{plain(cap(compact(m.label)))}</b>
                   <small>{[basis(m), m.w ? `${m.w} \u00d7 ${m.h}` : '', m.bytes ? fileSize(m.bytes) : ''].filter(Boolean).join(' \u00b7 ')}</small>
-                  <code>{m.from}</code>
+                  {!own ? <code>{m.from}</code> : null}
                 </div>
               </div>
             ))}
           </div>
         </>
       ) : null}
-      <Heading>{own ? 'Whole record' : 'What this page holds'}</Heading>
-      <Note>{`${page.gameId} / ${String(it.kind)} / ${page.key}`}</Note>
-      {own ? <WholeRecord key={page.key} gameId={page.gameId} own={own} /> : (
+      {own || !Array.isArray(it.history) ? <Heading>{own ? 'Whole record' : 'What this page holds'}</Heading> : null}
+      {!own && !Array.isArray(it.history) ? <Note>{`${page.gameId} / ${String(it.kind)} / ${page.key}`}</Note> : null}
+      {own ? <WholeRecord key={page.key} gameId={page.gameId} own={own} /> : page.item.kind === 'pipeline' && Array.isArray(it.history) ? <Note>This record was removed.</Note> : (
         <>
           <Note>This is what the page was built from, not the stored record: long texts and lists may be shortened.</Note>
           {rest.map(([k, v]) => <Fold key={k} title={human(k)}><Fields value={v as JsonValue} /></Fold>)}

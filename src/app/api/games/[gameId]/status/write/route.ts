@@ -21,7 +21,8 @@
  *  - `changeLore`     `{ lore: { asOf, characters?, ..., gaps?, sources?, remove? }, by? }` (some entries of the stored lore)
  *  - `setSurvey`      `pof.survey/1` `{ items: [{ l1, file, boundsM, ... }], by? }` (zone and arena map captures)
  *  - `setRecords`     `{ collection, label?, one?, group?, about?, parts?, records?, by? }` (the game's own records; `@/lib/game-status/records`)
- *  - `removeRecords`  `{ collection, ids | all: true, reason, by? }`
+ *  - `changeRecords` `{ changes, reason?, by? }` (patch the current records)
+ *  - `removeRecords`  `{ collection, ids | all: true, reason, by?, basedOn? }`
  *  - `setRules`       `{ rules, by? }` (checks the saved rules against the current records)
  *  - `removeRules`    `{ ids, reason, by? }`
  *  - `recordCombat`   `{ id, title, file, note?, by? }` (a combat test's result file, read live for the Combat lab; `@/lib/game-status/combat`)
@@ -49,7 +50,7 @@ import { finishThought } from '@/lib/dispatch/sessionFinish';
 import { setStructure, setSurvey } from '@/lib/game-status/floorWrites';
 import { setLore } from '@/lib/game-status/loreWrites';
 import { changeLore } from '@/lib/game-status/loreChange';
-import { setRecords } from '@/lib/floor/read/recordsAnswer';
+import { changeRecords, setRecords } from '@/lib/floor/read/recordsAnswer';
 import { removeRules, setRulesAndCheck } from '@/lib/game-status/rules';
 import { removeRecords } from '@/lib/game-status/records';
 import { recordCombat, removeCombat } from '@/lib/game-status/combat';
@@ -58,7 +59,7 @@ import type { FinishThoughtBody, SetRecipeBody, SubmitPartBody, ThoughtProgressB
 
 type Ctx = { params: Promise<{ gameId: string }> };
 
-const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView', 'setProduction', 'logWork', 'recordMetric', 'submitPart', 'thoughtProgress', 'setRecipe', 'finishThought', 'setStructure', 'setLore', 'changeLore', 'setSurvey', 'setRecords', 'removeRecords', 'setRules', 'removeRules', 'recordCombat', 'removeCombat', 'looked', 'report'] as const;
+const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView', 'setProduction', 'logWork', 'recordMetric', 'submitPart', 'thoughtProgress', 'setRecipe', 'finishThought', 'setStructure', 'setLore', 'changeLore', 'setSurvey', 'setRecords', 'changeRecords', 'removeRecords', 'setRules', 'removeRules', 'recordCombat', 'removeCombat', 'looked', 'report'] as const;
 
 type Body = Record<string, unknown>;
 
@@ -93,6 +94,7 @@ const HANDLERS: Record<(typeof STATUS_WRITE_OPS)[number], (gameId: string, b: Bo
   changeLore: (g, b) => writeImpact(g, 'changeLore', () => changeLore(g, b)),
   setSurvey: (g, b) => setSurvey(g, b),
   setRecords: (g, b) => writeImpact(g, 'setRecords', () => setRecords(g, b)),
+  changeRecords: (g, b) => writeImpact(g, 'changeRecords', () => changeRecords(g, b)),
   removeRecords: (g, b) => writeImpact(g, 'removeRecords', () => removeRecords(g, b)),
   setRules: (g, b) => setRulesAndCheck(g, b),
   removeRules: (g, b) => removeRules(g, b),

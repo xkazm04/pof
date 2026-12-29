@@ -32,6 +32,7 @@ export const RowSchema = z.object({
   id: Id,
   name: ShortText,
   subtitle: Text.optional(),
+  searchWords: z.array(z.string()).optional(),
   /** Relative to the game's media root; only a picture the game itself holds (never generated for the row). */
   image: z.string().min(1).max(400).optional(),
   imageFrom: Text.optional(),

@@ -63,7 +63,7 @@ beforeAll(() => {
   const done = { state: 'done' as const, proof: 'docs/tides.md' };
   ok(setRecords(G, {
     collection: 'tides', label: 'Tides', group: 'gameplay', parts: ['Design', 'In game'], by: 'agent',
-    records: [...Array.from({ length: 24 }, (_, i) => ({ id: `t${i}`, name: `Tide ${i}`, parts: { Design: done } })), { id: 'neap', name: 'Neap tide' }],
+    records: [...Array.from({ length: 24 }, (_, i) => ({ id: `t${i}`, name: `Tide ${i}`, ...(i === 6 ? { data: { nested: [{ mention: 'Near the caf\u00e9' }] } } : {}), parts: { Design: done } })), { id: 'neap', name: 'Neap tide' }],
   }));
   getStatusDb().prepare("UPDATE gs_records SET body_json = '[' WHERE game_id = ? AND id = 'neap'").run(G);
   ok(setRecords(G, { collection: 'boats', label: 'Boats', records: [{ id: 'skiff', name: 'Skiff' }, { id: 'ferry', name: 'Ferry' }], by: 'agent' }));
@@ -143,6 +143,18 @@ describe('every trouble a tile names is named in its room', () => {
     expect(first?.textContent).toContain('Can not be read');
     expect([...(band(c) as HTMLElement).querySelectorAll('a')].map((a) => a.textContent)).toContain('Open Neap tide');
   });
+});
+
+it('matches nested record text in the room search and announces the count', async () => {
+  const c = await open('tides');
+  const field = c.querySelector('input[type="search"]');
+  expect(field).toBeTruthy();
+  fireEvent.keyDown(window, { key: '/' });
+  expect(document.activeElement).toBe(field);
+  fireEvent.change(field!, { target: { value: 'CAFE\u0301' } });
+  expect(c.textContent).toContain('1 record matches');
+  expect([...c.querySelectorAll('[data-role="l1-table-row"]')].map((row) => row.getAttribute('data-key'))).toHaveLength(1);
+  expect(c.querySelector('[data-role="l1-table-row"]')?.textContent).toContain('Tide 6');
 });
 
 describe('is this record complete?', () => {

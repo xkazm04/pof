@@ -16,6 +16,7 @@ export interface RoomKeyActions {
   strip: RefObject<StripHandle | null>;
   search: RefObject<HTMLInputElement | null>;
   sheetOpen: boolean;
+  searchRecords?: boolean;
   closeSheet: () => void;
   /** Esc: the search text, if any, is cleared first. */
   query: () => string;
@@ -124,5 +125,5 @@ export function useRoomKeys(a: RoomKeyActions): void {
       get 'dialog.close'() { return live.current.sheetOpen ? () => live.current.closeSheet() : undefined; },
     };
   }, []);
-  useFloorKeys({ scopes: a.sheetOpen ? ['map', 'room', 'dialog'] : ['map', 'room'], surfaces: { room: 'punchcard' } }, handlers);
+  useFloorKeys({ scopes: a.sheetOpen ? ['map', 'room', 'dialog'] : ['map', 'room'], surfaces: { room: a.searchRecords ? 'record-collection' : 'punchcard' } }, handlers);
 }

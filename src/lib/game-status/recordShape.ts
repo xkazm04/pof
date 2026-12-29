@@ -44,6 +44,8 @@ export const PartInputSchema = z.strictObject({ state: z.enum(PART_STATES), note
 export interface StoredPart { state: PartState; note?: string; proof?: string; data?: JsonObject; by: string; at: string }
 
 /** `null` clears a field, a field left out stays as it is. */
+export const RecordLinkSchema = z.strictObject({ collection: CollectionId, id: RecordId, why: Words(200).optional() });
+
 export const RecordInputSchema = z.strictObject({
   id: RecordId,
   name: Words(200).optional(),
@@ -54,7 +56,7 @@ export const RecordInputSchema = z.strictObject({
   state: z.enum(PART_STATES).nullish(),
   image: z.union([RelPath.transform((path) => ({ path })), ViewImageRefSchema]).nullish(),
   files: z.array(FileSchema).max(80).nullish(),
-  links: z.array(z.strictObject({ collection: CollectionId, id: RecordId, why: Words(200).optional() })).max(80).nullish(),
+  links: z.array(RecordLinkSchema).max(80).nullish(),
   data: Data.nullish(),
   /** By the part's name or id; `null` takes a part back. */
   parts: z.record(z.string(), PartInputSchema.nullable()).optional(),
@@ -81,6 +83,8 @@ export const RECORDS_MAX = 500;
 /** The longest one record may be, as stored JSON. */
 export const RECORD_CHARS_MAX = 200_000;
 
+export const RecordsMark = z.number().int().nonnegative();
+
 export const SetRecordsSchema = z.strictObject({
   collection: CollectionId,
   /** The room's name ("Weather presets"); needed the first time for a collection Poof has no word for. */
@@ -92,6 +96,8 @@ export const SetRecordsSchema = z.strictObject({
   about: Words(600).nullish(),
   parts: z.array(PartDecl).max(24).optional(),
   records: z.array(RecordInputSchema).max(RECORDS_MAX).optional(),
+  basedOn: RecordsMark.optional(),
+  reason: Words(400).optional(),
   by: z.string().optional(),
 });
 
