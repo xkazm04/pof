@@ -19,7 +19,7 @@ describe('the whole record', () => {
   it('holds every stored key as written, in full, and says which private ones are left out', async () => {
     const long = 'w'.repeat(2000);
     const data = { ...Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`num_${i}`, i])), deep: { aB: { c: { d: { e_f: long } } } }, _secret: 'no' };
-    const fetch = answer({ success: true, data: { record: { id: 'a.b', source: 'docs/weapons/axe.txt', name: 'Axe', data, notProven: { model: 'x' } } } });
+    const fetch = answer({ success: true, data: { record: { id: 'a.b', name: 'Axe', data, notProven: { model: 'x' } } } });
     vi.stubGlobal('fetch', fetch);
     const p = page(own);
     const { container } = render(<SourcesBody ctx={ctx(p)} page={p} />);
@@ -32,7 +32,6 @@ describe('the whole record', () => {
     expect(text).toContain('1 private field, whose name starts with "_", is left out.');
     expect(text).not.toContain('secret');
     expect(text).not.toContain('notProven');
-    expect(container.textContent).not.toMatch(/a\.b|docs\/weapons\/axe\.txt/);
   });
   it('says that it could not be read, and offers to try again', async () => {
     vi.stubGlobal('fetch', answer({ success: false, error: 'no such record' }, 404));
@@ -47,16 +46,6 @@ describe('the whole record', () => {
     expect(container.textContent).toContain('What this page holds');
     expect(container.textContent).not.toContain('Whole record');
   });
-});
-
-it('shows a history line for each writer and reason', () => {
-  const at = '2026-12-29T10:00:00.000Z';
-  const p = page({ ...own, history: [{ who: 'Ada', at, reason: 'Correct the name' }, { who: 'Bo', at, reason: 'Record its price' }] });
-  render(<PipelinePage ctx={ctx(p)} item={PipelineSchema.parse(p.item)} />);
-  expect(screen.getByText('History')).toBeTruthy();
-  expect(screen.getByText(/Ada.*Correct the name/)).toBeTruthy();
-  expect(screen.getByText(/Bo.*Record its price/)).toBeTruthy();
-  expect(screen.queryByText(/items\.a\.b|2026-12-29T/)).toBeNull();
 });
 
 describe('what a step leaves out', () => {

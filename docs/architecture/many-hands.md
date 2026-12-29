@@ -70,5 +70,6 @@ in `next` nothing new. The guide does not grow by more than 900 characters: what
 
 ## 5. What a person sees
 
-The search of a room (`/` in a collection) finds the same words in the same fields, and says how many records hold them. A record changed by several
-hands says so in its history, one line per change with who and why. No page shows an id, a path or a mark.
+The search of a room (`F`) finds the same words in the same fields, and says how many records hold them. A record changed by several
+hands says so in its history, one line per change with who and why. No page shows an id, a path or a mark; the Sources window
+does, as before.

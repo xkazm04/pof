@@ -27,7 +27,7 @@ export function lines(text: string, width: number, px: number, weight: number, m
 
 const widest = (text: string, px: number, weight: number, measure: Measure) => Math.max(0, ...text.split(/\s+/).map((w) => measure(w, px, weight)));
 
-export interface NodeText { kick?: string; any: string[]; title: string; body?: string; loops: string[] }
+interface NodeText { kick?: string; any: string[]; title: string; body?: string; loops: string[] }
 export interface Scene { drawing: Drawing & { bands?: Record<string, Rect> }; links: DrawnLink[]; text: Map<string, NodeText>; any: Map<string, Anywhere>; dir: 'down' | 'right'; fit: number }
 
 /** The first clause of a node's line that names no engine symbol: the whole of it is in the reading column. */

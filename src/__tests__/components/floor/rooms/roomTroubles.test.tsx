@@ -149,7 +149,7 @@ it('matches nested record text in the room search and announces the count', asyn
   const c = await open('tides');
   const field = c.querySelector('input[type="search"]');
   expect(field).toBeTruthy();
-  fireEvent.keyDown(window, { key: '/' });
+  fireEvent.keyDown(window, { key: 'f' });
   expect(document.activeElement).toBe(field);
   fireEvent.change(field!, { target: { value: 'CAFE\u0301' } });
   expect(c.textContent).toContain('1 record matches');

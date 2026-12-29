@@ -384,8 +384,8 @@ Rules for a record page:
   counts what it does not draw by why: `noted` (engine words, listed under Sources), `left` (fields for the tools) and
   `cut` (parts past the eighth block). A game's own data is told further than a step's result.
 - A stored record's overview lists its edit history with the writer, date and reason. A collection's room search matches the same stored wording as the records API and announces the matching count.
-- Under Sources an own record's details are read on demand (`GET /api/games/<g>/records?collection=&id=`). Data keys
-  keep their spelling. Private `_` fields are counted, and routing ids and file paths stay out of the displayed details.
+- Under Sources an own record is read as it is stored, on demand (`GET /api/games/<g>/records?collection=&id=`): keys
+  unchanged, private `_` fields left out and counted.
 - **One part can be chosen**, and goes with a thought about the record: a box, rule or failed check of a diagram, and by
   press, tap or keyboard a row, card or titled block of a table or production sheet (`l2/PartArea.tsx`). It is in the address
   (`part=<type>:<id>`, replaced, not pushed), Esc takes it out, and changing the step drops it. A check with several boxes
@@ -537,7 +537,6 @@ A game whose plan and Hall were both read and hold nothing says so (`plan/NewGam
 - Keys are declared in `floor/keys/bindings.ts` and resolved in one place (`useFloorKeys`). A surface registers handlers,
   never its own `keydown` listener. The surface mounted last is asked first, a part's own key comes before its page's, and
   an open dialog takes every key. The shortcuts dialog lists only what is wired in the current view.
-- `/` focuses search in a stored collection. `Ctrl+K` or `Cmd+K` still opens Find.
 - `[` and `]` step to the neighbour: a room, a record, or on a full lore record the next one of its kind.
 - What waits for the owner is one list, the Hall's queue (`hall/docket.ts`): the switcher's number and Find's "Waiting for you" read it.
   Folded into one button, the switcher shows the other games' total beside the open game's number, "at least" while one is not counted.

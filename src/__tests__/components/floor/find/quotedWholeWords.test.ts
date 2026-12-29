@@ -16,3 +16,13 @@ it('matches a quoted phrase at whole-word boundaries', () => {
   expect(names).toContain('Iron Sword');
   expect(names).not.toContain('Iron Swordfish');
 });
+
+it('does not find a quoted phrase that only two fields together would hold', () => {
+  const gameId = 'armory';
+  const index = new GameIndex(gameId);
+  index.add({
+    id: 'bar', name: 'Plain Iron', kind: 'row', g: gameId, gameTitle: 'Armory', sub: 'Sword parts', type: 'Item',
+    where: 'Items', at: { layer: 'room', room: 'items' },
+  }, { path: [] });
+  expect(findAll([index], '"iron sword"', { gameId }).groups.flatMap((group) => group.docs)).toEqual([]);
+});
