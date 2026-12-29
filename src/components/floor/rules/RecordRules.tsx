@@ -6,6 +6,7 @@ import { RULE_KIND, RULES_ROOM, rulesUrl } from '@/lib/game-status/ruleRoom';
 import type { rulesRead } from '@/lib/game-status/rules';
 import type { FloorSource } from '@/components/floor/data/floorSource';
 import { useFloorRead } from '@/components/floor/shared/useFloorRead';
+import { RuleState } from './RuleState';
 import s from './Rules.module.css';
 
 export type OpenRulePlace = (room: string, kind: string, key: string) => void;
@@ -31,12 +32,12 @@ function RecordRuleRead({ source, gameId, query, onOpen }: {
   const { read, retry } = useRules(source, gameId, query);
   const broken = read && 'data' in read ? read.data.rules.filter((_, i) => read.data.results[i].broken.length) : [];
   return (
-    <section className={s.record} aria-label="Design rules for this record" aria-live="polite">
+    <section className={s.record} data-broken={broken.length ? '' : undefined} aria-label="Design rules for this record" aria-live="polite">
       {!read ? <p>Checking design rules…</p> : 'error' in read ? (
-        <p>Design rules could not be read. <button onClick={retry}>Try again</button></p>
+        <p>Design rules could not be read. <button type="button" className={s.again} onClick={retry}>Try again</button></p>
       ) : broken.length ? (
-        <><h2>Design rules this record breaks</h2><ul>{broken.map((rule) => (
-          <li key={rule.id}><button onClick={() => onOpen(RULES_ROOM, RULE_KIND, rule.id)}>{rule.title}</button></li>
+        <><h2><RuleState state="broken" />{broken.length === 1 ? 'Breaks a design rule' : `Breaks ${broken.length} design rules`}</h2><ul>{broken.map((rule) => (
+          <li key={rule.id}><button type="button" className={s.again} onClick={() => onOpen(RULES_ROOM, RULE_KIND, rule.id)}>{rule.title}</button></li>
         ))}</ul></>
       ) : <p>No design rules are known to be broken by this record.</p>}
     </section>

@@ -1,22 +1,73 @@
-.room, .record {
-  padding: 1.5rem;
-}
+/* The game's own rules: the list, one rule, and the line on a record's page. Tokens only. */
+.room { height: 100%; overflow: auto; color: var(--ink); background: var(--grain), var(--ground); font: 400 15px/1.5 var(--font-ui); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+:where(.room, .record) :where(h1, h2, p, ul, dl, dd) { margin: 0; padding: 0; }
+:where(.room, .record) ul { list-style: none; }
+:where(.room, .record) button { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: inherit; cursor: pointer; }
+:where(.room, .record) button:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 2px; border-radius: 3px; }
+.room nav, .page { max-width: 1080px; margin: 0 auto; padding: 0 clamp(16px, 3vw, 40px); }
+.room nav { padding-top: 16px; }
+.room .back { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px 0 8px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--paper); font: 650 13px/1 var(--font-label); }
+.room .back:hover { background: var(--tint); border-color: var(--accent); }
+.page { display: grid; gap: 20px; padding-bottom: 48px; }
 
-.room {
-  overflow: auto;
-  height: 100%;
-}
+.mast { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 20px 32px; padding-top: 20px; }
+.mast > div { flex: 1 1 380px; display: grid; gap: 6px; }
+.eye { display: flex; align-items: center; gap: 6px; font: 700 12px/14px var(--font-label); letter-spacing: .08em; text-transform: var(--label-case); color: var(--ink-3); }
+.eye i { width: 9px; height: 9px; border-radius: 2px; background: var(--accent); }
+.mast h1 { font: 400 clamp(32px, 3.6vw, 52px)/1.08 var(--font-display); letter-spacing: .005em; text-transform: uppercase; text-shadow: var(--misregister); }
+.mast[data-one] h1 { font-size: clamp(26px, 2.8vw, 38px); line-height: 1.14; max-width: 26ch; }
+.lead { max-width: 66ch; color: var(--ink-2); font-size: 16px; }
+.sums { display: flex; border: 1px solid var(--line); border-radius: var(--radius-m, 10px); background: var(--paper); }
+.sums div { display: grid; grid-template-rows: auto auto; padding: 10px 20px 8px; min-width: 96px; }
+.sums div + div { border-inline-start: 1px solid var(--line); }
+.sums dt { order: 2; font: 650 12px/1.3 var(--font-label); color: var(--ink-2); }
+.sums dd { font: 400 30px/1.1 var(--font-display); }
+.sums [data-s=broken] dd { color: var(--signal-bad-ink); }
+.sums [data-s=unknown] dd { color: var(--partial-ink); }
+.sums [data-s=holds] dd { color: var(--signal-ok); }
+.sums [data-none] dd { color: var(--ink-3); }
 
-.room li, .record li {
-  margin-block: .5rem;
-}
+.state { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font: 650 13px/1.25 var(--font-label); }
+.state i { display: grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; border: 1px solid currentColor; font: 700 12px/1 var(--font-ui); font-style: normal; }
+.state[data-s=broken] { color: var(--signal-bad-ink); }
+.state[data-s=unknown] { color: var(--partial-ink); }
+.state[data-s=holds] { color: var(--signal-ok); }
+.state[data-s=holds] i { color: var(--paper); background: var(--signal-ok); border-color: var(--signal-ok); }
 
-.room button, .record button {
-  text-decoration: underline;
-  cursor: pointer;
-}
+.list, .found ul { border: 1px solid var(--line); border-radius: var(--radius-m, 10px); background: var(--paper); overflow: hidden; }
+.list li, .found li { position: relative; display: grid; align-items: center; gap: 4px 16px; padding: 12px 16px; }
+.list li { grid-template-columns: 104px minmax(0, 1fr) auto; }
+.found li { grid-template-columns: minmax(0, 220px) minmax(0, 1fr) 15px; }
+.list li + li, .found li + li { border-top: 1px solid var(--line); }
+.list li[data-door]:hover, .found li[data-door]:hover { background: var(--tint); }
+.list p, .found p { color: var(--ink-2); font-size: 14px; }
+.list svg, .found svg { color: var(--ink-3); }
+.room .door { font-weight: 680; }
+.door::after { content: ""; position: absolute; inset: 0; }
+.room .door:focus-visible { outline: 0; }
+.door:focus-visible::after { outline: 3px solid var(--accent-2); outline-offset: -3px; }
 
-.room button:focus-visible, .record button:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 3px;
+.facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; padding: 10px 0; border-block: 1px solid var(--line); color: var(--ink-2); font-size: 14px; }
+.found { display: grid; gap: 8px; }
+.found h2 { display: flex; align-items: baseline; gap: 8px; font: 700 13px/1.35 var(--font-label); letter-spacing: .06em; text-transform: var(--label-case); }
+.found h2 span { color: var(--ink-3); }
+.say { display: grid; gap: 6px; justify-items: start; padding: 20px; border: 1px dashed var(--line-2); border-radius: var(--radius-m, 10px); background: var(--paper); color: var(--ink-2); }
+.say b { color: var(--ink); }
+.room .again, .record .again { color: var(--accent-2); font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
+
+.record { padding: 10px clamp(16px, 1.5vw, 32px); font-size: 14px; color: var(--ink-3); }
+.record[data-broken] { color: var(--ink); background: var(--warm); border-inline-start: 3px solid var(--signal-bad); }
+.record ul { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.record h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font: 650 14px/1.4 var(--font-label); }
+.record li { margin-top: 4px; }
+
+@media (max-width: 640px) {
+  .list li { grid-template-columns: minmax(0, 1fr) auto; }
+  .list li > .state { grid-column: 1 / -1; }
+  .found li { grid-template-columns: minmax(0, 1fr) 15px; }
+  .found li p { grid-row: 2; }
+  .mast > div { flex-basis: 100%; }
+  .sums { width: 100%; }
+  .sums div { flex: 1; min-width: 0; padding-inline: 12px; }
+  .room .back, .room .again, .record .again { min-height: 44px; }
 }

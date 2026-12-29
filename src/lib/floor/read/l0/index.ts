@@ -99,7 +99,7 @@ function deriveAreas(game: FloorGame): FloorL0Area[] {
       id: RULES_ROOM, label: 'Design rules', group, state: 'measured',
       metrics: [
         { label: 'hold', counts: 'rules', value: holds },
-        { label: 'broken', counts: 'rules', value: broken },
+        { label: 'broken', counts: 'rules', value: broken, ...(broken ? { kind: 'alert' as const } : {}) },
         { label: 'not known', counts: 'rules', value: unknown },
       ],
       note: holds + ' hold, ' + broken + ' broken, ' + unknown + ' not known',
