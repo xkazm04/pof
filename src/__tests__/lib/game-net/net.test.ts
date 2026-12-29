@@ -9,6 +9,23 @@ const e = (from: string, to: string, how: NetEdge['how'] = 'links'): NetEdge => 
 const at = (day: number) => '2026-01-' + String(day).padStart(2, '0') + 'T00:00:00.000Z';
 
 describe('the game net', () => {
+  it('adds a speaks-of hint for standalone सरकार and skips names embedded in words', () => {
+    const government = n('government', { name: 'सरकार', text: 'सरकार' });
+    const treaty = n('treaty', { text: 'नई (सरकार) ने संधि की। सरकार।' });
+    const nonMatches = [
+      n('empty'),
+      n('suffix', { text: 'एक सरकारी सूचना आई।' }),
+      n('prefix', { text: 'अर्धसरकार' }),
+      n('astral-letter', { text: '𐐀सरकार सरकार𐐀' }),
+      n('unknown', { text: 'संसद' }),
+    ];
+    const net = buildNet([government, treaty, ...nonMatches], []);
+    expect(net.edges).toEqual([
+      { from: 'treaty', to: 'government', how: 'speaks-of', why: 'Names सरकार in its text' },
+    ]);
+    expect(net.lost).toEqual([]);
+  });
+
   it('keeps lost references, whole-name hints and unreadable nodes in a stable order', () => {
     const nodes = [n('source', { text: 'Stormguard, forge keeper, Amulet Chain, amber coin, Foil.' }),
       n('one', { name: 'Forge Keeper' }), n('two', { name: 'Storm' }), n('three', { name: 'Amulet Chain' }),
@@ -70,13 +87,22 @@ describe('the game net', () => {
   });
 
   it('builds a 10,000-node net with five links per record in under three seconds', () => {
-    const nodes = Array.from({ length: 10_000 }, (_, i) => n('record:things/' + i, { name: 'Record ' + i, text: 'This is a row of the game.' }));
+    const nodes = Array.from({ length: 10_000 }, (_, i) => n('record:things/' + i, {
+      name: 'सरकार ' + i,
+      text: 'सरकारी ' + ((i + 7) % 10_000) + ' mentions सरकार ' + ((i + 6) % 10_000) + '.',
+    }));
     const edges = nodes.flatMap((node, i) => Array.from({ length: 5 }, (_, j) => e(node.id, nodes[(i + j + 1) % nodes.length].id)));
     const start = performance.now();
     const net = buildNet(nodes, edges);
     expect(performance.now() - start).toBeLessThan(3000);
     expect(net).toMatchObject({ lost: [] });
-    expect(net.edges).toHaveLength(50_000);
+    const hints = net.edges.filter(({ how }) => how === 'speaks-of');
+    expect(net.edges).toHaveLength(60_000);
+    expect(hints).toHaveLength(10_000);
+    expect(hints.filter(({ from, to }) => {
+      const index = Number(from.slice('record:things/'.length));
+      return to !== nodes[(index + 6) % nodes.length].id;
+    })).toEqual([]);
   });
 });
 

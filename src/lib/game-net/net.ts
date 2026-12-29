@@ -15,7 +15,9 @@ export interface GameNet { nodes: NetNode[]; edges: NetEdge[]; lost: { from: str
 
 export const order = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
 export const nodeId = (id: string) => NODE_KINDS.some((kind) => id.startsWith(kind + ':')) || !id.includes('/') ? id : 'record:' + id;
-export const words = (value: string) => value.toLowerCase().match(/[\p{L}\p{N}_]+/gu) ?? [];
+const wordCharacter = /[\p{L}\p{M}\p{N}_]/u;
+const wordRuns = new RegExp(wordCharacter.source + '+', 'gu');
+export const words = (value: string) => value.toLowerCase().match(wordRuns) ?? [];
 const sentenceBreaks = new Intl.Segmenter('en', { granularity: 'sentence' });
 export const sentences = (value: string) => [...sentenceBreaks.segment(value.trim())].map(({ segment }) => segment.trim());
 
@@ -38,10 +40,11 @@ export function mentions(nodes: readonly NetNode[], allNames = false) {
     byWords.get(key)!.push({ name, lead: name.indexOf(tokens[0]!) });
     for (let length = 1; length < tokens.length; length++) prefixes.add(tokens.slice(0, length).join(' '));
   }
-  const wholeWord = /[\p{L}\p{N}_]/u;
+  const wordStart = new RegExp('(?<!' + wordCharacter.source + ')', 'uy');
+  const wordEnd = new RegExp('(?!' + wordCharacter.source + ')', 'uy');
   return (value: string) => {
     const lower = value.toLowerCase();
-    const tokens = [...lower.matchAll(/[\p{L}\p{N}_]+/gu)];
+    const tokens = [...lower.matchAll(wordRuns)];
     const found = new Set<NetNode>();
     for (let i = 0; i < tokens.length; i++) {
       let key = '';
@@ -49,8 +52,10 @@ export function mentions(nodes: readonly NetNode[], allNames = false) {
         key += (j === i ? '' : ' ') + tokens[j][0];
         for (const { name, lead } of byWords.get(key) ?? []) {
           const start = tokens[i].index - lead;
-          if (start < 0 || !lower.startsWith(name, start) ||
-              wholeWord.test(lower.charAt(start - 1)) || wholeWord.test(lower.charAt(start + name.length))) continue;
+          if (start < 0 || !lower.startsWith(name, start)) continue;
+          wordStart.lastIndex = start;
+          wordEnd.lastIndex = start + name.length;
+          if (!wordStart.test(lower) || !wordEnd.test(lower)) continue;
           const named = names.get(name)!;
           if (allNames || named.length === 1) for (const node of named) found.add(node);
         }

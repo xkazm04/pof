@@ -41,6 +41,9 @@ changes, the sword is to be looked at. Where the edges come from:
 | `belongs-to` | a quest to its act; a character to the acts it is in; an achievement to the quest or record it names | |
 | `speaks-of` | a record, quest or lore entry | anything whose whole name stands in its text as whole words, in any case. Names of fewer than 5 characters, names that two nodes share, and an edge that another `how` already has are left out |
 
+Letters, combining marks, numbers and underscores are part of a word. For example, a standalone सरकार can
+produce a hint, while सरकारी contains the same letters within a longer word.
+
 An unresolved link goes in `lost`. An unreadable record is a node with no edges from it. Nodes and edges
 come in a stable order. A quest backed by a game record keeps the record id and accepts its quest id as an alias. The net of 10,000 records with 5 links each is built in under 3 seconds, and kept as the other
 reads are (`perRead`, `keep.ts`), so a write to another game or to a table it does not read costs nothing.
