@@ -444,7 +444,8 @@ The Hall writes the owner's decisions (through the status, Studio and thought do
 - **A question with options can end with several kept.** With two or more marked keep and none chosen, "Finish with N kept"
   (`F`) turns the reply to it and Confirm sends it; `Y` and `X` keep and drop the option in focus (`hall/finish.ts`).
 - **Confirm draft names the draft that was read.** An agent can draft again on an answered decision, so the page shows the
-  draft and the recorded answer apart, and the door refuses a draft that was replaced since (`reply.ts`, `draftOf`).
+  draft and the recorded answer apart. Confirm sends the displayed draft, including at the 4,000-character limit.
+  The door checks it against the stored proposal before recording the answer (`reply.ts`, `draftOf`).
 - **An item leaves the queue when it is answered, and comes back when the game moves past the answer**: a newer round or
   draft, or a click the agent could not apply (`docket.ts`, `recordedNow`). A problem whose choice the agent has not applied
   yet waits for the agent, also after a reload. **Answer again** opens any of them for another answer. A click the agent

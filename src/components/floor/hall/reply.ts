@@ -74,9 +74,6 @@ export interface ReplyPlan {
 /** The agent's draft that waits for the owner. A decision answered before keeps that answer beside its new draft. */
 export const draftOf = (d: HallDecision | undefined) => (d && !d.settled ? d.proposal : undefined);
 
-/** The page holds at most this much of a draft (`read/hall/decisions.ts`); a longer one is not compared. */
-const DRAFT_HELD = 4000;
-
 /** A decision with nothing recorded and no Studio rounds: the owner writes the answer. */
 export const isPlainAnswer = (e: Entry) =>
   e.kind === 'decision' && !e.exploration && !e.decision?.answer && !e.decision?.proposal && !e.decision?.reason;
@@ -205,7 +202,7 @@ export function planOf(e: Entry, q: Draft): ReplyPlan {
   }
   const draft = draftOf(dec);
   if ((!ex || (open && !e.variants.length)) && draft) {
-    const body: StatusActionBody = { kind: 'move', dimension, value: 'confirmed', ...(draft.length < DRAFT_HELD ? { draft } : {}), ...extra };
+    const body: StatusActionBody = { kind: 'move', dimension, value: 'confirmed', draft, ...extra };
     return { label: 'Confirm draft', valid: true, write: { door: 'status/actions', body, says: '' },
       says: `Enter confirms the agent's draft as your answer to ${label}.${withNote}` };
   }

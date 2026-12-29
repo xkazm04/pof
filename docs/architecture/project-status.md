@@ -318,8 +318,9 @@ facts themselves. An agent has no reason to write one today.
      `poof_inbox` phrases both for the agent.
    - `decide-for-me`: with a proposal, the proposal is confirmed (decided by `Claude Code`); without one, only the inbox item.
    - `move` + dimension + `value` in `open | confirmed | locked | na`: the owner moves the decision. Confirming a
-     proposed decision makes its draft the answer, also when an earlier answer is still stored. `draft` is the text the
-     owner read: when the stored draft is another one the click is refused (409) and nothing is changed.
+     proposed decision makes its draft the answer, also when an earlier answer is still stored. Hall's Confirm draft
+     sends the text the owner read in `draft`, up to 4,000 characters. If the stored proposal is different or missing,
+     the click is refused (409) and the decision and inbox stay as they were.
    - Kind `thought` is not a click the page posts: Poof queues it when the owner moves a thought their own session
      works (payload `{ thoughtId, event, applied, note? }`, [dispatch.md](dispatch.md) "A session thought"). One pending
      item per thought; it never replaces a decision or problem click, nor one of another thought. An ack `applied` only

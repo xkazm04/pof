@@ -289,6 +289,25 @@ describe('validation', () => {
     expect(decision(g, 'vision.goal')).toMatchObject({ state: 'proposed', answer: 'For fun', proposal: 'For money' });
   });
 
+  it.each([
+    { answer: null, proposal: undefined, state: 'blocked' },
+    { answer: 'For fun', proposal: undefined, state: 'blocked' },
+    { answer: null, proposal: 'For money', state: 'proposed' },
+  ])('restores a blocked question to $state after switching questions (prior answer: $answer)', ({ answer, proposal, state }) => {
+    const g = freshGame();
+    const dimension = 'vision.goal';
+    const reason = 'Waiting for the playtest results';
+    if (answer) expect(writeDecision(g, { dimension, action: 'confirm', value: answer }).ok).toBe(true);
+    expect(writeDecision(g, { dimension, action: 'block', reason }).ok).toBe(true);
+    expect(writeDecision(g, { dimension, action: 'ask', proposal }).ok).toBe(true);
+    expect(writeDecision(g, { dimension, action: 'ask' })).toMatchObject({ ok: true, data: { state: 'asked' } });
+    expect(writeDecision(g, { dimension: 'vision.missing', action: 'ask' })).toMatchObject({ ok: false, status: 400 });
+    expect(decision(g, dimension)).toMatchObject({ state: 'asked', reason });
+
+    expect(writeDecision(g, { dimension: 'vision.scope', action: 'ask' })).toMatchObject({ ok: true, data: { state: 'asked' } });
+    expect(decision(g, dimension)).toMatchObject({ state, reason, answer, proposal: proposal ?? null });
+  });
+
   it('keeps source when a later write omits it', () => {
     const g = freshGame();
     onboard(g);
