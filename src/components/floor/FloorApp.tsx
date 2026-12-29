@@ -1,10 +1,16 @@
 'use client';
 
-/** The Floor Plan shell keeps the last room mounted under its records so Back restores its scroll and filters. */
-import { STALE_ROOM, STALE_TITLE } from '@/lib/game-net/place';
-import { inStudies, STUDIES, STUDIES_ROOM, STUDIES_TITLE, studyOf } from '@/lib/studies/list';
-import { PlaceLink } from '@/components/floor/shared/PlaceLink';
-import netStyles from '@/components/floor/net/GameNet.module.css';
+/**
+ * The Floor Plan v2 root (port WP-U1): header, the layer the address names, footer. Routing reads `g` and `at`
+ * through `@/lib/floor/url` (one history model, `shell/route.ts`): the plan, a room (`RoomPage`, `LoreBoard` for the
+ * lore, `OwnPlaceLayer` for the Story map and the Combat lab), a record (`L2Page`) or the Hall (`HallApp`). Data comes through one `FloorSource` per game
+ * (`shell/sources.ts`); the game's own theme applies through `applyTheme` (Studio dark never applies, decision 4), and
+ * until it arrives the page wears the look this game had last time (`shell/paint.ts`).
+ *
+ * Every layer is memoised, behind its own boundary (`shell/parts`) and, but for the plan, loaded apart (`shell/layers`); every callback it gets
+ * keeps its identity (`useStable`), so typing in Find, zooming and messages re-render only the part that shows them. The last room stays mounted, hidden, under its records: Back finds
+ * its scroll, its filters and the row that was open.
+ */
 import { Activity, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import './tokens/tokens.generated.css';
 import styles from './FloorApp.module.css';
@@ -41,7 +47,8 @@ import type { FindDoc } from './find/findIndex';
 import type { LoreSelection } from './lore/LoreBoard';
 import { stepOut, useLorePane } from './lore/onePane';
 import { RULES_ROOM } from '@/lib/game-status/ruleRoom';
-import { loadLayer, RulesLayer, StaleLayer, StudiesLayer, useLayerCode } from './shell/layers';
+import { BesideDoors, BesideLayer, besideOf } from './shell/beside';
+import { loadLayer, RulesLayer, useLayerCode } from './shell/layers';
 import { AddMenu, FindDialog, Footer, HallApp, Header, KeysDialog, L2Page, LoreBoard, PlanView, ProposeMenu, RoomPage, ThisPoofDialog } from './shell/parts';
 import { isMatter, onePaneNow } from './hall/onePane';
 import { OwnPlaceLayer } from './shell/OwnPlaceLayer';
@@ -103,10 +110,7 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
   const img = useCallback((p: string, w: number) => (ok ? ok.source.mediaUrl(gameId, p, { w }) : p), [ok, gameId]);
   const inLore = useLoreRoom(ok?.source ?? null, l0, gameId, at);
   const place = useOwnPlace(at, gameId), { own } = place;
-  const inStale = at.layer === 'room' && at.room === STALE_ROOM;
-  const study = at.layer === 'room' && inStudies(at.room) ? at.room : undefined;
-  // A page that is no room of the plan has its name from here.
-  const beside = inStale ? { id: STALE_ROOM, label: STALE_TITLE } : study ? { id: study, label: STUDIES.find((s) => s.id === studyOf(study))?.title ?? STUDIES_TITLE } : undefined;
+  const beside = besideOf(at);
   const inRules = (at.layer === 'room' || at.layer === 'item') && at.room === RULES_ROOM;
   const roomShown = at.layer === 'room' || inLore || !!own || inRules;
   const loreRecord = inLore && isLoreRecord(at);
@@ -331,13 +335,10 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
                 fixture={ok.mode === 'fixture'} armedLot={propose?.lot ? `${propose.lot.x},${propose.lot.y}` : null}
                 waiting={games.find((g) => g.id === gameId)?.waiting} proposing={!!propose}
                 onOpenRoom={openRoom} onOpenHall={openHall} onLot={onLot} onIntent={onIntent} onLevel={onLevel} onZoom={onRatio} onWingFocus={setWingFocus} onDemoOff={demoOff} />
-              {ok.mode !== 'fixture' && <div className={netStyles.planLinks}>
-                <PlaceLink className={netStyles.planLink} at={{ layer: 'room', room: STALE_ROOM }}>{STALE_TITLE}</PlaceLink>
-                <PlaceLink className={netStyles.planLink} at={{ layer: 'room', room: STUDIES_ROOM }}>{STUDIES_TITLE}</PlaceLink></div>}
+              {ok.mode !== 'fixture' && <BesideDoors />}
             </div>
           )}
-          {study && <div className={styles.layer} tabIndex={-1} data-current-layer><StudiesLayer key={gameId} gameId={gameId} room={study} onBack={toPlan} /></div>}
-          {inStale && <div className={styles.layer} tabIndex={-1} data-current-layer><StaleLayer key={gameId} gameId={gameId} onBack={toPlan} /></div>}
+          {beside && <BesideLayer room={beside.id} gameId={gameId} className={styles.layer} onBack={toPlan} />}
           {/* one stable parent for the board and its selections: a selection never remounts it (scroll and filters stay) */}
           {surfaceProps && inLore && (
             <div key={`${gameId}:${LORE_ROOM}`} className={styles.layer} tabIndex={-1} data-current-layer data-reveal={reveal?.room === LORE_ROOM || undefined} style={reveal?.room === LORE_ROOM ? reveal.style : undefined}>

@@ -1,4 +1,4 @@
-﻿# Balance
+# Balance
 
 Forty swords made in ten sittings are not balanced: one costs nothing and beats all, one has a number too many. Nobody sees it in a list of pages.
 This study lays the numbers of one collection beside each other. It does not say what is right, only what stands out, and from what.

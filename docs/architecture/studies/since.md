@@ -11,7 +11,7 @@ export interface Change { how: ChangeHow; name: string; at: string; who: string;
 export interface ChangeGroup { id: string; title: string; changes: Change[] }
 export interface Touched { node: string; name: string; href?: string; because: { node: string; name: string; why: string }[] }
 export interface Since { from: string; to: string; counts: Record<ChangeHow, number>; groups: ChangeGroup[]; who: { who: string; count: number }[]; touched: Touched[] }
-export function changesSince(world: StudyWorld, from: string): Since;
+export function changesSince(world: StudyWorld, from: string, person?: string | null): Since; // `person`: only what they changed
 export function dayOf(asked: string | null, now: string): string;
 ```
 

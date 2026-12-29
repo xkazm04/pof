@@ -36,7 +36,7 @@ export function dayOf(asked: string | null, now: string): string {
   return new Date(start).toISOString();
 }
 
-export function answerSince(world: StudyWorld, from: string, person: string | null = null): Since {
+export function changesSince(world: StudyWorld, from: string, person: string | null = null): Since {
   const cutoff = time(from), end = time(world.now);
   const within = (ms: number) => Number.isFinite(ms) && ms >= cutoff && ms <= end;
   const nodes = nodesById(world);

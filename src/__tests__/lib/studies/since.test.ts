@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { GET } from '@/app/api/games/[gameId]/study/[study]/route';
 import { STUDY } from '@/lib/studies/all';
 import { studyWorld } from '@/lib/studies/read';
-import { answerSince, dayOf } from '@/lib/studies/since/changes';
+import { changesSince, dayOf } from '@/lib/studies/since/changes';
 import { study } from '@/lib/studies/since/study';
 import { StudyAsk, type StudyRecord, type StudyWorld } from '@/lib/studies/world';
 
@@ -57,7 +57,7 @@ it('uses inclusive cutoffs, adds a new record once, and groups and orders record
       record('Map', { collection: 'maps', createdAt: 'unreadable', updatedAt: now, by: 'Bo' }),
     ],
   });
-  const result = answerSince(input, from);
+  const result = changesSince(input, from);
   expect(result).toMatchObject({
     from, to: now, counts: { ...empty, added: 1, changed: 3 },
     groups: [{ id: 'items', title: 'Items', changes: [
@@ -88,7 +88,7 @@ it('folds decisions and repeated history, keeping the right attribution and grou
     ],
   });
   const before = structuredClone(input);
-  const result = answerSince(input, from);
+  const result = changesSince(input, from);
   expect(result.counts).toEqual({ added: 0, changed: 1, decided: 2, removed: 1, other: 2 });
   expect(result.groups.map(({ id, title }) => [id, title])).toEqual([
     ['decisions', 'Decisions'], ['items', 'items'], ['removed', 'Taken out'], ['other', 'Also'],
@@ -130,7 +130,7 @@ it('finds older dependants through qualifying edges and recomputes reasons after
       ...(['uses-file', 'speaks-of', 'governed-by'] as const).map((how) => ({ from: 'Excluded', to: item.node, how, why: how })),
     ],
   });
-  const full = answerSince(input, from);
+  const full = changesSince(input, from);
   expect(full.touched.map(({ name }) => name)).toEqual(['Two', 'Alpha', 'Beta', 'Invalid']);
   expect(full.touched[0]).toEqual({ node: 'Two', name: 'Two', href: '/?room=items', because: [
     { node: item.node, name: item.name, why: 'Uses item' },
@@ -151,7 +151,7 @@ it('handles 10,000 nodes, 5,000 lines and 2,000 records in under a second', () =
   const edges = nodes.map(({ id }, i) => ({ from: id, to: records[i % records.length].node, how: 'links' as const, why: 'Uses it' }));
   const history = Array.from({ length: 5000 }, () => ({ at: recent, who: 'Ada', kind: 'note', what: 'Checked.' }));
   const start = performance.now();
-  const result = answerSince(world({ records, nodes, edges, history }), from);
+  const result = changesSince(world({ records, nodes, edges, history }), from);
   expect(performance.now() - start).toBeLessThan(1000);
   expect(result.counts).toEqual({ ...empty, changed: 2000, other: 1 });
   expect(result.touched).toHaveLength(10_000);
@@ -164,7 +164,7 @@ it('uses the registered study through the existing GET endpoint and maps StudyAs
   const params = Promise.resolve({ gameId: 'g', study: 'since' });
   const get = (query: string) => GET(new NextRequest('http://localhost/api/games/g/study/since?' + query), { params });
   const result = await get('since=2026-12-24');
-  expect(await result.json()).toEqual({ success: true, data: answerSince(input, from) });
+  expect(await result.json()).toEqual({ success: true, data: changesSince(input, from) });
   expect(studyWorld).toHaveBeenCalledWith('g');
   const error = await get('since=garbage');
   expect(error.status).toBe(400);
