@@ -6,6 +6,7 @@ import { parseFloorAddress } from '@/lib/floor/url';
 import type { NetNeighbor, NodeAnswer } from '@/lib/game-net/net';
 import { PlaceLink } from '@/components/floor/shared/PlaceLink';
 import type { FloorSource } from '@/components/floor/data/floorSource';
+import page from '@/components/floor/shared/Page.module.css';
 import styles from './GameNet.module.css';
 
 export const netBase = (gameId: string) => '/api/games/' + encodeURIComponent(gameId);
@@ -32,11 +33,11 @@ function NeighborsList({ title, rows }: { title: string; rows: NetNeighbor[] }) 
   const hints = rows.filter((r) => r.how === 'speaks-of');
   const list = (items: NetNeighbor[]) => <ul>{items.map((r) =>
     <li key={JSON.stringify([r.from, r.to, r.how, r.why])}><NetDoor href={r.href} name={r.node.name} /> <span>{r.why}</span></li>)}</ul>;
-  return <section><h3>{title}</h3>
-    {!rows.length && <p>None recorded.</p>}
+  return <section><h3>{title}<span>{rows.length}</span></h3>
+    {!rows.length && <p>Nothing recorded.</p>}
     {!!links.length && list(links.slice(0, limit))}
-    {!!hints.length && <details><summary>Name hints ({hints.length})</summary><p>These names appear in text.</p>{list(hints.slice(0, limit))}</details>}
-    {Math.max(links.length, hints.length) > limit && <button type="button" onClick={() => setLimit(limit + 20)}>Show more</button>}
+    {!!hints.length && <details><summary>Name hints ({hints.length})</summary><p>A name in a text, not a link.</p>{list(hints.slice(0, limit))}</details>}
+    {Math.max(links.length, hints.length) > limit && <button type="button" className={page.again} onClick={() => setLimit(limit + 20)}>Show more</button>}
   </section>;
 }
 
@@ -52,13 +53,13 @@ export function NetConnections({ gameId, id, brief, readNode }: { gameId: string
     {!read && <p role="status">Reading connections…</p>}
     {read && !read.ok && <p role="status">Could not read connections. {read.error}</p>}
     {read?.ok && !connected && <p role="status">Could not read connections. Poof returned an unexpected answer.</p>}
-    {connected && <>
+    {connected && <div className={styles.both}>
       <NeighborsList title="Stands on" rows={read.data.standsOn} />
       <NeighborsList title="What stands on it" rows={read.data.standsOnIt} />
       {!!read.data.lost.length && <details><summary>Unresolved links ({read.data.lost.length})</summary><ul>
         {read.data.lost.map((r) => <li key={JSON.stringify(r)}>{r.to} — {r.why}</li>)}
       </ul></details>}
-    </>}
+    </div>}
     {brief && <details onToggle={(e) => { if (e.currentTarget.open) setShow(true); }}><summary>What an agent is told</summary>
       {!agent && <p role="status">Reading the brief…</p>}
       {agent && !agent.ok && <p role="status">Could not read the brief. {agent.error}</p>}

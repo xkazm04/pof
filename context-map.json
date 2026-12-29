@@ -513,7 +513,6 @@
         "src/components/floor/provenance/Provenance.module.css",
         "src/components/floor/rules/RecordRules.tsx",
         "src/components/floor/rules/RuleState.tsx",
-        "src/components/floor/rules/Rules.module.css",
         "src/components/floor/rules/RulesLayer.tsx",
         "src/lib/floor/model/directory.ts",
         "src/lib/floor/model/l2.ts",
@@ -1065,6 +1064,7 @@
         "src/components/floor/shared/BrokenCard.tsx",
         "src/components/floor/shared/Capped.tsx",
         "src/components/floor/shared/CopyButton.tsx",
+        "src/components/floor/shared/Page.module.css",
         "src/components/floor/shared/PlaceLink.tsx",
         "src/components/floor/shared/StartPoof.module.css",
         "src/components/floor/shared/StartPoof.tsx",
@@ -4194,7 +4194,7 @@
   },
   "stats": {
     "contexts": 35,
-    "files": 3086,
+    "files": 3087,
     "groups": 5,
     "use_cases": 0
   },

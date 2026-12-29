@@ -7,7 +7,7 @@ import type { rulesRead } from '@/lib/game-status/rules';
 import type { FloorSource } from '@/components/floor/data/floorSource';
 import { useFloorRead } from '@/components/floor/shared/useFloorRead';
 import { RuleState } from './RuleState';
-import s from './Rules.module.css';
+import s from '@/components/floor/shared/Page.module.css';
 
 export type OpenRulePlace = (room: string, kind: string, key: string) => void;
 type RulesRead = NonNullable<ReturnType<typeof rulesRead>>;

@@ -9,7 +9,7 @@ import { useDirectory } from '@/components/floor/l2/directory';
 import { Icon } from '@/components/floor/media/Icon';
 import { useRules, type OpenRulePlace } from './RecordRules';
 import { labels, RuleState } from './RuleState';
-import s from './Rules.module.css';
+import s from '@/components/floor/shared/Page.module.css';
 
 const order = { broken: 0, unknown: 1, holds: 2 };
 /** So many records of one finding are named; a group can hold all of them. */

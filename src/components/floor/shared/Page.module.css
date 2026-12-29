@@ -1,4 +1,4 @@
-/* The game's own rules: the list, one rule, and the line on a record's page. Tokens only. */
+/* A page of its own beside the rooms (the design rules, what may be out of date), and its line on a record's page. Tokens only. */
 .room { height: 100%; overflow: auto; color: var(--ink); background: var(--grain), var(--ground); font: 400 15px/1.5 var(--font-ui); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
 :where(.room, .record) :where(h1, h2, p, ul, dl, dd) { margin: 0; padding: 0; }
 :where(.room, .record) ul { list-style: none; }

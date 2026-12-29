@@ -320,7 +320,7 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
   return (
     <div ref={root} data-floor-theme="universal" data-testid="floor-app" data-layer={at.layer} data-first={at === firstAt || undefined} data-foot={at.layer === 'plan' || roomShown || undefined} className={styles.root}>
       <Header at={at} gameId={gameId} games={games} addOpen={!!adding || !!propose}
-        crumb={{ ...(wingInfo ? { wing: { id: wingInfo.id, label: wingInfo.label } } : {}), ...(crumbRoom ? { room: { id: crumbRoom.id, label: crumbRoom.label } } : {}), ...(own ? { room: { id: own.id, label: own.title }, selection: true } : loreSelected ? { selection: true } : itemName ? { item: itemName } : {}) }}
+        crumb={{ ...(wingInfo ? { wing: { id: wingInfo.id, label: wingInfo.label } } : {}), ...(inStale ? { room: { id: STALE_ROOM, label: STALE_TITLE } } : crumbRoom ? { room: { id: crumbRoom.id, label: crumbRoom.label } } : {}), ...(own ? { room: { id: own.id, label: own.title }, selection: true } : loreSelected ? { selection: true } : itemName ? { item: itemName } : {}) }}
         theme={{ available: !!theme, on: themeOn, hidden: loaded && !theme, label: theme?.label ?? '', reason: !theme ? 'Reading the game\u2026' : themeOn ? `Showing the game\u2019s own look${theme.label ? ` (${theme.label})` : ''}. Switch off to compare with Poof\u2019s.` : 'Showing Poof\u2019s own look. Switch on for the game\u2019s.' }}
         onPlan={toPlan} onRoom={upToRoom} onGame={switchGame} onFind={openFind} onTheme={toggleTheme} onAdd={onAdd} onThisPoof={openThisPoof} />
       <div className={styles.body}>

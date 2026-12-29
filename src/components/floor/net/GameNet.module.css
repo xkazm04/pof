@@ -1,18 +1,39 @@
-.panel, .room {
-  padding: clamp(1rem, 3vw, 2rem);
-  color: inherit;
+/* What a node stands on and what stands on it, and the list of what may be out of date. The page around that list is `shared/Page.module.css`. */
+.panel { display: grid; gap: 14px; padding: 16px clamp(16px, 1.5vw, 32px) 20px; border-top: 1px solid var(--line); color: var(--ink); background: var(--paper); font: 400 14px/1.5 var(--font-ui); overflow-wrap: anywhere; }
+.panel :where(h3, p, ul, pre) { margin: 0; padding: 0; }
+.panel ul { list-style: none; }
+.both { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 16px 32px; }
+.both section { display: grid; align-content: start; gap: 6px; }
+.panel h3 { display: flex; align-items: baseline; gap: 8px; font: 700 13px/1.35 var(--font-label); letter-spacing: .06em; text-transform: var(--label-case); }
+.panel h3 span, .panel p { color: var(--ink-3); }
+.panel li { display: flex; flex-wrap: wrap; gap: 0 10px; padding: 6px 0; border-top: 1px solid var(--line); }
+.panel li > span { color: var(--ink-2); }
+.panel summary { cursor: pointer; width: fit-content; color: var(--accent-2); font-weight: 650; }
+.panel details[open] summary { margin-bottom: 8px; }
+.panel pre { margin-top: 8px; padding: 14px 16px; max-height: 60vh; overflow: auto; white-space: pre-wrap; border: 1px solid var(--line); border-radius: var(--radius-m, 10px); background: var(--tint); font: 400 13px/1.55 var(--font-mono, ui-monospace, monospace); }
+.panel button { background: none; border: 0; padding: 0; font: inherit; color: var(--accent-2); font-weight: 650; text-decoration: underline; text-underline-offset: 3px; justify-self: start; cursor: pointer; }
+.panel a, .rows a { color: var(--accent-2); font-weight: 650; text-underline-offset: 3px; }
+.panel :focus-visible, .rows a:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 2px; border-radius: 3px; }
+
+.rows { margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: var(--radius-m, 10px); background: var(--paper); }
+.rows > li { display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 1fr) auto; align-items: start; gap: 4px 20px; padding: 14px 16px; }
+.rows > li + li { border-top: 1px solid var(--line); }
+.rows h2 { font: 680 15px/1.4 var(--font-ui); }
+.rows ul { display: grid; gap: 4px; color: var(--ink-2); font-size: 14px; }
+.rows ul span { color: var(--ink-3); }
+.rows ul span::before { content: "\00b7"; margin-inline: 6px; }
+.rows button:disabled, .pages button:disabled { opacity: .5; cursor: default; }
+.notice:empty { display: none; }
+.notice { color: var(--ink-2); }
+.quiet { color: var(--ink-3); font-size: 14px; }
+.pages { display: flex; align-items: center; gap: 8px; }
+
+/* The way there from the plan: the same small sign as a wing's name. */
+.planLink { position: absolute; z-index: 3; inset-block-end: 16px; inset-inline-start: 16px; padding: 7px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--ink-2); font: 650 13px/1.25 var(--font-label); text-decoration: none; }
+.planLink:hover { background: var(--tint); border-color: var(--accent); color: var(--ink); }
+.planLink:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 2px; }
+
+@media (max-width: 640px) {
+  .rows > li { grid-template-columns: minmax(0, 1fr); }
+  .rows > li > button { justify-self: start; }
 }
-.panel { display: grid; gap: 1rem; }
-.room { height: 100%; overflow: auto; }
-.room ol { padding-inline-start: 1.5rem; }
-.room ol > li { padding-block: 0.75rem; border-block-end: 1px solid currentColor; }
-.panel h3, .room h2 { margin-block: 0.5rem; }
-.panel li, .room li { margin-block: 0.25rem; }
-.panel a, .room a { text-decoration: underline; }
-.panel button, .room button { padding: 0.3rem 0.6rem; border: 1px solid currentColor; border-radius: 0.3rem; margin-block: 0.5rem; }
-.room nav { display: flex; gap: 0.75rem; }
-.panel pre { white-space: pre-wrap; overflow-wrap: anywhere; }
-.panel summary { cursor: pointer; }
-.panel :focus-visible, .room :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
-.planLink { position: absolute; z-index: 3; inset-block-end: 1rem; inset-inline-start: 1rem; padding: 0.55rem 0.8rem; border: 1px solid currentColor; border-radius: 0.3rem; background: var(--paper); }
-.planLink:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }

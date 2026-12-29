@@ -1,5 +1,5 @@
 import type { RuleResult } from '@/lib/game-status/ruleCheck';
-import s from './Rules.module.css';
+import s from '@/components/floor/shared/Page.module.css';
 
 export const labels = { broken: 'Broken', unknown: 'Not known', holds: 'Holds' } as const;
 const glyphs = { broken: '!', unknown: '?', holds: '\u2713' } as const;
