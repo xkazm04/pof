@@ -1117,6 +1117,7 @@
         "src/components/floor/shell/SlowRead.module.css",
         "src/components/floor/shell/SlowRead.tsx",
         "src/components/floor/shell/Toast.tsx",
+        "src/components/floor/shell/beside.tsx",
         "src/components/floor/shell/copies/Copies.module.css",
         "src/components/floor/shell/copies/CopiesSection.tsx",
         "src/components/floor/shell/copies/DamagedNotice.tsx",
@@ -4219,7 +4220,7 @@
   },
   "stats": {
     "contexts": 35,
-    "files": 3112,
+    "files": 3113,
     "groups": 5,
     "use_cases": 0
   },
