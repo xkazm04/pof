@@ -26,10 +26,10 @@ export function breaksOf(numbers: Numbers, along: string, path: string): Break[]
 - **Standouts** need 5 values. `spread` is the median of the distances from the median. With a spread above 0, a value stands out when its distance is more than 4.5 times
   the spread. With a spread of 0, every value other than the median stands out. The farthest first. `says` names value, median and how many times the median it is
   (not that when the median is 0 or the signs differ).
-- **Worth:** `gain / cost`, the largest first. A record without one of the two, or with a cost of 0 or less, is in `left` with the reason. `beatenBy` is a record of the list
+- **Worth:** `gain / cost`, the largest first, then by name. A record without one of the two, or with a cost of 0 or less, is in `left` with the reason. `beatenBy` is a record of the list
   with at least as much gain for at most the cost and better in one of them; of several the one with the most gain, then the least cost, then the first by name.
 - **Breaks:** the records with both, by `along`, those that are equal there taken together by their median of `path`. Where the whole goes up (the last is above the first), each step at
-  which it falls is a break, and the other way round. Fewer than 3 steps, or a last like the first, have none. `from` and `to` are the values of `along`, as text.
+  which it falls is a break, and the other way round. Fewer than 3 different values of `along`, or a last like the first, have none. `from` and `to` are the values of `along`, as text.
 - 5,000 records with 20 numbers take under a second.
 
 `study` answers `{ collections: { id, label, fields }[], numbers?, worth?, breaks?, along?, path? }`: the collections that have a field, the most fields first; `numbers` of `?collection=` (else the first of
