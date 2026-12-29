@@ -1,0 +1,34 @@
+.book { min-width: 0; overflow-wrap: anywhere; }
+.front { display: grid; gap: 12px; margin-block-end: 16px; }
+.front dl { width: fit-content; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
+.actions select { max-inline-size: 100%; font: inherit; color: var(--ink); background: var(--paper); }
+.actions button:disabled { opacity: .6; }
+.book .contents {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  padding: 8px 0;
+  background: var(--ground);
+  border-block-end: 1px solid var(--line);
+}
+.contents ul { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; }
+.book a { text-decoration: underline; text-underline-offset: .15em; }
+.book :is(a, select, h3):focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+.reading { max-inline-size: 70ch; padding-block-start: 20px; }
+.reading h3 { scroll-margin-block-start: 7rem; }
+.reading :is(h3, h4, h5) { margin: 0; }
+.title { font: 400 2rem/1.2 var(--font-display); }
+.reading section { margin-block-start: 28px; }
+.entry { margin-block: 12px 20px; }
+.entry > * + * { margin-block-start: 6px; }
+.prose { white-space: pre-wrap; }
+.state { color: var(--ink-2); }
+
+@media print {
+  :global(*):has(.book) > :not(:has(.book), .book) { display: none !important; }
+  :global(*):has(.book) { display: block !important; overflow: visible !important; position: static !important; height: auto !important; }
+  .front, .book .contents { display: none; }
+  .reading { color: CanvasText; background: Canvas; padding: 0; }
+  .reading :is(h2, h3, h4, h5) { break-after: avoid; }
+}
