@@ -41,8 +41,8 @@ changes, the sword is to be looked at. Where the edges come from:
 | `belongs-to` | a quest to its act; a character to the acts it is in; an achievement to the quest or record it names | |
 | `speaks-of` | a record, quest or lore entry | anything whose whole name stands in its text as whole words, in any case. Names of fewer than 5 characters, names that two nodes share, and an edge that another `how` already has are left out |
 
-A link that leads nowhere is no edge; it stands in `lost`. An unreadable record is a node with no edges from it. Nodes and edges
-come in a stable order. The net of 10,000 records with 5 links each is built in under 3 seconds, and kept as the other
+An unresolved link goes in `lost`. An unreadable record is a node with no edges from it. Nodes and edges
+come in a stable order. A quest backed by a game record keeps the record id and accepts its quest id as an alias. The net of 10,000 records with 5 links each is built in under 3 seconds, and kept as the other
 reads are (`perRead`, `keep.ts`), so a write to another game or to a table it does not read costs nothing.
 
 ## 2. What it affects (`src/lib/game-net/affects.ts`, pure)
@@ -62,7 +62,7 @@ walks the edges backwards from the start, `depth` 3 and `most` 200 when left out
 
 - `GET /api/games/[gameId]/net/affects?of=<node>[&of=...][&depth=1..6]`: `{ gameId, of, affected, more, unknown }`. No `of`, or a
   `depth` outside its range, is 400, a game that is not there 404. A node may also be written as a record's `collection/id`.
-- `GET /api/games/[gameId]/net/node?id=<node>`: the node, what it stands on and what stands on it, one step each.
+- `GET /api/games/[gameId]/net/node?id=<node>`: the node, what it stands on and what stands on it, one step each, with page links and any unresolved references.
 - The answers of `setRecords`, `removeRecords`, `writeDecision` and `changeLore` say `affects: { count, sure, first: [up to 8 names with their ids] }`
   when what they changed has something standing on it. An answer without a change says nothing.
 
@@ -77,8 +77,8 @@ their own mark ([project-status.md](project-status.md), "Changed since it was ch
   it was not looked at for; the oldest stands first. Unknown times are never judged: `notKnown` counts the nodes with a sure edge
   where either time is missing.
 - `op: "looked"` `{ nodes: string[] (1 to 200), note?, by? }` on `status/write` says that somebody looked and it still holds. It writes
-  `gs_looked (game_id, node, at, by, note)` and one history line, and changes no record. An unknown node is 404 and nothing is written.
-- `GET /api/games/[gameId]/net/stale?[kind=][&limit=]`: the list and `more`.
+  `gs_looked (game_id, node, at, by, note)` and one `net-looked` history line. The owner uses the browser page token. An unknown node is 404 and nothing is written.
+- `GET /api/games/[gameId]/net/stale?[kind=][&limit=]`: the list, `notKnown` and `more`. Use `offset` to read another page.
 
 ## 5. The brief (`src/lib/game-net/brief.ts`)
 
@@ -97,7 +97,7 @@ Markdown in `text`, within the size (`tokens`, 4000 when left out, counted as ch
 
 `op: "report"` `{ title, made: { node?, files?, says }[] (1 to 50), task?, by? }` is the other end: one call at the end of a task. It logs the work
 (`gs_work`, state `done`), and answers what the agent must still look at: `{ affects, rulesBroken, notProven, stale }`, each limited to what this
-work touched. It refuses nothing because of them; the owner sees them on the page.
+work touched. It refuses nothing because of them; the owner sees them in the Hall under work history.
 
 ## 6. The agent's side (`tools/pof-mcp`)
 

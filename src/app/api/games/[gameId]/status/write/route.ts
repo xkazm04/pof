@@ -26,8 +26,12 @@
  *  - `removeRules`    `{ ids, reason, by? }`
  *  - `recordCombat`   `{ id, title, file, note?, by? }` (a combat test's result file, read live for the Combat lab; `@/lib/game-status/combat`)
  *  - `removeCombat`   `{ id, reason, by? }`
+ *  - `looked`        `{ nodes, note?, by? }` (review a node of the game net)
+ *  - `report`        `{ title, made, task?, by? }` (log completed work and return follow-up findings)
  * A refused or failed write answers an error envelope (400 / 404 / 409 / 500) and changes nothing.
  */
+import { markLooked, report, writeImpact } from '@/lib/game-net/writes';
+import { statusGateRefusal } from '@/lib/game-status/gate';
 import type { NextRequest } from 'next/server';
 import { requireOperator } from '@/lib/api-auth';
 import { apiError, apiSuccess } from '@/lib/api-utils';
@@ -54,12 +58,12 @@ import type { FinishThoughtBody, SetRecipeBody, SubmitPartBody, ThoughtProgressB
 
 type Ctx = { params: Promise<{ gameId: string }> };
 
-const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView', 'setProduction', 'logWork', 'recordMetric', 'submitPart', 'thoughtProgress', 'setRecipe', 'finishThought', 'setStructure', 'setLore', 'changeLore', 'setSurvey', 'setRecords', 'removeRecords', 'setRules', 'removeRules', 'recordCombat', 'removeCombat'] as const;
+const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView', 'setProduction', 'logWork', 'recordMetric', 'submitPart', 'thoughtProgress', 'setRecipe', 'finishThought', 'setStructure', 'setLore', 'changeLore', 'setSurvey', 'setRecords', 'removeRecords', 'setRules', 'removeRules', 'recordCombat', 'removeCombat', 'looked', 'report'] as const;
 
 type Body = Record<string, unknown>;
 
 const HANDLERS: Record<(typeof STATUS_WRITE_OPS)[number], (gameId: string, b: Body) => WriteResult<unknown> | Promise<WriteResult<unknown>>> = {
-  writeDecision: (g, b) => writeDecision(g, b as unknown as DecisionWrite),
+  writeDecision: (g, b) => writeImpact(g, 'writeDecision', () => writeDecision(g, b as unknown as DecisionWrite)),
   openProblem: (g, b) => openProblem(g, b as unknown as ProblemInput),
   fixProblem: (g, b) => fixProblem(g, b as unknown as { id: string; note?: string; by?: string }),
   addEvidence: (g, b) => (b.quest !== undefined ? addQuestEvidence(g, b as unknown as QuestEvidenceInput)
@@ -86,12 +90,14 @@ const HANDLERS: Record<(typeof STATUS_WRITE_OPS)[number], (gameId: string, b: Bo
   finishThought: (g, b) => finishThought(g, b as unknown as FinishThoughtBody),
   setStructure: (g, b) => setStructure(g, b),
   setLore: (g, b) => setLore(g, b),
-  changeLore: (g, b) => changeLore(g, b),
+  changeLore: (g, b) => writeImpact(g, 'changeLore', () => changeLore(g, b)),
   setSurvey: (g, b) => setSurvey(g, b),
-  setRecords: (g, b) => setRecords(g, b),
-  removeRecords: (g, b) => removeRecords(g, b),
+  setRecords: (g, b) => writeImpact(g, 'setRecords', () => setRecords(g, b)),
+  removeRecords: (g, b) => writeImpact(g, 'removeRecords', () => removeRecords(g, b)),
   setRules: (g, b) => setRulesAndCheck(g, b),
   removeRules: (g, b) => removeRules(g, b),
+  looked: (g, b) => markLooked(g, b),
+  report: (g, b) => report(g, b),
   recordCombat: (g, b) => recordCombat(g, b),
   removeCombat: (g, b) => removeCombat(g, b),
 };
@@ -112,7 +118,14 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     }
     const input: Body = { ...b };
     delete input.op;
-    const r = await HANDLERS[op as (typeof STATUS_WRITE_OPS)[number]](gameId, input);
+    const handler = HANDLERS[op as (typeof STATUS_WRITE_OPS)[number]];
+    const owner = op === 'looked' && typeof input.by === 'string' && input.by.trim() === 'owner';
+    if (owner) {
+      const refusal = statusGateRefusal(req.headers);
+      if (refusal) return apiError(refusal, 403);
+    }
+    const r = owner ? markLooked(gameId, input, { owner: true })
+      : await handler(gameId, input);
     if (!r.ok) return apiError(r.error, r.status);
     return apiSuccess(r.data);
   } catch (e) {

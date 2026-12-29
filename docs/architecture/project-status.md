@@ -464,3 +464,18 @@ The Hall is the only part of the Floor Plan that writes, and only through three 
 (`src/lib/floor/hallWrites.ts`): `status/actions` (answer, decide for me, move, a problem's choice, a failed check),
 `studio/submit` (pick, own answer, verdicts, another round, set aside) and `studio/handoff`. None has an undo: a later answer replaces
 one that still waits.
+
+## Game net writes and reads
+
+`setRecords`, `removeRecords`, `writeDecision` and `changeLore` include `affects` when their change has dependents. It
+counts affected nodes and sure routes and gives up to eight names with ids.
+
+`looked { nodes, note?, by? }` records the last review per node in `gs_looked` and appends one `net-looked` history line.
+Every node must exist. The owner's **Still true** button uses the Floor Plan page token.
+
+`report { title, made, task?, by? }` logs completed work in `gs_work` and stores its details and findings in `gs_task_reports`. Each made entry has `says` and may have a `node`
+and relative `files`. The answer includes impact, broken rules, missing proof and stale entries relevant to the work.
+The Hall's work history shows the report and its findings.
+
+`GET .../net/affects`, `.../net/node`, `.../net/stale` and `.../brief` use the API envelope. Agents call them through
+`poof_net_get` and `poof_brief_get`. [Game net](game-net.md)

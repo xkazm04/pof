@@ -146,6 +146,7 @@ function Generic({ e, d, art, media, jump }: MatterProps) {
         <article className={`${ui.card} ${o.paper}`}>
           <h3>{op.title}</h3>
           <Prose text={op.detail} />
+          {atStr(op, 'taskReport') && <details><summary>Task report and findings</summary><Prose text={atStr(op, 'taskReport')} /></details>}
           {atStr(op, 'cause') ? <><div className={ui.label}>Cause</div><Prose text={atStr(op, 'cause')} /></> : null}
           <Prose text={atStr(op, 'note')} />
           {atStr(op, 'yourNote') ? <><div className={ui.label}>Your note</div><Prose text={atStr(op, 'yourNote')} /></> : null}

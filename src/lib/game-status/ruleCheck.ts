@@ -35,7 +35,7 @@ function reader(path: string) {
   };
 }
 
-function selector(filters?: Filter[]) {
+export function ruleSelector(filters?: Filter[]) {
   const tests = filters?.map(({ path, is, not, has }) => {
     const read = reader(path);
     const values = new Set(is ?? not);
@@ -81,7 +81,7 @@ type Collection = ReturnType<typeof collectionIndex>;
 /** Match a collection-wide or group finding to a readable record in the rule's scope. */
 export function collectionFindingApplies(rule: Rule, record: RuleRecord, finding: RuleFinding): boolean {
   const { must } = rule;
-  if (finding.id || record.unreadable || !selector(rule.where)(record)) return false;
+  if (finding.id || record.unreadable || !ruleSelector(rule.where)(record)) return false;
   // Link rules can have a collection-wide finding when the other collection is missing.
   if ('to' in must || 'from' in must) return true;
   if (must.kind !== 'count' && must.kind !== 'total') return false;
@@ -221,7 +221,7 @@ function check(rule: Rule, world: Map<string, Collection>, incoming: (from: stri
   const related = 'to' in must ? must.to : 'from' in must ? must.from : undefined;
   const target = related ? world.get(related) : undefined;
   const finding = (state: 'unknown' | 'broken', r: RuleRecord, what: string) => result[state].push({ id: r.id, name: r.name, what });
-  const selected = selector(rule.where);
+  const selected = ruleSelector(rule.where);
   const records = collection?.records.filter((r) => {
     if (!r.unreadable) return selected(r);
     finding('unknown', r, 'The rule could not read this record');
@@ -254,7 +254,7 @@ function check(rule: Rule, world: Map<string, Collection>, incoming: (from: stri
     const pattern = must.kind === 'never-says' ? new RegExp(
       `(?<![\\p{L}\\p{N}_])(?:${must.words.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\p{L}\\p{N}_])`, 'iu',
     ) : undefined;
-    const linked = selector('where' in must ? must.where : undefined);
+    const linked = ruleSelector('where' in must ? must.where : undefined);
     const reverse = must.kind === 'linked-from' ? incoming(must.from, rule.collection) : undefined;
     const other = must.kind === 'beside' ? reader(must.other) : undefined;
 

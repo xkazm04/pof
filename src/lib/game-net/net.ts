@@ -1,0 +1,103 @@
+export const NODE_KINDS = ['record', 'decision', 'rule', 'lore', 'quest', 'act', 'character', 'achievement', 'asset', 'problem'] as const;
+export type NodeKind = typeof NODE_KINDS[number];
+export interface NetNode {
+  id: string;
+  kind: NodeKind;
+  name: string;
+  at?: string;
+  state?: string;
+  text: string;
+  unreadable?: true;
+}
+export type EdgeHow = 'links' | 'uses-file' | 'governed-by' | 'decided-by' | 'told-in' | 'belongs-to' | 'speaks-of';
+export interface NetEdge { from: string; to: string; how: EdgeHow; why: string }
+export interface GameNet { nodes: NetNode[]; edges: NetEdge[]; lost: { from: string; to: string; why: string }[] }
+
+export const order = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
+export const nodeId = (id: string) => NODE_KINDS.some((kind) => id.startsWith(kind + ':')) || !id.includes('/') ? id : 'record:' + id;
+export const words = (value: string) => value.toLowerCase().match(/[\p{L}\p{N}_]+/gu) ?? [];
+const sentenceBreaks = new Intl.Segmenter('en', { granularity: 'sentence' });
+export const sentences = (value: string) => [...sentenceBreaks.segment(value.trim())].map(({ segment }) => segment.trim());
+
+export function mentions(nodes: readonly NetNode[], allNames = false) {
+  const names = new Map<string, NetNode[]>();
+  const byWords = new Map<string, { name: string; lead: number }[]>();
+  const prefixes = new Set<string>();
+  for (const node of nodes) {
+    const name = node.name.trim().toLowerCase();
+    const tokens = words(name);
+    if ((!allNames && name.length < 5) || !tokens.length) continue;
+    const named = names.get(name);
+    if (named) {
+      named.push(node);
+      continue;
+    }
+    names.set(name, [node]);
+    const key = tokens.join(' ');
+    if (!byWords.has(key)) byWords.set(key, []);
+    byWords.get(key)!.push({ name, lead: name.indexOf(tokens[0]!) });
+    for (let length = 1; length < tokens.length; length++) prefixes.add(tokens.slice(0, length).join(' '));
+  }
+  const wholeWord = /[\p{L}\p{N}_]/u;
+  return (value: string) => {
+    const lower = value.toLowerCase();
+    const tokens = [...lower.matchAll(/[\p{L}\p{N}_]+/gu)];
+    const found = new Set<NetNode>();
+    for (let i = 0; i < tokens.length; i++) {
+      let key = '';
+      for (let j = i; j < tokens.length; j++) {
+        key += (j === i ? '' : ' ') + tokens[j][0];
+        for (const { name, lead } of byWords.get(key) ?? []) {
+          const start = tokens[i].index - lead;
+          if (start < 0 || !lower.startsWith(name, start) ||
+              wholeWord.test(lower.charAt(start - 1)) || wholeWord.test(lower.charAt(start + name.length))) continue;
+          const named = names.get(name)!;
+          if (allNames || named.length === 1) for (const node of named) found.add(node);
+        }
+        if (!prefixes.has(key)) break;
+      }
+    }
+    return [...found];
+  };
+}
+
+export function buildNet(nodes: NetNode[], candidates: NetEdge[]): GameNet {
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const edges: NetEdge[] = [], lost: GameNet['lost'] = [];
+  const pairs = new Map<string, Set<string>>();
+  const unique = new Set<string>();
+  const add = (edge: NetEdge) => {
+    const { from, to, why } = edge;
+    const key = JSON.stringify(edge);
+    if (!byId.has(from) || byId.get(from)?.unreadable || unique.has(key)) return;
+    unique.add(key);
+    if (!byId.has(to)) {
+      lost.push({ from, to, why });
+      return;
+    }
+    edges.push(edge);
+    if (!pairs.has(from)) pairs.set(from, new Set());
+    pairs.get(from)!.add(to);
+  };
+  for (const edge of candidates) add(edge);
+  const named = mentions(nodes);
+  for (const node of nodes) {
+    if (!['record', 'quest', 'lore'].includes(node.kind) || node.unreadable) continue;
+    for (const target of named(node.text)) {
+      if (target.id === node.id || pairs.get(node.id)?.has(target.id)) continue;
+      add({ from: node.id, to: target.id, how: 'speaks-of', why: 'Names ' + target.name + ' in its text' });
+    }
+  }
+  return {
+    nodes: [...byId.values()].sort((a, b) => order(a.id, b.id)),
+    edges: edges.sort((a, b) => order(a.from, b.from) || order(a.to, b.to) || order(a.how, b.how) || order(a.why, b.why)),
+    lost: lost.sort((a, b) => order(a.from, b.from) || order(a.to, b.to) || order(a.why, b.why)),
+  };
+}
+
+export interface NetNeighbor extends NetEdge { node: NetNode; href?: string }
+export interface NodeAnswer {
+  standsOn: NetNeighbor[];
+  standsOnIt: NetNeighbor[];
+  lost: GameNet['lost'];
+}

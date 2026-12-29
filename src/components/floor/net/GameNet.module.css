@@ -1,0 +1,18 @@
+.panel, .room {
+  padding: clamp(1rem, 3vw, 2rem);
+  color: inherit;
+}
+.panel { display: grid; gap: 1rem; }
+.room { height: 100%; overflow: auto; }
+.room ol { padding-inline-start: 1.5rem; }
+.room ol > li { padding-block: 0.75rem; border-block-end: 1px solid currentColor; }
+.panel h3, .room h2 { margin-block: 0.5rem; }
+.panel li, .room li { margin-block: 0.25rem; }
+.panel a, .room a { text-decoration: underline; }
+.panel button, .room button { padding: 0.3rem 0.6rem; border: 1px solid currentColor; border-radius: 0.3rem; margin-block: 0.5rem; }
+.room nav { display: flex; gap: 0.75rem; }
+.panel pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.panel summary { cursor: pointer; }
+.panel :focus-visible, .room :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.planLink { position: absolute; z-index: 3; inset-block-end: 1rem; inset-inline-start: 1rem; padding: 0.55rem 0.8rem; border: 1px solid currentColor; border-radius: 0.3rem; background: var(--paper); }
+.planLink:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }

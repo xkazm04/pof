@@ -1,3 +1,4 @@
+import { stampLoreEntries } from '@/lib/game-status/nodeTimes';
 /**
  * Server-only: the agent's lore write. Same rules as the other writes (`writes.ts`): checked first, one transaction,
  * one history line, the same document again changes nothing. Poof counts the document itself (`loreCounts.ts`).
@@ -78,6 +79,7 @@ export function setLore(gameId: string, input: Body, opts: WriteOpts = {}): Writ
       kind: 'lore-set',
       what: `Lore set: ${plural(c.characters.total, 'character')}, ${plural(c.places.total, 'place')}, ${plural(c.timeline.total, 'event')}, ${plural(c.gaps.total, 'hole')}`,
     });
+    if (done.changed) stampLoreEntries(db, gameId, at, lore);
     return { ...done, value: { ...done.value, ...answerExtras(figuresNote(lore, sent), links) } };
   });
 }

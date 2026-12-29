@@ -552,3 +552,12 @@ A game whose plan and Hall were both read and hold nothing says so (`plan/NewGam
 `src/__tests__/lib/floor/gates.test.ts`: files of at most 400 lines, no `keydown` outside `keys/`, no `JSON.parse` outside
 `lib/floor/door*`, no text under 12 px, no colour literal in a CSS module. `src/__tests__/lib/floor/read/l2.test.ts` opens
 every indexed page. In development one missing export makes every route answer 500, so create a file before importing it.
+
+## Dependencies and review
+
+Record, quest and decision pages show **Stands on** and **What stands on it** with reasons and links. Name hints have
+their own disclosure. A recorded item also offers **What an agent is told**, the task brief and its estimated size.
+
+**What may be out of date** opens from the plan or Find at `at=out-of-date`. The review list opens both nodes and
+keeps one page of entries on screen. **Still true** records the owner's review through the status page gate.
+[Game net](game-net.md)

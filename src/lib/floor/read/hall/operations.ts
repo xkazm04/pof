@@ -254,9 +254,12 @@ export function buildOperations(game: FloorGame): { operations: HallOperation[];
     }
   }
   if (hasTable(db, 'gs_work')) {
+    const reports = hasTable(db, 'gs_task_reports')
+      ? db.prepare('SELECT work_id, text FROM gs_task_reports WHERE game_id = ?').all(g) as { work_id: string; text: string }[] : [];
+    const reportOf = new Map(reports.map((r) => [r.work_id, r.text]));
     for (const w of db.prepare('SELECT * FROM gs_work WHERE game_id = ? ORDER BY started_at, id').all(g) as WorkRow[]) {
       ops.push(op({
-        id: `${g}:work:${w.id}`, kind: 'work-run', title: trunc(w.title, 4000), detail: trunc(w.note, 4000),
+        id: `${g}:work:${w.id}`, kind: 'work-run', title: trunc(w.title, 4000), detail: trunc(w.note, 4000), taskReport: reportOf.get(w.id),
         needs: 'none', by: w.by, open: OPEN_WORK.has(w.state),
         status: w.state, at: w.started_at, settledAt: w.ended_at ?? undefined,
         links: compact({ room: w.room ?? undefined, thought: w.thought_id ? `${g}:thought:${w.thought_id}` : undefined }),

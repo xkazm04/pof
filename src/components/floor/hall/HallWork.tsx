@@ -5,6 +5,8 @@
  * empty view offers the way back, or the hand-off when the queue is clear.
  */
 import { useState, type ReactNode, type RefObject } from 'react';
+import { NetConnections } from '@/components/floor/net/GameNet';
+import type { FloorSource } from '@/components/floor/data/floorSource';
 import type { Entry } from './docket';
 import type { ReplyPlan, ReplyMode } from './reply';
 import { Icon, type IconName } from './Icon';
@@ -25,6 +27,7 @@ import { Tooltip } from '@/components/ui/Tooltip';
 
 export interface HallWorkProps {
   p: MatterProps | null;
+  readNode?: FloorSource['netNode'];
   /** The named item is not in the Hall: this stands in the matter's place, with no reply bar. */
   gone?: ReactNode;
   plan: ReplyPlan | null;
@@ -136,6 +139,7 @@ export function HallWork(props: HallWorkProps) {
           {p.warning ? <div className={ui.local} role="alert">{p.warning}</div> : null}
           <CouncilSection p={p} asking={asking === e.id} onClose={() => setAsking('')} />
           <Matter p={p} />
+          {props.readNode && e.decision && <NetConnections readNode={props.readNode} gameId={p.d.gameId} id={'decision:' + e.decision.dimension} />}
         </div>
       </div>
       <div className={w.reply} data-role="hall-reply">

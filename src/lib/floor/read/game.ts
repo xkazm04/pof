@@ -12,11 +12,11 @@ import type Database from 'better-sqlite3';
 import type { StatusSnapshot } from '@pof-std/contracts';
 import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { getStatusDb } from '@/lib/game-status/statusDb';
-import { gameRootFor } from '@/lib/games/gameRoot';
+import { gameRootEnvVar, gameRootFor } from '@/lib/games/gameRoot';
 import { BUILT_IN_GAME_IDS, isWellFormedGameId, type GameDef } from '@/lib/games/types';
 import { resolveGame } from '@/lib/games/registered/registeredGames';
 import type { Result } from '@/types/result';
-import { inherit, tracked, type Deps } from './deps';
+import { dependOn, inherit, tracked, type Deps } from './deps';
 
 export interface FloorGame {
   id: string;
@@ -32,6 +32,7 @@ export interface FloorGame {
 }
 
 export interface FloorGameOpts {
+  net?: boolean;
   db?: Database.Database;
   now?: Date;
   /** Tests: skip the root lookups. */
@@ -57,13 +58,19 @@ export function floorGame(gameId: string, opts: FloorGameOpts = {}): Result<Floo
 
 function readGame(gameId: string, opts: FloorGameOpts): Result<FloorGame, FloorError> {
   if (!isWellFormedGameId(gameId)) return { ok: false, error: { error: 'Unknown game', status: 404 } };
-  const game = resolveGame(gameId);
+  if (opts.net) {
+    for (const id of new Set([gameId, ...BUILT_IN_GAME_IDS])) {
+      const variable = gameRootEnvVar(id);
+      dependOn('root-env:' + id, () => process.env[variable] ?? '');
+    }
+  }
+  const game = resolveGame(gameId, { readOnly: opts.net });
   if (!game.ok) return { ok: false, error: { error: game.error, status: 404 } };
   const db = opts.db ?? getStatusDb();
   const now = opts.now ?? new Date();
   const root = opts.root === undefined ? gameRootFor(gameId) : opts.root;
   // `files: false`: no page reads `snapshot.assets`, and the pages that count files look for them once themselves.
-  const snapshot = opts.snapshot === undefined ? buildSnapshot(gameId, now, { files: false, ...(opts.db ? { db } : {}) }) : opts.snapshot;
+  const snapshot = opts.snapshot === undefined ? buildSnapshot(gameId, now, { files: false, net: opts.net, ...(opts.db ? { db } : {}) }) : opts.snapshot;
   const dataIds = [gameId];
   if (root && opts.root === undefined) {
     for (const other of BUILT_IN_GAME_IDS) {

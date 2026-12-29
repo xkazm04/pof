@@ -20,6 +20,8 @@ import { useFocusBack } from '../shell/focusBack';
 import { sinceWords } from '../shell/PageNotice';
 import { ArtImg } from '../plan/pictures';
 import type { ArtResolver } from '../plan/symbols';
+import { STALE_ROOM, STALE_TITLE } from '@/lib/game-net/place';
+import { PlaceLink } from '@/components/floor/shared/PlaceLink';
 import { encodeAt } from '@/lib/floor/url';
 
 export interface FindHandle { move: (delta: number) => void; go: () => void }
@@ -203,6 +205,7 @@ export function FindDialog({ handle, gameId, room, games, art, media, onOpen, on
         </div>
       )}
       <footer className={f.help}>
+        <PlaceLink at={{ layer: 'room', room: STALE_ROOM }} onClick={onClose}>{STALE_TITLE}</PlaceLink>
         <span className={f.hint}><kbd className={f.kbd}>{'\u2191'}</kbd><kbd className={f.kbd}>{'\u2193'}</kbd> move</span><span className={f.hint}><kbd className={f.kbd}>Enter</kbd> open</span><span className={f.hint}><kbd className={f.kbd}>Esc</kbd> close</span>
         <span role="status" className={f.status}>{status.filter(Boolean).join(' \u00B7 ')}</span>
       </footer>

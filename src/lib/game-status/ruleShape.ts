@@ -13,6 +13,7 @@ const bounds = { min: z.number().optional(), max: z.number().optional() };
 
 export const RuleSchema = z.strictObject({
   id: RecordId,
+  from: z.string().regex(/^[a-z][a-z0-9]{1,31}\.[a-z][a-zA-Z0-9]{1,47}$/).optional(),
   title: z.string().min(1).max(200),
   why: z.string().max(2000).optional(),
   weight: z.enum(['must', 'should']).default('must'),

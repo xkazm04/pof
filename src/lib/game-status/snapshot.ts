@@ -120,9 +120,9 @@ export function hasStatus(gameId: string, opts: { db?: Database.Database } = {})
 }
 
 /** The snapshot, or `null` when the game has no status. Throws only if the store itself cannot be read. */
-export function buildSnapshot(gameId: string, now: Date = new Date(), opts: { db?: Database.Database; places?: PlacesDeps; files?: boolean } = {}): StatusSnapshot | null {
+export function buildSnapshot(gameId: string, now: Date = new Date(), opts: { db?: Database.Database; places?: PlacesDeps; files?: boolean; net?: boolean } = {}): StatusSnapshot | null {
   const db = opts.db ?? getStatusDb();
-  if (opts.db) ensureStatusTables(db);
+  if (opts.db && !opts.net) ensureStatusTables(db);
   // Handed on only when it was given: the shared connection has its tables, and a given one is checked by each.
   const own = opts.db ? { db } : {};
   const exp = expireInbox(now, { ...own, gameId });
@@ -211,16 +211,16 @@ export function buildSnapshot(gameId: string, now: Date = new Date(), opts: { db
     }
   }
 
-  const history: HistoryEntry[] = (db.prepare('SELECT * FROM gs_history WHERE game_id = ? ORDER BY id DESC LIMIT ?')
+  const history: HistoryEntry[] = opts.net ? [] : (db.prepare('SELECT * FROM gs_history WHERE game_id = ? ORDER BY id DESC LIMIT ?')
     .all(gameId, SNAPSHOT_HISTORY_LIMIT) as HistoryRow[]).map((h) => compact<HistoryEntry>({
     id: h.id, at: h.at, who: h.who, kind: h.kind as HistoryKind, dimension: h.dimension ? wireDimension(h.dimension) : undefined,
     from: h.from_val ?? undefined, to: h.to_val ?? undefined, what: h.what,
   }));
 
-  const pending = db.prepare(`SELECT count(*) AS c, min(created_at) AS oldest FROM gs_inbox WHERE game_id = ? AND state = 'pending'`)
+  const pending = opts.net ? { c: 0, oldest: null } : db.prepare(`SELECT count(*) AS c, min(created_at) AS oldest FROM gs_inbox WHERE game_id = ? AND state = 'pending'`)
     .get(gameId) as { c: number; oldest: string | null };
   // Which targets are waiting, so the page marks exactly those (a problem click is keyed by its problem id).
-  const waiting = db.prepare(`SELECT dimension, problem_id FROM gs_inbox WHERE game_id = ? AND state = 'pending'`)
+  const waiting = opts.net ? [] : db.prepare(`SELECT dimension, problem_id FROM gs_inbox WHERE game_id = ? AND state = 'pending'`)
     .all(gameId) as { dimension: string | null; problem_id: string | null }[];
   const pendingDimensions = [...new Set(waiting.filter((w) => !w.problem_id && w.dimension).map((w) => wireDimension(w.dimension as string)))].sort();
   const pendingProblems = [...new Set(waiting.filter((w) => w.problem_id).map((w) => w.problem_id as string))].sort();
@@ -229,9 +229,9 @@ export function buildSnapshot(gameId: string, now: Date = new Date(), opts: { db
 
   const other: Unreadable[] = [];
   const milestones = readMilestones(gameId, meta.milestones_json, other);
-  const views = readViews(db.prepare('SELECT * FROM gs_views WHERE game_id = ? ORDER BY target').all(gameId) as ViewRow[], other);
+  const views = opts.net ? {} : readViews(db.prepare('SELECT * FROM gs_views WHERE game_id = ? ORDER BY target').all(gameId) as ViewRow[], other);
   const production = readStoredProduction(db.prepare('SELECT * FROM gs_production WHERE game_id = ?').get(gameId) as ProductionRow | undefined);
-  const work = readWork(db.prepare('SELECT * FROM gs_work WHERE game_id = ? ORDER BY updated_at DESC').all(gameId) as WorkRow[], now, other);
+  const work = opts.net ? undefined : readWork(db.prepare('SELECT * FROM gs_work WHERE game_id = ? ORDER BY updated_at DESC').all(gameId) as WorkRow[], now, other);
   const badChoices = openProblems.filter((p) => p.action_json && !storedAction(p.action_json));
 
   return compact<StatusSnapshot>({
@@ -259,7 +259,7 @@ export function buildSnapshot(gameId: string, now: Date = new Date(), opts: { db
     views,
     production: production.production,
     work,
-    thoughts: readThoughts(gameId, now, own),
-    unreadable: unreadableOf(db, gameId, { production, badChoices, other }),
+    thoughts: opts.net ? undefined : readThoughts(gameId, now, own),
+    unreadable: opts.net ? undefined : unreadableOf(db, gameId, { production, badChoices, other }),
   });
 }

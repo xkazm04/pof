@@ -46,6 +46,7 @@ import { recordTarget } from './recordTarget';
 import { surfaceOf } from './surfaces';
 import s from './L2Page.module.css';
 import { recordTitle } from './recordTitle';
+import { NetConnections } from '@/components/floor/net/GameNet';
 import { RecordRules } from '@/components/floor/rules/RecordRules';
 
 export interface L2PageProps {
@@ -230,6 +231,9 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
       <OpenThoughtLine source={source} gameId={gameId} target={target} />
       {body}
       {page?.item.kind === 'pipeline' && page.item.own && <RecordRules source={source} gameId={gameId} {...page.item.own} onOpen={onOpen} />}
+      {source.netNode && page?.item.kind === 'pipeline' && page.item.own && <NetConnections readNode={source.netNode} key={want} gameId={gameId} id={'record:' + page.item.own.collection + '/' + page.item.own.id} brief />}
+      {source.netNode && page?.item.kind === 'quest' && <NetConnections readNode={source.netNode} key={want} gameId={gameId} id={'quest:' + itemKey} />}
+      {source.netNode && page?.item.kind === 'dimension' && <NetConnections readNode={source.netNode} key={want} gameId={gameId} id={'decision:' + itemKey} />}
       {page && ctx ? <LinkNotes ctx={ctx} item={page.item} /> : null}
       {dialog && 'browse' in dialog
         ? <BrowseDialog dir={dir} kind={kind} current={itemKey} onClose={close} onPick={(e) => { close(); onOpen(e.room, e.kind, e.key); }} onRetry={() => setListAttempt((n) => n + 1)} />

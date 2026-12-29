@@ -24,6 +24,7 @@ const MORE_ARGS: Record<string, Array<Record<string, unknown>>> = {
   pof_story_graph: [{ graphId: 'arc-1' }],
   pof_story_walk: [{ jobId: 'job-1' }],
   poof_inbox: [{}],
+  poof_net_get: [{ of: undefined, node: 'record:weapons/lantern' }, { of: undefined, stale: true }],
   // Without the owner's yes it only reads the presets.
   pof_council_run: [{ confirmed: true }],
 };

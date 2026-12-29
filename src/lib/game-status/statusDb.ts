@@ -200,6 +200,18 @@ export function ensureStatusTables(db: Database.Database): void {
       by TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS gs_task_reports (
+      game_id TEXT NOT NULL, work_id TEXT NOT NULL, text TEXT NOT NULL,
+      PRIMARY KEY (game_id, work_id)
+    );
+    CREATE TABLE IF NOT EXISTS gs_looked (
+      game_id TEXT NOT NULL, node TEXT NOT NULL, at TEXT NOT NULL, by TEXT NOT NULL, note TEXT,
+      PRIMARY KEY (game_id, node)
+    );
+    CREATE TABLE IF NOT EXISTS gs_net_times (
+      game_id TEXT NOT NULL, node TEXT NOT NULL, at TEXT NOT NULL,
+      PRIMARY KEY (game_id, node)
+    );
     CREATE TABLE IF NOT EXISTS gs_lore (
       game_id TEXT PRIMARY KEY,
       body_json TEXT NOT NULL,

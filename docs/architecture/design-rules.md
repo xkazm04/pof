@@ -131,3 +131,5 @@ The room is `/?g=<game>&at=design-rules` and a rule opens at `at=design-rules/ru
 - **A record's page** says which rules the record breaks, each with a door to the rule.
 - **The Hall is not used:** a broken rule is work for the agent, not a question to the owner.
 - The room, list and pages are made of the parts that are there; loading, empty and failed are told apart as everywhere else.
+
+A rule can include `from`, the dimension id of the decision that established it. The game net connects the rule to that decision and each record in its scope to the rule. A task brief puts broken required rules first. [Game net](game-net.md)

@@ -36,7 +36,7 @@ import { DECISION_STATES, STATUS_PARTS, decisionRows, statusPart, turnRead, type
 /** Mirrors `STATUS_WRITE_OPS` in the write route. */
 const isProductionPart = (part: string): part is ProductionPart => (PRODUCTION_PARTS as readonly string[]).includes(part);
 
-export const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView', 'setProduction', 'logWork', 'recordMetric', 'submitPart', 'thoughtProgress', 'setRecipe', 'finishThought', 'setStructure', 'setLore', 'changeLore', 'setSurvey', 'setRecords', 'removeRecords', 'setRules', 'removeRules', 'recordCombat', 'removeCombat'] as const;
+export const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView', 'setProduction', 'logWork', 'recordMetric', 'submitPart', 'thoughtProgress', 'setRecipe', 'finishThought', 'setStructure', 'setLore', 'changeLore', 'setSurvey', 'setRecords', 'removeRecords', 'setRules', 'removeRules', 'recordCombat', 'removeCombat', 'looked', 'report'] as const;
 /** The Floor Plan v2 document ops whose payload rides in one object field (`lore`, `survey`), spread into the body. */
 export const FLOOR_DOC_FIELDS = { setLore: 'lore', setSurvey: 'survey' } as const;
 /** Mirrors `AREA_STATES` in `@pof-std/contracts` `floor.ts` (an area's honesty on the Floor Plan). */
@@ -84,7 +84,7 @@ export const statusPaths = {
 } as const;
 
 /** The subjects `poof_status_guide` has a long part about; `assets` is read from a document on each call. */
-const TOPICS = ['lore', 'story', 'combat', 'assets', 'new-game', 'production', 'rules'] as const;
+const TOPICS = ['lore', 'story', 'combat', 'assets', 'new-game', 'production', 'rules', 'net'] as const;
 
 /** The most entries any one list in a bounded read carries; the rest are counted, never silently dropped. */
 export const LIST_CAP = 40;
@@ -501,6 +501,9 @@ const WRITE_FIELDS: Record<string, unknown> = {
   detail: STR,
   cause: { type: 'string', description: 'openProblem: why it is a problem (two files disagree, stale evidence, red CI, ...).' },
   owner: STR,
+  nodes: { type: 'array', items: STR, minItems: 1, maxItems: 200, description: 'looked: node ids checked and still true.' },
+  task: { type: 'string', description: 'report: the task that was worked.' },
+  made: { type: 'array', minItems: 1, maxItems: 50, items: obj({ node: STR, files: { type: 'array', items: STR }, says: STR }, ['says']) },
   note: { type: 'string', description: 'fixProblem: how it was fixed. logWork / thoughtProgress: what is happening now.' },
   name: { type: 'string', description: 'addEvidence: the check\'s name.' },
   passed: { type: 'boolean', description: 'addEvidence: did the check pass.' },
@@ -633,18 +636,55 @@ const WRITE_FIELDS: Record<string, unknown> = {
 
 // ── tools ───────────────────────────────────────────────────────────────────────────────────────────────────
 
+const NET_GUIDE = 'Before a task call poof_brief_get with gameId, task and any known about node ids. '
+  + 'Before changing a node call poof_net_get with of and review what it affects, treating name hints as uncertain. '
+  + 'At the end call poof_status_write with op "report", title and made entries { node?, files?, says }; follow up on the returned findings. '
+  + 'Use poof_net_get with stale: true to find what may be out of date and op "looked" with nodes when you have checked it still holds.';
+
+const IDS = { type: 'array', items: STR };
+
 export const STATUS_TOOLS: ToolDef[] = [
+  {
+    name: 'poof_net_get',
+    annotations: readOnly('Poof game net'),
+    description: 'Read what nodes affect (of), the immediate edges of one node (node), or what may be out of date (stale: true).',
+    inputSchema: obj({ gameId: GAME_ID, of: IDS, node: STR, stale: BOOL }, ['gameId']),
+    example: { args: { gameId: EXAMPLE_GAME, of: ['record:weapons/lantern'] } },
+    handler: async (args, pof) => {
+      const base = '/api/games/' + gameIdArg(args) + '/net';
+      const node = optStr(args, 'node');
+      const of = args.of as string[] | undefined;
+      if (Number(!!node) + Number(!!of?.length) + Number(args.stale === true) !== 1) throw new Error('Supply one of of, node or stale: true');
+      if (node) return pof.get(base + '/node' + qs({ id: node }));
+      if (of?.length) return pof.get(base + '/affects?' + new URLSearchParams(of.map((id) => ['of', id])).toString());
+      return pof.get(base + '/stale');
+    },
+  },
+  {
+    name: 'poof_brief_get',
+    annotations: readOnly('Poof task brief'),
+    description: 'Read the game facts relevant to a task, with a token budget and calls to retrieve omitted entries.',
+    inputSchema: obj({ gameId: GAME_ID, task: STR, about: IDS, tokens: { type: 'integer', minimum: 500, maximum: 20000 } }, ['gameId', 'task']),
+    example: { args: { gameId: EXAMPLE_GAME, task: 'Revise the lantern' } },
+    handler: async (args, pof) => {
+      const gameId = gameIdArg(args);
+      const query = new URLSearchParams({ task: reqStr(args, 'task') });
+      for (const id of (args.about as string[] | undefined) ?? []) query.append('about', id);
+      if (args.tokens !== undefined) query.set('tokens', String(args.tokens));
+      return pof.get('/api/games/' + gameId + '/brief?' + query.toString());
+    },
+  },
   {
     name: 'poof_status_guide',
     annotations: readOnly('Poof status: guide'),
     description:
       'The procedure for onboarding a game into Poof\'s project status and keeping it current: register, read before writing, draft decisions from files with sources, flag problems, import evidence and assets, mark not-needed, ask one question at a time, record what the game is made of, hand over measured combat tests (topic "combat"), process the inbox every turn, and fill the Floor Plan\'s rooms. Read it once before the first status write of a session. Before writing quests, read topic "story".',
-    inputSchema: obj({ topic: { type: 'string', enum: [...TOPICS], description: 'The long part about one subject: lore = the story world (pof.lore/1); story = how a quest gets on the Story map; combat = how a measured combat test gets into the Combat lab; assets = the scripts that make pictures, meshes and motion, what each needs and which cost money; new-game = a game that is only an idea yet; production = the shape of each part setProduction takes; rules = design agreements checked against records.' } }),
+    inputSchema: obj({ topic: { type: 'string', enum: [...TOPICS], description: 'The long part about one subject: lore = the story world (pof.lore/1); story = how a quest gets on the Story map; combat = how a measured combat test gets into the Combat lab; assets = the scripts that make pictures, meshes and motion, what each needs and which cost money; new-game = a game that is only an idea yet; production = the shape of each part setProduction takes; rules = design agreements checked against records; net = impact, stale facts, task briefs and reports.' } }),
     example: { args: {}, note: 'Read-only; returns the guide text from this server.' },
     handler: async (args) => {
       if (args.topic === undefined) return STATUS_GUIDE;
       const topic = oneOf(args, 'topic', TOPICS);
-      return topic === 'assets' ? assetGuide() : { lore: LORE_GUIDE, story: STORY_GUIDE, combat: COMBAT_GUIDE, 'new-game': NEW_GAME_GUIDE, production: PRODUCTION_GUIDE, rules: RULES_GUIDE }[topic];
+      return topic === 'assets' ? assetGuide() : { lore: LORE_GUIDE, story: STORY_GUIDE, combat: COMBAT_GUIDE, 'new-game': NEW_GAME_GUIDE, production: PRODUCTION_GUIDE, rules: RULES_GUIDE, net: NET_GUIDE }[topic];
     },
   },
   {
@@ -724,6 +764,7 @@ export const STATUS_TOOLS: ToolDef[] = [
       + 'for a thought: submitPart { thoughtId, partIndex, items, title? }, thoughtProgress { thoughtId, note } (a heartbeat), setRecipe { thoughtId, recipe } (part 0 of a fit), finishThought { thoughtId, commit?, checks? } (its end, after the last approval); '
       + 'the Floor Plan: setStructure { groups, areas, reason } or { clear: true, reason } (the area structure), setLore { lore } (the pof.lore/1 document), changeLore { lore: { asOf, the entries that change, remove? } } (some entries of the stored lore), setSurvey { survey } (the pof.survey/1 map captures); '
       + 'the game\'s own records: setRecords { collection, label?, one?, group?, about?, parts?, records? }, removeRecords { collection, ids | all, reason }. '
+      + 'Game net: looked { nodes, note?, by? }; report { title, made, task?, by? }. See guide topic net. '
       + 'Design rules: setRules { rules }, removeRules { ids, reason }. See guide topic rules. '
       + 'A refusal comes back as an error with the app\'s message word for word: fix the call, do not retry it unchanged. Read poof_status_guide first.',
     inputSchema: obj({ gameId: GAME_ID, op: { type: 'string', enum: [...STATUS_WRITE_OPS], description: 'Which write.' }, ...WRITE_FIELDS }, ['gameId', 'op']),

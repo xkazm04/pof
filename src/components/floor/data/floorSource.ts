@@ -17,6 +17,7 @@
  *    as a small WebP instead of the full file. Leave it out for a loupe, a GIF or audio.
  *  - Hover and focus prefetch: `./prefetch`.
  */
+import type { NodeAnswer } from '@/lib/game-net/net';
 import type { Result } from '@/types/result';
 import type { ApiResponse } from '@/types/api';
 import { floorRoutes, type MediaSize } from '@/lib/floor/routes';
@@ -58,6 +59,7 @@ export interface FloorSource {
   /** URL of a media file the page can put in `src` (fixtures resolve to the prototype's staged copies). */
   mediaUrl(gameId: string, path: string, size?: MediaSize): string;
   /** Every record with its name and picture, and the room titles, in one read (a source without it is asked room by room). */
+  netNode?(gameId: string, id: string): Promise<Result<NodeAnswer, string>>;
   directory?(gameId: string): Promise<Result<FloorDirectory, string>>;
   peek?: FloorPeek;
   /** The same models, each confirmed by the server before it is answered; listeners hear of the ones that changed. */
@@ -136,6 +138,7 @@ const models = (opts?: ReadOpts) => ({
   hall: (g: string) => read<FloorHall>(g, floorRoutes.hall(g), { verify: true, ...opts }),
   theme: (g: string) => read<PofTheme | null>(g, floorRoutes.theme(g), opts),
   directory: (g: string) => directoryOf(g, opts),
+  netNode: (g: string, id: string) => read<NodeAnswer>(g, `/api/games/${encodeURIComponent(g)}/net/node?id=${encodeURIComponent(id)}`, { verify: true, ...opts }),
 });
 
 const mediaUrl: FloorSource['mediaUrl'] = (g, path, size) => {

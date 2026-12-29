@@ -141,13 +141,13 @@ test('importAssets takes every media fact the app stores, and names each one', (
 // ── registration & annotations ───────────────────────────────────────────────────────────────────────────────
 
 test('the status tools are registered in the status group with honest annotations', () => {
-  const names = ['poof_status_guide', 'poof_status_get', 'poof_status_write', 'poof_rules_get', 'poof_records_get', 'poof_inbox', 'poof_inbox_ack', 'poof_game_register', 'pof_game_where'];
+  const names = ['poof_net_get', 'poof_brief_get', 'poof_status_guide', 'poof_status_get', 'poof_status_write', 'poof_rules_get', 'poof_records_get', 'poof_inbox', 'poof_inbox_ack', 'poof_game_register', 'pof_game_where'];
   assert.deepEqual(STATUS_TOOLS.map((t) => t.name), names);
   for (const n of names) {
     assert.ok(TOOLS.some((t) => t.name === n), `${n} missing from TOOLS`);
     assert.equal(groupOf(n), 'status');
   }
-  for (const n of ['poof_status_guide', 'poof_status_get', 'poof_rules_get', 'poof_records_get', 'poof_inbox', 'pof_game_where']) assert.equal(tool(n).annotations.readOnlyHint, true, `${n} reads`);
+  for (const n of ['poof_net_get', 'poof_brief_get', 'poof_status_guide', 'poof_status_get', 'poof_rules_get', 'poof_records_get', 'poof_inbox', 'pof_game_where']) assert.equal(tool(n).annotations.readOnlyHint, true, `${n} reads`);
   for (const n of ['poof_status_write', 'poof_inbox_ack', 'poof_game_register']) {
     assert.equal(tool(n).annotations.readOnlyHint, false, `${n} writes`);
     assert.equal(tool(n).example, undefined, 'a write tool carries no static example');

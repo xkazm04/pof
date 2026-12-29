@@ -7,6 +7,7 @@
  */
 import { useEffect, useMemo } from 'react';
 import type { StoryProblem, StoryQuest } from '@/lib/floor/model/story';
+import { NetConnections } from '@/components/floor/net/GameNet';
 import { floorHref } from '@/lib/floor/url';
 import type { FloorSource } from '../data/floorSource';
 import { OpenThoughtLine } from '../l2/TellAbout';
@@ -44,6 +45,7 @@ export function QuestActions({ q, source, gameId }: { q: StoryQuest; source: Flo
         <CopyButton label="Copy a link" text={link} />
       </div>
       <OpenThoughtLine source={source} gameId={gameId} target={target} />
+      {source.netNode && q.kind === 'quest' && <NetConnections readNode={source.netNode} key={q.id} gameId={gameId} id={'quest:' + q.id} />}
     </>
   );
 }

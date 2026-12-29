@@ -1,3 +1,4 @@
+import { stampProductionEntries } from '@/lib/game-status/nodeTimes';
 /**
  * Server-only: the agent's writes to what a game is MADE of and what is being done on it (`production.ts` in
  * `@pof-std/contracts`). Same rules as `writes.ts`: validated first, one transaction, a history line, `status.changed`
@@ -147,6 +148,7 @@ export function setProduction(gameId: string, input: ProductionInput, opts: Writ
     const before = read.stored.raw;
     const changed = PARTS.filter((k) => partJson(before, k) !== partJson(body, k));
     storeBody(db, gameId, json, who, at);
+    stampProductionEntries(db, gameId, at, body, read.stored.production);
     const counts = [
       `${body.acts.length} acts, ${body.characters.length} characters, ${body.inventory.length} groups, ${body.metrics.length} indicators`,
       ...(body.economy ? [`${body.economy.length} economy items`] : []),

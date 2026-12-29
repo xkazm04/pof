@@ -17,12 +17,12 @@ import { addMainStory } from './mainStory';
 import { addRecordQuests } from './records';
 import { addWaiting } from './you';
 
-export function buildStory(game: FloorGame): FloorStory | null {
-  return readStory(game).story;
+export function buildStory(game: FloorGame, forNet = false): FloorStory | null {
+  return readStory(game, forNet).story;
 }
 
 /** The story and the imported graph behind it: a play-through is said about the same quests the board shows. */
-export function readStory(game: FloorGame): { story: FloorStory | null; imported?: Imported } {
+export function readStory(game: FloorGame, forNet = false): { story: FloorStory | null; imported?: Imported } {
   const board = createBoard(), sources: string[] = [], notes: string[] = [];
   const lost = damageOf(game, 'acts');
   if (lost) notes.push(lost);
@@ -31,9 +31,9 @@ export function readStory(game: FloorGame): { story: FloorStory | null; imported
   const acts = addMainStory(game, board, sources);
   const imported = readImported(game, board, sources, notes);
   const endings = imported ? addChoices(imported.graph, imported.ownerOf) : [];
-  addWaiting(game, board.drafts);
+  if (!forNet) addWaiting(game, board.drafts);
   if (!board.drafts.length && !notes.length) return { story: null };
-  const checked = imported ? storyChecks(imported.graph, imported.ownerOf) : { problems: [], unsaid: 0 };
+  const checked = imported && !forNet ? storyChecks(imported.graph, imported.ownerOf) : { problems: [], unsaid: 0 };
   if (checked.unsaid) notes.push(`${checked.unsaid} more ${checked.unsaid === 1 ? 'finding' : 'findings'} of the story check ${checked.unsaid === 1 ? 'is' : 'are'} about no one quest or can only be read in code terms.`);
   const story = { gameId: game.id, ...assemble(board, acts, checked.problems), sources, notes, ...(endings.length ? { endings } : {}), ...(imported ? { imported: imported.meta } : {}) };
   return { story, imported };
