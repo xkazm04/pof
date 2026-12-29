@@ -1,4 +1,4 @@
-﻿import type { GameRecord } from '@/lib/game-status/records';
+import type { GameRecord } from '@/lib/game-status/records';
 import type { Filter, Rule } from '@/lib/game-status/ruleShape';
 
 export type RuleRecord = Pick<GameRecord, 'id' | 'name' | 'category' | 'tags' | 'summary' | 'state' | 'links' | 'data' | 'parts' | 'unreadable'>;
@@ -181,46 +181,28 @@ function circles(records: RuleRecord[], collection: Collection, id: string, repo
     .flatMap((target) => order.has(target) ? [order.get(target)!] : []));
   const reverse: number[][] = records.map(() => []);
   for (const [at, targets] of edges.entries()) for (const target of targets) reverse[target].push(at);
-  const pending = components(edges, reverse, records.map((_, i) => i));
   const found: { start: number; names: string[] }[] = [];
-  while (pending.length) {
-    const block = pending.pop()!;
+  for (const [at, targets] of edges.entries()) if (targets.includes(at)) found.push({ start: at, names: [records[at].name, records[at].name] });
+  // One circle for each group, since records that all name each other hold more circles than any machine can list.
+  for (const block of components(edges, reverse, records.map((_, i) => i))) {
+    if (block.length < 2) continue;
     const start = block.reduce((first, at) => Math.min(first, at));
-    const available = new Set(block);
-    // Johnson's blocked search prunes paths that cannot return to start.
-    const blocked = new Set([start]);
-    const waiting = new Map<number, Set<number>>();
-    const stack = [{ at: start, next: 0, closed: false }];
-    while (stack.length) {
-      const frame = stack[stack.length - 1];
-      const next = edges[frame.at][frame.next++];
-      if (next === undefined) {
-        stack.pop();
-        if (frame.closed) {
-          if (stack.length) stack[stack.length - 1].closed = true;
-          const ready = [frame.at];
-          while (ready.length) {
-            const at = ready.pop()!;
-            if (!blocked.delete(at)) continue;
-            for (const waiter of waiting.get(at) ?? []) ready.push(waiter);
-            waiting.delete(at);
-          }
-        } else {
-          for (const target of edges[frame.at]) {
-            if (!available.has(target)) continue;
-            if (!waiting.has(target)) waiting.set(target, new Set());
-            waiting.get(target)!.add(frame.at);
-          }
-        }
-      } else if (next === start) {
-        frame.closed = true;
-        found.push({ start, names: [...stack.map(({ at }) => records[at].name), records[start].name] });
-      } else if (available.has(next) && !blocked.has(next)) {
-        blocked.add(next);
-        stack.push({ at: next, next: 0, closed: false });
+    const inside = new Set(block);
+    const from = new Map<number, number>();
+    const queue = [start];
+    for (const at of queue) {
+      if (edges[at].includes(start) && at !== start) {
+        const way = [at];
+        while (way[0] !== start) way.unshift(from.get(way[0])!);
+        found.push({ start, names: [...way, start].map((one) => records[one].name) });
+        break;
+      }
+      for (const next of edges[at]) {
+        if (!inside.has(next) || next === start || from.has(next)) continue;
+        from.set(next, at);
+        queue.push(next);
       }
     }
-    for (const next of components(edges, reverse, block.filter((at) => at !== start))) pending.push(next);
   }
   found.sort((a, b) => a.start - b.start);
   for (const { start, names } of found) report(records[start], 'The links make a circle through ' + names.join(' \u2192 '));

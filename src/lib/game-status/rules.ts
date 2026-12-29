@@ -1,4 +1,4 @@
-﻿import type Database from 'better-sqlite3';
+import type Database from 'better-sqlite3';
 import { z } from 'zod';
 import { logDamaged, storedJson } from '@/lib/game-status/damaged';
 import { RecordId } from '@/lib/game-status/recordShape';

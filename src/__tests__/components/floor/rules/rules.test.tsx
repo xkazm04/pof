@@ -1,4 +1,4 @@
-﻿import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import FloorApp from '@/components/floor/FloorApp';
 import { fixtureSource } from '@/components/floor/data/floorSource';

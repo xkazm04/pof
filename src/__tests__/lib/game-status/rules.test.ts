@@ -1,4 +1,4 @@
-﻿import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import Database from 'better-sqlite3';
 import { setRecords } from '@/lib/game-status/records';
 import { checkGameRules, listRules, removeRules, rulesRead, setRules } from '@/lib/game-status/rules';

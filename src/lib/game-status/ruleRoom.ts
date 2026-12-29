@@ -1,4 +1,4 @@
-﻿export const RULES_ROOM = 'design-rules';
+export const RULES_ROOM = 'design-rules';
 export const RULE_KIND = 'rule';
 
 export function rulesUrl(gameId: string, query: Record<string, string> = {}) {

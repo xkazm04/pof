@@ -82,8 +82,8 @@ export function checkRules(rules: readonly Rule[], world: RuleWorld): RuleResult
   a sum already above `max` stays broken with values unknown, when no number of the group is below zero. Otherwise a
   group with an unknown value is `unknown`. With `by`, a record without a value there is `unknown`. A list at `by` puts the
   record in each of its groups.
-- `no-circle` gives one finding for each circle, on its first record in the order of the collection, and names the way
-  round. A record that links to itself is a circle.
+- `no-circle` gives one finding for each group of records that lead round to each other, on its first record in the order of the
+  collection, and names the shortest way round. Mending it may show the next. A record that links to itself is a circle of its own.
 - `state` is `broken` when anything is broken, else `unknown` when anything is unknown, else `holds`.
 - 200 rules over 10,000 records with 5 links each take less than 2 seconds. A chain of 10,000 links does not end in an error.
 - Rules and world are never changed.

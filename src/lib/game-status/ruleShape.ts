@@ -1,4 +1,4 @@
-﻿import { z } from 'zod';
+import { z } from 'zod';
 import { CollectionId, RecordId } from '@/lib/game-status/recordShape';
 
 const Path = z.string().regex(/^(?:name|category|state|summary|tags|data(?:\.[^.\s[\]]+)+)$/, 'must name a record field or a dotted data field');

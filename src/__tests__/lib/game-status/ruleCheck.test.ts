@@ -1,4 +1,4 @@
-﻿import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { checkRules, type RuleRecord } from '@/lib/game-status/ruleCheck';
 import { RuleSchema, type Rule } from '@/lib/game-status/ruleShape';
 
@@ -72,12 +72,18 @@ describe('checking a design', () => {
     expect(run({ kind: 'never-says', words: ['placeholder', 'tmp+'] }, records).broken.map((f) => f.id)).toEqual(['b', 'c']);
   });
 
-  it('finds overlapping circles, beginning each where it first appears', () => {
+  it('names one shortest circle for each group, and each link to itself', () => {
     const records = [rec('a', { links: [link('b'), link('c'), link('a')] }), rec('b', { links: [link('c')] }),
-      rec('c', { links: [link('a')] })];
+      rec('c', { links: [link('a')] }), rec('d', { links: [link('a')] }), rec('e', { links: [link('f')] }), rec('f', { links: [link('e')] })];
     expect(run({ kind: 'no-circle' }, records).broken.map((f) => f.what)).toEqual([
-      'The links make a circle through a → b → c → a', 'The links make a circle through a → c → a', 'The links make a circle through a → a',
+      'The links make a circle through a → a', 'The links make a circle through a → c → a', 'The links make a circle through e → f → e',
     ]);
+  });
+
+  it('ends for records that all name each other', () => {
+    const ids = Array.from({ length: 300 }, (_, i) => `r${i}`);
+    const { state, broken } = run({ kind: 'no-circle' }, ids.map((id) => rec(id, { links: ids.filter((other) => other !== id).map((other) => link(other)) })));
+    expect([state, broken.length]).toEqual(['broken', 1]);
   });
 
   it('handles a deep chain and 200 rules over 10,000 records with five links without changing the inputs', () => {

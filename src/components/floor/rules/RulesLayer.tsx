@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useMemo } from 'react';
 import { RULE_KIND, RULES_ROOM } from '@/lib/game-status/ruleRoom';
