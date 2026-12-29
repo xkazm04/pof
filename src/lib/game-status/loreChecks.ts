@@ -56,13 +56,9 @@ export function loreRefusal(faults: readonly LoreFault[]): string | undefined {
 }
 
 /** References inside the document that lead nowhere. They are kept, and the writer is told. */
-export function loreLinksNotFound(lore: LoreWrite): string[] {
-  const ids = (s: LoreSection) => new Set(lore[s].map((e) => e.id));
-  const have = { characters: ids('characters'), places: ids('places'), timeline: ids('timeline'), factions: ids('factions'), threads: ids('threads') };
-  const lost: string[] = [];
-  const check = (section: LoreSection, id: string, field: string, to: keyof typeof have, refs: readonly (string | undefined)[]) => {
-    for (const r of refs) if (r !== undefined && !have[to].has(r)) lost.push(`${LORE_NOUN[section]} "${id}": ${field} "${r}"`);
-  };
+export function eachLoreLink(lore: LoreWrite, check: (
+  section: LoreSection, id: string, field: string, to: LoreSection, refs: readonly (string | undefined)[]
+) => void): void {
   for (const c of lore.characters) {
     check('characters', c.id, 'faction', 'factions', [c.faction]);
     check('characters', c.id, 'mentions.events', 'timeline', c.mentions.events);
@@ -89,8 +85,18 @@ export function loreLinksNotFound(lore: LoreWrite): string[] {
   }
   for (const g of lore.gaps) for (const [to, refs] of Object.entries(g.about ?? {})) {
     // An id no section has was refused; this is one listed under the wrong section.
-    check('gaps', g.id, `about.${to}`, to as keyof typeof have, refs ?? []);
+    check('gaps', g.id, `about.${to}`, to as LoreSection, refs ?? []);
   }
+}
+
+export function loreLinksNotFound(lore: LoreWrite): string[] {
+  const ids = (s: LoreSection) => new Set(lore[s].map((e) => e.id));
+  const have = { gaps: ids('gaps'), characters: ids('characters'), places: ids('places'), timeline: ids('timeline'), factions: ids('factions'), threads: ids('threads') };
+  const lost: string[] = [];
+  const check = (section: LoreSection, id: string, field: string, to: LoreSection, refs: readonly (string | undefined)[]) => {
+    for (const r of refs) if (r !== undefined && !have[to].has(r)) lost.push(`${LORE_NOUN[section]} "${id}": ${field} "${r}"`);
+  };
+  eachLoreLink(lore, check);
   return lost;
 }
 

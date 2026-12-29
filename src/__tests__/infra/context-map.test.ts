@@ -1,5 +1,5 @@
 /** Every source file is in a context of `context-map.json`: the scans, the registry map and `npm run brief` see only what is on it. */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { filesOf, gapsOf, withFiles } from '../../../scripts/context-map.mjs';
 
@@ -8,7 +8,7 @@ const map = { stats: { files: 5 }, contexts: [context('plan', 'src/plan/a.ts', '
 
 describe('the context map', () => {
   it('lists every source file, and none that is gone; fix it with `npm run map -- --fill`', () => {
-    const real = JSON.parse(readFileSync('context-map.json', 'utf8')), { missing, gone } = gapsOf(real, filesOf());
+    const real = JSON.parse(readFileSync('context-map.json', 'utf8')), { missing, gone } = gapsOf(real, filesOf(), existsSync);
     expect({ missing: missing.map((m) => m.file), gone }).toEqual({ missing: [], gone: [] });
     const listed = real.contexts.flatMap((c: { file_paths: string[] }) => c.file_paths);
     expect(new Set(listed).size).toBe(listed.length);

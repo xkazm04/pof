@@ -6,7 +6,7 @@
  *
  *   npm run map                                  what is missing or gone; exit 1 when there is something
  *   npm run map -- --fill                        a missing file joins the context that clearly owns its folder; gone files leave
- *   npm run map -- --to <context> <file>...      put files in a context by name (also moves one that is listed elsewhere)
+ *   npm run map -- --to <context> <file>...      put existing files in a context by name before or after staging
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -21,13 +21,14 @@ const SOURCE = /\.(tsx?|mjs|cjs|jsx?|css|py)$/, TEST = /__tests__|\.test\.|\.spe
  * `missing`: tracked source files (tests aside) in no context, each with the context it joins (`to`), or the nearest one when
  * its folder is shared and somebody has to say (`near`); `gone`: listed files that are not there.
  * @param {{ contexts: { name: string, file_paths: string[] }[] }} map @param {string[]} files
+ * @param {(file: string) => boolean} [exists] A mapped file may exist before it is added to the index.
  */
-export function gapsOf(map, files) {
+export function gapsOf(map, files, exists = () => false) {
   const all = new Set(files), listed = new Set(map.contexts.flatMap((c) => c.file_paths));
   const under = (f) => { for (let p = f; p !== '.' && p !== '/'; p = path.posix.dirname(p)) if (listed.has(p)) return true; return false; };
   return {
     missing: files.filter((f) => SOURCE.test(f) && !TEST.test(f) && !under(f)).map((file) => { const o = ownerOf(map.contexts, file); return { file, near: o?.context.name, ...(o?.clear ? { to: o.context.name } : {}) }; }),
-    gone: [...listed].filter((f) => !all.has(f) && !files.some((t) => t.startsWith(`${f}/`))),
+    gone: [...listed].filter((f) => !all.has(f) && !exists(f) && !files.some((t) => t.startsWith(`${f}/`))),
   };
 }
 
@@ -50,7 +51,7 @@ function main(args) {
     const json = `${JSON.stringify(m, null, 2)}${/\n$/.test(text) ? '\n' : ''}`;
     fs.writeFileSync(FILE, text.includes('\r\n') ? json.replace(/\n/g, '\r\n') : json);
   };
-  const { missing, gone } = gapsOf(map, filesOf());
+  const { missing, gone } = gapsOf(map, filesOf(), (f) => fs.existsSync(path.join(ROOT, f)));
   if (args[0] === '--to') {
     const [, to, ...files] = args;
     if (!map.contexts.some((c) => c.name === to)) throw new Error(`no context ${to}: one of ${map.contexts.map((c) => c.name).join(', ')}`);

@@ -36,7 +36,7 @@ function reader(path: string) {
   };
 }
 
-function selector(filters?: Filter[]) {
+export function ruleSelector(filters?: Filter[]) {
   const tests = filters?.map(({ path, is, not, has }) => {
     const read = reader(path);
     const values = new Set(is ?? not);
@@ -213,7 +213,7 @@ function check(rule: Rule, world: Map<string, Collection>, incoming: (from: stri
   const related = 'to' in must ? must.to : 'from' in must ? must.from : undefined;
   const target = related ? world.get(related) : undefined;
   const finding = (state: 'unknown' | 'broken', r: RuleRecord, what: string) => result[state].push({ id: r.id, name: r.name, what });
-  const selected = selector(rule.where);
+  const selected = ruleSelector(rule.where);
   const records = collection?.records.filter((r) => {
     if (!r.unreadable) return selected(r);
     finding('unknown', r, 'The rule could not read this record');
@@ -247,7 +247,7 @@ function check(rule: Rule, world: Map<string, Collection>, incoming: (from: stri
       ? must.min === undefined && must.max === undefined ? { min: 1 } : must : {};
     const min = bounds.min ?? -Infinity;
     const max = bounds.max ?? Infinity;
-    const linked = selector('where' in must ? must.where : undefined);
+    const linked = ruleSelector('where' in must ? must.where : undefined);
     const reverse = must.kind === 'linked-from' ? incoming(must.from, rule.collection) : undefined;
     const other = must.kind === 'beside' ? reader(must.other) : undefined;
 

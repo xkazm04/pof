@@ -139,3 +139,6 @@ __pycache__/
 
 # ESLint remembers what it has checked
 /.eslintcache
+
+# Isolated test data for the game net checks
+/.game-net-test-tmp/

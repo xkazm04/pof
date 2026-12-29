@@ -334,7 +334,8 @@ facts themselves. An agent has no reason to write one today.
    dismissed (404 unknown, 409 another state); a second dismissal changes nothing.
 5. `expireInbox(now)` is a **write**: overdue pending items become `expired` with a history line. The snapshot, the
    inbox list and every ack run it first, so an expired click can never be acked back to life. An expired `thought`
-   item that no agent acted on since also moves its thought to `interrupted`, in the same transaction.
+   item that no agent acted on since also moves its thought to `interrupted`, in the same transaction. Net and brief
+   reads use a snapshot that skips inbox expiry.
 
 ## The snapshot rules
 
@@ -460,7 +461,22 @@ unmarked are sent as declined, and both places say so; with nobody cast, every v
 
 ## What the page writes
 
-The Hall is the only part of the Floor Plan that writes, and only through three doors, each with a fresh page token under `x-poof-gate`
+The Hall writes through three doors, each with a fresh page token under `x-poof-gate`
 (`src/lib/floor/hallWrites.ts`): `status/actions` (answer, decide for me, move, a problem's choice, a failed check),
 `studio/submit` (pick, own answer, verdicts, another round, set aside) and `studio/handoff`. None has an undo: a later answer replaces
-one that still waits.
+one that still waits. The stale room also writes through `status/write` with that page token when the owner clicks **Still true**.
+
+## Game net writes and reads
+
+`setRecords`, `removeRecords`, `writeDecision` and `changeLore` include `affects` when their change has dependents. It
+counts affected nodes and sure routes and gives up to eight names with ids.
+
+`looked { nodes, note?, by? }` records the last review per node in `gs_looked` and appends one `net-looked` history line.
+Every node must exist. The owner's **Still true** button uses the Floor Plan page token.
+
+`report { title, made, task?, by? }` logs completed work in `gs_work` and stores its details and findings in `gs_task_reports`. Each made entry has `says` and may have a `node`
+and relative `files`. The answer includes impact, broken rules, missing proof and stale entries relevant to the work.
+The Hall's work history shows the report and its findings.
+
+`GET .../net/affects`, `.../net/node`, `.../net/stale` and `.../brief` use the API envelope. Agents call them through
+`poof_net_get` and `poof_brief_get`. [Game net](game-net.md)

@@ -12,6 +12,7 @@
  * id, is listed with a `problem`.
  */
 import path from 'node:path';
+import { dependOnFile } from '@/lib/floor/read/deps';
 import type Database from 'better-sqlite3';
 import { EVIDENCE_DIR, GAME_MANIFEST_FILE, evidenceDirOf, type GameManifest } from '@pof-std/contracts';
 import type { Result } from '@/types/result';
@@ -30,6 +31,7 @@ export interface RegisteredGamesDeps extends FolderDeps {
   /** Default `getRegisteredGamesDb()` (the shared connection + this table's schema). */
   db?: Database.Database;
   now?: () => Date;
+  readOnly?: boolean;
 }
 
 /** A registered game that resolves: its row, its manifest and the `GameDef` built from it. */
@@ -54,13 +56,14 @@ function entryOf(row: RegisteredGameRow, deps: RegisteredGamesDeps): RegisteredE
   const override = (deps.env ?? process.env)[variable]?.trim();
   const root = override ? path.resolve(override) : row.root;
   const base = { id: row.id, root, addedAt: row.added_at, ...(row.title ? { title: row.title } : {}) };
+  if (deps.readOnly) dependOnFile(path.join(root, GAME_MANIFEST_FILE));
   const manifest = readGameManifestAt(root, deps);
   if (!manifest.ok) return { ...base, ok: false, problem: override ? `${manifest.error} (the folder is set by ${variable})` : manifest.error };
   if (manifest.data.id !== row.id) {
     return { ...base, ok: false, problem: `${GAME_MANIFEST_FILE} in ${root} now names id "${manifest.data.id}", but the folder was registered as "${row.id}". Put "id": "${row.id}" back in that file; nothing is lost` };
   }
   const { title } = manifest.data;
-  if (title !== row.title) retitleRegisteredRow(dbOf(deps), row.id, title);
+  if (!deps.readOnly && title !== row.title) retitleRegisteredRow(dbOf(deps), row.id, title);
   return { ...base, title, ok: true, registered: { ...base, title, manifest: manifest.data, game: toGameDef(manifest.data, root) } };
 }
 

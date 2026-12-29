@@ -11,6 +11,9 @@
  * keeps its identity (`useStable`), so typing in Find, zooming and messages re-render only the part that shows them. The last room stays mounted, hidden, under its records: Back finds
  * its scroll, its filters and the row that was open.
  */
+import { STALE_ROOM, STALE_TITLE } from '@/lib/game-net/place';
+import { PlaceLink } from '@/components/floor/shared/PlaceLink';
+import netStyles from '@/components/floor/net/GameNet.module.css';
 import { Activity, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import './tokens/tokens.generated.css';
 import styles from './FloorApp.module.css';
@@ -47,7 +50,7 @@ import type { FindDoc } from './find/findIndex';
 import type { LoreSelection } from './lore/LoreBoard';
 import { stepOut, useLorePane } from './lore/onePane';
 import { RULES_ROOM } from '@/lib/game-status/ruleRoom';
-import { loadLayer, RulesLayer, useLayerCode } from './shell/layers';
+import { loadLayer, RulesLayer, StaleLayer, useLayerCode } from './shell/layers';
 import { AddMenu, FindDialog, Footer, HallApp, Header, KeysDialog, L2Page, LoreBoard, PlanView, ProposeMenu, RoomPage, ThisPoofDialog } from './shell/parts';
 import { isMatter, onePaneNow } from './hall/onePane';
 import { OwnPlaceLayer } from './shell/OwnPlaceLayer';
@@ -62,7 +65,6 @@ export interface FloorAppProps {
   gameId: string | null;
   title: string;
 }
-
 export default function FloorApp({ gameId, title }: FloorAppProps) {
   const [attempt, setAttempt] = useState(0);
   if (!gameId) return <FloorBoot />;
@@ -90,7 +92,6 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
   const thoughts = useRef<ThoughtsHandle>(null);
   const toast = useRef<ToastHandle>(null);
   const [reveal, setReveal] = useState<{ room: string; style: CSSProperties } | null>(null);
-
   const ok = picked?.ok ? picked : null;
   const trouble = useTrouble(gameId);
   // A theme file that can not be used is named, and the page wears the normal look.
@@ -109,9 +110,9 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
   const model = useMemo(() => (l0 ? buildPlanModel(l0) : null), [l0]);
   const art = useMemo(() => artResolver(themeOn ? theme : null, (p) => (ok ? ok.source.mediaUrl(gameId, p) : p)), [theme, themeOn, ok, gameId]);
   const img = useCallback((p: string, w: number) => (ok ? ok.source.mediaUrl(gameId, p, { w }) : p), [ok, gameId]);
-
   const inLore = useLoreRoom(ok?.source ?? null, l0, gameId, at);
   const place = useOwnPlace(at, gameId), { own } = place;
+  const inStale = at.layer === 'room' && at.room === STALE_ROOM;
   const inRules = (at.layer === 'room' || at.layer === 'item') && at.room === RULES_ROOM;
   const roomShown = at.layer === 'room' || inLore || !!own || inRules;
   const loreRecord = inLore && isLoreRecord(at);
@@ -122,7 +123,7 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
   const [planSeen, setPlanSeen] = useState(at.layer === 'plan');
   if (at.layer === 'plan' && !planSeen) setPlanSeen(true);
   const [kept, setKept] = useState<string | null>(null);
-  const roomId = at.layer === 'room' && !inLore && !own && !inRules ? at.room : null;
+  const roomId = at.layer === 'room' && !inLore && !own && !inRules && !inStale ? at.room : null;
   if (roomId && kept !== roomId) setKept(roomId);
   // Another game, however it was reached (the switcher, Find, Back): nothing chosen in the last one carries over.
   const [shownGame, setShownGame] = useState(gameId);
@@ -273,8 +274,6 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
     held: [...(model?.flags.values() ?? [])].filter((f) => f.held > 0).length,
     shared: model?.sums.filter((s) => wholeShared(s.shared)).length ?? 0,
   }), [model]);
-
-  // Esc walks one step back; a button that names the room goes to that room.
   const recordNav = useMemo(() => ({ onBack: back, onRoom: () => { if (at.layer === 'item') upToRoom(at.room); } }), [back, upToRoom, at]);
   const { name: itemName, steps } = useOpenRecord(ok?.source ?? null, gameId, inRules ? RULES_ROOM_AT : place.recordAt, inLore);
   // A lore row that is only selected is a state of the board: the place is still the room, and Esc clears the selection.
@@ -285,7 +284,7 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
   const lorePanes = inLore && !loreRecord && lorePane.one && lorePane.pane !== 'holes';
   const esc = own ? own.esc : inRules && at.layer === 'item' ? 'Back' : lorePanes ? 'Back' : loreSelected ? 'Clear selection' : inLore && at.layer === 'item' ? (backsOntoRoom(LORE_ROOM) ? 'Lore' : 'Back') : 'Floor Plan';
   const onEsc = useStable(() => { if (own) own.stepBack(back); else if (lorePanes) stepOut(loreSelected, at, () => onLoreSelect(null)); else if (loreSelected) onLoreSelect(null); else back(); });
-  usePageTitle(placeTitle(loreSelected ? { layer: 'room', room: LORE_ROOM } : at, ok?.l0.meta.title ?? title, own?.title ?? crumbRoom?.label, own ? undefined : itemName));
+  usePageTitle(placeTitle(loreSelected ? { layer: 'room', room: LORE_ROOM } : at, ok?.l0.meta.title ?? title, own?.title ?? (inStale ? STALE_TITLE : crumbRoom?.label), own ? undefined : itemName));
   const selection = useMemo(() => (at.layer === 'item' ? { kind: at.kind as LoreSelection['kind'], key: at.key } : null), [at]);
   const onLoreStep = useStable((key: string) => { if (at.layer === 'item') onLoreSelect({ kind: at.kind as LoreSelection['kind'], key }); });
   // On a full lore record `[ ]` step through the records of its kind, so the footer names those and no rooms.
@@ -338,8 +337,10 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
                 fixture={ok.mode === 'fixture'} armedLot={propose?.lot ? `${propose.lot.x},${propose.lot.y}` : null}
                 waiting={games.find((g) => g.id === gameId)?.waiting} proposing={!!propose}
                 onOpenRoom={openRoom} onOpenHall={openHall} onLot={onLot} onIntent={onIntent} onLevel={onLevel} onZoom={onRatio} onWingFocus={setWingFocus} onDemoOff={demoOff} />
+              {ok.mode !== 'fixture' && <PlaceLink className={netStyles.planLink} at={{ layer: 'room', room: STALE_ROOM }}>{STALE_TITLE}</PlaceLink>}
             </div>
           )}
+          {inStale && <div className={styles.layer} tabIndex={-1} data-current-layer><StaleLayer key={gameId} gameId={gameId} onBack={toPlan} /></div>}
           {/* one stable parent for the board and its selections: a selection never remounts it (scroll and filters stay) */}
           {surfaceProps && inLore && (
             <div key={`${gameId}:${LORE_ROOM}`} className={styles.layer} tabIndex={-1} data-current-layer data-reveal={reveal?.room === LORE_ROOM || undefined} style={reveal?.room === LORE_ROOM ? reveal.style : undefined}>

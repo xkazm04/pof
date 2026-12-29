@@ -88,3 +88,15 @@ describe('changeLore', () => {
     expect(stored()).toEqual({ old: true });
   });
 });
+
+
+it('dates only entries changed by whole-document lore replacement', () => {
+  seed();
+  const next = stored();
+  next.characters[0].name = 'Mara Vell';
+  const now = new Date(ASOF);
+  expect(setLore(G, next as unknown as Record<string, unknown>, { db, now }).ok).toBe(true);
+  const times = db.prepare('SELECT at FROM gs_net_times WHERE game_id = ? AND node = ?');
+  expect(times.get(G, 'lore:characters/' + next.characters[0].id)).toEqual({ at: ASOF });
+  expect(times.get(G, 'lore:timeline/' + next.timeline[0].id)).toEqual({ at: T0.toISOString() });
+});

@@ -8,6 +8,7 @@ import { LoreChangeSchema, LoreSchema, runParse, type Lore, type LoreChange } fr
 import { byOf, refuse, run, type WriteOpts, type WriteResult } from './writes';
 import { floorDocRow, writeDoc } from './floorWrites';
 import { LORE_HELP, LORE_NOUN, LORE_SECTIONS, loreFaults, loreLinksNotFound, loreShapeRefusal } from './loreChecks';
+import { stampLoreEntries } from '@/lib/game-status/nodeTimes';
 import { answerExtras, checkedLore, figuresNote, withoutFigures, type LoreWriteResult } from './loreWrites';
 
 type Body = Record<string, unknown>;
@@ -116,6 +117,7 @@ export function changeLore(gameId: string, input: Body, opts: WriteOpts = {}): W
     const sentNow = (s: Section, id: string) => ((change[s] ?? []) as Row[]).some((e) => e.id === id);
     const { lore, links } = checkedLore(next, (f) => stood.has(`${f.kind} ${f.say}`) && !sentNow(f.section, f.id));
     const done = writeDoc(db, 'lore', gameId, lore, who, at, { kind: 'lore-set', what: historyLine(merged) });
+    stampLoreEntries(db, gameId, at, next, before, row.updated_at);
     return { ...done, value: { ...done.value, ...answerExtras(say(lore), links) } };
   });
 }

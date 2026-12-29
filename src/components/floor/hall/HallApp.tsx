@@ -137,7 +137,7 @@ function HallBody({ source, gameId, item, onSelect, onExit, onOpen, reads, hall,
         searchRef={search} picture={picture} onView={c.patchView} onRow={c.select}
         onWithAgents={() => { c.selectTab('ops'); c.patchView({ filter: 'agent' }); }} onSession={() => c.setDialog({ kind: 'session' })}
         rechecks={c.stale.length} holesWait={!!loreSays} sending={session.sending} onRechecks={() => c.setDialog({ kind: 'rechecks' })} />
-      <HallWork p={p} gone={c.missing ? <GoneMatter kind={c.missing.kind} state={gone.state} draft={c.drafts[c.missing.id]} onList={toList} onAgain={gone.again} onQueue={() => c.selectTab('queue')} /> : null}
+      <HallWork readNode={source.netNode} p={p} gone={c.missing ? <GoneMatter kind={c.missing.kind} state={gone.state} draft={c.drafts[c.missing.id]} onList={toList} onAgain={gone.again} onQueue={() => c.selectTab('queue')} /> : null}
         plan={c.plan} index={e ? c.rail.visible.indexOf(e) : 0} total={c.rail.visible.length} back={backName} sending={session.sending} noteRef={note}
         empty={{
           title: c.view.search ? 'No matches in this game' : queueLeft ? 'No items in this view' : loreSays ? 'Nothing else in your queue' : 'Your queue is clear',

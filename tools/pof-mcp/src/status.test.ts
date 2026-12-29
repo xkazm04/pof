@@ -141,13 +141,13 @@ test('importAssets takes every media fact the app stores, and names each one', (
 // ── registration & annotations ───────────────────────────────────────────────────────────────────────────────
 
 test('the status tools are registered in the status group with honest annotations', () => {
-  const names = ['poof_status_guide', 'poof_status_get', 'poof_status_write', 'poof_rules_get', 'poof_records_get', 'poof_inbox', 'poof_inbox_ack', 'poof_game_register', 'pof_game_where'];
+  const names = ['poof_net_get', 'poof_brief_get', 'poof_status_guide', 'poof_status_get', 'poof_status_write', 'poof_rules_get', 'poof_records_get', 'poof_inbox', 'poof_inbox_ack', 'poof_game_register', 'pof_game_where'];
   assert.deepEqual(STATUS_TOOLS.map((t) => t.name), names);
   for (const n of names) {
     assert.ok(TOOLS.some((t) => t.name === n), `${n} missing from TOOLS`);
     assert.equal(groupOf(n), 'status');
   }
-  for (const n of ['poof_status_guide', 'poof_status_get', 'poof_rules_get', 'poof_records_get', 'poof_inbox', 'pof_game_where']) assert.equal(tool(n).annotations.readOnlyHint, true, `${n} reads`);
+  for (const n of ['poof_net_get', 'poof_brief_get', 'poof_status_guide', 'poof_status_get', 'poof_rules_get', 'poof_records_get', 'poof_inbox', 'pof_game_where']) assert.equal(tool(n).annotations.readOnlyHint, true, `${n} reads`);
   for (const n of ['poof_status_write', 'poof_inbox_ack', 'poof_game_register']) {
     assert.equal(tool(n).annotations.readOnlyHint, false, `${n} writes`);
     assert.equal(tool(n).example, undefined, 'a write tool carries no static example');
@@ -719,4 +719,24 @@ test('design rules use the shared routes and bring broken must rules into the tu
   assert.equal([...guide.matchAll(/"kind":"/g)].length, 11);
   assert.match(guide, /owner decided/);
   assert.match(guide, /before saying the work is done/);
+});
+
+
+test('the net tools forward repeated subjects, token budget and review write bodies', async () => {
+  const { pof, calls } = mock();
+  const gameId = 'demo';
+  const nodes = ['quest:walk home', 'records/lantern'];
+  const looked = { op: 'looked', nodes, note: 'Still holds', by: 'agent' };
+  const report = { op: 'report', title: 'Lantern', task: 'Review', by: 'agent',
+    made: [{ node: nodes[1], files: ['assets/lantern.png'], says: 'Adjusted the image' }] };
+  await tool('poof_net_get').handler({ gameId, of: nodes }, pof);
+  await tool('poof_brief_get').handler({ gameId, task: 'Look & revise', about: nodes, tokens: 750 }, pof);
+  await tool('poof_status_write').handler({ gameId, ...looked }, pof);
+  await tool('poof_status_write').handler({ gameId, ...report }, pof);
+  assert.deepEqual(calls, [
+    { method: 'get', path: '/api/games/demo/net/affects?of=quest%3Awalk+home&of=records%2Flantern' },
+    { method: 'get', path: '/api/games/demo/brief?task=Look+%26+revise&about=quest%3Awalk+home&about=records%2Flantern&tokens=750' },
+    { method: 'post', path: '/api/games/demo/status/write', body: looked },
+    { method: 'post', path: '/api/games/demo/status/write', body: report },
+  ]);
 });

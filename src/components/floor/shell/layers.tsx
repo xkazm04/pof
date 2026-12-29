@@ -10,6 +10,7 @@
  * `Suspense` on the page for 0.3 s, also when the code came after 50 ms.
  */
 import { memo, useEffect, useState, type ComponentType, type ReactNode } from 'react';
+import { STALE_ROOM } from '@/lib/game-net/place';
 import { RULES_ROOM } from '@/lib/game-status/ruleRoom';
 import { COMBAT_ROOM } from '@/lib/floor/combat/room';
 import { STORY_ROOM } from '@/lib/floor/story/room';
@@ -44,6 +45,7 @@ const room = onDemand(() => import('../rooms/RoomPage').then((m) => m.default), 
 const lore = onDemand(() => import('../lore/LoreBoard').then((m) => m.default), <LayerSkeleton layer="room" word="Opening the story&#8230;" />);
 const story = onDemand(() => import('../story/StoryLayer').then((m) => m.StoryLayer), <LayerSkeleton layer="room" word="Opening the Story map&#8230;" />);
 const combat = onDemand(() => import('../combat/CombatLayer').then((m) => m.CombatLayer), <LayerSkeleton layer="room" word="Opening the Combat lab&#8230;" />);
+const stale = onDemand(() => import('../net/StaleRoom').then((m) => m.StaleRoom), <LayerSkeleton layer="room" word="Opening what may be out of date&#8230;" />);
 const rules = onDemand(() => import('../rules/RulesLayer').then((m) => m.RulesLayer), <LayerSkeleton layer="room" word="Opening Design rules&#8230;" />);
 const item = onDemand(() => import('../l2/L2Page').then((m) => m.default), <LayerSkeleton layer="item" word="Opening the record&#8230;" />);
 const hall = onDemand(() => import('../hall/HallApp').then((m) => m.default), <LayerSkeleton layer="hall" word="Opening the Hall&#8230;" />);
@@ -56,14 +58,16 @@ export const StoryLayer = memo(story.Layer), CombatLayer = memo(combat.Layer);
 
 export const RulesLayer = memo(rules.Layer);
 
-const LAYERS = { rules, room, lore, story, combat, item, hall, find };
+export const StaleLayer = memo(stale.Layer);
+
+const LAYERS = { stale, rules, room, lore, story, combat, item, hall, find };
 export type LayerName = keyof typeof LAYERS;
 
 /** Fetch a layer's code ahead of its use; `false` when it could not be loaded (the layer itself asks again, and says so). */
 export const loadLayer = (name: LayerName): Promise<boolean> => (LAYERS[name].load() as Promise<unknown>).then(() => true, () => false);
 
 const LORE_ROOM = 'codex';
-const OWN: Readonly<Record<string, LayerName>> = { [RULES_ROOM]: 'rules', [LORE_ROOM]: 'lore', [STORY_ROOM]: 'story', [COMBAT_ROOM]: 'combat' };
+const OWN: Readonly<Record<string, LayerName>> = { [STALE_ROOM]: 'stale', [RULES_ROOM]: 'rules', [LORE_ROOM]: 'lore', [STORY_ROOM]: 'story', [COMBAT_ROOM]: 'combat' };
 /** What draws a room: three have a layer of their own. */
 export const layerOf = (room: string): LayerName => OWN[room] ?? 'room';
 

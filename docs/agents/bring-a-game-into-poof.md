@@ -162,3 +162,8 @@ Open `http://localhost:3001/?g=<id>`. The address without `?g=` opens the game l
 - **Do not edit Poof's own code** to make the game fit. Report what is missing.
 - **Do not leave scratch behind.** Runs keep scratch in Poof's file area, never in the game repo, and are closed when
   their deliverables are in: [run-hygiene.md](run-hygiene.md).
+
+Before working on an existing game, ask `poof_brief_get` for the task and pass any known node ids in `about`. Before
+changing a node, read its impact with `poof_net_get { gameId, of: [...] }`. At the end, send one `poof_status_write`
+with `op: "report"` and review the findings it returns. The `net` guide shows the calls.
+[Game net](../architecture/game-net.md)
