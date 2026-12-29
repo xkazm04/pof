@@ -64,3 +64,27 @@ it('opens a rule from a Floor Plan address through the shell', async () => {
   expect(await screen.findByRole('heading', { name: broken.title })).toBeTruthy();
   expect(screen.queryByTestId('floor-l2')).toBeNull();
 });
+
+it('restores aggregate record doors after the Floor Plan directory read fails', async () => {
+  window.history.replaceState(null, '', '/?g=rtai&sample=1&at=design-rules/rule:named');
+  const index = { 'items-records': { coin: [{ kind: 'pipeline' as const, key: 'items.coin' }] } };
+  const directory = vi.spyOn(fixtureSource, 'l2Index')
+    .mockResolvedValueOnce({ ok: false, error: 'Directory offline' })
+    .mockResolvedValue({ ok: true, data: index });
+  try {
+    vi.stubGlobal('fetch', vi.fn(() => answer({
+      rules: [broken], results: [{ ...result, broken: [{
+        group: 'treasure', what: 'The record count is 1 and the rule allows at least 2',
+        records: [{ id: 'coin', name: 'Coin' }],
+      }] }],
+    })));
+    render(<FloorApp gameId="rtai" title="RTAI" />);
+    expect(await screen.findByText(/Record links could not be read.*Directory offline/)).toBeTruthy();
+    expect(screen.getByText('The record count is 1 and the rule allows at least 2')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry record links' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Coin' }));
+    expect(new URLSearchParams(window.location.search).get('at')).toBe('items-records/pipeline:items.coin');
+  } finally {
+    directory.mockRestore();
+  }
+});

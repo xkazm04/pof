@@ -65,6 +65,42 @@ describe('checking a design', () => {
     expect(run({ kind: 'beside', path: 'data.n', is: '<', to: 'items', other: 'data.n' }, records, fromA).state).toBe('unknown');
   });
 
+  it('decides outgoing bounds even when the linked collection is absent', () => {
+    const records = [rec('none'), rec('one', { links: [link('missing', 'effects')] })];
+    expect(run({ kind: 'links-to', to: 'effects' }, records)).toMatchObject({
+      broken: [{ id: 'none' }], unknown: [{ id: 'one' }],
+    });
+    expect(run({ kind: 'links-to', to: 'effects', max: 1 }, records).state).toBe('holds');
+  });
+
+  it('reports both a failed comparison and a missing linked number', () => {
+    const records = [rec('a', { links: [link('b'), link('c')], data: { n: 1 } }), rec('b', { data: { n: 5 } }), rec('c')];
+    expect(run({ kind: 'beside', path: 'data.n', is: '>', to: 'items', other: 'data.n' }, records, [{ path: 'name', is: ['a'] }])).toMatchObject({
+      state: 'broken', broken: [{ id: 'a' }], unknown: [{ id: 'a' }],
+    });
+  });
+
+  it('reports no readable matches alongside unreadable records', () => {
+    expect(run({ kind: 'has', path: 'name' }, [rec('a', { unreadable: true })])).toMatchObject({
+      unknown: [{ id: 'a' }, { what: 'No records matched the rule' }],
+    });
+  });
+
+  it('gives one finding for a branching cycle graph with two links per record', () => {
+    const records = Array.from({ length: 10_000 }, (_, i) => rec(String(i), {
+      links: i < 9998 ? [link(String(i + 1)), link(String(i + 2))] : [],
+    }));
+    // A small cyclic portion already has thousands of simple cycles.
+    records[20].links = [link('0')];
+    records[19].links = [link('20')];
+    const start = performance.now();
+    const rules = Array.from({ length: 200 }, (_, i) => rule(i === 0 ? { kind: 'no-circle' } : { kind: 'links-to', to: 'items', max: 5 }));
+    const [result] = checkRules(rules, { collections: [{ id: 'items', records }] });
+    expect(performance.now() - start).toBeLessThan(2000);
+    expect(result.broken).toHaveLength(1);
+    expect(result.broken[0].records).toHaveLength(21);
+  });
+
   it('finds whole words in nested text and part notes', () => {
     const records = [rec('a', { summary: 'placeholderish' }),
       rec('b', { data: { text: [{ note: 'A PLACEHOLDER.' }] } }),

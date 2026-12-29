@@ -58,7 +58,7 @@ above `max`. `tags` and lists are no numbers. Fault messages name the field, as 
 ```ts
 export interface RuleWorld { collections: { id: string; records: RuleRecord[] }[] }
 export type RuleRecord = Pick<GameRecord, 'id' | 'name' | 'category' | 'tags' | 'summary' | 'state' | 'links' | 'data' | 'parts' | 'unreadable'>;
-export interface RuleFinding { id?: string; name?: string; group?: string; what: string }
+export interface RuleFinding { id?: string; name?: string; group?: string; records?: { id: string; name: string }[]; what: string }
 export interface RuleResult {
   rule: string;                       // the rule's id
   state: 'holds' | 'broken' | 'unknown';
@@ -76,16 +76,20 @@ export function checkRules(rules: readonly Rule[], world: RuleWorld): RuleResult
   `where` would leave it out, and is in no sum or count. For `number`, `one-of`, `total` and `beside`, a value that is
   not there, or is no number where one is needed, is `unknown`. A link that leads to no record of the collection it names
   is `unknown` for `links-to` and `beside`, unless the rule is already met or broken without it.
+  The checker uses the same bounds when the related collection is absent. A missing number on a readable linked
+  record is reported even when another `beside` comparison already breaks the rule.
 - A collection that is not in the world, or that `where` leaves without records, is `unknown` with one finding that says
-  so. For `count` without `by`, no records is the number 0 and is judged.
+  so, alongside any unreadable-record findings. For `count` without `by`, the known count starts at zero.
 - `total` and `count` give one finding for each group, or one without `group`. A group is broken where it certainly is:
   a sum already above `max` stays broken with values unknown, when no number of the group is below zero. Otherwise a
   group with an unknown value is `unknown`. With `by`, a record without a value there is `unknown`. A list at `by` puts the
-  record in each of its groups.
+  record in each of its groups. Findings carry their contributing records. Groups with different values can share a display label.
 - `no-circle` gives one finding for each group of records that lead round to each other, on its first record in the order of the
-  collection, and names the shortest way round. Mending it may show the next. A record that links to itself is a circle of its own.
+  collection. It names the shortest way round and carries every record of the group. Mending it may show the next. A record that
+  links to itself is a circle of its own.
 - `state` is `broken` when anything is broken, else `unknown` when anything is unknown, else `holds`.
-- 200 rules over 10,000 records with 5 links each take less than 2 seconds. A chain of 10,000 links does not end in an error.
+- The two-second benchmarks cover 200 rules over 10,000 records, including a deep acyclic graph with up to five links
+  per record and a branching cyclic graph with up to two.
 - Rules and world are never changed.
 
 ## 3. Keeping them (`src/lib/game-status/rules.ts`, server-only)
@@ -109,9 +113,10 @@ created by `ensureStatusTables`.
 - `POST /api/games/[gameId]/status/write` takes `op: "setRules"` and `op: "removeRules"`. The answer of `setRules` also says what the rules
   of this call came to: `came: { holds, broken, unknown }`.
 - `GET /api/games/[gameId]/rules`: `{ gameId, rules, results }`. `?state=broken` leaves only those rules; `?rule=<id>` gives one rule,
-  its result whole. Without `rule`, each result holds at most 20 findings of each kind, and `more: { broken, unknown }` says how
-  many it left out. An unknown state is 400, an unknown rule 404.
+  its result without the list cap. Without `rule`, each result holds at most 20 findings of each kind, and
+  `more: { broken, unknown }` counts the computed findings left out of the response. An unknown state is 400, an unknown rule 404.
 - `GET /api/games/[gameId]/rules?collection=<id>&record=<id>`: the rules that this one record breaks or leaves unknown.
+  `state` is then what the rule comes to for this record.
 
 ## 5. The agent's side (`tools/pof-mcp`)
 
@@ -127,7 +132,8 @@ The room is `/?g=<game>&at=design-rules` and a rule opens at `at=design-rules/ru
 
 - **A room "Design rules"** on the Floor Plan, in the group where the game's vision stands, as soon as the game has a rule. At rest it
   says how many hold, are broken and are not known. Its list is the rules, broken ones first, and a rule's page shows the
-  sentence, why, who wrote it, and every finding with a door to its record.
+  sentence, why, who wrote it, and the findings with doors to their records. A failed directory read leaves the
+  findings visible and offers a retry for the doors.
 - **A record's page** says which rules the record breaks, each with a door to the rule.
 - **The Hall is not used:** a broken rule is work for the agent, not a question to the owner.
 - The room, list and pages are made of the parts that are there; loading, empty and failed are told apart as everywhere else.

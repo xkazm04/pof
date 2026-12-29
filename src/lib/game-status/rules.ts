@@ -2,8 +2,8 @@ import type Database from 'better-sqlite3';
 import { z } from 'zod';
 import { logDamaged, storedJson } from '@/lib/game-status/damaged';
 import { RecordId } from '@/lib/game-status/recordShape';
-import { getGameRecord, listCollections, listGameRecords } from '@/lib/game-status/records';
-import { collectionFindingApplies, checkRules, type RuleResult } from '@/lib/game-status/ruleCheck';
+import { listCollections, listGameRecords } from '@/lib/game-status/records';
+import { checkRules, type RuleResult } from '@/lib/game-status/ruleCheck';
 import { ruleCollections, RuleSchema, RULE_STATES, type Rule } from '@/lib/game-status/ruleShape';
 import { appendHistory, byOf, refuse, run, touchMeta, type WriteOpts } from '@/lib/game-status/writes';
 
@@ -67,22 +67,23 @@ export function rulesRead(
   const rules = all.filter((rule) =>
     (!query.rule || query.rule === rule.id) && (!query.collection || !rule.unreadable && rule.collection === query.collection));
   const results = checkStored(db, gameId, rules);
-  const record = query.collection && query.record ? getGameRecord(db, gameId, query.collection, query.record) : undefined;
   const selected: StoredRule[] = [];
   const findings = results.flatMap((result, index) => {
     const rule = rules[index];
-    if (query.state && query.state !== result.state) return [];
-    let { broken, unknown } = result;
+    let { broken, unknown, state } = result;
     if (query.collection) {
       if (rule.unreadable || rule.collection !== query.collection) return [];
-      broken = broken.filter((f) => f.id === query.record || record && collectionFindingApplies(rule, record, f));
-      unknown = unknown.filter((f) => f.id === query.record || record && collectionFindingApplies(rule, record, f));
+      const applies = (f: RuleResult['broken'][number]) => f.id === query.record || f.records?.some(({ id }) => id === query.record);
+      broken = broken.filter(applies);
+      unknown = unknown.filter(applies);
       if (!broken.length && !unknown.length) return [];
+      state = broken.length ? 'broken' : 'unknown';
     }
+    if (query.state && query.state !== state) return [];
     selected.push(rule);
-    if (query.rule) return [{ ...result, broken, unknown }];
+    if (query.rule) return [{ ...result, state, broken, unknown }];
     return [{
-      ...result, broken: broken.slice(0, 20), unknown: unknown.slice(0, 20),
+      ...result, state, broken: broken.slice(0, 20), unknown: unknown.slice(0, 20),
       more: { broken: Math.max(0, broken.length - 20), unknown: Math.max(0, unknown.length - 20) },
     }];
   });

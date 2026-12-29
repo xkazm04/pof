@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { RULE_KIND, RULES_ROOM } from '@/lib/game-status/ruleRoom';
 import type { RuleFinding, RuleResult } from '@/lib/game-status/ruleCheck';
 import type { FloorSource } from '@/components/floor/data/floorSource';
@@ -12,6 +12,8 @@ import { labels, RuleState } from './RuleState';
 import s from './Rules.module.css';
 
 const order = { broken: 0, unknown: 1, holds: 2 };
+/** So many records of one finding are named; a group can hold all of them. */
+const SHOWN = 12;
 const STATES = ['broken', 'unknown', 'holds'] as const;
 
 interface Props {
@@ -28,12 +30,15 @@ export const RulesLayer = held('Design rules', function RulesLayer(props: Props)
 
 function RuleRead({ source, gameId, ruleId, onBack, onOpen }: Props) {
   const { read, retry } = useRules(source, gameId, ruleId ? new URLSearchParams({ rule: ruleId }).toString() : '');
-  const dir = useDirectory(source, gameId);
+  const [directoryAttempt, setDirectoryAttempt] = useState(0);
+  const dir = useDirectory(source, gameId, directoryAttempt);
   const rooms = useMemo(() => new Map(dir?.entries.filter((e) => e.kind === 'pipeline').map((e) => [e.key, e.room])), [dir]);
   const data = read && 'data' in read ? read.data : undefined;
   const list = data?.rules.map((rule, i) => ({ rule, result: data.results[i] }))
     .sort((a, b) => order[a.result.state] - order[b.result.state]) ?? [];
   const selected = ruleId ? list[0] : undefined;
+  const hasRecordLinks = selected && [...selected.result.broken, ...selected.result.unknown]
+    .some((f) => f.id || f.records?.length);
 
   const counts = { broken: 0, unknown: 0, holds: 0 };
   for (const { result } of list) counts[result.state] += 1;
@@ -44,12 +49,18 @@ function RuleRead({ source, gameId, ruleId, onBack, onOpen }: Props) {
       <section className={s.found} data-s={state}>
         <h2>{state === 'broken' ? 'What breaks it' : 'What is not known'}<span>{result[state].length}</span></h2>
         <ul>{result[state].map((f: RuleFinding, index) => {
-          const key = collection && f.id ? `${collection}.${f.id}` : undefined;
-          const room = key ? rooms.get(key) : undefined;
-          return <li key={index} data-door={room ? '' : undefined}>
-            {room && key ? <button type="button" className={s.door} onClick={() => onOpen(room, 'pipeline', key)}>{f.name ?? f.id}</button> : <b>{f.name ?? f.group ?? 'The whole collection'}</b>}
+          const listed = f.records ?? (f.id ? [{ id: f.id, name: f.name ?? f.id }] : []);
+          const doors = listed.map(({ id, name }) => ({ id, name, key: `${collection}.${id}`, room: collection ? rooms.get(`${collection}.${id}`) : undefined }));
+          const one = !f.group && doors.length === 1 && doors[0].room;
+          return <li key={index} data-door={one ? '' : undefined}>
+            <div>
+              {f.group ? <b>{f.group}</b> : !doors.length && <b>The whole collection</b>}
+              {doors.length > 0 && <p className={s.named}>{doors.slice(0, SHOWN).map(({ id, name, key, room }) => (
+                room ? <button key={id} type="button" className={one ? s.door : s.again} onClick={() => onOpen(room, 'pipeline', key)}>{name}</button> : <b key={id}>{name}</b>
+              ))}{doors.length > SHOWN && <span>and {doors.length - SHOWN} more</span>}</p>}
+            </div>
             <p>{f.what}</p>
-            {room ? <Icon name="open" size={15} /> : null}
+            {one ? <Icon name="open" size={15} /> : null}
           </li>;
         })}</ul>
       </section>
@@ -89,6 +100,9 @@ function RuleRead({ source, gameId, ruleId, onBack, onOpen }: Props) {
               <span>{selected.result.checked === 1 ? '1 record checked' : `${selected.result.checked} records checked`}</span>
               <span>Written by {selected.rule.by}</span>
             </div>
+            {hasRecordLinks && (!dir ? <p role="status">Reading the ways to these records…</p> : dir.failed && (
+              <p className={s.say} role="alert">Record links could not be read. {dir.failed} <button type="button" className={s.again} onClick={() => setDirectoryAttempt((n) => n + 1)}>Retry record links</button></p>
+            ))}
             {findings(selected.result, 'broken', selected.rule.unreadable ? undefined : selected.rule.collection)}
             {findings(selected.result, 'unknown', selected.rule.unreadable ? undefined : selected.rule.collection)}
             {selected.result.state === 'holds' && <p className={s.say}>Every record it speaks of keeps to it.</p>}
