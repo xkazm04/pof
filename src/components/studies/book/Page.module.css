@@ -1,6 +1,8 @@
 .front { display: grid; gap: 12px; margin-block-end: 16px; }
 .front dl { width: fit-content; }
 .book .contents {
+  justify-self: stretch;
+  margin: 0;
   position: sticky;
   inset-block-start: 0;
   z-index: 1;
