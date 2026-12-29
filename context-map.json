@@ -509,6 +509,7 @@
         "src/components/floor/provenance/PickStamp.tsx",
         "src/components/floor/provenance/Provenance.module.css",
         "src/components/floor/rules/RecordRules.tsx",
+        "src/components/floor/rules/RuleState.tsx",
         "src/components/floor/rules/Rules.module.css",
         "src/components/floor/rules/RulesLayer.tsx",
         "src/lib/floor/model/directory.ts",
@@ -4176,7 +4177,7 @@
   },
   "stats": {
     "contexts": 35,
-    "files": 3069,
+    "files": 3070,
     "groups": 5,
     "use_cases": 0
   },
