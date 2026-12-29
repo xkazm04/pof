@@ -1,0 +1,30 @@
+.balance { display: grid; gap: 20px; min-width: 0; }
+.balance section, .balance form { min-width: 0; }
+.controls { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.controls label { display: grid; gap: 4px; max-width: 100%; }
+.controls select { width: 100%; max-width: 100%; min-height: 44px; padding: 6px; border: var(--edge-w) solid var(--line-2); border-radius: var(--radius-s); background: var(--paper); color: var(--ink); font: inherit; }
+.balance button { min-height: 32px; }
+.balance button:disabled, .balance button[aria-disabled=true] { color: var(--ink-3); cursor: default; }
+.balance :is(a, select, summary, .scroll):focus-visible { outline: calc(3 * var(--edge-w)) solid var(--focus); outline-offset: calc(-2 * var(--edge-w)); }
+.balance a { text-decoration: underline; text-underline-offset: 3px; }
+.scroll { min-width: 0; max-width: 100%; overflow-x: auto; border: var(--edge-soft); border-radius: var(--radius-m); }
+.scroll table { width: 100%; border-collapse: collapse; background: var(--paper); }
+.scroll :is(th, td) { min-width: 64px; max-width: 260px; padding: 8px; border-bottom: var(--edge-soft); text-align: start; vertical-align: top; }
+.scroll small { display: block; color: var(--ink-2); }
+.scroll summary { min-width: 120px; }
+.balance summary { cursor: pointer; }
+.range { position: relative; min-width: 160px; height: 32px; margin-block: 4px; }
+.range::before { content: ''; position: absolute; inset: 15px 5% auto; border-top: 2px solid var(--line-2); }
+.mark { position: absolute; top: 0; transform: translateX(-50%); }
+.mark:focus-within { z-index: 1; }
+.mark :is(a, span) { display: grid; place-items: center; width: 22px; height: 32px; overflow: hidden; font-size: 0; }
+.mark :is(a, span)::after { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--accent-2); }
+.trend { width: 100%; max-width: 600px; border: var(--edge-soft); background: var(--paper); color: var(--accent-2); }
+.trend polyline { fill: none; stroke: currentColor; stroke-width: 1.5; }
+.trend circle { fill: currentColor; }
+.trend line { stroke: var(--signal-bad-ink); stroke-width: 3; stroke-dasharray: 4 2; }
+.breaks { padding-inline-start: 16px; }
+@media (max-width: 480px) {
+  .controls label { flex: 1 1 130px; min-width: 0; }
+  .balance button { min-height: 44px; }
+}
