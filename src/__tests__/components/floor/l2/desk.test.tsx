@@ -124,6 +124,19 @@ describe('the Desk frame', () => {
     expect(container.textContent).not.toContain('no L2 page');
   });
 
+  it('drops the open record on a confirmed deletion even if the directory still lists it', async () => {
+    const desk = (source: FloorSource) => <L2Page source={source} gameId="rtai" room="characters" kind="character" itemKey="rivet" onBack={vi.fn()} onOpen={vi.fn()} />;
+    const { container, rerender } = render(desk(fixtureSource));
+    await settle();
+    expect(container.querySelector('[data-role="l2-proof-title"]')?.textContent).toContain('Rivet');
+
+    const gone = { ok: false, error: 'Record not found', gone: true } as const;
+    rerender(desk({ ...fixtureSource, l2: async () => gone }));
+    await settle();
+    expect(container.textContent).toContain('No character at this address');
+    expect(container.querySelector('[data-role="l2-proof-title"]')).toBeNull();
+  });
+
   it('a link to a record that is gone offers the closest names', async () => {
     const dir = { gameId: 'g', index: {}, rooms: { c: 'Cast' }, entries: [['big-lenny', 'Big Lenny'], ['dent', 'Dent']].map(([key, name]) => ({ room: 'c', rowId: key, kind: 'character', key, name })) };
     expect(nearest(dir, 'character', 'lenny-lift')[0].key).toBe('big-lenny');

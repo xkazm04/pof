@@ -36,7 +36,7 @@ const QUEST = /(^|[^a-z])(quest|mission|contract|job|task)s?($|[^a-z])/i;
 
 /** What a container is: by the name of its class, else by whether it holds other containers. */
 function sorter(graph: StoryGraph, parentOf: ReadonlyMap<string, string>): (n: StoryNode) => 'act' | 'quest' | undefined {
-  const classes = new Map((graph.profile.nodeClasses ?? []).map((c) => [c.id, `${c.id} ${c.label}`]));
+  const classes = new Map((graph.profile?.nodeClasses ?? []).map((c) => [c.id, `${c.id} ${c.label}`]));
   const holds = new Set(graph.nodes.filter((n) => n.kind === 'container').flatMap((n) => parentOf.get(n.id) ?? []));
   return (n) => {
     if (n.kind !== 'container') return undefined;

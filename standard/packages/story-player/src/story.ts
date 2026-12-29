@@ -6,6 +6,7 @@ import { DEFAULT_PREFS, emptyProfile } from "@pof-std/story-engine/gameSave";
 
 import { askShown, leaving } from "./date/said.ts";
 import { coverOf, standing, type PlayerGame } from "./game.ts";
+import { roleLevel } from "./shell/prefs.ts";
 import { rollFor } from "./hud/checks.ts";
 import { cuesFor, lineCues, reducedMotion, type How, type ScreenCues } from "./stage/cues.ts";
 import { preloadFrom } from "./stage/preload.ts";
@@ -113,8 +114,9 @@ export abstract class Story {
   protected pace(): void {
     const on = this.live && this.s.ready && !this.s.away && this.page === "play" && this.s.ask === undefined && this.s.told === undefined && !this.s.bare;
     this.waits.run(on && !this.talks);
-    if (on === this.played.on) return;
-    this.played = { ms: this.playMs, since: this.now(), on };
+    const counting = on && !this.s.replay;
+    if (counting === this.played.on) return;
+    this.played = { ms: this.playMs, since: this.now(), on: counting };
   }
   /** A clock set back while the story runs adds nothing, and never takes away what was played: a save says no less than 0. */
   protected get playMs(): number {
@@ -169,7 +171,7 @@ export abstract class Story {
     const lc = line === undefined ? {} : lineCues(g, line, how, still);
     const cues = arrived ? cuesFor(g, was === here.step ? undefined : was, here.step, how, still) : this.s.cues;
     const take = line === undefined || how !== "play" ? undefined : playedTake(line);
-    const heard = take !== undefined && take.dry !== true && this.hears();
+    const heard = take !== undefined && take.dry !== true && this.hears(line?.roleId);
     const cps = this.s.prefs.textSpeed;
     const full = line === undefined || how !== "play" || heard || cps === 0;
     for (const w of ["reveal", "read", "tail", "timer", "skip"]) this.waits.drop(w);
@@ -204,9 +206,9 @@ export abstract class Story {
     if (o.keep !== false && !this.s.replay) this.keep(play, how, arrived);
   }
 
-  private hears(): boolean {
+  private hears(roleId: string | undefined): boolean {
     const v = this.s.prefs.volumes;
-    return this.sound !== undefined && this.sound.state() !== "locked" && this.sound.state() !== "closed" && v.main * v.voice > 0;
+    return this.sound !== undefined && this.sound.state() !== "locked" && this.sound.state() !== "closed" && v.main * v.voice * roleLevel(this.s.prefs, roleId) > 0;
   }
   private speak(sha: string, roleId: string | undefined): void {
     const at = this.s.moved;
@@ -226,7 +228,7 @@ export abstract class Story {
   /** Auto-play goes on once the line is whole, read, and spoken. */
   protected follow(): void {
     const p = this.s.play;
-    if (!this.s.prefs.auto || p === undefined || !this.s.full || !this.readOver || !(this.voiceOver || !this.hears() || !waitsForVoice(this.s.prefs)) || this.page !== "play") return;
+    if (!this.s.prefs.auto || p === undefined || !this.s.full || !this.readOver || !(this.voiceOver || !this.hears(standing(this.s.game, p)?.line?.roleId) || !waitsForVoice(this.s.prefs)) || this.page !== "play") return;
     if (!atRest(this.s.game, p)) this.onward(p);
   }
 
@@ -317,7 +319,9 @@ export abstract class Story {
     if (!b.stop) this.waits.after("skip", PACE.skip, () => this.beat());
   }
   hideWords(): void {
-    if (this.page === "play") this.set({ bare: !this.s.bare, skipping: false });
+    if (this.page !== "play") return;
+    this.waits.drop("skip");
+    this.set({ bare: !this.s.bare, skipping: false });
   }
   /** The voice stops for whatever opens over the story, and auto-play does not wait for it. */
   protected hush(): void {

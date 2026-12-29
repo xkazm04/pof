@@ -27,7 +27,7 @@ export function lines(text: string, width: number, px: number, weight: number, m
 
 const widest = (text: string, px: number, weight: number, measure: Measure) => Math.max(0, ...text.split(/\s+/).map((w) => measure(w, px, weight)));
 
-export interface NodeText { kick?: string; any?: string; title: string; body?: string; loops: string[] }
+export interface NodeText { kick?: string; any: string[]; title: string; body?: string; loops: string[] }
 export interface Scene { drawing: Drawing & { bands?: Record<string, Rect> }; links: DrawnLink[]; text: Map<string, NodeText>; any: Map<string, Anywhere>; dir: 'down' | 'right'; fit: number }
 
 /** The first clause of a node's line that names no engine symbol: the whole of it is in the reading column. */
@@ -45,7 +45,7 @@ export function nodeText(n: GraphNode, doc: GraphDoc, any: ReadonlyMap<string, A
   const kick = [n.speaker, n.here ? `This ${doc.words.node === 'screen' ? 'screen' : 'clip'}` : place, !banded && !n.speaker ? n.group : undefined].filter(Boolean).join(' \u00b7 ');
   return {
     ...(kick ? { kick } : {}),
-    ...(from ? { any: `From any ${doc.words.node}: ${from.label}` } : {}),
+    any: from?.labels.map((label) => `From any ${doc.words.node}: ${label}`) ?? [],
     title: n.speaker && !n.title.startsWith('(') ? `\u201C${n.title}\u201D` : n.title,
     ...(shortBody(n.body) ? { body: shortBody(n.body) } : {}),
     loops: (n.loops ?? []).map((l) => `\u21BB ${l}`),
@@ -60,11 +60,11 @@ const PAD_X = 27; const PAD_Y = 19;
 function sizeNode(id: string, t: NodeText, max: number, m: Measure): Box {
   const room = max - PAD_X;
   const need = [
-    ...(t.kick ? [m(t.kick, 13, 650)] : []), ...(t.any ? [m(t.any, 13, 650)] : []), m(t.title, 15, 700), ...(t.body ? [m(t.body, 13, 500)] : []), ...t.loops.map((l) => m(l, 13, 500)),
+    ...(t.kick ? [m(t.kick, 13, 650)] : []), ...t.any.map((rule) => m(rule, 13, 650)), m(t.title, 15, 700), ...(t.body ? [m(t.body, 13, 500)] : []), ...t.loops.map((l) => m(l, 13, 500)),
   ];
   const floor = Math.max(widest(t.title, 15, 700, m), widest(t.body ?? '', 13, 500, m)) + 2;
   const inner = Math.max(74, floor, Math.min(room, Math.max(...need) + 2));
-  const h = (t.kick ? lines(t.kick, inner, 13, 650, m) * 17 : 0) + (t.any ? lines(t.any, inner, 13, 650, m) * 17 : 0) + lines(t.title, inner, 15, 700, m) * 19
+  const h = (t.kick ? lines(t.kick, inner, 13, 650, m) * 17 : 0) + t.any.reduce((h, rule) => h + lines(rule, inner, 13, 650, m) * 17, 0) + lines(t.title, inner, 15, 700, m) * 19
     + (t.body ? lines(t.body, inner, 13, 500, m) * 17 : 0) + t.loops.reduce((s, l) => s + lines(l, inner, 13, 500, m) * 17, 0);
   return { id, w: Math.ceil(inner + PAD_X), h: h + PAD_Y };
 }

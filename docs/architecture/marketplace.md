@@ -117,7 +117,8 @@ Owner decision 2026-12-19: the public repository is the address, and the hand-of
   development (GTAI: Uprising, concept art only). Both are the shelf prototype's data, copied with
   null-valued keys dropped.
 - The store's address (`src/shelf/preview/store/address.ts`) carries every filter, the search and the order (`?genre=racing&time=short`), so a
-  filtered shelf survives a reload and can be sent. Values are checked on the way in; the 18+ choice and tags only adult games have are
+  filtered shelf survives a reload and can be sent. Address updates made while a details window is open carry back to
+  the Browse page when it closes. Values are checked on the way in; the 18+ choice and tags only adult games have are
   neither written nor read, because that choice goes through the date-of-birth check.
 - `data/genres.json` `Genre[]`: one record per genre, merged from the prototype's `GENRES.json`
   (`id`, `name`, `short`, `screen`) and `genres.js` (`img`, `hook`, `knows`, `ask`, and `icon`

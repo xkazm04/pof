@@ -147,8 +147,8 @@ export function parseScores(json: unknown, ids: readonly string[]): Result<Recor
   for (const id of ids) {
     const s = scores[id] as Record<string, unknown> | undefined;
     if (!s || typeof s !== 'object') return { ok: false, error: `judge answer has no score for output ${id}` };
-    const score = Number(s.score);
-    if (!Number.isFinite(score) || score < 0 || score > 10) return { ok: false, error: `judge score for ${id} is not a number 0-10` };
+    const score = s.score;
+    if (typeof score !== 'number' || !Number.isFinite(score) || score < 0 || score > 10) return { ok: false, error: `judge score for ${id} is not a number 0-10` };
     out[id] = { score, reason: typeof s.reason === 'string' ? s.reason : '' };
   }
   const extra = Object.keys(scores).filter((k) => !ids.includes(k));

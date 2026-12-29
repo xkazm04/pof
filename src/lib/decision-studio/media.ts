@@ -10,6 +10,7 @@
  * newer exploring round is history). Blind rounds: a `MediaItem` never carries who made a variant, so nothing to hide.
  * File URLs use the page's own encoding (`./urls.ts`, shared with `decideUrls.file`).
  */
+import { optionFileKind } from './fileKinds';
 import { listExplorations } from './studio';
 import type { Exploration, Variant } from './types';
 import { studioFileUrl } from './urls';
@@ -46,14 +47,11 @@ export interface StudioMedia {
   dimensions: Record<string, DimensionMedia>;
 }
 
-const IMAGE_FILE = /\.(png|jpe?g|webp|gif)$/i;
-const HTML_FILE = /\.html?$/i;
-
 /** One variant as the hall shows it: first image as `thumb`, a spike's first html as `entry`. */
 export function mediaItem(gameId: string, explorationId: string, roundId: string, v: Variant): MediaItem {
   const files = v.files ?? [];
-  const image = files.find((f) => IMAGE_FILE.test(f));
-  const html = v.kind === 'spike' ? files.find((f) => HTML_FILE.test(f)) : undefined;
+  const image = files.find((f) => optionFileKind(f) === 'picture');
+  const html = v.kind === 'spike' ? files.find((f) => optionFileKind(f) === 'page') : undefined;
   return {
     variantId: v.id, label: v.label, kind: v.kind, summary: v.summary,
     ...(image ? { thumb: studioFileUrl(gameId, explorationId, roundId, image) } : {}),

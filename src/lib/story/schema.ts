@@ -219,12 +219,8 @@ export const storyGraphSchema = z.looseObject({
   contentHash: z.string().optional(),
   producer: z.looseObject({ tool: z.string(), version: z.string(), generatedAt: z.string() }).optional(),
   source: z.record(z.string(), z.unknown()).optional(),
-  /**
-   * §11 does not list `profile` among a conformant producer's required fields, while `types.ts`
-   * types it as present. A document without one is accepted and read as `{}` (no axis, no lanes,
-   * no classes) — the only reading that honours both.
-   */
-  profile: storyProfileSchema.default({}),
+  // Preserve omission so validation leaves the document's canonical hash unchanged.
+  profile: storyProfileSchema.optional(),
   variables: storyVariablesSchema,
   entries: ids.min(1, 'entries must declare at least one entry point'),
   nodes: z.array(storyNodeSchema),

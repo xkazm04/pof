@@ -211,5 +211,5 @@ council run that landed or failed and the hand-off each publish one `status.chan
 
 `GET /api/games/[gameId]/studio/media` (read only; `src/lib/decision-studio/media.ts`, `pof.studio-media/1`) gives, for each
 decision with an exploration, the newest one that is not set aside: `picked` with its round number, or `exploring` with the newest
-round's variants. Each item carries `thumb` (the variant's first picture) and, for a spike, `entry` (its first page). It never
+round's variants. Each item carries `thumb` (the variant's first picture, including SVG) and, for a spike, `entry` (its first page). It never
 names a source, so a blind round stays blind. No page reads it.

@@ -15,7 +15,7 @@ import type { RoomSummary } from '../summary';
 export const COUNTING = 2;
 /** The problems no room holds are noted under this. */
 export const HALL = '#hall';
-const ROOMS_MAX = 400, LABEL = 80, CHECKS_MAX = 8, PROBLEMS_MAX = 20, DAMAGE = 160;
+const ROOMS_MAX = 400, LABEL = 80, CHECKS_MAX = 8, DAMAGE = 160;
 
 export interface Figures { n: number | null; done: number; reported: number; partial: number; todo: number; state: AreaState }
 export interface Note extends Figures {
@@ -58,7 +58,7 @@ export function readingsOf(sums: readonly RoomSummary[], l0?: Pick<FloorL0, 'gam
     const room = [...placeBlockers({ gameId: l0!.gameId, blockers: [b] }, sums).flags.keys()][0] ?? HALL;
     if (room === HALL && !out.has(HALL)) out.set(HALL, { id: HALL, label: 'The Hall', state: 'measured', n: null, unit: '', word: '', done: 0, reported: 0, partial: 0, todo: 0, words: ['done', 'partial', 'missing'], checksOnly: true, checks: [], passing: [], problems: [], titles: new Map() });
     const r = out.get(room);
-    if (r && r.problems.length < PROBLEMS_MAX) { r.problems.push(b.id); r.titles.set(b.id, b.title); }
+    if (r) { r.problems.push(b.id); r.titles.set(b.id, b.title); }
   }
   return out;
 }

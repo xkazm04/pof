@@ -42,7 +42,7 @@ function screenFacts(id: string, parts: readonly unknown[]): GraphFact[] {
 
 export function navigation(step: StepData): GraphDoc | undefined {
   const g = obj(step('Navigation Graph')?.graph);
-  if (!g || !arr(g.nodes).length) return undefined;
+  if (!g || (!arr(g.nodes).length && !arr(g.edges).length)) return undefined;
   const parts = arr(step('Component Inventory')?.componentInventory);
   const raw = arr(g.edges).map(obj);
   const nodes: GraphNode[] = arr(g.nodes).flatMap((x, i): GraphNode[] => {
@@ -57,9 +57,9 @@ export function navigation(step: StepData): GraphDoc | undefined {
   const missing: GraphEdge[] = [];
   const edges: GraphEdge[] = raw.flatMap((e, i): GraphEdge[] => {
     const from = str(e?.from); const to = str(e?.to); const label = str(e?.label); const condition = str(e?.condition);
-    if (!from || !to || from === to) return [];
+    if (!from || !to) return [];
     const edge: GraphEdge = { id: `e${i}`, from, to, ...(label ? { label: plainTrigger(label) } : {}), ...(condition ? { condition } : {}), kind: 'go' };
-    if (drawn.has(from) && drawn.has(to)) return [edge];
+    if (drawn.has(from) && drawn.has(to)) return from === to ? [] : [edge];
     missing.push(edge);
     return [];
   });

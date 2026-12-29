@@ -177,7 +177,8 @@ typed into a call: an agent hands over a result file (`recordCombat`), Poof keep
   telemetry (every session) and station files are the other test runs and the test arena. A count of 0 that means nothing of the kind was
   tried is left out; a delay counted in game ticks is shown in milliseconds or not at all.
 - **Names and pages**: `record: "<collection>/<id>"`; without it, the one weapon or enemy whose id or name fits (the game's tables and
-  inventory first, then collections about weapons or enemies). Two that fit: the name only.
+  inventory first, then collections about weapons or enemies). Matching folds case and punctuation while retaining letters
+  and numbers across scripts. Two that fit: the name only.
 - **Dates**: `ranAt` from the file, else the commit that last changed the file, else `null`. Never the time of the copy on this disk. A file
   that differs from its commit, an untracked one and a shallow clone are not dated (`read/combat/history.ts`, read-only git). The route
   asks git for all its files before the read, without holding the server (`read/combat/prime.ts`, `gitAsk.ts`), and keeps each answer

@@ -141,6 +141,7 @@ function resolveFork(model: WalkModel, s: Site, env: EvalEnv, pick: Pick): Resol
   const live = withoutElse(s, vals, s.authored.map((_, i) => i).filter((i) => vals[i] !== false));
   const moves: Move[] = live.filter((i) => s.parallel[i]).map((i) => ({ to: s.authored[i].to, arc: s.authored[i] }));
   const one = live.filter((i) => !s.parallel[i]);
+  if (one.length === 0 && s.exit) moves.push({ to: s.exit });
   if (one.length > 0) {
     let j: number | undefined;
     if (s.gate) {

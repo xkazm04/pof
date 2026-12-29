@@ -214,7 +214,7 @@ export interface StoryGraph {
   contentHash?: string;
   producer?: StoryProducer;
   source?: Record<string, unknown>;
-  profile: StoryProfile;
+  profile?: StoryProfile;
   variables: readonly StoryVariable[];
   entries: readonly string[];
   nodes: readonly StoryNode[];

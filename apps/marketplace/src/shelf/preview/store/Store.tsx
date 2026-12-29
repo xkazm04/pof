@@ -13,6 +13,7 @@ import { isAdult } from '../../format';
 import { GenreIcon, Icon } from '../../icons';
 import { Duo, Headline, type DuoPanel } from '../../parts';
 import { useShelf } from '../../runtime/context';
+import { replacePageAddress } from '../../runtime/layerHistory';
 import { prefersReducedMotion } from '../../runtime/motion';
 import type { ShelfGame } from '../../types';
 import { readAddress, writeAddress } from './address';
@@ -84,7 +85,7 @@ export function Store({ panels }: { panels: readonly [DuoPanel, DuoPanel] }) {
       else q.delete('view');
       const s = q.toString();
       const url = `${location.pathname}${s ? `?${s}` : ''}${location.hash}`;
-      if (url !== `${location.pathname}${location.search}${location.hash}`) window.history.replaceState(window.history.state, '', url);
+      if (url !== `${location.pathname}${location.search}${location.hash}`) replacePageAddress(url);
     }, ADDRESS_MS);
     return () => window.clearTimeout(id);
   }, [filters, openTags, view]);
