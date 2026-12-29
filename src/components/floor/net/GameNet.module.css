@@ -29,7 +29,8 @@
 .pages { display: flex; align-items: center; gap: 8px; }
 
 /* The way there from the plan: the same small sign as a wing's name. */
-.planLink { position: absolute; z-index: 3; inset-block-end: 16px; inset-inline-start: 16px; padding: 7px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--ink-2); font: 650 13px/1.25 var(--font-label); text-decoration: none; }
+.planLinks { position: absolute; z-index: 3; inset-block-end: 16px; inset-inline-start: 16px; display: flex; flex-wrap: wrap; gap: 8px; }
+.planLink { padding: 7px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--ink-2); font: 650 13px/1.25 var(--font-label); text-decoration: none; }
 .planLink:hover { background: var(--tint); border-color: var(--accent); color: var(--ink); }
 .planLink:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 2px; }
 

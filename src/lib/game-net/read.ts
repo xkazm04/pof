@@ -190,7 +190,7 @@ export function readNet(game: FloorGame) {
       for (const ref of refs) for (const asset of assetsByPath.get(ref.replaceAll('\\', '/')) ?? []) edge(id, asset, 'uses-file', 'Names this file');
       if (image && 'asset' in image) edge(id, 'asset:' + image.asset, 'uses-file', 'Uses this image');
     }
-    return { net: buildNet(nodes, edges), records, rules, results, doors, snapshot, aliases, decisionRows, assetsByPath };
+    return { title: game.def.title, net: buildNet(nodes, edges), records, rules, results, doors, snapshot, aliases, decisionRows, assetsByPath };
   });
 }
 export type NetRead = ReturnType<typeof readNet>;

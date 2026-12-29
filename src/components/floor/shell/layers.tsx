@@ -11,6 +11,7 @@
  */
 import { memo, useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { STALE_ROOM } from '@/lib/game-net/place';
+import { inStudies } from '@/lib/studies/list';
 import { RULES_ROOM } from '@/lib/game-status/ruleRoom';
 import { COMBAT_ROOM } from '@/lib/floor/combat/room';
 import { STORY_ROOM } from '@/lib/floor/story/room';
@@ -47,6 +48,7 @@ const story = onDemand(() => import('../story/StoryLayer').then((m) => m.StoryLa
 const combat = onDemand(() => import('../combat/CombatLayer').then((m) => m.CombatLayer), <LayerSkeleton layer="room" word="Opening the Combat lab&#8230;" />);
 const stale = onDemand(() => import('../net/StaleRoom').then((m) => m.StaleRoom), <LayerSkeleton layer="room" word="Opening what may be out of date&#8230;" />);
 const rules = onDemand(() => import('../rules/RulesLayer').then((m) => m.RulesLayer), <LayerSkeleton layer="room" word="Opening Design rules&#8230;" />);
+const studies = onDemand(() => import('@/components/studies/StudiesRoom').then((m) => m.StudiesRoom), <LayerSkeleton layer="room" word="Opening the studies&#8230;" />);
 const item = onDemand(() => import('../l2/L2Page').then((m) => m.default), <LayerSkeleton layer="item" word="Opening the record&#8230;" />);
 const hall = onDemand(() => import('../hall/HallApp').then((m) => m.default), <LayerSkeleton layer="hall" word="Opening the Hall&#8230;" />);
 // Find lies over the page: the shell closes it and says so when it can not load.
@@ -60,7 +62,9 @@ export const RulesLayer = memo(rules.Layer);
 
 export const StaleLayer = memo(stale.Layer);
 
-const LAYERS = { stale, rules, room, lore, story, combat, item, hall, find };
+export const StudiesLayer = memo(studies.Layer);
+
+const LAYERS = { stale, studies, rules, room, lore, story, combat, item, hall, find };
 export type LayerName = keyof typeof LAYERS;
 
 /** Fetch a layer's code ahead of its use; `false` when it could not be loaded (the layer itself asks again, and says so). */
@@ -69,7 +73,7 @@ export const loadLayer = (name: LayerName): Promise<boolean> => (LAYERS[name].lo
 const LORE_ROOM = 'codex';
 const OWN: Readonly<Record<string, LayerName>> = { [STALE_ROOM]: 'stale', [RULES_ROOM]: 'rules', [LORE_ROOM]: 'lore', [STORY_ROOM]: 'story', [COMBAT_ROOM]: 'combat' };
 /** What draws a room: three have a layer of their own. */
-export const layerOf = (room: string): LayerName => OWN[room] ?? 'room';
+export const layerOf = (room: string): LayerName => OWN[room] ?? (inStudies(room) ? 'studies' : 'room');
 
 /** The code the place an address names is drawn with. */
 export function loadPlace(at: FloorAt): void {

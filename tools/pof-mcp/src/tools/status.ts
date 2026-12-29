@@ -661,6 +661,15 @@ export const STATUS_TOOLS: ToolDef[] = [
     },
   },
   {
+    name: 'poof_study_get',
+    annotations: readOnly('Poof study of the design'),
+    description: 'Read one study of the whole design: "book" (all of it in reading order), "loose-ends" (named and not there, there twice, leading nowhere), '
+      + '"balance" (the numbers of a collection beside each other), "since" (what changed since a day). ask: what a study can be asked for, by name.',
+    inputSchema: obj({ gameId: GAME_ID, study: { type: 'string', enum: ['book', 'loose-ends', 'balance', 'since'] }, ask: { type: 'object', additionalProperties: STR } }, ['gameId', 'study']),
+    example: { args: { gameId: EXAMPLE_GAME, study: 'loose-ends' } },
+    handler: async (args, pof) => pof.get('/api/games/' + gameIdArg(args) + '/study/' + encodeURIComponent(reqStr(args, 'study')) + qs((args.ask ?? {}) as Record<string, string>)),
+  },
+  {
     name: 'poof_brief_get',
     annotations: readOnly('Poof task brief'),
     description: 'Read the game facts relevant to a task, with a token budget and calls to retrieve omitted entries.',

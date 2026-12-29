@@ -43,6 +43,7 @@ game ([project-status.md](project-status.md), "Two homes for files"). Why the ap
 | Floor Plan and Hall | [floor-plan.md](floor-plan.md) | `src/components/floor`, `src/lib/floor` |
 | The facts about a game: decisions, problems, evidence, records, assets, work | [project-status.md](project-status.md) | `src/lib/game-status` |
 | Game dependencies, stale reviews and task briefs | [game-net.md](game-net.md) | `src/lib/game-net`, `src/components/floor/net` |
+| Studies of the whole design: the book, loose ends, balance, what changed | [studies.md](studies.md) | `src/lib/studies`, `src/components/studies` |
 | Design rules checked against the game records | [design-rules.md](design-rules.md) | `src/lib/game-status/ruleCheck.ts`, `src/components/floor/rules` |
 | Games, their folders, and what is read from them (quests, voice, art, combat) | [game-workspaces.md](game-workspaces.md) | `src/lib/games`, `src/lib/voice` |
 | Explorations, rounds and council runs | [decision-studio.md](decision-studio.md) | `src/lib/decision-studio`, `src/lib/council` |

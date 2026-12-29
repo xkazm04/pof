@@ -37,6 +37,7 @@
 .list, .found ul { border: 1px solid var(--line); border-radius: var(--radius-m, 10px); background: var(--paper); overflow: hidden; }
 .list li, .found li { position: relative; display: grid; align-items: center; gap: 4px 16px; padding: 12px 16px; }
 .list li { grid-template-columns: 104px minmax(0, 1fr) auto; }
+.doors li { grid-template-columns: minmax(0, 1fr) 15px; }
 .found li { grid-template-columns: minmax(0, 220px) minmax(0, 1fr) 15px; }
 .list li + li, .found li + li { border-top: 1px solid var(--line); }
 .list li[data-door]:hover, .found li[data-door]:hover { background: var(--tint); }
