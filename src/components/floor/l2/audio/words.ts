@@ -46,7 +46,7 @@ export function audioFigures(item: AudioItem): { label: string; value: string | 
   const own = item.takes.filter((t) => !t.shared);
   const borrowed = item.takes.length - own.length;
   // A sum over files still being measured would be too short.
-  const total = own.some((t) => t.measuring) ? 0 : own.reduce((n, t) => n + (t.durationS ?? 0), 0);
+  const total = own.some((t) => t.measuring || t.durationS === undefined) ? 0 : own.reduce((n, t) => n + (t.durationS ?? 0), 0);
   const lines = item.script?.length ?? 0;
   const lineOf = (state: string) => item.script?.filter((l) => (l.voice ?? 'none') === state).length ?? 0;
   return [

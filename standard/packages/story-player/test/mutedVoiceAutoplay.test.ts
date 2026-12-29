@@ -1,11 +1,11 @@
 import { afterEach, expect, it, vi } from "vitest";
 
-import { Player } from "../../../../standard/packages/story-player/src/player";
-import { testStore } from "../../../../standard/packages/story-player/src/state/store";
-import { Mixer } from "../../../../standard/packages/story-player/src/audio/mixer";
-import { standing } from "../../../../standard/packages/story-player/src/game";
-import { FakeContext } from "../../../../standard/packages/story-player/test/fakeAudio";
-import { GAME, SHA } from "../../../../standard/packages/story-player/test/fixtureGame";
+import { Player } from "../src/player.ts";
+import { testStore } from "../src/state/store.ts";
+import { Mixer } from "../src/audio/mixer.ts";
+import { standing } from "../src/game.ts";
+import { FakeContext } from "./fakeAudio.ts";
+import { GAME, SHA } from "./fixtureGame.ts";
 
 afterEach(() => vi.useRealTimers());
 

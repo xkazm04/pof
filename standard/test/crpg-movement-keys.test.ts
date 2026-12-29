@@ -1,9 +1,10 @@
+// @vitest-environment jsdom
 import { expect, test } from 'vitest'
 
 test('Lark keeps walking when the player switches from D to Right Arrow without stopping', async () => {
-  const { Adventure } = await import('../../../../standard/starters/crpg/adventure')
-  const { bindControls } = await import('../../../../standard/starters/crpg/controls')
-  const { Courtyard } = await import('../../../../standard/starters/crpg/courtyard')
+  const { Adventure } = await import('../starters/crpg/adventure.ts')
+  const { bindControls } = await import('../starters/crpg/controls.ts')
+  const { Courtyard } = await import('../starters/crpg/courtyard.ts')
 
   const courtyard = new Courtyard(new Adventure())
   const controls = bindControls(document.createElement('main'), () => {}, () => {})

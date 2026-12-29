@@ -1,9 +1,9 @@
 import { afterEach, expect, it, vi } from "vitest";
 
-import { Player } from "../../../../standard/packages/story-player/src/player";
-import { testStore } from "../../../../standard/packages/story-player/src/state/store";
-import { standing } from "../../../../standard/packages/story-player/src/game";
-import { GAME } from "../../../../standard/packages/story-player/test/fixtureGame";
+import { Player } from "../src/player.ts";
+import { testStore } from "../src/state/store.ts";
+import { standing } from "../src/game.ts";
+import { GAME } from "./fixtureGame.ts";
 
 afterEach(() => vi.useRealTimers());
 

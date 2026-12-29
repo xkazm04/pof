@@ -73,19 +73,22 @@ const LINKS_SHOWN = 12, SHELF_SHOWN = 6;
 /** Records the design links to, by the reason it gives. */
 function linksOf(r: RecordCtx, own: readonly L2Link[]): { links: L2Link[]; cut: number } {
   const labels = stepsOfCatalog(r.catalogId);
-  const out = [...own, ...(r.entity.links ?? []).flatMap((l) => linkOf(refTo(r, l.catalogId, l.entityId), 'Named on its catalog row'))];
+  const linked = (catalogId: string, id: string, desc: string) => [
+    ...linkOf(refTo(r, catalogId, id), desc), ...pipelineRef(r, catalogId, id, desc),
+  ];
+  const out = [...own, ...(r.entity.links ?? []).flatMap((l) => linked(l.catalogId, l.entityId, 'Named on its catalog row'))];
   for (const s of labels) {
     const data = r.step(s);
     if (!data) continue;
-    out.push(...list(data.links).flatMap((l) => [...linkOf(refTo(r, String(l.catalogId), String(l.entityId)), `Named in \u201C${s}\u201D`), ...pipelineRef(r, String(l.catalogId), String(l.entityId), s)]));
+    out.push(...list(data.links).flatMap((l) => linked(String(l.catalogId), String(l.entityId), `Named in \u201C${s}\u201D`)));
     if (BRIEFS.includes(s)) out.push(...namedIn(r, { brief: data.brief }));
   }
   const all = [...new Map(out.reverse().map((l) => [`${l.kind}:${l.key}`, l])).values()].reverse();
   return { links: all.slice(0, LINKS_SHOWN), cut: Math.max(0, all.length - LINKS_SHOWN) };
 }
 /** Rows of this family's own catalogs, which `refTo` does not know. */
-function pipelineRef(r: RecordCtx, catalogId: string, id: string, step: string): L2Link[] {
-  return id !== r.entity.id && pipelineCatalogs(r.game).includes(catalogId) && catalogEntities(catalogId).some((e) => e.id === id) ? [{ kind: 'pipeline', key: id, desc: `Named in \u201C${step}\u201D` }] : [];
+function pipelineRef(r: RecordCtx, catalogId: string, id: string, desc: string): L2Link[] {
+  return id !== r.entity.id && pipelineCatalogs(r.game).includes(catalogId) && catalogEntities(catalogId).some((e) => e.id === id) ? [{ kind: 'pipeline', key: id, desc }] : [];
 }
 
 function build(r: RecordCtx): L2Entry {

@@ -1,15 +1,15 @@
+// @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
-import path from 'node:path';
-import { createServer } from 'vite';
+import { realGame, shelfFrameworks, shelfGenres, storeGames } from '@m/shelf/data';
+import { Store } from '@m/shelf/preview/store/Store';
+import { ShelfRuntime } from '@m/shelf/runtime/ShelfRuntime';
 
-const marketplace = path.resolve('apps/marketplace');
-let server: Awaited<ReturnType<typeof createServer>> | undefined;
-afterEach(async () => {
+vi.mock('next/navigation', () => ({ usePathname: () => '/preview/browse/', useRouter: () => ({}) }));
+
+afterEach(() => {
   cleanup();
-
   vi.unstubAllGlobals();
-  await server?.close();
 });
 
 const nextFrame = () => act(async () => {
@@ -40,25 +40,6 @@ it('keeps the chosen length on reload after the visitor opens and closes game de
   });
   window.history.replaceState(null, '', '/preview/browse/');
 
-  server = await createServer({
-    root: marketplace,
-    configFile: path.join(marketplace, 'vitest.config.ts'),
-    server: { middlewareMode: true, ws: false, watch: null },
-    optimizeDeps: { noDiscovery: true, include: [] },
-    oxc: { jsx: { runtime: 'automatic' } },
-    resolve: { alias: [{ find: /^next\/navigation$/, replacement: 'test-router' }] },
-    plugins: [{
-      name: 'test-router',
-      enforce: 'pre',
-      resolveId: (id) => id === 'test-router' ? '\0test-router' : undefined,
-      load: (id) => id === '\0test-router'
-        ? "export const usePathname = () => '/preview/browse/'; export const useRouter = () => ({});"
-        : undefined,
-    }],
-  });
-  const { realGame, shelfFrameworks, shelfGenres, storeGames } = await server.ssrLoadModule('/src/shelf/data.ts') as typeof import('../../../../apps/marketplace/src/shelf/data');
-  const { Store } = await server.ssrLoadModule('/src/shelf/preview/store/Store.tsx') as typeof import('../../../../apps/marketplace/src/shelf/preview/store/Store');
-  const { ShelfRuntime } = await server.ssrLoadModule('/src/shelf/runtime/ShelfRuntime.tsx') as typeof import('../../../../apps/marketplace/src/shelf/runtime/ShelfRuntime');
   const catalog = { frameworks: shelfFrameworks(), genres: shelfGenres() };
   const games = storeGames();
   const real = realGame();

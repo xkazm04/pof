@@ -1,8 +1,8 @@
 /**
  * Drafts the building (port of the prototype's `app/plan.js`). The Hall sits at the centre of a grid; every area becomes
  * a room on the free lot nearest the Hall inside its group's sector, sized by what it holds. Rooms are placed one by
- * one, so a later room never moves an earlier one (growth lots: a new area takes the nearest free lot). An agent's
- * structure override (`area.lot`, `area.size`) is honoured when the lot is free. Pure: summaries in, plan out.
+ * one. Assigned lots are placed before automatic rooms, so new data takes a free lot and leaves assigned lots in place.
+ * An agent's size override (`area.size`) is honoured where it fits. Pure: summaries in, plan out.
  */
 import type { RoomSummary } from './summary';
 
@@ -138,7 +138,7 @@ export class Plan {
   }
 }
 
-/** Drafts a plan: rooms round-robin by group, measured first and biggest first, proposed areas last. */
+/** Within each placement pass, rooms go round-robin by group, measured and bigger first, proposed last. */
 export function draft(sums: readonly RoomSummary[]): Plan {
   const plan = new Plan();
   const groups = [...new Set([...GROUP_ORDER, ...sums.map((s) => s.group)])];
@@ -173,6 +173,12 @@ export function draft(sums: readonly RoomSummary[]): Plan {
     plan.sect.set(g, { a: a0, b: a0 + span });
     a0 += span;
   }
-  for (const s of all) plan.place(s, s.area.lot);
+  const unplaced: RoomSummary[] = [];
+  for (const s of all) {
+    const lot = s.area.lot;
+    if (lot && plan.free(lot.x, lot.y, 1, 1)) plan.place(s, lot);
+    else unplaced.push(s);
+  }
+  for (const s of unplaced) plan.place(s);
   return plan;
 }

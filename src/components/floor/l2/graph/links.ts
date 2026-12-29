@@ -6,7 +6,7 @@ import type { GraphDoc, GraphEdge } from '@/lib/floor/model/l2/graph';
 
 export interface LinkRow { edge: GraphEdge; toward: 'a' | 'b' }
 export interface DrawnLink { id: string; a: string; b: string; rows: LinkRow[]; influence: boolean }
-export interface Anywhere { label?: string; edges: GraphEdge[] }
+export interface Anywhere { labels: string[]; edges: GraphEdge[] }
 
 export function drawnLinks(g: Pick<GraphDoc, 'nodes' | 'edges'>): { links: DrawnLink[]; any: Map<string, Anywhere> } {
   const any = new Map<string, Anywhere>();
@@ -18,7 +18,10 @@ export function drawnLinks(g: Pick<GraphDoc, 'nodes' | 'edges'>): { links: Drawn
     for (const [label, edges] of by) {
       const from = new Set(edges.map((e) => e.from));
       if (from.size < 3 || !label || !live.every((id) => id === n.id || from.has(id))) continue;
-      any.set(n.id, { label, edges });
+      const rules = any.get(n.id) ?? { labels: [], edges: [] };
+      rules.labels.push(label);
+      rules.edges.push(...edges);
+      any.set(n.id, rules);
       for (const e of edges) said.add(e.id);
     }
   }

@@ -65,7 +65,7 @@ export function findUnknownKinds(graph: StoryGraph): UnknownKind[] {
   for (const e of graph.edges) {
     if (!EDGE_KINDS.has(e.kind)) out.push({ where: 'edge', id: e.id, kind: e.kind });
   }
-  for (const c of graph.profile.nodeClasses ?? []) {
+  for (const c of graph.profile?.nodeClasses ?? []) {
     if (!NODE_KINDS.has(c.coreKind)) out.push({ where: 'nodeClass', id: c.id, kind: c.coreKind });
   }
   return out;

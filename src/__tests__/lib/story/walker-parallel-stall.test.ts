@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { sampleGraph } from '@/lib/story/walker';
-import { link, node, story } from '../../lib/story/_known';
+import { link, node, story } from '@/__tests__/lib/story/_known';
 
 it('counts a walk as stalled when it reaches the step cap with every thread blocked', () => {
   const graph = story({

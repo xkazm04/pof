@@ -178,11 +178,11 @@ describe('envelope and grammar', () => {
     }
   });
 
-  it('reads a missing profile as {} (§11 does not require one)', () => {
+  it('preserves an omitted profile (§11 does not require one)', () => {
     const g = minimum();
     delete g.profile;
     const r = parseStoryGraph(g);
-    expect(r.ok && r.data.profile).toEqual({});
+    expect(r.ok && r.data.profile).toBeUndefined();
   });
 
   it('accepts every Cond atom the grammar names, and refuses one it does not', () => {

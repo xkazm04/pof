@@ -9,7 +9,8 @@ interface Box { left: number; top: number; width: number; height: number }
 
 /**
  * Centred on the trigger, on the asked side. It changes side when only the other one has room, and slides
- * sideways to stay inside the window. A bubble wider than the window starts at the left edge.
+ * sideways to stay inside the window. When neither side fits, it can overlap the trigger to stay readable.
+ * A bubble wider than the window starts at the left inset.
  */
 export function tooltipPosition(
   trigger: Box,
@@ -23,8 +24,9 @@ export function tooltipPosition(
   const fitsBelow = below + bubble.height <= view.height - EDGE;
   const onTop = placement === 'top' ? fitsAbove || !fitsBelow : fitsAbove && !fitsBelow;
   const centred = trigger.left + trigger.width / 2 - bubble.width / 2;
+  const y = Math.min(EDGE, Math.max(0, (view.height - bubble.height) / 2));
   return {
     left: Math.round(Math.max(EDGE, Math.min(centred, view.width - EDGE - bubble.width))),
-    top: Math.round(onTop ? above : below),
+    top: Math.max(y, Math.min(Math.round(onTop ? above : below), view.height - y - bubble.height)),
   };
 }

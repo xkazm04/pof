@@ -103,8 +103,12 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
     let live = true;
     source.l2(gameId, kind, itemKey).then((r) => {
       if (!live) return;
-      // A read that fails leaves what is on the page there: the record of the last answer, or the one the session held.
-      setLoaded((was) => (r.ok ? { want, page: r.data } : { want, page: (was?.want === want ? was.page : null) ?? source.peek?.l2(gameId, kind, itemKey) ?? null, error: r.error }));
+      if (r.ok) setLoaded({ want, page: r.data });
+      else if ('gone' in r && r.gone === true) setLoaded({ want, page: null });
+      else {
+        // A failed read keeps the last answer while the record's existence is unknown.
+        setLoaded((was) => ({ want, page: (was?.want === want ? was.page : null) ?? source.peek?.l2(gameId, kind, itemKey) ?? null, error: r.error }));
+      }
       // The control that opened this record may be gone with the last page: keep the keyboard on the Desk.
       if (!document.activeElement || document.activeElement === document.body) desk.current?.focus({ preventScroll: true });
     });
@@ -120,7 +124,7 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
   // What the session already holds is drawn in the first frame; the read behind it only corrects it.
   const heldPage = loaded?.want === want ? undefined : source.peek?.l2(gameId, kind, itemKey);
   const state = loaded?.want === want ? loaded : heldPage ? { want, page: heldPage, error: undefined } : null;
-  // The server answers a record it does not know with an error too; the directory tells the two apart.
+  // A source without a definitive deletion can still use the directory to identify a missing record.
   const failed = state?.error !== undefined;
   const gone = failed && !!dir && dir.entries.length > 0 && !findEntry(dir, kind, itemKey);
   const page = gone ? null : state?.page ?? null;

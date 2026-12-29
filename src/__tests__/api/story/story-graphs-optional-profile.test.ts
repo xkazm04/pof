@@ -3,7 +3,7 @@ import { NextRequest } from 'next/server';
 import { expect, it } from 'vitest';
 import { POST } from '@/app/api/story/graphs/route';
 import { canonicalize } from '@/lib/story/canonical';
-import { link, node } from '../../lib/story/_known';
+import { link, node } from '@/__tests__/lib/story/_known';
 
 it('imports a graph whose declared hash matches the submitted document without a profile', async () => {
   const document = {

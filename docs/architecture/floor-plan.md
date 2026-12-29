@@ -203,7 +203,9 @@ After a successful write call `invalidateFloor(gameId)`. A surface starts from `
 of `source`, and keeps what it shows when a background check fails. A room keeps each part it already has the same way
 (`rooms/useRoomData.ts`); with nothing to keep it says that the read failed, with **Try again**, never that the room is empty.
 
-**The page says when it could not refresh.** A failed refresh never empties the page and never passes as current. The
+A confirmed 404 drops the cached model and tells surfaces that may still show it.
+
+**The page says when it could not refresh.** A failed refresh keeps the last reading and marks it as possibly old. The
 cache remembers each model whose last read failed, `data/live.ts` reports a broken stream (`data/health.ts`), and
 `shell/useTrouble.ts` puts one line in the band under the header (`shell/PageNotice.tsx`) once that has lasted 5 s:
 that the facts may be old, since when, why, and **Try again**. It asks again by itself (2 s, doubling to 60 s, not

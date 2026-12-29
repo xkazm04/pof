@@ -249,7 +249,7 @@ function Sheet({ doc, scene, zoom, pick, onPick, warn, marks, now, been, stop, o
               tabIndex={n.id === stop ? 0 : -1} onFocus={() => onVisit(n.id)} aria-pressed={nodeOn === n.id} onClick={() => onPick(nodeOn === n.id ? null : { node: n.id })}
             >
               {t.kick ? <span className={s.kick}>{t.kick}</span> : null}
-              {t.any ? <span className={s.kick} data-any="">{t.any}</span> : null}
+              {t.any.map((rule) => <span key={rule} className={s.kick} data-any="">{rule}</span>)}
               {foldedMarks(n.id).map((x) => <FoldedSign key={x.say} {...x} />)}
               <b>{t.title}</b>
               {t.body ? <small>{t.body}</small> : null}

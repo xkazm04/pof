@@ -63,7 +63,7 @@ describe('graph layout', () => {
   it('shares one line between two states with a way each, and says a rule that holds everywhere once', () => {
     const { links, any } = drawnLinks(MACHINE);
     expect(links.filter((l) => twoWay(l)).map((l) => `${l.a} ${l.b}`)).toContain('idle patrol');
-    expect(any.get('dead')?.label).toBe('Health is zero');
+    expect(any.get('dead')?.labels).toEqual(['Health is zero']);
     expect(links.some((l) => l.b === 'dead' || l.a === 'dead')).toBe(false);
     // Nothing is lost: every change is on a line or on the place it always leads to.
     expect(links.reduce((n, l) => n + l.rows.length, 0) + (any.get('dead')?.edges.length ?? 0)).toBe(MACHINE.edges.length);

@@ -34,7 +34,9 @@ export const MAX_ENTRIES = 240;
 export type Fetched = { status: 'ok'; data: unknown; tag?: string } | { status: 'same' } | { status: 'error'; error: string; code?: number };
 export type Fetcher = (url: string, tag: string | undefined, signal?: AbortSignal) => Promise<Fetched>;
 
-interface Flight { gen: number; tell: boolean; stop: AbortController; promise: Promise<Result<unknown, string>> }
+type CacheResult = Result<unknown, string> & { gone?: true };
+
+interface Flight { gen: number; tell: boolean; stop: AbortController; promise: Promise<CacheResult> }
 interface Entry { gameId: string; url: string; held?: { data: unknown }; tag?: string; checkedAt: number; stale: boolean; gen: number; flight?: Flight; failed?: { error: string; at: number } }
 
 /** A model that could not be read: since when, and when it was last read (0 = never). */
@@ -48,7 +50,7 @@ export interface ReadOpts {
 }
 
 export interface FloorCache {
-  read(gameId: string, url: string, opts?: ReadOpts): Promise<Result<unknown, string>>;
+  read(gameId: string, url: string, opts?: ReadOpts): Promise<CacheResult>;
   /** What is held now, without a request; `stale` = invalidated and not re-read yet. */
   peek(url: string): { data: unknown; stale: boolean } | undefined;
   /** A write happened: nothing held for the game (every game when omitted) is served again unchecked. */
@@ -98,10 +100,10 @@ export function createFloorCache(fetcher: Fetcher, now: () => number = () => Dat
     return e;
   }
 
-  function load(e: Entry, telling: boolean): Promise<Result<unknown, string>> {
+  function load(e: Entry, telling: boolean): Promise<CacheResult> {
     if (e.flight && e.flight.gen === e.gen) { e.flight.tell ||= telling; return e.flight.promise; }
     const flight: Flight = { gen: e.gen, tell: telling, stop: new AbortController(), promise: Promise.resolve({ ok: false, error: '' }) };
-    flight.promise = (async (): Promise<Result<unknown, string>> => {
+    flight.promise = (async (): Promise<CacheResult> => {
       let got: Fetched;
       try { got = await fetcher(e.url, e.held ? e.tag : undefined, flight.stop.signal); } catch (x) { got = { status: 'error', error: x instanceof Error ? x.message : String(x) }; }
       if (e.flight === flight) e.flight = undefined;
@@ -109,9 +111,17 @@ export function createFloorCache(fetcher: Fetcher, now: () => number = () => Dat
       if (e.gen !== flight.gen) return load(e, flight.tell);
       // A first value that arrives after a failure is news to whoever went without it.
       const missed = e.failed !== undefined && e.held === undefined;
+      if (got.status === 'error' && got.code === 404) {
+        const wasHeld = e.held !== undefined;
+        e.held = undefined;
+        e.tag = undefined;
+        e.checkedAt = 0;
+        mark(e, got);
+        if (wasHeld && flight.tell) tell(e.gameId, e.url);
+        return { ok: false, error: got.error, gone: true };
+      }
       mark(e, got);
-      // A 404 says so (`gone`): the model is not there, which is not the same as not read.
-      if (got.status === 'error') return { ok: false, error: got.error, ...(got.code === 404 ? { gone: true } : {}) };
+      if (got.status === 'error') return { ok: false, error: got.error };
       if (got.status === 'same') {
         if (!e.held) return { ok: false, error: 'the server said "unchanged" for a value this page does not hold' };
         e.checkedAt = now(); e.stale = false;

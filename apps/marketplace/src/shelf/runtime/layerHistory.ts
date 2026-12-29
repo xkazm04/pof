@@ -7,6 +7,8 @@
 interface Entry {
   readonly id: number;
   readonly close: () => void;
+  readonly openedAt: string;
+  address?: string;
 }
 
 const stack: Entry[] = [];
@@ -15,7 +17,16 @@ let installed = false;
 
 function onPop(): void {
   const top = stack.pop();
+  if (top?.address && window.location.href === top.openedAt) replacePageAddress(top.address);
   top?.close();
+}
+
+/** Update the page address, carrying the update back over any temporary window entries. */
+export function replacePageAddress(url: string): void {
+  const state = window.history.state as { poofLayer?: number } | null;
+  const top = stack.at(-1);
+  window.history.replaceState(state, '', url);
+  if (top && state?.poofLayer === top.id) top.address = url;
 }
 
 /** Registers an open window. `close` runs when its entry is popped (browser Back, or `closeEntry`). */
@@ -25,7 +36,7 @@ export function openEntry(close: () => void): number {
     window.addEventListener('popstate', onPop);
   }
   const id = ++seq;
-  stack.push({ id, close });
+  stack.push({ id, close, openedAt: window.location.href });
   window.history.pushState({ poofLayer: id }, '');
   return id;
 }

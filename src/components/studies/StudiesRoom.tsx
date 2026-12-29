@@ -1,6 +1,6 @@
 'use client';
 
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ComponentType } from 'react';
 import { tryApiFetch } from '@/lib/api-utils';
 import { STUDIES, STUDIES_TITLE, studyOf, studyRoom, type StudyId } from '@/lib/studies/list';
 import type { StudyPageProps } from '@/lib/studies/world';
@@ -42,13 +42,13 @@ function All() {
 function One({ gameId, id }: { gameId: string; id: StudyId }) {
   const [query, setQuery] = useState(() => new URLSearchParams()), [attempt, setAttempt] = useState(0);
   const [read, setRead] = useState<{ data?: unknown; error?: string; of?: string }>({});
-  const of = `${attempt}?${query}`, last = useRef(of);
+  const of = `${attempt}?${query}`;
   useEffect(() => {
-    last.current = of;
+    let current = true;
     void tryApiFetch<unknown>(`/api/games/${encodeURIComponent(gameId)}/study/${id}?${of.slice(of.indexOf('?') + 1)}`).then((r) => {
-      if (last.current === of) setRead((was) => (r.ok ? { data: r.data, of } : { ...was, error: r.error, of }));
+      if (current) setRead((was) => (r.ok ? { data: r.data, of } : { ...was, error: r.error, of }));
     });
-    return () => { last.current = ''; };
+    return () => { current = false; };
   }, [gameId, id, of]);
   const ask = useCallback((next: Record<string, string | null>) => setQuery((was) => {
     const q = new URLSearchParams(was);

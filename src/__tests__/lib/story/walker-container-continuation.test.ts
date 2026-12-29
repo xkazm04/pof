@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { sampleGraph } from '@/lib/story/walker';
-import { link, node, story } from '../../lib/story/_known';
+import { link, node, story } from '@/__tests__/lib/story/_known';
 
 it('takes the container continuation when the last line has only parallel edges', () => {
   const graph = story({

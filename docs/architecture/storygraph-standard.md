@@ -36,7 +36,7 @@ may carry its own keys through for round-tripping.
   "producer": { "tool": "spine_to_graph", "version": "0.3.0", "generatedAt": "2026-10-04T…Z" },
   "source":   { … },                  // OPTIONAL, free-form provenance the producer wants kept.
 
-  "profile":    { … },   // §2  what this project's vocabulary IS
+  "profile":    { … },   // OPTIONAL. §2 what this project's vocabulary is.
   "variables":  [ … ],   // §3  the state-variable declaration contract  (the keystone)
   "nodes":      [ … ],   // §4
   "edges":      [ … ],   // §5
@@ -53,7 +53,8 @@ that no longer matches the current graph is **stale**, and stale never renders a
 
 **The canonical form is RFC 8785 (JCS):** object keys sorted, no insignificant whitespace, array
 order preserved. `contentHash` is `sha256:` over that form with the `contentHash` key itself
-removed. Reference implementation: `src/lib/story/canonical.ts` (`canonicalize`, `storyContentHash`).
+removed. Import preserves omitted fields, including `profile`, when validating and storing a document.
+Reference implementation: `src/lib/story/canonical.ts` (`canonicalize`, `storyContentHash`).
 
 ---
 

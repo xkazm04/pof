@@ -59,7 +59,7 @@ export function readStations(dirRel: string, sources: SourceDir[]): StationsRead
         const doc = readLaneJsonFile(full);
         // The lanes' real files hold a `stations` array (several stations per lane file); a bare station object also reads.
         const list = isRec(doc) && Array.isArray(doc.stations) ? doc.stations : undefined;
-        if (list?.length) for (const e of list) add(stationOf(n, from, e), s.id);
+        if (list) for (const e of list) add(stationOf(n, from, e), s.id);
         else add(stationOf(n, from, doc), s.id);
       } catch { add({ file: n, from, unreadable: true }, s.id); }
     }

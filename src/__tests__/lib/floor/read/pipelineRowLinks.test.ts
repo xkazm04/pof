@@ -9,8 +9,8 @@ import { putRecord, storeRecords } from '@/__tests__/lib/floor/read/recordRows';
 storeRecords();
 
 it('returns a connection to a pipeline record named in another pipeline record’s row', () => {
-  const propId = 'fault-harbor-lantern';
-  const materialId = 'fault-weathered-brass';
+  const propId = 'harbor-lantern';
+  const materialId = 'weathered-brass';
   const prop = {
     id: propId,
     name: 'Harbor lantern',

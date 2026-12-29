@@ -31,7 +31,7 @@ export interface Known {
 }
 
 /** "Gloria (nail gun)" -> `gloria`: the rule the weapon pages match their table row by. */
-export const plainKey = (name: string): string => name.toLowerCase().replace(/\(.*\)/, '').trim().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+export const plainKey = (name: string): string => name.normalize('NFC').toLowerCase().replace(/\(.*\)/, '').trim().replace(/[^\p{L}\p{M}\p{N}]+/gu, '_').replace(/^_|_$/g, '');
 
 const COLLECTIONS: Readonly<Record<SideKind, RegExp>> = { weapons: /weapon|^arms$|^items$/i, enemies: /enem|foe|monster|creature|^bestiary$/i };
 
@@ -101,7 +101,7 @@ export const known = (game: FloorGame, kind: SideKind): Known[] => perRead(game,
 function lookup(game: FloorGame, kind: SideKind): Map<string, Known[]> {
   return perRead(game, `combat-lookup:${kind}`, () => {
     const by = new Map<string, Known[]>();
-    for (const k of known(game, kind)) for (const m of new Set(k.match)) by.set(m, [...(by.get(m) ?? []), k]);
+    for (const k of known(game, kind)) for (const m of new Set(k.match.filter(Boolean))) by.set(m, [...(by.get(m) ?? []), k]);
     return by;
   });
 }

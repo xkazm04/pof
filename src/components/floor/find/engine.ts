@@ -185,7 +185,7 @@ export class GameIndex {
       let ok = true;
       for (let j = 0; j < keep.length && ok; j++) ok = keep[j](d);
       if (!ok) continue;
-      if (q.phrases.length && !q.phrases.every((p) => ` ${name} ${norm(d.sub)} ${norm(d.note)} `.includes(` ${p}`))) continue;
+      if (q.phrases.length && !q.phrases.every((p) => ` ${name} ${norm(d.sub)} ${norm(d.note)} `.includes(` ${p} `))) continue;
       let s = total[n];
       if (phrase) {
         if (name === phrase) s += 130; else if (name.startsWith(phrase)) s += 42; else if (s > 30 && name.includes(phrase)) s += 22;

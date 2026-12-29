@@ -86,6 +86,12 @@ export function walkOne(ctx: WalkContext, sink: WalkSink, i: number, probe?: Pro
     env.axis = s.node?.axis;
     return isStalled(s, env);
   };
+  const allBlocked = (): boolean => live.every((on, t) => {
+    if (!on || blocked[t] === version) return true;
+    const s = at[t];
+    env.axis = s.node?.axis;
+    return !s.ending && isStalled(s, env);
+  });
   const ENDED = 1;
   /** Place thread `t` at `pos` and visit it. Returns ENDED when the walk ends there at once. */
   const arrive = (t: number, pos: string): number => {
@@ -154,6 +160,10 @@ export function walkOne(ctx: WalkContext, sink: WalkSink, i: number, probe?: Pro
     }
     if (n >= maxSteps && !isOver()) {
       const t = lowestLive();
+      if (liveN > 1 && allBlocked()) {
+        recordStall(sink, at[t], cohort.id, out, snap);
+        break;
+      }
       const loop = !probe && liveN === 1 && blocked[t] !== version ? livelockOf(ctx, where[t], state) : undefined;
       if (loop === undefined) {
         out.truncated += 1;

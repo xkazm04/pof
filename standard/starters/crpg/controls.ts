@@ -18,14 +18,19 @@ export function bindControls(root: HTMLElement, react: (command: Command) => voi
   const input = createInputCore({ clock: { frameOf: msToFrame }, bufferMs: 110 })
   const detail = new WeakMap<ActionRecord, Omit<Command, 'action'>>()
   const held = new Set<Action>()
+  const movementKeys = new Map<string, Action>()
   const keys = { ...DEFAULT_KEYS, KeyE: 'confirm', Escape: 'cancel' } as Record<string, Action>
   function key(event: KeyboardEvent) {
-    if (event.altKey || event.ctrlKey || event.metaKey) return
+    if (event.type === 'keydown' && (event.altKey || event.ctrlKey || event.metaKey)) return
     const name = event.code === 'Tab' && event.shiftKey ? 'previous' : extra[event.code]
     const action = name ? 'confirm' : keys[event.code]
     if (!action) return
     event.preventDefault()
     const phase = event.type === 'keydown' ? 'down' : 'up'
+    if (action.startsWith('menu')) {
+      if (phase === 'up') movementKeys.delete(event.code)
+      else if (!event.repeat) movementKeys.set(event.code, action)
+    }
     if (phase === 'down') unlock()
     const result = input.feed({ action, source: 'key', phase, timeStamp: event.timeStamp, repeat: event.repeat })
     if (result.kept && name) detail.set(result.record, { extra: name })
@@ -54,7 +59,9 @@ export function bindControls(root: HTMLElement, react: (command: Command) => voi
   return {
     read() {
       for (const record of input.drain()) {
-        if (record.phase === 'up') held.delete(record.action)
+        if (record.phase === 'up') {
+          if (![...movementKeys.values()].includes(record.action)) held.delete(record.action)
+        }
         else {
           // A new destination or menu command takes priority over held movement.
           if (record.action.startsWith('menu')) held.add(record.action)
@@ -63,7 +70,7 @@ export function bindControls(root: HTMLElement, react: (command: Command) => voi
         }
       }
     },
-    reset() { input.reset(); held.clear() },
+    reset() { input.reset(); held.clear(); movementKeys.clear() },
     get dx() { return Number(held.has('menuRight')) - Number(held.has('menuLeft')) },
     get dy() { return Number(held.has('menuDown')) - Number(held.has('menuUp')) },
   }
