@@ -62,6 +62,9 @@ checked with `integrity_check` and only then given its name, `pof-<time>-<reason
 | before a restore, when asked for and again when done | `service.ts`, `apply.ts` |
 | on "Copy now" | `POST /api/copies` |
 
+Poof compares the schema and saved table values with the newest copy that passes its check. Changing an answer and
+then changing it back between copies leaves the saved values unchanged.
+
 A damaged database gives no copy, so it pushes none out, and an empty one is not kept. Pruning (`prune.ts`) runs only
 after a new good copy: it keeps the newest 3, one a day for 7 days, one a week for 4 earlier weeks, 2 of each "before"
 kind and the copy with the most rows, and deletes only files with that name pattern in a folder carrying its marker.

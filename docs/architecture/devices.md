@@ -13,6 +13,8 @@ passed on (it carries forwarding headers) counts as another machine; so does a r
 
 In development (`npm run dev`) Next serves its page parts to known names only: `next.config.ts` lists this computer's own
 network addresses and names, and `POF_ALLOWED_HOSTS`. An address it got after the start counts after a restart.
+The API host guard also reads `POF_ALLOWED_HOSTS`. Enter comma-separated hostnames. Unicode and Punycode spellings
+match the same hostname, and each entry matches that hostname exactly.
 
 ## Letting a device in
 

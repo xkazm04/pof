@@ -59,7 +59,7 @@ export interface CopiesStatus {
 }
 
 export interface CopyOutcome {
-  /** False when nothing had changed since the last good copy, or there is nothing to keep yet. */
+  /** False when the saved contents match the last good copy, or there is nothing to keep yet. */
   made: boolean;
   why?: 'unchanged' | 'empty';
   copy?: CopyInfo;
