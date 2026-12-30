@@ -29,17 +29,16 @@ const enemyKey = (id: string): string => id.replace(/^(?:lt|bestiary)-/, '').rep
 const enemyOfTable = (tableId: string): string | undefined =>
   (tableId.startsWith('lt-') ? catalogEntities('bestiary').find((e) => e.id.startsWith('bestiary-') && enemyKey(e.id) === enemyKey(tableId))?.id : undefined);
 
-function sources(ctx: RecordCtx): LootSheet['sources'] {
-  const counts = obj(obj(ctx.step('Drop Generation')?.dropGen)?.dropCount);
+function sources(ctx: RecordCtx, counts: Json | undefined): LootSheet['sources'] {
   const dist = obj(obj(ctx.step('Rarity Odds')?.rarityOdds)?.sourceRarityDistributions);
   const out = ([['normal', 'Normal enemy'], ['magic', 'Magic enemy'], ['rare', 'Rare enemy']] as const).flatMap(([k, name]) => {
     const c = obj(counts?.[`${k}_source`]);
-    const chance = num(c?.dropChance);
+    const chance = chanceOf(c?.dropChance);
     const per = num(c?.avgItemsPerKill);
     if (chance === undefined || per === undefined) return [];
     const o = obj(dist?.[`${k}_source`]);
     const odds = (['normal', 'magic', 'rare', 'unique'] as const).flatMap((r) => { const v = num(o?.[r]); return v === undefined ? [] : [{ name: r.charAt(0).toUpperCase() + r.slice(1), pct: v }]; });
-    return [{ name, dropChance: pct(chance), perKill: per, count: String(c?.countOnDrop ?? '1').split(' (')[0], ...(odds.length ? { odds } : {}) }];
+    return [{ name, dropChance: chance, perKill: per, count: String(c?.countOnDrop ?? '1').split(' (')[0], ...(odds.length ? { odds } : {}) }];
   });
   return out.length ? out : undefined;
 }
@@ -83,8 +82,11 @@ export function lootSheet(ctx: RecordCtx): { sheet: LootSheet; conflicts: string
   const enemyId = enemyOfTable(ctx.entity.id);
   const enemyRef = enemyId ? refTo(ctx, 'bestiary', enemyId).ref : undefined;
   const chance = chanceOf(d.dropChance);
-  const src = sources(ctx);
-  const classesRaw = obj(obj(ctx.step('Drop Generation')?.dropGen)?.itemClassWeights);
+  const generation = obj(ctx.step('Drop Generation')?.dropGen);
+  const counts = obj(generation?.dropCount);
+  const normalChance = chanceOf(obj(counts?.normal_source)?.dropChance);
+  const src = sources(ctx, counts);
+  const classesRaw = obj(generation?.itemClassWeights);
   const classes = classesRaw ? Object.entries(CLASS_WORDS).flatMap(([k, name]) => { const v = num(classesRaw[k]); return v ? [{ name, pct: v }] : []; }) : [];
   const drops = dropRows(ctx, ctx.step('Item Base Links'));
   const money = classes.find((c) => c.name === 'Currency');
@@ -93,7 +95,7 @@ export function lootSheet(ctx: RecordCtx): { sheet: LootSheet; conflicts: string
   const [threshold, ramp, cap] = [num(pity?.threshold), num(pity?.rampPerDryKill), num(pity?.cap)];
   const hour = perHour(ctx);
   const conflicts: string[] = [];
-  if (src && chance !== undefined && src[0].dropChance !== chance) conflicts.push(`The catalog row says ${chance}% of kills drop something and grades drops Common to Legendary. The worked design says ${src[0].dropChance}% for a normal enemy and grades them Normal to Unique.`);
+  if (chance !== undefined && normalChance !== undefined && normalChance !== chance) conflicts.push(`The catalog row says ${chance}% of kills drop something and grades drops Common to Legendary. The worked design says ${normalChance}% for a normal enemy and grades them Normal to Unique.`);
   const nothing = drops.find((x) => x.name === 'Nothing');
   if (chance !== undefined && nothing?.pct !== undefined && Math.round(100 - nothing.pct) !== Math.round(chance)) conflicts.push(`The catalog row says ${chance}% of kills drop something. The list of drops says ${Math.round((100 - nothing.pct) * 100) / 100}%.`);
   return {

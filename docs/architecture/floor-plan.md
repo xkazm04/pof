@@ -85,6 +85,7 @@ proven says why (`unproven`: a failing check, no readable file, a changed file).
   catalog with rows that the file does not name still gets a room, under its id in words. Nothing in code adds a record: where
   nobody has written a screen's flow, a clip's state machine or a currency's money flows, the page says that.
 - **Honest states.** `missing`, `unknown` and `not applicable` are three things. A number with no source is absent, never 0.
+  The loot page compares the catalog drop chance with the worked design's recorded normal enemy chance when both are available.
 - **A step's reason has one author.** `read/stepReason.ts` words why a production step stands where it does, for rooms and
   records alike. The check's original text stays with the record and is read under Sources only.
 - **A name has one author.** `read/recordName.ts` names a catalog row for the room, the record, Browse and Find. Every room opens
@@ -358,7 +359,8 @@ Every row of every room opens a record. A kind is four files:
 
 **Links.** A link from a game's own record is followed to any page Poof has, and the target's page lists the records that
 name it, with the writer's reason (`read/linkTargets.ts`, `read/l2/linked.ts`). A link that leads nowhere is shown by name
-as not found. A page lists at most 40 such links and says how many more there are.
+as not found. The reader adds at most 40 resolved links and lists at most 40 unresolved targets. The omitted count includes
+entries beyond either limit and any omissions already reported by the page.
 
 **Open the proof.** Where a record or decision page says something is done, passed or failed and a file is named for it, one
 control opens that file (`l2/proof/`, the payload's `open` from `read/proof/open.ts`): pictures, videos, models and
