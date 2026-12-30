@@ -20,6 +20,28 @@ describe('the context map', () => {
     expect(gapsOf(map, files).missing).toEqual([{ file: 'src/plan/b.ts', near: 'plan', to: 'plan' }, { file: 'src/newPart/x.ts', near: 'plan' }]);
   });
 
+  it('accepts regressions beside their owning suites without requiring map entries', () => {
+    const files = [
+      'src/__tests__/lib/voice/exportQuest.test.ts',
+      'src/__tests__/components/voice/voiceAudio.test.tsx',
+      'standard/packages/story-engine/test/gameValidate.test.ts',
+      'tools/pof-mcp/src/pofClient.test.ts',
+    ];
+    const empty = { contexts: [] };
+    for (const suite of [[], files.slice(0, 1), files]) {
+      expect(gapsOf(empty, suite)).toEqual({ missing: [], gone: [] });
+    }
+  });
+
+  it('reports a mapped test whose old path disappeared after relocation', () => {
+    const oldPath = 'src/__tests__/triage/exportQuest.test.ts';
+    const newPath = 'src/__tests__/lib/voice/exportQuest.test.ts';
+    const previous = { stats: { files: 1 }, contexts: [context('voice', oldPath)] };
+    const { missing, gone } = gapsOf(previous, [newPath]);
+    expect({ missing, gone }).toEqual({ missing: [], gone: [oldPath] });
+    expect(gapsOf(withFiles(previous, [], gone), [newPath])).toEqual({ missing: [], gone: [] });
+  });
+
   it('adds, moves and removes in the form the scan writes, and leaves the other contexts as they are', () => {
     const next = withFiles(map, [{ file: 'src/plan/b.ts', to: 'plan' }, { file: 'src/two.ts', to: 'plan' }], ['src/one.ts']);
     expect(next.contexts.map((c: { file_paths: string[] }) => c.file_paths)).toEqual([['src/plan/a.ts', 'src/plan/b.ts', 'src/plan/c.ts', 'src/two.ts'], ['src/hall/a.ts']]);
