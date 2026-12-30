@@ -20,17 +20,35 @@ describe('the context map', () => {
     expect(gapsOf(map, files).missing).toEqual([{ file: 'src/plan/b.ts', near: 'plan', to: 'plan' }, { file: 'src/newPart/x.ts', near: 'plan' }]);
   });
 
-  it('accepts regressions beside their owning suites without requiring map entries', () => {
-    const files = [
-      'src/__tests__/lib/voice/exportQuest.test.ts',
-      'src/__tests__/components/voice/voiceAudio.test.tsx',
+  it('accepts the tracked regression suites in their owning directories', () => {
+    const suites = [
+      'src/__tests__/components/floor/hall/draftConfirmation.test.tsx',
+      'src/__tests__/components/floor/rooms/recordSearch.test.tsx',
+      'src/__tests__/components/floor/rooms/roomReads.test.tsx',
+      'src/__tests__/components/floor/rooms/stripLocate.test.tsx',
+      'src/__tests__/components/voice/voiceApprovalPlayback.test.tsx',
+      'src/__tests__/games/runners/liveBoard.test.ts',
+      'src/__tests__/lib/copies/deduplication.test.ts',
+      'src/__tests__/lib/devices/hostName.test.ts',
+      'src/__tests__/lib/floor/l2-linked.test.ts',
+      'src/__tests__/lib/floor/l2-loot-source.test.ts',
+      'src/__tests__/lib/game-net/net.test.ts',
+      'src/__tests__/lib/game-status/writes.test.ts',
+      'src/__tests__/lib/games/registeredGames.test.ts',
+      'src/__tests__/lib/voice/voiceExportReason.test.ts',
+      'src/__tests__/scripts/pof-mcp-hall-answers.test.ts',
+      'src/__tests__/scripts/pof-mcp-inbox-hook.test.ts',
+      'src/__tests__/scripts/showcase-concepts.test.ts',
+      'src/__tests__/scripts/starter-check.test.ts',
+      'standard/packages/engine-cook/test/textureRecook.test.ts',
+      'standard/packages/engine-stream/test/runtimeOrder.test.ts',
+      'standard/packages/story-engine/test/gameValidate.secrets.test.ts',
       'standard/packages/story-engine/test/gameValidate.test.ts',
-      'tools/pof-mcp/src/pofClient.test.ts',
     ];
-    const empty = { contexts: [] };
-    for (const suite of [[], files.slice(0, 1), files]) {
-      expect(gapsOf(empty, suite)).toEqual({ missing: [], gone: [] });
-    }
+    const tracked = new Set(filesOf());
+    expect(suites.filter((file) => !tracked.has(file))).toEqual([]);
+    const real = JSON.parse(readFileSync('context-map.json', 'utf8'));
+    expect(gapsOf(real, suites, existsSync)).toEqual({ missing: [], gone: [] });
   });
 
   it('reports a mapped test whose old path disappeared after relocation', () => {
