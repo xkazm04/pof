@@ -7,6 +7,9 @@
  * listener has played it through (`HEARD_FRACTION`).
  */
 import { useState } from 'react';
+import { playedThrough } from './castingRule';
+
+export { HEARD_FRACTION } from './castingRule';
 
 const MEDIA_ERROR: Record<number, string> = {
   1: 'playback aborted',
@@ -15,9 +18,6 @@ const MEDIA_ERROR: Record<number, string> = {
   4: 'the server has no playable file for it',
 };
 
-/** Played this far through counts as heard (the last words of a line may trail into silence). */
-export const HEARD_FRACTION = 0.8;
-
 /** `fallbackSrc`: played instead when `src` fails (once), with `fallbackNote` saying what the owner now hears. */
 export function VoiceAudio({ src, label, onHeard, fallbackSrc, fallbackNote }: {
   src: string; label: string; onHeard?: () => void; fallbackSrc?: string; fallbackNote?: string;
@@ -25,6 +25,9 @@ export function VoiceAudio({ src, label, onHeard, fallbackSrc, fallbackNote }: {
   const [failed, setFailed] = useState<string | null>(null);
   const [fellBack, setFellBack] = useState(false);
   const playing = fellBack && fallbackSrc ? fallbackSrc : src;
+  const checkHeard = (event: React.SyntheticEvent<HTMLAudioElement>) => {
+    if (onHeard && playedThrough(event.currentTarget)) onHeard();
+  };
   return (
     <>
       <audio controls preload="none" src={playing} style={{ width: '100%' }} aria-label={label}
@@ -33,8 +36,7 @@ export function VoiceAudio({ src, label, onHeard, fallbackSrc, fallbackNote }: {
           setFailed(MEDIA_ERROR[e.currentTarget.error?.code ?? 0] ?? 'unknown media error');
         }}
         onCanPlay={() => setFailed(null)}
-        onTimeUpdate={(e) => { const a = e.currentTarget; if (onHeard && a.duration > 0 && a.currentTime / a.duration >= HEARD_FRACTION) onHeard(); }}
-        onEnded={() => onHeard?.()} />
+        onTimeUpdate={checkHeard} onEnded={checkHeard} />
       {fellBack && fallbackNote && !failed && (
         <span role="status" data-testid="voice-audio-fallback" style={{ fontSize: 14, color: 'var(--ink-3)' }}>{fallbackNote}</span>
       )}

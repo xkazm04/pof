@@ -7,20 +7,17 @@
 'use client';
 
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
-import { HEARD_FRACTION } from './voiceAudio';
-
 export const CAST_UNHEARD = 'Play it through first';
 
-/**
- * Whether the recording was played through: `HEARD_FRACTION` of it has really sounded, so a jump to the end (or the
- * Hall's linked time) does not count. Where the browser does not say what was played, the position stands for it.
- */
-export function playedThrough(a: HTMLMediaElement, ended = false): boolean {
-  const d = a.duration, played = a.played;
-  if (!played) return ended || (d > 0 && a.currentTime / d >= HEARD_FRACTION);
-  let s = 0;
-  for (let i = 0; i < played.length; i++) s += played.end(i) - played.start(i);
-  return d > 0 && s / d >= HEARD_FRACTION;
+export const HEARD_FRACTION = 0.8;
+
+/** Whether the browser's played ranges cover enough of the recording, even after seeking. */
+export function playedThrough(audio: HTMLMediaElement, ended?: boolean): boolean;
+export function playedThrough({ duration, played }: HTMLMediaElement): boolean {
+  if (!Number.isFinite(duration) || duration <= 0 || !played) return false;
+  let seconds = 0;
+  for (let i = 0; i < played.length; i++) seconds += played.end(i) - played.start(i);
+  return seconds / duration >= HEARD_FRACTION;
 }
 
 /** What is said of the voices left unmarked beside a cast; empty when there is none. */

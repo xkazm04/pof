@@ -84,6 +84,7 @@ describe('Voice room', () => {
     expect(screen.getByTestId('voice-listen-first').textContent).toContain('played this take through');
     const audio = screen.getByTestId('voice-take').querySelector('audio')!;
     Object.defineProperty(audio, 'duration', { configurable: true, value: 10 });
+    Object.defineProperty(audio, 'played', { get: () => ({ length: 1, start: () => 0, end: () => audio.currentTime }) });
     Object.defineProperty(audio, 'currentTime', { configurable: true, writable: true, value: 5 });
     fireEvent.timeUpdate(audio);
     expect(approve.disabled).toBe(true);
@@ -188,7 +189,9 @@ describe('Voice room', () => {
     const btn = screen.getByTestId('voice-cast-btn') as HTMLButtonElement;
     await waitFor(() => expect(screen.getByTestId('voice-candidate').textContent).toContain('Cast unlocks once you have played the preview through'));
     expect(btn.disabled).toBe(true);
-    fireEvent.ended(screen.getByTestId('voice-candidate').querySelector('audio')!);
+    const preview = screen.getByTestId('voice-candidate').querySelector('audio')!;
+    Object.defineProperties(preview, { duration: { value: 3 }, played: { value: { length: 1, start: () => 0, end: () => 3 } } });
+    fireEvent.ended(preview);
     await waitFor(() => expect(btn.disabled).toBe(false));
   });
 

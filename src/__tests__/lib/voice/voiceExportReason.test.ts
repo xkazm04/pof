@@ -47,7 +47,77 @@ describe('export reasons', () => {
     await approved();
     const ex = await exportQuest(db, 'gtai', 'zulu', makeGameRoot('zulu', ['z1', 'z2']), { convert: async () => 'ffmpeg could not master it', measureLufs: async () => null });
     if (!ex.ok) throw new Error(ex.error);
+    expect(ex.data.stale).toEqual([]);
     expect(ex.data.skipped.map((s) => [s.lineId, s.code])).toEqual([['z1', 'convert-failed'], ['z2', 'no-approval']]);
+  });
+
+  it.each(['convert-failed', 'write-failed'] as const)('reports the old take still played after a replacement is skipped (%s)', async (code) => {
+    const oldTakeId = await approved();
+    const game = makeGameRoot('zulu', ['z1', 'z2']);
+    const first = await exportQuest(db, 'gtai', 'zulu', game, writes);
+    if (!first.ok) throw new Error(first.error);
+
+    const shippedPath = first.data.written[0].path;
+    const blockedDestination = path.join(game, 'project', shippedPath.slice('res://'.length));
+    const retainedPath = code === 'write-failed' ? shippedPath.replace(/\.ogg$/, '-old.ogg') : shippedPath;
+    const retainedFile = path.join(game, 'project', retainedPath.slice('res://'.length));
+    if (code === 'write-failed') {
+      fs.renameSync(blockedDestination, retainedFile);
+      const quest = JSON.parse(fs.readFileSync(first.data.questFile, 'utf8'));
+      quest.lines[0].audio = retainedPath;
+      fs.writeFileSync(first.data.questFile, JSON.stringify(quest));
+      fs.mkdirSync(blockedDestination);
+    }
+    const deps = code === 'write-failed' ? writes : { ...writes, convert: async () => 'mastering failed' };
+    const replacementId = await approved();
+    const retry = await exportQuest(db, 'gtai', 'zulu', game, deps);
+    if (!retry.ok) throw new Error(retry.error);
+    expect(retry.data.skipped).toContainEqual(expect.objectContaining({ lineId: 'z1', code }));
+    expect(retry.data.stale).toEqual([{ lineId: 'z1', takeId: oldTakeId, reason: expect.stringContaining('recast') }]);
+    const quest = JSON.parse(fs.readFileSync(first.data.questFile, 'utf8'));
+    expect(quest.lines[0]).toMatchObject({ audio: retainedPath, audioTake: { takeId: oldTakeId } });
+    expect(fs.readFileSync(retainedFile, 'utf8')).toBe('ogg');
+
+    if (code === 'write-failed') fs.rmdirSync(blockedDestination);
+    const recovered = await exportQuest(db, 'gtai', 'zulu', game, writes);
+    if (!recovered.ok) throw new Error(recovered.error);
+    expect(recovered.data.written[0]).toMatchObject({ lineId: 'z1', takeId: replacementId });
+    expect(recovered.data.stale).toEqual([]);
+  });
+
+  it('keeps a still-approved take out of the stale report when rewriting it fails', async () => {
+    await approved();
+    const game = makeGameRoot('zulu', ['z1']);
+    const first = await exportQuest(db, 'gtai', 'zulu', game, writes);
+    if (!first.ok) throw new Error(first.error);
+    const dst = path.join(game, 'project', first.data.written[0].path.slice('res://'.length));
+    fs.unlinkSync(dst);
+    fs.mkdirSync(dst);
+    const retry = await exportQuest(db, 'gtai', 'zulu', game, writes);
+    if (!retry.ok) throw new Error(retry.error);
+    expect(retry.data.skipped).toContainEqual(expect.objectContaining({ lineId: 'z1', code: 'write-failed' }));
+    expect(retry.data.stale).toEqual([]);
+  });
+
+  it('reports each playable unresolved take reference across many lines', async () => {
+    const lines = Array.from({ length: 40 }, (_, i) => ({ id: `line-${i}`, speaker: 'dock-guard', text: `Line ${i}.` }));
+    const fixture = makeFixtureRoot();
+    writeQuest(fixture, 'zulu', 'act1', '2026-11-02T00:00:00Z', lines);
+    syncQueue(db, 'gtai', fixture);
+    const game = makeGameRoot('zulu', lines.map(({ id }) => id));
+    const questFile = path.join(game, 'project', 'quests', 'zulu', 'quest.json');
+    fs.writeFileSync(questFile, JSON.stringify({
+      lines: lines.map(({ id }, i) => ({
+        id, audio: i === 0 ? null : `res://voice/${id}.ogg`, audioTake: { takeId: id },
+      })),
+    }));
+
+    const result = await exportQuest(db, 'gtai', 'zulu', game, writes);
+    if (!result.ok) throw new Error(result.error);
+    expect(result.data.written).toEqual([]);
+    expect(result.data.stale.map(({ lineId, takeId }) => [lineId, takeId])).toEqual(
+      lines.slice(1).map(({ id }) => [id, id]),
+    );
   });
 
   it('an approval whose text changed is out of date', async () => {
