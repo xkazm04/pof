@@ -50,15 +50,18 @@ it.each([
         return { ok: true, data };
       },
     };
+    const submitAction = vi.fn((body: Parameters<typeof recordOwnerAction>[1]) => {
+      const result = recordOwnerAction(gameId, body, {
+        db, now: new Date('2026-12-29T10:02:00Z'),
+      });
+      return result.ok
+        ? Response.json({ success: true, data: result.data })
+        : Response.json({ success: false, error: result.error }, { status: result.status });
+    });
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
       if (url.endsWith('/status/gate')) return Response.json({ success: true, data: { token: 'test-token' } });
       if (url.endsWith('/status/actions') && init?.method === 'POST') {
-        const result = recordOwnerAction(gameId, JSON.parse(String(init.body)), {
-          db, now: new Date('2026-12-29T10:02:00Z'),
-        });
-        return result.ok
-          ? Response.json({ success: true, data: result.data })
-          : Response.json({ success: false, error: result.error }, { status: result.status });
+        return submitAction(JSON.parse(String(init.body)));
       }
       throw new Error('Unexpected request: ' + url);
     }));
@@ -76,6 +79,10 @@ it.each([
       expect(propose(replacement, changedAt).ok).toBe(true);
     }
     await act(async () => { fireEvent.click(confirm); });
+    expect(submitAction).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      kind: 'move', dimension, value: 'confirmed', draft: fullDraft,
+    }));
+    expect(submitAction.mock.results[0]?.value?.status).toBe(state === 'confirmed' ? 200 : 409);
 
     const result = snapshot()?.dimensions[dimension];
     expect(result?.state).toBe(state);
