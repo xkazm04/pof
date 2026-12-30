@@ -10,8 +10,8 @@ import { floorHref, type FloorAt } from '@/lib/floor/url';
 import { LORE_ENTRIES, LORE_ROOM } from '@/lib/floor/loreEntry';
 import { eachLoreLink, LORE_SECTIONS } from '@/lib/game-status/loreChecks';
 import { leaves } from '@/lib/game-status/recordSearch';
-import { listRules } from '@/lib/game-status/rules';
-import { checkRules, ruleSelector } from '@/lib/game-status/ruleCheck';
+import { checkListedRules, listRules } from '@/lib/game-status/rules';
+import { ruleSelector } from '@/lib/game-status/ruleCheck';
 import { fileCandidates } from '@/lib/floor/read/proofFile';
 import { wireDimension } from '@/lib/game-status/proof';
 import type { DecisionRow, ProblemRow } from '@/lib/game-status/statusDb';
@@ -80,13 +80,13 @@ export function readNet(game: FloorGame) {
     }
 
     const rules = listRules(game.db, game.id);
-    const results = checkRules(rules.filter((r) => !r.unreadable), { collections });
+    const results = checkListedRules(rules, { collections });
     const ruleStates = new Map(results.map((r) => [r.rule, r.state]));
     for (const rule of rules) {
       const id = add('rule', rule.id, rule.title, rule.unreadable ? '' : nodeText(rule.why),
         { at: rule.updatedAt, state: ruleStates.get(rule.id) ?? 'unknown', unreadable: rule.unreadable }, page('design-rules', 'rule', rule.id));
       if (rule.unreadable) continue;
-      if (rule.from) edge(id, 'decision:' + wireDimension(rule.from), 'decided-by', 'Rule derived from this decision');
+      if (rule.from && !('series' in rule)) edge(id, 'decision:' + wireDimension(rule.from), 'decided-by', 'Rule derived from this decision');
       const selected = ruleSelector(rule.where);
       for (const r of byCollection.get(rule.collection)?.records ?? []) {
         if (!r.unreadable && selected(r)) edge('record:' + rule.collection + '/' + r.id, id, 'governed-by', rule.title);

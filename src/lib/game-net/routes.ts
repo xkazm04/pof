@@ -6,6 +6,7 @@ import { NODE_KINDS, nodeId } from '@/lib/game-net/net';
 import { gameNet, lookedAt, type NetRead } from '@/lib/game-net/read';
 import { stale } from '@/lib/game-net/stale';
 import { getStatusDb } from '@/lib/game-status/statusDb';
+import { RuleReadId } from '@/lib/game-status/ruleShape';
 
 type Context = { params: Promise<{ gameId: string }> };
 type Query = (query: URLSearchParams, read: NetRead, gameId: string) => Response;
@@ -13,7 +14,8 @@ const integer = (raw: string | null, fallback: number, min: number, max: number)
   const value = raw === null ? fallback : /^\d+$/.test(raw) ? Number(raw) : NaN;
   return value >= min && value <= max ? value : undefined;
 };
-const validId = (id: string) => !id.startsWith('/') && /^[\p{L}\p{N}:._/ -]{1,400}$/u.test(id) && !id.split('/').includes('..');
+const validId = (id: string) => id.startsWith('rule:series~') ? RuleReadId.safeParse(id.slice('rule:'.length)).success
+  : !id.startsWith('/') && /^[\p{L}\p{N}:._/ -]{1,400}$/u.test(id) && !id.split('/').includes('..');
 
 function route(answer: Query) {
   return async (req: NextRequest, ctx: Context) => {
@@ -70,5 +72,6 @@ export const getBrief = route((query, read, gameId) => {
   const about = query.getAll('about').map((id) => nodeId(id.trim()));
   const budget = integer(query.get('tokens'), 4000, 500, 20000);
   if (!task || task.length > 20000 || budget === undefined || about.some((id) => !validId(id))) return apiError('Supply a task, valid node ids and a budget from 500 to 20000', 400);
-  return apiSuccess(taskBrief(gameId, read, lookedAt({ db: getStatusDb(), id: gameId }), task, about.map((id) => read.aliases.get(id) ?? id), budget));
+  const db = getStatusDb();
+  return apiSuccess(taskBrief(gameId, read, lookedAt({ db, id: gameId }), task, about.map((id) => read.aliases.get(id) ?? id), budget, db));
 });

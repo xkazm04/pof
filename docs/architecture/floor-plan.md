@@ -40,6 +40,9 @@ Combat lab of the game in `?g=`, else to the plan. The other doors (`rooms/model
 Dialogue, Voice lines, Characters) and **Old picture rounds** (from the rooms whose records are pictures); the last two show only
 for a game whose plan lists them (`FloorL0.workRooms`, from `src/lib/workroom/workrooms.ts`).
 
+A game in a series has a **Carries over** room. Its three figures count entries kept, against and not said by this part.
+The rail opens the series with this part selected. Find also opens individual canon entries. [Series](series.md)
+
 Two rooms have pages of their own. `/voice?g=<game>&from=<place>` (takes to approve, parts to cast; `cast=<character>`
 opens the Casting page, an empty `cast=` its picker) is where only the owner may write. `/art?g=<game>&from=<place>` only
 shows the old picture rounds; pictures are judged in the Hall. `from` is any place an `at=` can name, so the Hall's casting matter links to

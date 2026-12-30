@@ -52,6 +52,7 @@ const WRITES: Record<string, 'owner' | 'operator' | 'desk' | 'question'> = {
   'POST games/[gameId]/voice/voices': 'operator',
   'POST games/[gameId]/voice/voices/cast': 'owner',
   'POST games/[gameId]/voice/voices/profile': 'owner',
+  'POST series/[id]/write': 'operator',
   'DELETE story/graphs/[graphId]': 'operator',
   'POST story/graphs': 'operator',
   'DELETE story/walk/[jobId]': 'operator',

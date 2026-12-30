@@ -7,6 +7,9 @@ import { GET as GET_NODE } from '@/app/api/games/[gameId]/net/node/route';
 import { GET as GET_STALE } from '@/app/api/games/[gameId]/net/stale/route';
 import { GET as GET_BRIEF } from '@/app/api/games/[gameId]/brief/route';
 import { POST } from '@/app/api/games/[gameId]/status/write/route';
+import { POST as WRITE_SERIES } from '@/app/api/series/[id]/write/route';
+import { GET as GET_CANON } from '@/app/api/series/[id]/canon/route';
+import { GET as GET_RULES } from '@/app/api/games/[gameId]/rules/route';
 import { registerGame } from '@/lib/games/registered/registeredGames';
 import { getStatusDb } from '@/lib/game-status/statusDb';
 import * as netRead from '@/lib/game-net/read';
@@ -226,4 +229,39 @@ it('preserves a successful write result when the follow-up impact read throws', 
     expect(write).toHaveBeenCalledOnce();
     expect(net).toHaveBeenCalledTimes(2);
   } finally { net.mockRestore(); }
+});
+
+it('reads inherited rules, records a departure, and puts relevant canon next in a part brief', async () => {
+  const seriesId = 'brief-series';
+  const seriesWrite = (body: object) => WRITE_SERIES(new NextRequest('http://localhost:3000/api/series/' + seriesId + '/write', {
+    method: 'POST', headers, body: JSON.stringify(body),
+  }), { params: Promise.resolve({ id: seriesId }) }).then(envelope);
+  expect(await seriesWrite({ op: 'setSeries', series: { title: 'Shore games', parts: [
+    { game: 'pof', label: 'Part one', place: 'main' }, { game: gameId, label: 'Part two', place: 'main' },
+  ] } })).toMatchObject({ status: 200 });
+  expect(await write({ op: 'setRecords', collection: 'beacons', label: 'Beacons', records: [{ id: 'shore', name: 'Shore Beacon' }] }))
+    .toMatchObject({ status: 200 });
+  expect(await seriesWrite({ op: 'setCanon', entries: [
+    { id: 'beacon', kind: 'look', about: ['Shore Beacon'], since: 'pof', weight: 'open',
+      from: { game: 'pof', node: 'lore:beacon' }, says: 'The beacon is blue.', quote: 'Blue beacon.' },
+  ] })).toMatchObject({ status: 200 });
+  expect(await seriesWrite({ op: 'setSeriesRules', rules: [{
+    id: 'beacons', since: 'pof', canon: ['beacon'], title: 'Describe beacons', collection: 'beacons', must: { kind: 'has', path: 'summary' },
+  }] })).toMatchObject({ status: 200, data: { added: 1 } });
+  const rules = () => read(GET_RULES, '/rules?rule=series~beacons');
+  const canon = () => GET_CANON(new NextRequest(`http://localhost:3000/api/series/${seriesId}/canon?part=${gameId}`), {
+    params: Promise.resolve({ id: seriesId }),
+  }).then(envelope);
+  expect(await rules()).toMatchObject({
+    status: 200, data: { rules: [{ series: seriesId, seriesRule: 'beacons' }], results: [{ state: 'broken' }] },
+  });
+  expect(await canon()).toMatchObject({ status: 200, data: { entries: [{ carry: { [gameId]: { state: 'against' } } }] } });
+  expect(await write({ op: 'departRule', rule: 'beacons', reason: 'The beacon is deliberately unlabelled' })).toMatchObject({ status: 200 });
+  expect(await rules()).toMatchObject({
+    status: 200, data: { rules: [{ departure: { reason: 'The beacon is deliberately unlabelled' } }] },
+  });
+  expect(await canon()).toMatchObject({ status: 200, data: { entries: [{ carry: { [gameId]: { state: 'not said' } } }] } });
+  const brief = await read(GET_BRIEF, '/brief?task=Change+the+Shore+Beacon');
+  expect(brief).toMatchObject({ status: 200, data: { matched: 'named' } });
+  expect(brief.data.text).toMatch(/## Required rules\n[^\n]*departure recorded[^\n]*\n\n## Series canon\n- \[open\] The beacon is blue\./i);
 });

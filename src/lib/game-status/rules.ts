@@ -3,9 +3,10 @@ import { z } from 'zod';
 import { logDamaged, storedJson } from '@/lib/game-status/damaged';
 import { RecordId } from '@/lib/game-status/recordShape';
 import { listCollections, listGameRecords } from '@/lib/game-status/records';
-import { checkRules, type RuleResult } from '@/lib/game-status/ruleCheck';
+import { checkRules, type RuleResult, type RuleWorld } from '@/lib/game-status/ruleCheck';
 import { ruleCollections, RuleSchema, RULE_STATES, type Rule } from '@/lib/game-status/ruleShape';
 import { appendHistory, byOf, refuse, run, touchMeta, type WriteOpts } from '@/lib/game-status/writes';
+import { listPartSeriesRules, type StoredSeriesRule } from '@/lib/series/seriesRules';
 
 const MAX_RULES = 500;
 const SetSchema = z.strictObject({ rules: z.array(RuleSchema).min(1).max(200), by: z.string().optional() });
@@ -20,13 +21,14 @@ interface RuleRow {
 }
 
 type RuleMeta = { by: string; createdAt: string; updatedAt: string };
-export type StoredRule = RuleMeta & (Rule & { unreadable?: never } | {
+type StoredGameRule = RuleMeta & (Rule & { unreadable?: never } | {
   id: string; title: string; unreadable: true;
 });
+export type StoredRule = StoredGameRule | StoredSeriesRule;
 
 export function listRules(db: Database.Database, gameId: string): StoredRule[] {
   const rows = db.prepare('SELECT * FROM gs_rules WHERE game_id = ? AND removed_at IS NULL ORDER BY seq').all(gameId) as RuleRow[];
-  return rows.map((row) => {
+  const local = rows.map((row): StoredGameRule => {
     const meta = { by: row.by, createdAt: row.created_at, updatedAt: row.updated_at };
     const body = storedJson(row.body_json);
     const parsed = body.ok ? RuleSchema.safeParse(body.value) : undefined;
@@ -34,6 +36,7 @@ export function listRules(db: Database.Database, gameId: string): StoredRule[] {
     logDamaged(gameId, 'design rule', row.id, row.body_json);
     return { ...meta, id: row.id, title: row.id, unreadable: true };
   });
+  return [...local, ...listPartSeriesRules(db, gameId)];
 }
 
 function checkStored(db: Database.Database, gameId: string, rules: StoredRule[]): RuleResult[] {
@@ -41,10 +44,26 @@ function checkStored(db: Database.Database, gameId: string, rules: StoredRule[])
   const needed = new Set(readable.flatMap(ruleCollections));
   const collections = needed.size ? listCollections(db, gameId).filter((c) => needed.has(c.id))
     .map(({ id }) => ({ id, records: listGameRecords(db, gameId, id) })) : [];
-  const results = new Map(checkRules(readable, { collections }).map((r) => [r.rule, r]));
+  return checkListedRules(rules, { collections });
+}
+
+export function checkListedRules(rules: readonly StoredRule[], world: RuleWorld): RuleResult[] {
+  const results = new Map(checkRules(rules.filter((r) => !r.unreadable), world).map((r) => [r.rule, r]));
   return rules.map(({ id }) => results.get(id) ?? {
     rule: id, state: 'unknown', checked: 0, broken: [], unknown: [{ what: 'Poof could not read the stored rule' }],
   });
+}
+
+export function seriesRuleBreaks(db: Database.Database, gameId: string): Map<string, string> {
+  const rules = listPartSeriesRules(db, gameId).filter((rule) => !rule.unreadable && !rule.departure && rule.canon?.length);
+  const results = checkStored(db, gameId, rules);
+  const broken = new Map<string, string>();
+  for (const [index, result] of results.entries()) {
+    const rule = rules[index];
+    if (result.state !== 'broken' || rule.unreadable) continue;
+    for (const entry of rule.canon ?? []) if (!broken.has(entry)) broken.set(entry, `${rule.title}: ${result.broken[0].what}`);
+  }
+  return broken;
 }
 
 export function checkGameRules(db: Database.Database, gameId: string) {

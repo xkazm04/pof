@@ -38,7 +38,7 @@ export interface FindDialogProps {
   onClose: () => void;
 }
 
-const SCOPES: readonly [FindScope, string][] = [['', 'Everything'], ['area', 'Rooms'], ['row', 'Records'], ['lore', 'Lore'], ['hall', 'The Hall']];
+const SCOPES: readonly [FindScope, string][] = [['', 'Everything'], ['area', 'Rooms'], ['row', 'Records'], ['lore', 'Lore'], ['hall', 'The Hall'], ['canon', 'Canon']];
 const NONE: ReadonlySet<string> = new Set();
 const count = (n: number) => n.toLocaleString('en-US');
 
@@ -155,7 +155,7 @@ export function FindDialog({ handle, gameId, room, games, art, media, onOpen, on
       <div className={f.scopes}>
         <div role="group" aria-label="What to find">
           {SCOPES.map(([k, l]) => {
-            const c = found && q.trim() ? (k ? found.perKind[k] : found.perKind.area + found.perKind.row + found.perKind.lore + found.perKind.hall) : undefined;
+            const c = found && q.trim() ? (k ? found.perKind[k] : Object.values(found.perKind).reduce((sum, count) => sum + count, 0)) : undefined;
             return <button key={k || 'all'} type="button" aria-pressed={scope === k} data-none={c === 0 || undefined} onClick={() => { setScope(k); reset(); input.current?.focus(); }}>{l}{c !== undefined && <span>{count(c)}</span>}</button>;
           })}
         </div>

@@ -122,6 +122,7 @@ export function run<T>(gameId: string, opts: WriteOpts, body: (db: Database.Data
   const db = opts.db ?? getStatusDb();
   if (opts.db) ensureStatusTables(db);
   const at = (opts.now ?? new Date()).toISOString();
+  const nested = db.inTransaction;
   let out: Change<T>;
   try {
     const transaction = db.transaction(() => body(db, at));
@@ -130,7 +131,7 @@ export function run<T>(gameId: string, opts: WriteOpts, body: (db: Database.Data
     if (e instanceof Refusal) return { ok: false, error: e.message, status: e.status };
     return { ok: false, error: `status write failed, nothing was changed: ${e instanceof Error ? e.message : String(e)}`, status: 500 };
   }
-  if (out.changed) publishStatusChanged(gameId, at);
+  if (out.changed && !nested) publishStatusChanged(gameId, at);
   return { ok: true, data: out.value };
 }
 

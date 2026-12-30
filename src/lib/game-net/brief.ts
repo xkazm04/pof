@@ -1,9 +1,38 @@
 import { affects } from '@/lib/game-net/affects';
-import { mentions, nodeId, order, sentences, words, type GameNet, type NetNode } from '@/lib/game-net/net';
+import { mentions, nodeId, order, resolveNodeId, sentences, words, type GameNet, type NetNode } from '@/lib/game-net/net';
 import type { Stale } from '@/lib/game-net/stale';
+import type Database from 'better-sqlite3';
+import { listCanon, listStands, seriesForGame } from '@/lib/series/seriesDb';
+import { readSeriesCarry } from '@/lib/series/seriesRead';
 
 export interface BriefPart { part: string; items: string[]; ask: string }
 export interface BriefLeft { part: string; count: number; ask: string }
+
+export function canonBrief(db: Database.Database, gameId: string, selected: readonly NetNode[], aliases?: ReadonlyMap<string, string>): BriefPart | undefined {
+  const series = seriesForGame(db, gameId);
+  const index = series?.parts.findIndex(({ game }) => game === gameId) ?? -1;
+  if (!series || index < 0 || series.parts[index].place === 'other' || !selected.length) return undefined;
+  const key = (name: string) => name.trim().normalize('NFC').toLowerCase();
+  const names = new Set(selected.flatMap((node) => [key(node.id), key(node.name)]));
+  const nodes = new Set(selected.map(({ id }) => id));
+  const stands = listStands(db, series.id);
+  const linked = new Set(stands.filter((stand) => stand.game === gameId && stand.node && nodes.has(resolveNodeId(stand.node, aliases)))
+    .map(({ entry }) => entry));
+  const canon = listCanon(db, series.id).filter((entry) => linked.has(entry.id)
+    || entry.from.game === gameId && nodes.has(resolveNodeId(entry.from.node, aliases))
+    || entry.about.some((name) => names.has(key(name)) || names.has(key(nodeId(name)))));
+  if (!canon.length) return undefined;
+  const relevantIds = new Set(canon.map(({ id }) => id));
+  const { parts } = readSeriesCarry(db, series, canon, stands.filter(({ entry }) => relevantIds.has(entry)));
+  const wording = new Map(parts[index].entries.map(({ entry, says }) => [entry, says]));
+  for (const entry of canon) if (entry.from.game === gameId) wording.set(entry.id, entry.says);
+  const items = ['fixed', 'open'].flatMap((weight) => canon.filter((entry) => entry.weight === weight && wording.has(entry.id))
+    .map((entry) => {
+      const outcomes = entry.outcomes?.filter(({ id }) => entry.stands === 'all' || entry.stands === id) ?? [];
+      return [`[${entry.weight}] ${wording.get(entry.id)}`, ...outcomes.map(({ says }) => says)].join(' ');
+    }));
+  return { part: 'Series canon', items, ask: `/api/series/${encodeURIComponent(series.id)}/canon?part=${encodeURIComponent(gameId)}` };
+}
 
 /** Free text can include paths pasted by a reporter. Only relative references are carried into a brief. */
 export function briefText(text: string): string {

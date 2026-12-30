@@ -29,7 +29,8 @@ const FULL = 60;
 export function findAll(indexes: readonly GameIndex[], q: string, here: SearchPlace, opts: { scope?: FindScope; onlyHere?: boolean } = {}): FindResults {
   const query = parseQuery(q);
   const groups = new Map<string, FindGroup>();
-  const perKind: Record<FindKind, number> = { area: 0, row: 0, lore: 0, hall: 0 };
+  const perKind: Record<FindKind, number> = { area: 0, row: 0, lore: 0, hall: 0, canon: 0 };
+  const canon = new Set<string>();
   const read = new Map<string, string>();
   const rooms: { doc: FindDoc; score: number }[] = [];
   let sure = false;
@@ -38,13 +39,18 @@ export function findAll(indexes: readonly GameIndex[], q: string, here: SearchPl
     const hits = ix.search(query, here);
     // A guess at the spelling only counts while no game holds the word as typed.
     const guess = hits.read.size > 0;
-    if (!guess && hits.order.length && !sure) { sure = true; if (read.size) { read.clear(); groups.clear(); rooms.length = 0; perKind.area = perKind.row = perKind.lore = perKind.hall = 0; } }
+    if (!guess && hits.order.length && !sure) { sure = true; if (read.size) { read.clear(); groups.clear(); rooms.length = 0; canon.clear(); perKind.area = perKind.row = perKind.lore = perKind.hall = perKind.canon = 0; } }
     if (guess && sure) continue;
     for (const [from, to] of hits.read) if (hits.order.length && !read.has(from)) read.set(from, to);
     const local = new Map<string, FindGroup>();
     let near: FindGroup | undefined;
     for (let i = 0; i < hits.order.length; i++) {
       const doc = ix.docs[hits.order[i]];
+      if (doc.kind === 'canon') {
+        const key = JSON.stringify([doc.series, doc.id]);
+        if (canon.has(key)) continue;
+        canon.add(key);
+      }
       perKind[doc.kind]++;
       if (opts.scope && doc.kind !== opts.scope) continue;
       if (doc.kind === 'area') { rooms.push({ doc, score: hits.score[hits.order[i]] }); continue; }
@@ -64,7 +70,7 @@ export function findAll(indexes: readonly GameIndex[], q: string, here: SearchPl
     groups.set(ROOMS, { key: ROOMS, label: 'Rooms', game: '', gameTitle: '', total: rooms.length, best: rooms[0].score, docs: rooms.slice(0, FULL).map((r) => r.doc) });
   }
   const list = [...groups.values()].sort((a, b) => b.best - a.best);
-  const scoped = opts.scope ? perKind[opts.scope] : perKind.area + perKind.row + perKind.lore + perKind.hall;
+  const scoped = opts.scope ? perKind[opts.scope] : Object.values(perKind).reduce((sum, count) => sum + count, 0);
   return { groups: list, total: scoped, rooms: list.length, perKind, read: [...read].map(([from, to]) => ({ from, to })) };
 }
 

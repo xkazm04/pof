@@ -1,5 +1,6 @@
 import { type ToolDef, reqStr, optStr, gameIdArg, EXAMPLE_GAME, obj, STR, BOOL, readOnly, writes, qs } from './shared.js';
 import { emptyNote, ownerInbox, phrasePick, phraseStudioItem } from './waiting.js';
+import { SERIES_GUIDE, SERIES_READ_TOOL, SERIES_WRITE_OPS, seriesIdArg } from './series.js';
 import { LORE_GUIDE } from './loreGuide.js';
 import { STORY_GUIDE } from './storyGuide.js';
 import { storyRead } from './storyRead.js';
@@ -36,7 +37,7 @@ import { DECISION_STATES, STATUS_PARTS, decisionRows, statusPart, turnRead, type
 /** Mirrors `STATUS_WRITE_OPS` in the write route. */
 const isProductionPart = (part: string): part is ProductionPart => (PRODUCTION_PARTS as readonly string[]).includes(part);
 
-export const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView', 'setProduction', 'logWork', 'recordMetric', 'submitPart', 'thoughtProgress', 'setRecipe', 'finishThought', 'setStructure', 'setLore', 'changeLore', 'setSurvey', 'setRecords', 'changeRecords', 'removeRecords', 'setRules', 'removeRules', 'recordCombat', 'removeCombat', 'looked', 'report'] as const;
+export const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView', 'setProduction', 'logWork', 'recordMetric', 'submitPart', 'thoughtProgress', 'setRecipe', 'finishThought', 'setStructure', 'setLore', 'changeLore', 'setSurvey', 'setRecords', 'changeRecords', 'removeRecords', 'takeOver', 'settleDrift', 'setRules', 'removeRules', 'departRule', 'recordCombat', 'removeCombat', 'looked', 'report'] as const;
 /** The Floor Plan v2 document ops whose payload rides in one object field (`lore`, `survey`), spread into the body. */
 export const FLOOR_DOC_FIELDS = { setLore: 'lore', setSurvey: 'survey' } as const;
 /** Mirrors `AREA_STATES` in `@pof-std/contracts` `floor.ts` (an area's honesty on the Floor Plan). */
@@ -84,7 +85,7 @@ export const statusPaths = {
 } as const;
 
 /** The subjects `poof_status_guide` has a long part about; `assets` is read from a document on each call. */
-const TOPICS = ['lore', 'story', 'combat', 'assets', 'new-game', 'production', 'rules', 'net'] as const;
+const TOPICS = ['lore', 'story', 'combat', 'assets', 'new-game', 'production', 'rules', 'net', 'series'] as const;
 
 /** The most entries any one list in a bounded read carries; the rest are counted, never silently dropped. */
 export const LIST_CAP = 40;
@@ -482,11 +483,21 @@ const PROBLEM_ACTION = obj({
 }, ['who', 'what', 'needsHuman', 'choices']);
 
 const WRITE_FIELDS: Record<string, unknown> = {
+  rule: { ...STR, description: 'departRule: the inherited rule id.' },
+  seriesId: { ...STR, description: 'Series id for setSeries, setCanon, removeCanon, carry or setSeriesRules.' },
+  series: { type: 'object', description: 'setSeries: { title, about?, parts: [{ game, label, place }] }.' },
+  entries: { type: 'array', minItems: 1, maxItems: 200, items: { type: 'object' }, description: 'setCanon: whole canon entries, by id.' },
+  stands: { type: 'array', minItems: 1, maxItems: 200, items: { type: 'object' }, description: 'carry: { entry, game, state, node?, why?, says?, outcomes? } per stand.' },
+  from: { ...obj({ game: GAME_ID, collection: STR, ids: { type: 'array', items: STR, minItems: 1, maxItems: 500 }, all: { type: 'boolean', const: true } }, ['game', 'collection']), description: 'takeOver: give ids or all: true.' },
+  as: { type: 'string', enum: ['same', 'older', 'changed'], description: 'takeOver: how the records are being reused.' },
+  why: { ...STR, description: 'takeOver: why these records carry over. settleDrift: required to keep the local value.' },
+  sourceAt: { ...STR, description: 'settleDrift: sourceAt from poof_series_get { series, drift: true }.' },
+  field: { type: 'string', enum: ['name', 'category', 'tags', 'summary', 'data', 'links'], description: 'settleDrift: the field to settle.' },
   dimension: DIMENSION,
   quest: { type: 'string', description: 'addEvidence, in place of dimension: the id of the quest the test ran (guide topic story). A pass whose runRef Poof can read shows the quest as played in the game; without the file it is only reported. The newest result speaks.' },
   action: {
-    description: `writeDecision: one of ${DECISION_ACTIONS.join(' | ')}. openProblem: the problem's action { who, what, needsHuman, choices[{ label, then }] }.`,
-    anyOf: [{ type: 'string', enum: [...DECISION_ACTIONS] }, PROBLEM_ACTION],
+    description: `writeDecision: one of ${DECISION_ACTIONS.join(' | ')}. openProblem: the problem's action { who, what, needsHuman, choices[{ label, then }] }. settleDrift: take or keep.`,
+    anyOf: [{ type: 'string', enum: [...DECISION_ACTIONS, 'take', 'keep'] }, PROBLEM_ACTION],
   },
   value: { description: 'writeDecision confirm/change/lock: the answer. recordMetric: the measured number, or a version string.', anyOf: [{ type: 'string' }, { type: 'number' }] },
   proposal: { type: 'string', description: 'writeDecision propose (or ask): the drafted answer.' },
@@ -552,7 +563,7 @@ const WRITE_FIELDS: Record<string, unknown> = {
     items: obj({ label: STR, date: { type: 'string', description: 'YYYY-MM-DD' }, done: BOOL }, ['label', 'date']),
   },
   target: { description: `setView: an area id (${AREA_IDS.join(', ')}) or a decision id ("story.cast"). recordMetric: the number to meet.`, anyOf: [{ type: 'string' }, { type: 'number' }] },
-  rules: { type: 'array', minItems: 1, maxItems: 200, items: { type: 'object' }, description: 'setRules: design rules, see guide topic rules.' },
+  rules: { type: 'array', minItems: 1, maxItems: 200, items: { type: 'object' }, description: 'setRules or setSeriesRules: design rules, see guide topic rules.' },
   label: { type: 'string', description: 'recordMetric: the indicator\'s name ("FPS 1% low"). setRecords: the room\'s name ("Weather presets"). Required the first time.' },
   collection: { type: 'string', description: 'setRecords / removeRecords: the collection id, a slug you choose ("items", "weather-presets").' },
   one: { type: 'string', description: 'setRecords: what one record is called ("Weather preset").' },
@@ -659,6 +670,7 @@ const NET_GUIDE = 'Before a task call poof_brief_get with gameId, task and any k
 const IDS = { type: 'array', items: STR };
 
 export const STATUS_TOOLS: ToolDef[] = [
+  SERIES_READ_TOOL,
   {
     name: 'poof_net_get',
     annotations: readOnly('Poof game net'),
@@ -703,12 +715,12 @@ export const STATUS_TOOLS: ToolDef[] = [
     annotations: readOnly('Poof status: guide'),
     description:
       'The procedure for onboarding a game into Poof\'s project status and keeping it current: register, read before writing, draft decisions from files with sources, flag problems, import evidence and assets, mark not-needed, ask one question at a time, record what the game is made of, hand over measured combat tests (topic "combat"), process the inbox every turn, and fill the Floor Plan\'s rooms. Read it once before the first status write of a session. Before writing quests, read topic "story".',
-    inputSchema: obj({ topic: { type: 'string', enum: [...TOPICS], description: 'The long part about one subject: lore = the story world (pof.lore/1); story = how a quest gets on the Story map; combat = how a measured combat test gets into the Combat lab; assets = the scripts that make pictures, meshes and motion, what each needs and which cost money; new-game = a game that is only an idea yet; production = the shape of each part setProduction takes; rules = design agreements checked against records; net = impact, stale facts, task briefs and reports.' } }),
+    inputSchema: obj({ topic: { type: 'string', enum: [...TOPICS], description: 'The long part about one subject: lore = the story world (pof.lore/1); story = how a quest gets on the Story map; combat = how a measured combat test gets into the Combat lab; assets = the scripts that make pictures, meshes and motion, what each needs and which cost money; new-game = a game that is only an idea yet; production = the shape of each part setProduction takes; rules = design agreements checked against records; net = impact, stale facts, task briefs and reports; series = canon, what a part carries, inherited rules and record drift.' } }),
     example: { args: {}, note: 'Read-only; returns the guide text from this server.' },
     handler: async (args) => {
       if (args.topic === undefined) return STATUS_GUIDE;
       const topic = oneOf(args, 'topic', TOPICS);
-      return topic === 'assets' ? assetGuide() : { lore: LORE_GUIDE, story: STORY_GUIDE, combat: COMBAT_GUIDE, 'new-game': NEW_GAME_GUIDE, production: PRODUCTION_GUIDE, rules: RULES_GUIDE, net: NET_GUIDE }[topic];
+      return topic === 'assets' ? assetGuide() : { lore: LORE_GUIDE, story: STORY_GUIDE, combat: COMBAT_GUIDE, 'new-game': NEW_GAME_GUIDE, production: PRODUCTION_GUIDE, rules: RULES_GUIDE, net: NET_GUIDE, series: SERIES_GUIDE }[topic];
     },
   },
   {
@@ -777,7 +789,7 @@ export const STATUS_TOOLS: ToolDef[] = [
     // Destructive: change / reopen / na overwrite a stored answer.
     annotations: writes('Poof status: write', { destructive: true, idempotent: false }),
     description:
-      'One write to a game\'s project status (passes through to the app\'s write door; every write is recorded in the game\'s history). '
+      'Write to a game with gameId or to a series with seriesId. '
       + '`op` and its fields: writeDecision { dimension, action, value?, proposal?, reason?, source?, by?, evidence? } '
       + `(action: ${DECISION_ACTIONS.join(', ')}); openProblem { id?, kind, dimension, severity, title, detail?, cause?, owner?, action? }; `
       + 'fixProblem { id, note? }; addEvidence { dimension or quest, name, passed, runRef?, checked? }; importAssets { assets }; '
@@ -789,12 +801,15 @@ export const STATUS_TOOLS: ToolDef[] = [
       + 'the Floor Plan: setStructure { groups, areas, reason } or { clear: true, reason } (the area structure), setLore { lore } (the pof.lore/1 document), changeLore { lore: { asOf, the entries that change, remove? } } (some entries of the stored lore), setSurvey { survey } (the pof.survey/1 map captures); '
       + 'the game\'s own records: changeRecords { changes, reason? } patches current records, returning changed, unchanged and notMade. setRecords { collection, label?, one?, group?, about?, parts?, records?, basedOn?, reason? } creates or replaces fields. Without basedOn, changedBefore lists recent edits including those by the same writer name. All three return asOf. removeRecords { collection, ids | all, reason, basedOn? } takes records away. '
       + 'Game net: looked { nodes, note?, by? }; report { title, made, task?, by? }. See guide topic net. '
-      + 'Design rules: setRules { rules }, removeRules { ids, reason }. See guide topic rules. '
+      + 'Design rules: setRules { rules }, removeRules { ids, reason }, departRule { rule, reason }. See guide topic rules. '
+      + 'Series: setSeries { seriesId, series }, setCanon { seriesId, entries }, removeCanon { seriesId, ids, reason }, carry { seriesId, stands }, setSeriesRules { seriesId, rules }. '
+      + 'Carry-over records: takeOver { gameId, from: { game, collection, ids | all }, collection?, as?, why? }; settleDrift { gameId, collection, id, field, sourceAt, action: take | keep, why? }. See guide topic series. '
       + 'A refusal comes back as an error with the app\'s message word for word: fix the call, do not retry it unchanged. Read poof_status_guide first.',
-    inputSchema: obj({ gameId: GAME_ID, op: { type: 'string', enum: [...STATUS_WRITE_OPS], description: 'Which write.' }, ...WRITE_FIELDS }, ['gameId', 'op']),
+    inputSchema: obj({ gameId: GAME_ID, op: { type: 'string', enum: [...STATUS_WRITE_OPS, ...SERIES_WRITE_OPS], description: 'Which write.' }, ...WRITE_FIELDS }, ['op']),
     handler: async (args, pof) => {
-      const gameId = gameIdArg(args);
-      const op = oneOf(args, 'op', STATUS_WRITE_OPS);
+      const op = oneOf(args, 'op', [...STATUS_WRITE_OPS, ...SERIES_WRITE_OPS] as const);
+      const inSeries = (SERIES_WRITE_OPS as readonly string[]).includes(op);
+      const path = inSeries ? '/api/series/' + seriesIdArg(args, 'seriesId') + '/write' : statusPaths.write(gameIdArg(args));
       const body: Rec = { op };
       const docField = (FLOOR_DOC_FIELDS as Record<string, string>)[op];
       if (docField !== undefined) {
@@ -803,13 +818,13 @@ export const STATUS_TOOLS: ToolDef[] = [
         if (!isObj(doc)) throw new Error(`"${docField}" must be the ${op === 'setLore' ? 'pof.lore/1' : 'pof.survey/1'} document (an object)`);
         Object.assign(body, doc);
         if (typeof args.by === 'string') body.by = args.by;
-        return pof.post(statusPaths.write(gameId), body);
+        return pof.post(path, body);
       }
       for (const [k, v] of Object.entries(args)) {
-        if (k === 'gameId' || k === 'op' || v === undefined || v === null) continue;
+        if (k === 'gameId' || k === 'seriesId' || k === 'owner' || k === 'op' || v === undefined || v === null) continue;
         body[k] = v;
       }
-      return pof.post(statusPaths.write(gameId), body);
+      return pof.post(path, body);
     },
   },
   {

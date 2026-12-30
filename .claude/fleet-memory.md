@@ -334,3 +334,6 @@ KIND is one of:
 
 - [2026-12-30] [game-status] DELIVERED: Record pages resume by stored position and retain the initial revision mark, search results carry bounded editable excerpts, and guarded writes detect edits under any writer name.
 - [2026-12-30] [floor] DELIVERED: art round detail honors the environment art root and counts unmatched answers, lore preserves Japanese names and hides source paths in facet previews, and the proof and media readers respect UTF-16 cut boundaries and EXIF thumbnail width.
+- [2026-12-30] [game-status] DELIVERED: Parts inherit series design rules, keep departure reasons with their findings, and receive relevant canon in the task brief.
+- [2026-12-30] [game-status] DELIVERED: Carry-over copies record facts with provenance and todo parts, settles source drift by field, and exposes series reads and writes to agents.
+- [2026-12-30] [floor] DELIVERED: The series page shows the paged canon, events in story order and field drift, with a Carries over room and direct canon links from Find.

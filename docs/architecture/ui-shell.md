@@ -1,6 +1,6 @@
 # Pages and shared UI
 
-Poof has three pages. The Floor Plan is the start page; the other two are opened from it and lead back to it. How the
+The Floor Plan is the start page. The other pages open from it and lead back to it. How the
 Floor Plan itself works is in [floor-plan.md](floor-plan.md).
 
 | Page | What it is | Address | Code |
@@ -8,6 +8,7 @@ Floor Plan itself works is in [floor-plan.md](floor-plan.md).
 | `/` | the Floor Plan of one game | `?g=<game>&at=<place>` | `src/components/floor/` |
 | `/voice` | takes to approve, parts to cast | `?g=<game>&from=<place>[&cast=<character>]` | `src/components/voice/` |
 | `/art` | old picture rounds, to look at | `?g=<game>&from=<place>` | `src/components/art/` |
+| `/series/[id]` | a series in story order, with its canon, events and record drift | `?part=<game>` or `?entry=<entry>` | `src/components/series/` |
 
 There is no login, no settings page and no menu of pages. `/layout`, the Floor Plan's older address, redirects to `/` and keeps
 its query (`next.config.ts`). `/story`, where the story map used to be, redirects to the Floor Plan's Story map of the game in `?g=`

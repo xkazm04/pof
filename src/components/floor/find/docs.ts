@@ -15,8 +15,10 @@ import { holeAsk } from '@/lib/floor/lore/words';
 import { plainName } from '@/lib/floor/lore/plain';
 import { summarize } from '../plan/summary';
 import { symbolFor, variantFor, type ArtVariant } from '../plan/symbols';
+import { CARRY_ROOM } from '@/lib/series/wire';
+import type { CanonRow } from '@/lib/series/wire';
 
-export type FindKind = 'area' | 'row' | 'lore' | 'hall';
+export type FindKind = 'area' | 'row' | 'lore' | 'hall' | 'canon';
 export interface FindDoc {
   kind: FindKind;
   g: string;
@@ -28,6 +30,7 @@ export interface FindDoc {
   /** What it is, in one word ("Room", "Character", "Decision"). */
   type: string;
   at: FloorAt;
+  series?: string;
   /** The room it belongs to ("Characters", "Codex / lore", "The Hall"); its group in the results. */
   where: string;
   note?: string;
@@ -56,6 +59,22 @@ export const coverageOf = (d: FindDoc): { label: string; state: string }[] =>
 export interface GameHead { gameId: string; title: string; wing: ReadonlyMap<string, string>; areas: ReadonlyMap<string, FloorL0Area> }
 export function headOf(gameId: string, l0: FloorL0): GameHead {
   return { gameId, title: l0.meta.title, wing: new Map(l0.groups.map((g) => [g.id, g.label])), areas: new Map(l0.areas.map((a) => [a.id, a])) };
+}
+
+export function* canonDocs(h: GameHead, series: NonNullable<FloorL0['series']>, rows: readonly CanonRow[], emit: Emit): Generator<void> {
+  for (const row of rows) {
+    const carry = row.carry[h.gameId];
+    emit({
+      kind: 'canon', g: h.gameId, gameTitle: h.title, id: row.id, series: series.id,
+      name: row.says, sub: `${series.title} · ${row.kind}`, type: 'Canon', where: `Canon · ${series.title}`,
+      at: { layer: 'room', room: CARRY_ROOM }, note: carry?.says !== row.says ? carry?.says : undefined,
+    }, {
+      fields: [row.kind, row.weight, series.title, ...row.about],
+      tail: [row.quote, ...(row.outcomes?.map((outcome) => outcome.says) ?? []), carry?.says].filter(Boolean).join(' '),
+      path: ['canon', series.title, h.title, h.gameId],
+    });
+    yield;
+  }
 }
 
 export function areaDocs(h: GameHead, l0: FloorL0, emit: Emit): void {

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CollectionId, RecordId } from '@/lib/game-status/recordShape';
+import { isWellFormedGameId } from '@/lib/games/types';
 
 const Path = z.string().regex(/^(?:name|category|state|summary|tags|data(?:\.[^.\s[\]]+)+)$/, 'must name a record field or a dotted data field');
 const Value = z.union([z.string(), z.number(), z.boolean()]);
@@ -43,6 +44,28 @@ export const RuleSchema = z.strictObject({
 });
 
 export type Rule = z.infer<typeof RuleSchema>;
+export const SeriesRuleSchema = RuleSchema.safeExtend({
+  since: z.string().refine(isWellFormedGameId, 'must be a game id'),
+  canon: z.array(RecordId).max(200).optional(),
+});
+export type SeriesRule = z.infer<typeof SeriesRuleSchema>;
+export const SetSeriesRulesSchema = z.strictObject({
+  rules: z.array(SeriesRuleSchema).min(1).max(200),
+  by: z.string().optional(),
+});
+export type SetSeriesRulesBody = z.input<typeof SetSeriesRulesSchema>;
+export interface SetSeriesRulesResult { added: number; updated: number; unchanged: number; total: number }
+export const DepartRuleSchema = z.strictObject({
+  rule: RecordId,
+  reason: z.string().trim().min(1).max(4000),
+  by: z.string().optional(),
+});
+export type DepartRuleBody = z.input<typeof DepartRuleSchema>;
+export interface RuleDeparture { reason: string; by: string; at: string }
+export const RuleReadId = z.union([
+  RecordId,
+  z.string().regex(/^series~[A-Za-z0-9][A-Za-z0-9:._-]{0,119}$/),
+]);
 export const RULE_STATES = ['holds', 'broken', 'unknown'] as const;
 
 export function ruleCollections(rule: Rule): string[] {

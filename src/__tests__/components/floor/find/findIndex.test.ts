@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { floorFixture } from '@/lib/floor/fixtures';
 import { indexGame } from '@/components/floor/find/findIndex';
 import { completions, findAll, homeSections, sectionsOf, tips } from '@/components/floor/find/groups';
-import { coverageOf } from '@/components/floor/find/docs';
+import { canonDocs, coverageOf, headOf } from '@/components/floor/find/docs';
 import { distance, norm } from '@/components/floor/find/text';
 import { parseQuery } from '@/components/floor/find/query';
 import { buildDocket } from '@/components/floor/hall/docket';
@@ -17,6 +17,23 @@ const hits = (q: string, opts = {}) => findAll([rtai, pof], q, here, opts);
 const docs = (q: string, opts = {}) => hits(q, opts).groups.flatMap((g) => g.docs);
 
 describe('Find: what is indexed', () => {
+  it('finds canon by name, outcome or the words that hold, once across the series', () => {
+    const indexes = ['rtai', 'pof'].map((id) => {
+      const ix = new GameIndex(id);
+      for (const _ of canonDocs(headOf(id, floorFixture('rtai').l0), { id: 'shore', title: 'The Shore' }, [{
+        id: 'flood', kind: 'event', says: 'The harbour flooded.', about: ['Seaforth'], since: 'rtai',
+        weight: 'fixed', from: { game: 'rtai', node: 'event:flood' }, quote: 'The harbour was lost.',
+        outcomes: [{ id: 'lost', says: 'The lighthouse crumbled.' }, { id: 'safe', says: 'The lighthouse held.' }],
+        stands: 'all', carry: { [id]: { entry: 'flood', state: 'changed', says: 'The bay emptied.' } },
+      }], ix.add)) { /* Consume the generator. */ }
+      return ix;
+    });
+    for (const query of ['Seaforth', 'crumbled', 'emptied']) {
+      const matches = findAll(indexes, query, here, { scope: 'canon' });
+      expect(matches.total).toBe(1);
+      expect(matches.groups[0].docs[0]).toMatchObject({ kind: 'canon', series: 'shore', id: 'flood' });
+    }
+  });
   it('rooms, records, lore and Hall matters, each with the place it opens', () => {
     expect([...new Set(rtai.docs.map((d) => d.kind))].sort()).toEqual(['area', 'hall', 'lore', 'row']);
     expect(rtai.docs.find((d) => d.kind === 'area' && d.id === 'characters')?.at).toEqual({ layer: 'room', room: 'characters' });

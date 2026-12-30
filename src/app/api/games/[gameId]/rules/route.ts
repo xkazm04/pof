@@ -3,13 +3,13 @@ import { z } from 'zod';
 import { apiError, apiSuccess } from '@/lib/api-utils';
 import { CollectionId, RecordId } from '@/lib/game-status/recordShape';
 import { rulesRead } from '@/lib/game-status/rules';
-import { RULE_STATES } from '@/lib/game-status/ruleShape';
+import { RULE_STATES, RuleReadId } from '@/lib/game-status/ruleShape';
 import { getStatusDb } from '@/lib/game-status/statusDb';
 import { resolveGame } from '@/lib/games/registered/registeredGames';
 
 const Query = z.object({
   state: z.enum(RULE_STATES).optional(),
-  rule: RecordId.optional(),
+  rule: RuleReadId.optional(),
   collection: CollectionId.optional(),
   record: RecordId.optional(),
 });

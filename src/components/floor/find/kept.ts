@@ -10,6 +10,7 @@ import { buildDocket, queueOf, recordedNow } from '../hall/docket';
 import { hallMemory } from '../hall/hallMemory';
 import { hallDocs, headOf, type Places } from './docs';
 import type { GameIndex } from './engine';
+import type { CanonRow } from '@/lib/series/wire';
 
 /** `l2`, `lore`, `story`, `combat`, `hall` or `room:<id>`. */
 export type Part = string;
@@ -19,6 +20,7 @@ export interface Kept {
   rooms: Map<string, FloorL1 | null>;
   l2Index?: FloorL2Index;
   lore?: FloorLore | null;
+  canon?: { series: string; rows: CanonRow[] };
   /** Which of the places beside the rooms the game has. */
   places: Places;
   hall?: FloorHall;

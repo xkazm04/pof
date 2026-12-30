@@ -156,6 +156,7 @@ export const FloorL0Schema = z.strictObject({
   images: z.record(z.string(), z.string().max(400)).optional(),
   /** The game's work rooms with a page of their own (`/voice`, `/art`); absent = none. */
   workRooms: z.array(z.enum(['voice', 'art'])).min(1).optional(),
+  series: z.strictObject({ id: Id, title: ShortText }).optional(),
   /** What agents wrote that belongs to no decision, newest first; `newest`: the history id of the first line. */
   written: z.strictObject({
     newest: Count,
