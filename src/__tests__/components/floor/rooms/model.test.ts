@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { floorFixture } from '@/lib/floor/fixtures';
 import type { FloorL1 } from '@/lib/floor/types';
 import { compileSearch, indexRoom, passes } from '@/components/floor/rooms/model/catalog';
-import { deriveView, initialView, locate, PAGE_SIZE } from '@/components/floor/rooms/model/view';
+import { deriveView, initialView, locate, pageOf, PAGE_SIZE } from '@/components/floor/rooms/model/view';
 import { economyKpis, extraColumns, hostRoom, ledgerItems, lineStats, plannedFact } from '@/components/floor/rooms/model/story';
 import { stripTracks, MAX_BINS } from '@/components/floor/rooms/mast/stripRuns';
 import { roomPlan, wingRooms, railFigure } from '@/components/floor/rooms/model/rail';
@@ -51,6 +51,27 @@ describe('room catalog', () => {
     const v = { ...initialView(acts, 'story'), mode: 'acts' as const };
     expect(deriveView(acts, v).overview).toBe(true);
     expect(deriveView(acts, { ...v, q: 'line' }).overview).toBe(false);
+  });
+
+  it('locates the only row on the first page and falls back to that page when the row is gone', () => {
+    const c = coll('characters');
+    const single = indexRoom({ ...c, rows: c.rows.slice(0, 1) });
+    const row = single.entries[0];
+    expect(locate(single, 'library', row)).toMatchObject({ page: 0, sel: row.id });
+    const empty = indexRoom({ ...c, rows: [] });
+    const view = locate(empty, 'library', row);
+    expect(view.page).toBe(0);
+    expect(pageOf(deriveView(empty, view).visible, view.page)).toEqual([]);
+  });
+
+  it('locates a row on the last page of a large room after damaged rows are put first', () => {
+    const c = coll('characters');
+    const rows = Array.from({ length: 5001 }, (_, i) => ({ ...c.rows[0], id: `row-${i}`, unreadable: i === 5000 }));
+    const many = indexRoom({ ...c, rows });
+    const target = many.entries[4999];
+    const view = locate(many, 'library', target);
+    expect(view.page).toBe(50);
+    expect(pageOf(deriveView(many, view).visible, view.page)).toEqual([target]);
   });
 });
 

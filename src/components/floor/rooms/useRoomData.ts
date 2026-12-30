@@ -40,6 +40,12 @@ const VOICE_ROOM = 'voice-lines';
 
 const value = <T,>(r: { ok: true; data: T } | { ok: false; error: string }, fallback: T): T => (r.ok ? r.data : fallback);
 
+/** The parts RoomPage can render as the room body. */
+function hasRoomContent(data: RoomData | null): boolean {
+  const c = data?.collection;
+  return Boolean(c && (c.rows.length || c.facts?.length || c.lists?.length || c.cards?.length));
+}
+
 /** `kept`: what the page shows of this room now, asked for once the answers are here. */
 async function load(source: FloorSource, gameId: string, asked: string, theme: PofTheme | null | undefined, kept: () => RoomData | null): Promise<RoomLoad> {
   const l0r = await source.l0(gameId);
@@ -67,7 +73,7 @@ async function load(source: FloorSource, gameId: string, asked: string, theme: P
     status: 'ready',
     data: {
       room, openedAsGuest: room !== asked, l0,
-      collection: value(c, was?.collection ?? null), failed: c.ok || (was && !was.failed) ? null : c.error,
+      collection: value(c, was?.collection ?? null), failed: c.ok || hasRoomContent(was) ? null : c.error,
       guest: value(g, was?.guest ?? null), voice: value(v, was?.voice ?? null), index: value(ix, was?.index ?? {}),
       graphics: dir?.ok ? Boolean(dir.data.graphics) : was?.graphics ?? false, theme: value(th, was?.theme ?? null), hall: value(h, was?.hall ?? null),
     },
@@ -116,7 +122,13 @@ export function useRoomData(source: FloorSource, gameId: string, room: string, t
     const kept = () => (shown.current.key === key ? shown.current.data : null);
     load(source, gameId, room, theme, kept).then(
       (r) => { if (live) setState((was) => (was.key === key && sameLoad(was.load, r) ? was : { key, load: r })); },
-      (e: unknown) => { if (live && !kept()) setState({ key, load: { status: 'error', error: e instanceof Error ? e.message : String(e) } }); },
+      (e: unknown) => {
+        if (!live) return;
+        const data = kept();
+        if (hasRoomContent(data)) return;
+        const error = e instanceof Error ? e.message : String(e);
+        setState({ key, load: data ? { status: 'ready', data: { ...data, failed: error } } : { status: 'error', error } });
+      },
     );
     return () => { live = false; };
   }, [source, gameId, room, theme, key, attempt]);

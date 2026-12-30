@@ -202,7 +202,7 @@ the server's models are not read.
 and callers of one key share a request. `data/live.ts` refreshes on the game's status stream and when the tab comes back.
 After a successful write call `invalidateFloor(gameId)`. A surface starts from `source.peek`, does not key on the identity
 of `source`, and keeps what it shows when a background check fails. A room keeps each part it already has the same way
-(`rooms/useRoomData.ts`); with nothing to keep it says that the read failed, with **Try again**, never that the room is empty.
+(`rooms/useRoomData.ts`). If the room has no rows, facts, lists or cards to keep, it shows the read failure and **Try again**.
 
 **The page says when it could not refresh.** A failed refresh never empties the page and never passes as current. The
 cache remembers each model whose last read failed, `data/live.ts` reports a broken stream (`data/health.ts`), and
@@ -322,6 +322,9 @@ those records. A record page links back to the rules it breaks.
 A room nothing measures offers a request for the agent; an address that names no room of the game offers none.
 
 - **One index per collection** (`rooms/model/visibleIds.ts`, `roomIndex`), shared by the room and the record page's pager.
+- **Search matches names in the script they are written in.** Common accents and apostrophes are folded.
+- **The coverage strip opens the page containing the chosen row.** The page number follows the table's display order,
+  including damaged rows placed first.
 - **What a filter offers is what the list holds.** Acts head a story room and are not rows of it (`storyEntries`), so they
   are not counted. A value is worded by `filterWords` (`rooms/model/columns.ts`), in the form and on the tag alike.
 - **The keys walk `data-pick`** (`rooms/useRoomKeys.ts`): the number of a record in its list. Each one takes the focus, also

@@ -37,14 +37,15 @@ export function fieldText(x: unknown, k: string): string {
   return x === undefined || x === null ? 'Unspecified' : String(x);
 }
 
-/** Search normal form: lower case, no accents, no apostrophes, words split on anything else. */
+/** Search normal form: lower case, fold common accents and apostrophes, keep letters, numbers and script marks. */
 export function norm(x: unknown): string {
   return String(x ?? '')
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/['\u2019]/g, '')
-    .replace(/[^a-z0-9]+/g, ' ')
+    .normalize('NFC')
+    .replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ')
     .trim();
 }
 
