@@ -931,10 +931,19 @@ export interface GaitState {
   readonly recovering?: Side;
 }
 
+/** Compare measurement and walk parameter values without depending on object key order. */
+function settingsKey(value: RigMeasurements | WalkParams): string {
+  return JSON.stringify(value, (_key, item: unknown) => {
+    if (item === null || typeof item !== 'object' || Array.isArray(item)) return item;
+    const fields = item as Record<string, unknown>;
+    return Object.fromEntries(Object.keys(fields).sort().map((key) => [key, fields[key]]));
+  });
+}
+
 const rigCache = new Map<string, RigInstance>();
 /** The rig of a body, built once per distinct measurements (`rigFor` is pure, so the cache cannot change a result). */
 function rigOf(body: RigMeasurements): RigInstance {
-  const key = JSON.stringify(body);
+  const key = settingsKey(body);
   let r = rigCache.get(key);
   if (!r) {
     r = rigFor(body);
@@ -997,7 +1006,7 @@ function remainingPath(g: GaitState, t: number, from: Vec2): Vec2[] {
 function walksAlready(g: GaitState, t: number, here: Vec2, params: WalkParams, cmd: WalkCommand): boolean {
   // A shove has moved the plan's end off the place it was made for: the walk must be planned again to get there.
   if (Math.hypot(g.offset[0], g.offset[1]) > 1e-6 || g.armAbduction !== cmd.armAbduction) return false;
-  if (JSON.stringify(plain(params)) !== JSON.stringify(g.plan.params) || JSON.stringify(plain(cmd.body)) !== JSON.stringify(g.body)) return false;
+  if (settingsKey(params) !== settingsKey(g.plan.params) || settingsKey(cmd.body) !== settingsKey(g.body)) return false;
   const ahead = remainingPath(g, t, here).slice(1);
   const asked = cmd.path.slice(1);
   return ahead.length === asked.length && ahead.every((p, i) => Math.hypot(p[0] - asked[i][0], p[1] - asked[i][1]) < 1e-6);

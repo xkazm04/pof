@@ -8,6 +8,7 @@
  *   frame with probability `accuracy`, otherwise one frame outside the unassisted clean window.
  */
 import type { Content, SkillDef } from './content.ts';
+import { backRowMultiplier } from './effects.ts';
 import { draw, type RngState } from './rng.ts';
 import type { BattleState, Command, UnitState } from './state.ts';
 
@@ -54,7 +55,7 @@ function expectedDamage(v: View, actor: UnitState, sk: SkillDef, target: UnitSta
     const guard = stat(v, target, e.scale === 'atk' ? 'def' : 'res');
     let raw = (e.power / 100) * stat(v, actor, e.scale) * (rules.defenseK / (rules.defenseK + guard));
     if (useAffinity && e.element !== undefined) raw *= v.c.units[target.def].affinities?.[e.element] ?? 1;
-    total += raw * timingMul;
+    total += raw * backRowMultiplier(e.scale, target, rules.backRowTaken) * timingMul;
   }
   return Math.min(total, target.hp);
 }

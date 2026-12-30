@@ -47,9 +47,20 @@ function read(abs: string, from: number, length: number): Buffer {
 
 const decode = (bytes: Buffer, encoding: Encoding): string => new TextDecoder(encoding).decode(bytes);
 
-/** The beginning ends and the end begins at a line when there is one near, so neither shows half a line. */
-function trimmed(head: Buffer, tail: Buffer, wide: boolean): [Buffer, Buffer] {
-  if (wide) return [head, tail];
+/** Keep UTF-16 reads aligned and leave out any surrogate pair split by the cut. */
+function trimWide(head: Buffer, tail: Buffer, encoding: 'utf-16le' | 'utf-16be', size: number): [Buffer, Buffer] {
+  const unit = (bytes: Buffer, offset: number) => encoding === 'utf-16le' ? bytes.readUInt16LE(offset) : bytes.readUInt16BE(offset);
+  const end = head.length - head.length % 2;
+  const start = (size - tail.length) % 2;
+  const last = unit(head, end - 2), first = unit(tail, start);
+  return [
+    head.subarray(0, last >= 0xd800 && last <= 0xdbff ? end - 2 : end),
+    tail.subarray(first >= 0xdc00 && first <= 0xdfff ? start + 2 : start),
+  ];
+}
+
+/** UTF-8 previews break at a nearby line where possible, and otherwise at a character boundary. */
+function trimmed(head: Buffer, tail: Buffer): [Buffer, Buffer] {
   const last = head.lastIndexOf(10), first = tail.indexOf(10);
   let start = first >= 0 && first < tail.length / 2 ? first + 1 : 0;
   while (start < tail.length && (tail[start] & 0xc0) === 0x80) start++;
@@ -80,9 +91,7 @@ export function proofText(game: FloorGame, asked: string | null): Response {
   let head = read(abs, 0, whole ? size : HEAD_BYTES), tail = whole ? Buffer.alloc(0) : read(abs, size - TAIL_BYTES, TAIL_BYTES);
   const encoding = encodingOf(head, tail);
   if (!encoding) return apiError('This file is not text, so Poof can not show it here.', 415);
-  if (!whole) [head, tail] = trimmed(head, tail, encoding !== 'utf-8');
-  // An end read on its own has no mark of its own: it starts on an even byte, in the order the mark named.
-  if (encoding !== 'utf-8' && size % 2) tail = tail.subarray(1);
+  if (!whole) [head, tail] = encoding === 'utf-8' ? trimmed(head, tail) : trimWide(head, tail, encoding, size);
   const first = decode(head, encoding), body = first + decode(tail, encoding);
   const reader = fileReader(game.id, places);
   const changed = checks.map((c) => (c.file_size != null ? reader.content(c) : undefined)).filter((c) => c?.state === 'changed').pop();

@@ -22,6 +22,8 @@ export interface SaveStore {
 export interface KvSeam {
   get(key: string): Promise<unknown>;
   put(key: string, value: unknown): Promise<void>;
+  /** Check the current value and write in one transaction on a shared backing store. */
+  putIf?(key: string, value: unknown, accept: (current: unknown) => boolean): Promise<void>;
   delete(key: string): Promise<boolean>;
   keys(prefix: string): Promise<string[]>;
   /** Resolves when the backing store opens; rejects when it is denied. */
@@ -53,18 +55,42 @@ function describe(e: unknown): { reason: 'quota' | 'unavailable'; detail: string
   return { reason: 'unavailable', detail: name === '' ? 'storage failed' : `storage failed: ${name}` };
 }
 
+// Seams without transactions serialize writes to the same slot across stores using that seam.
+const pendingWrites = new WeakMap<KvSeam, Map<string, Promise<void>>>();
+
+async function putInOrder(kv: KvSeam, key: string, doc: SaveDoc, accept: (current: unknown) => boolean): Promise<void> {
+  let pending = pendingWrites.get(kv);
+  if (pending === undefined) {
+    pending = new Map();
+    pendingWrites.set(kv, pending);
+  }
+  const write = (pending.get(key) ?? Promise.resolve()).then(async () => {
+    if (accept(await kv.get(key))) await kv.put(key, doc);
+  });
+  const tail = write.catch(() => {});
+  pending.set(key, tail);
+  try {
+    await write;
+  } finally {
+    if (pending.get(key) === tail) pending.delete(key);
+  }
+}
+
 export function createSaveStore(kv: KvSeam, options: SaveStoreOptions = {}): SaveStore {
   const ceiling = (gameId: string): number | undefined =>
     typeof options.maxV === 'function' ? options.maxV(gameId) : options.maxV;
 
-  /** Read and validate one stored document; undefined when the slot is empty. */
-  async function read(gameId: string, slot: string): Promise<StoreResult<SaveDoc | undefined>> {
-    const raw = await kv.get(keyOf(gameId, slot));
+  /** Validate one stored document; undefined when the slot is empty. */
+  function decode(raw: unknown, slot: string): StoreResult<SaveDoc | undefined> {
     if (raw === undefined) return { ok: true, value: undefined };
     if (newerFormat(raw)) return refuse('newer-version', `the save in ${slot} was written by a newer version`);
     const parsed = parseSave(raw);
     if (!parsed.ok) return refuse('invalid', `stored save ${slot} is damaged`);
     return { ok: true, value: parsed.value };
+  }
+
+  async function read(gameId: string, slot: string): Promise<StoreResult<SaveDoc | undefined>> {
+    return decode(await kv.get(keyOf(gameId, slot)), slot);
   }
 
   async function guard<T>(fn: () => Promise<StoreResult<T>>): Promise<StoreResult<T>> {
@@ -114,14 +140,20 @@ export function createSaveStore(kv: KvSeam, options: SaveStoreOptions = {}): Sav
         if (!saveHashMatches(doc)) return refuse('invalid', 'hash does not match the payload');
         const max = ceiling(doc.gameId);
         if (max !== undefined && doc.v > max) return refuse('newer-version', `save v${doc.v} is newer than v${max}`);
-        const existing = await read(doc.gameId, doc.slot);
-        // A damaged save may be written over; one from a newer version never.
-        if (!existing.ok && existing.reason === 'newer-version') return existing;
-        if (existing.ok && existing.value !== undefined && existing.value.v > doc.v) {
-          return refuse('newer-version', `${doc.slot} holds a v${existing.value.v} save; refusing to overwrite it with v${doc.v}`);
-        }
-        await kv.put(keyOf(doc.gameId, doc.slot), doc);
-        return { ok: true, value: summaryOf(doc) };
+        const key = keyOf(doc.gameId, doc.slot);
+        let result: StoreResult<SaveSummary> = { ok: true, value: summaryOf(doc) };
+        const accept = (raw: unknown): boolean => {
+          const existing = decode(raw, doc.slot);
+          // A damaged save may be written over; one from a newer version never.
+          if (!existing.ok && existing.reason === 'newer-version') result = existing;
+          if (existing.ok && existing.value !== undefined && existing.value.v > doc.v) {
+            result = refuse('newer-version', `${doc.slot} holds a v${existing.value.v} save; refusing to overwrite it with v${doc.v}`);
+          }
+          return result.ok;
+        };
+        if (kv.putIf === undefined) await putInOrder(kv, key, doc, accept);
+        else await kv.putIf(key, doc, accept);
+        return result;
       }),
     delete: (gameId, slot) =>
       guard(async () => {
@@ -194,19 +226,36 @@ export function idbKv(options: IdbKvOptions = {}): KvSeam {
   };
   const tx = async (mode: IDBTransactionMode): Promise<IDBObjectStore> => (await db()).transaction(storeName, mode).objectStore(storeName);
 
+  async function write(key: string, value: unknown, accept?: (current: unknown) => boolean): Promise<void> {
+    const store = await tx('readwrite');
+    await new Promise<void>((resolve, reject) => {
+      const transaction = store.transaction;
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = (event) => reject((event.target as IDBRequest | null)?.error ?? transaction.error ?? new Error('IndexedDB write failed'));
+      transaction.onabort = () => reject(transaction.error ?? new Error('IndexedDB write aborted'));
+      if (accept === undefined) {
+        store.put(value, key);
+        return;
+      }
+      const read = store.get(key);
+      // The success callback runs while the transaction is active.
+      read.onsuccess = () => {
+        try {
+          if (accept(read.result)) store.put(value, key);
+        } catch (error) {
+          reject(error);
+          transaction.abort();
+        }
+      };
+    });
+  }
+
   return {
     async get(key) {
       return request((await tx('readonly')).get(key));
     },
-    async put(key, value) {
-      const store = await tx('readwrite');
-      await request(store.put(value, key));
-      await new Promise<void>((resolve, reject) => {
-        store.transaction.oncomplete = () => resolve();
-        store.transaction.onerror = () => reject(store.transaction.error ?? new Error('IndexedDB write failed'));
-        store.transaction.onabort = () => reject(store.transaction.error ?? new Error('IndexedDB write aborted'));
-      });
-    },
+    put: write,
+    putIf: write,
     async delete(key) {
       const store = await tx('readwrite');
       const had = (await request(store.count(key))) > 0;

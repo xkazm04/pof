@@ -18,6 +18,10 @@ function clone<T>(v: T): T {
   return JSON.parse(JSON.stringify(v)) as T;
 }
 
+export function backRowMultiplier(scale: 'atk' | 'mag', target: UnitState, backRowTaken: number): number {
+  return scale === 'atk' && target.row === 'back' ? backRowTaken : 1;
+}
+
 export function applyEffect(w: Work, e: PrimitiveEffect, actor: string, targets: readonly string[], graded?: Graded): void {
   const src = unitOf(w, actor);
   if (src === undefined) return;
@@ -32,7 +36,7 @@ export function applyEffect(w: Work, e: PrimitiveEffect, actor: string, targets:
         const guard = statOf(w, t, e.scale === 'atk' ? 'def' : 'res');
         let raw = (e.power / 100) * atk * (rules.defenseK / (rules.defenseK + guard));
         if (e.element !== undefined) raw *= defOf(w, t).affinities?.[e.element] ?? 1;
-        if (e.scale === 'atk' && t.row === 'back') raw *= rules.backRowTaken;
+        raw *= backRowMultiplier(e.scale, t, rules.backRowTaken);
         let grade: Grade | undefined;
         if (graded !== undefined && (graded.kind === 'attack' || t.side === 'allies')) {
           grade = graded.grade;

@@ -105,6 +105,7 @@ export const sentence = (t: string | undefined): string => {
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
 };
 
-/** Lower-cased, accent-free, single-spaced: the search key (the prototype's `Catalog.norm`). */
+/** Search key: lower-case, Latin accents folded, and Unicode letters and numbers kept. */
 export const norm = (s: string): string =>
-  String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['\u2019]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  String(s ?? '').toLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1')
+    .normalize('NFC').replace(/['\u2019]/g, '').replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();

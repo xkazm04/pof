@@ -506,8 +506,14 @@ export function submitPart(gameId: string, body: SubmitPartBody, opts: WriteOpts
     if (noVariants.length) refuse(`these items are picks: give them variants (or an explorationId): ${noVariants.map((i) => i.id).join(', ')}`);
     const title = b.title?.trim() || undefined;
     const name = title ?? row.title;
+    // Only the owner's review can record a pick.
+    const items = b.items.map((item) => {
+      const submitted = { ...item };
+      delete submitted.picked;
+      return submitted;
+    });
     if (spec.gate === 'review') {
-      setPart(db, gameId, row.id, part.idx, { state: 'review', items: b.items }, at);
+      setPart(db, gameId, row.id, part.idx, { state: 'review', items }, at);
       setRow(db, row, { state: 'review', title }, at);
       mirror(db, gameId, row, 'review', `Waiting for your review: ${part.title}`, at);
       appendHistory(db, gameId, at, { who, kind: 'thought-part', from: part.state, to: 'review', what: `Part ready for your review: ${labels(b.items)} (${name})` });
@@ -516,7 +522,7 @@ export function submitPart(gameId: string, body: SubmitPartBody, opts: WriteOpts
     const nextIndex = part.idx + 1;
     const next = partRows(db, gameId, row.id).find((p) => p.idx === nextIndex);
     if (!next) refuse(`part ${part.idx} runs on by itself but no part follows it (a recipe must end in review)`, 500);
-    setPart(db, gameId, row.id, part.idx, { state: 'approved', items: b.items }, at);
+    setPart(db, gameId, row.id, part.idx, { state: 'approved', items }, at);
     setPart(db, gameId, row.id, nextIndex, { state: 'running' }, at);
     setRow(db, row, { state: 'running', part_index: nextIndex, turns: 0, title }, at);
     mirror(db, gameId, row, 'running', `Working on: ${next.title}`, at);

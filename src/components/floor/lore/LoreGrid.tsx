@@ -9,7 +9,8 @@ import { LoreRow, shortName, type RowMark } from './LoreRow';
 import { ActBand, Strips, type StripMarks } from './StoryHead';
 import { useHot, type HotStore } from './hot';
 import { FAMILY_NAME, FAMILY_ORDER, actLabel, facetLong, facetShort, facetWord, plural, timelineWord } from '@/lib/floor/lore/words';
-import { noteWords } from '@/lib/floor/lore/cite';
+import { noteWords, quoteWords } from '@/lib/floor/lore/cite';
+import { plainQuote } from '@/lib/floor/lore/plain';
 import { cx } from './select';
 import s from './LoreBoard.module.css';
 
@@ -34,7 +35,8 @@ function ReadOut({ b, cap, hot }: { b: Board; cap: number; hot: HotStore }) {
   if (h.facet) {
     const r = b.rows[h.facet.n], x = r.f[h.facet.k];
     const st = x.state ?? null;
-    const say = noteWords(x.note, b.ids) || plain(x.excerpt ?? x.quotes?.[0]?.excerpt)
+    const excerpt = x.excerpt ?? x.quotes?.[0]?.excerpt;
+    const say = noteWords(x.note, b.ids) || (excerpt && plain(plainQuote(quoteWords(excerpt), b.ids) ?? undefined))
       || (st !== 'unknown' ? '' : r.sec === 'threads' ? 'Where it is planted is not recorded.' : 'No document has a place for it.');
     return (
       <>

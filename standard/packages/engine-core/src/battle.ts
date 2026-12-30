@@ -390,11 +390,11 @@ function grade(w: Work, pressFrame: number | undefined): void {
   advanceTurns(w);
 }
 
-/** Advance time; deadlines inside the span fire at their own frame, so tick(a)+tick(b) = tick(a+b). */
+/** Fire deadlines at their own frame and stop at battle end, so tick(a)+tick(b) = tick(a+b). */
 function tick(w: Work, frames: number): void {
   const target = w.s.frame + frames;
   for (;;) {
-    if (w.s.phase === 'ended') break;
+    if (w.s.phase === 'ended') return;
     const due = deadline(w.s);
     if (due === undefined || due > target) break;
     w.s.frame = Math.max(w.s.frame, due);

@@ -17,7 +17,7 @@ When the Shogun calls down a wall of fire, line up with a gap or dash straight t
 | Action | Keyboard | Mouse | Touch |
 | --- | --- | --- | --- |
 | Move | WASD or arrows | Click a destination or hold and drag | Drag anywhere on the floor |
-| Dash | Space or Shift | Right-click a destination or click the sword | Tap the sword with a second thumb |
+| Dash | Space or Shift | Right-click a destination, including while dragging, or click the sword | Tap the sword with a second thumb |
 | Choose a blessing | 1, 2, 3 or left/right and Enter | Click a card | Tap a card |
 | Pause or resume | Esc or P | Pause button or Resume | Pause button or Resume |
 | Toggle sound | M | Speaker button | Speaker button |

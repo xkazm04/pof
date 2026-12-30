@@ -86,6 +86,19 @@ describe('game-runs close', () => {
     expect(r.text).toMatch(/kept scratch/);
   });
 
+  it('keeps uncommitted files when scratch itself is an unreadable worktree', () => {
+    const { home: h, run } = home();
+    const scratch = path.join(run, 'scratch');
+    const draft = path.join(scratch, 'draft.txt');
+    const contents = 'Uncommitted capture script';
+    put(draft, contents);
+    put(path.join(scratch, '.git'), 'gitdir: missing-worktree-metadata\n');
+
+    const result = close(h, 'demo', 'n1');
+    expect(result.code, result.text).toBe(1);
+    expect(fs.readFileSync(draft, 'utf8')).toBe(contents);
+  });
+
   it('stops before deleting anything when worktrees.json is broken', () => {
     const { home: h, run } = home();
     put(path.join(run, 'worktrees.json'), '["C:/a",');

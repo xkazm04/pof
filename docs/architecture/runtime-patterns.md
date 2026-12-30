@@ -86,7 +86,8 @@ There is no commit hook and no CI: a hook over a shared checkout would put one s
 Two commands stand in for them.
 
 - **`npm run check:scoped -- <files>`** is the check of one piece of work (`scripts/scoped-check.mjs`; what it runs is in
-  `CLAUDE.md`). A new guard needs no registration: a test that lists a folder is one (`scripts/guard-tests.mjs`).
+  `CLAUDE.md`). If TypeScript exits unsuccessfully without diagnostics on the initial check or on a retry, the check fails.
+  A new guard needs no registration: a test that lists a folder is one (`scripts/guard-tests.mjs`).
 - **`npm run validate`** is the full check (`scripts/validate.mjs`, its `PARTS`). Every part runs also after a red one, and
   it ends with a table of part, result, time and the first lines that say why; the exit code is 1 when any part is not green.
   Each part's output stays in `node_modules/.cache/pof-validate/`. `--only lint,build` runs some of them. The short parts

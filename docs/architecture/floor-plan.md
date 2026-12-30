@@ -366,7 +366,8 @@ sounds in the viewers, everything else in a plain text reader. The reader is `GE
 (`read/proof/text.ts`). Because the server is open to the local network, it serves a file only when a claim, check or
 record of that game names it right now (`read/proof/named.ts`), never one whose name usually holds secrets
 (`read/proof/secret.ts`), only from the game's two folders, only text, and only as `text/plain` with `nosniff`. A file
-over 256 KB shows its beginning and end and says how much is left out. Poof shows the file and reads nothing out of it.
+over 256 KB shows its beginning and end and says how much is left out. For UTF-16 logs, both fragments start and end on
+complete characters at the cut. Poof shows the file and reads nothing out of it.
 
 Rules for a record page:
 

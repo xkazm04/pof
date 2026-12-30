@@ -307,7 +307,8 @@ The three meet in one place: `@m/shelf/agent/AgentDialog` (mounted once per page
 `openAgent({ source?: HandoffContext, expanded? })` from `@m/shelf/agent/openAgent`, which dispatches the window
 event `poof:open-agent` (`expanded` opens "What your agent will do"). Every "Take Poof to your agent" CTA opens it. The device split runs in
 both directions: the Crate sends phones (max-width 760 px) and devices without WebGL2 to
-`/what-poof-does/phone/` before any art loads, and Ink's "Desktop version" link carries `?stay=1`,
+`/what-poof-does/phone/` before any art loads, keeping the link's fragment. Numbered Boss links open Ink's
+Boss scene, and the Ship link opens Web. Ink's "Desktop version" link carries `?stay=1`,
 which keeps a narrow screen on the Crate (a missing WebGL2 still redirects). Measured 2026-12-17:
 Crate first load 7.68 MB at 1920/1366 (prototype 9.48 MB), 16.7 ms median frame; Ink first-screen
 images 469 KB at 390x844 (prototype 1.83 MB); shelf image bytes equal to the prototype per route.

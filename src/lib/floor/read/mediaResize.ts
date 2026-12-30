@@ -27,8 +27,9 @@ async function make(abs: string, width: number): Promise<Buffer | null> {
   try {
     const img = sharp(abs);
     const m = await img.metadata();
+    const orientedWidth = m.autoOrient.width;
     // An animated WebP would lose its frames; a picture already this narrow gains nothing.
-    if ((m.pages ?? 1) > 1 || !m.width || m.width <= width) return null;
+    if ((m.pages ?? 1) > 1 || orientedWidth <= width) return null;
     return await img.rotate().resize({ width }).webp({ quality: QUALITY, effort: 2 }).toBuffer();
   } catch {
     return null; // not decodable here: the file itself is served

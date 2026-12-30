@@ -143,8 +143,9 @@ Whether a quest ran in the game is not read from its folder. An agent records th
 exists and reads, else Poof's; the list is the union of both folders, and the game's folder is only read. Every page, the
 ledger and its checks, the voices and the Story map take that copy. Art, council runs and judge reports stay in
 Poof's folder, and the council's command line tools keep judging Poof's copy. Each snapshot carries `origin`: which copy,
-what differs in plain words, and why a copy does not read. The judge report records no words, so it can only be said how
-many shown lines differ from Poof's copy, which the judge reads (`guards.judge.otherWords`).
+what differs in plain words, and why a copy does not read. The judge report records no words. When showing the game's
+copy, the line guard uses a score only if the line's ID and text match Poof's working copy. Changed or unmatched lines
+are treated as unjudged and counted in `guards.judge.otherWords`.
 
 `GET /api/games/gtai/quests` reads the folders on every call, and so does the Floor Plan. Nothing copies a quest or its
 checks into the database (records an earlier sync left in the catalog `contracts` are not read by the quest pages and are not touched).
@@ -179,7 +180,8 @@ gives another quest's state its type, or one whose absence moves a write in fron
   `ARC_VAR_NOT_OWNED`, `UNKNOWN_VAR` (quests may only add `q_*` variables), `READS_FUTURE_STATE`,
   `UNKNOWN_EXISTING_CHARACTER`, `NEW_CHARACTER_COLLIDES`, `NEW_CHARACTER_NO_DESIGN` (warn), plus
   `GRAPH_<code>` for every error the validator raises with the design merged in that it did not raise
-  without it. A graph finding on a variable a direct code already flagged is not repeated. The merge order is
+  without it. An existing character must have a cast entry independent of the quest being checked.
+  A graph finding on a variable a direct code already flagged is not repeated. The merge order is
   `storyOrder.ts`; a change to what the validator or the graph builder raises must keep `storyBlame.ts` exact
   (`storyBlame.test.ts` compares it with the two graphs).
 - **Economy guard** (`economyGuard.ts`) against `games/gtai/balance/quest-economy.json` (provisional; the
@@ -399,8 +401,8 @@ them, line by line, in play order. The page itself is described in [ui-shell.md]
 ## Art rounds (`/art`)
 
 A look-only archive of the old rounds: the pictures and what the owner said then. Pictures are judged in the Hall, for every game, so nothing here asks
-for an answer or writes one; the page says so and links to that Hall. It works for a game whose definition names an art folder (`GameDef.art.root`; gtai:
-`games/gtai/art-direction`).
+for an answer or writes one; the page says so and links to that Hall. The list, round detail and picture routes all use the same art folder, configured
+through `POF_GAME_ART_<ID>` or the game's `GameDef.art.root` default (gtai: `games/gtai/art-direction`).
 
 - A round is a folder of pictures under the art folder, directly or in `img/`. Its title is the first heading of `README.md`, else of `TARGETS.md`. Folders
   starting with `.` or `_` are skipped.
@@ -410,7 +412,8 @@ for an answer or writes one; the page says so and links to that Hall. It works f
   The art route has no `POST` (405).
 - A picture is matched to its entry in the round's `verdicts.json` by `<round>__<name>`, else by the older pages' `<entry.round>_<entry.image>`, else by the
   file name. The recorded word is shown in plain English (`keep`, `drop`, the older `iterate`, any other word as written), with the comment. Entries that match
-  no picture are counted in one line. `verdicts.json` and `verdicts.history.jsonl` stay in the game folder as they are.
+  no picture are counted in one line, including when those entries are the round's only recorded answers. `verdicts.json` and `verdicts.history.jsonl`
+  stay in the game folder as they are.
 - An answer typed while the page still took answers and never sent is still in that tab's `sessionStorage` (`pof:art-draft:<game>:<round>`). It is shown on
   its picture as "Not sent" text, and goes only when dismissed.
 - Code: `src/lib/games/art/`, `src/components/art/`. Tests: `src/__tests__/games/art/`, `src/__tests__/components/art/`.

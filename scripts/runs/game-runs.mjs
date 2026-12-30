@@ -116,7 +116,11 @@ function close() {
   const listed = listedWorktrees(run);
   // Worktrees first: one made inside scratch/ would otherwise go with it, uncommitted work included.
   const left = [...new Set([...listed, ...worktreesIn(scratch)])].filter((w) => fs.existsSync(w) && !dropWorktree(w));
-  const inScratch = left.filter((w) => w.toLowerCase().startsWith((scratch + path.sep).toLowerCase()));
+  const scratchPath = scratch.toLowerCase();
+  const inScratch = left.filter((w) => {
+    const worktreePath = w.toLowerCase();
+    return worktreePath === scratchPath || worktreePath.startsWith(scratchPath + path.sep);
+  });
   if (inScratch.length) out(`kept scratch: it holds ${inScratch.join(', ')}`);
   else { const freed = size(scratch); fs.rmSync(scratch, { recursive: true, force: true }); out(`deleted scratch: ${gb(freed)}`); }
   const keep = path.join(run, 'deliverables');
