@@ -1,5 +1,6 @@
 import { type ToolDef, reqStr, optStr, gameIdArg, EXAMPLE_GAME, obj, STR, BOOL, readOnly, writes, qs } from './shared.js';
 import { POOF_IS_OLDER, ownerInbox, phraseStudioItem } from './waiting.js';
+import { RESULT_MAX_CHARS } from './resultText.js';
 
 /**
  * The decide family (Decision Studio, 2026-12-18): the chat agent's side of the owner's Hall in the Floor Plan
@@ -194,7 +195,7 @@ export const DECIDE_TOOLS: ToolDef[] = [
     description:
       'What the owner did in the Hall, read here each turn instead of answers pasted into chat. Per exploration changed after `since` (every exploration without it), oldest change first: the decision id, question, state, '
       + 'the picked variant (label + summary; when they kept several, `kept` lists every one with its round and label, and `picked` is only the first), the owner\'s own answer (override) if they wrote one, the owner\'s exploration note (latest, plus the notes sent since; "pick B but darker"), verdicts with notes, and pending "more" requests. '
-      + 'Pass the answer\'s `next` as `since` on the following call. A pick is already written as the decision\'s answer in the status; act on the note and the requests.',
+      + 'Pass the answer\'s `next` as `since` on the following call. If `more` is true, keep polling to finish reading the changes. Explorations with the same timestamp are delivered together. A pick is already written as the decision\'s answer in the status; act on the note and the requests.',
     inputSchema: obj({
       gameId: GAME_ID,
       since: { type: 'string', description: 'ISO time: only explorations changed after it (use the previous answer\'s `next`).' },
@@ -205,14 +206,31 @@ export const DECIDE_TOOLS: ToolDef[] = [
       const res = await pof.get(decidePaths.answers(gameId, optStr(args, 'since')));
       const s = isObj(res) ? res : {};
       const answers = arr(s.answers).filter(isObj);
-      const requests = answers.reduce((n, a) => n + arr(a.pendingRequests).length, 0);
-      return {
-        ...s,
-        changed: answers.length,
-        note: answers.length
-          ? `${answers.length} exploration(s) changed.${requests ? ` ${requests} "more" request(s) wait (pof_decide_requests).` : ''} Next call: since "${String(s.next ?? '')}".`
-          : 'Nothing changed since then.',
-      };
+      let end = answers.length;
+      for (;;) {
+        const page = answers.slice(0, end);
+        const more = end < answers.length;
+        const next = more ? page.at(-1)?.updatedAt : s.next;
+        const requests = page.reduce((n, a) => n + arr(a.pendingRequests).length, 0);
+        const result = {
+          ...s,
+          answers: page,
+          next,
+          ...(more ? { more } : {}),
+          changed: page.length,
+          note: page.length
+            ? `${page.length} exploration(s) changed.${requests ? ` ${requests} "more" request(s) wait (pof_decide_requests).` : ''} Next call: since "${String(next ?? '')}".`
+            : 'Nothing changed since then.',
+        };
+        if (end < 2 || JSON.stringify(result).length <= RESULT_MAX_CHARS) return result;
+
+        // The API uses a strict timestamp filter. Keep all rows at the boundary on the same page.
+        const midpoint = Math.floor(end / 2);
+        const boundary = page.findIndex((answer) => answer.updatedAt === page[midpoint].updatedAt);
+        const firstGroupEnd = boundary || page.findIndex((answer) => answer.updatedAt !== page[0].updatedAt);
+        if (firstGroupEnd < 1) return result;
+        end = firstGroupEnd;
+      }
     },
   },
   {

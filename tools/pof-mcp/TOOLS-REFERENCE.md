@@ -416,7 +416,7 @@ The requests from the Hall that you serve, oldest first: a new round (the ones w
 
 ### `pof_decide_answers`
 
-What the owner did in the Hall, read here each turn instead of answers pasted into chat. Per exploration changed after `since` (every exploration without it), oldest change first: the decision id, question, state, the picked variant (label + summary; when they kept several, `kept` lists every one with its round and label, and `picked` is only the first), the owner's own answer (override) if they wrote one, the owner's exploration note (latest, plus the notes sent since; "pick B but darker"), verdicts with notes, and pending "more" requests. Pass the answer's `next` as `since` on the following call. A pick is already written as the decision's answer in the status; act on the note and the requests.
+What the owner did in the Hall, read here each turn instead of answers pasted into chat. Per exploration changed after `since` (every exploration without it), oldest change first: the decision id, question, state, the picked variant (label + summary; when they kept several, `kept` lists every one with its round and label, and `picked` is only the first), the owner's own answer (override) if they wrote one, the owner's exploration note (latest, plus the notes sent since; "pick B but darker"), verdicts with notes, and pending "more" requests. Pass the answer's `next` as `since` on the following call. If `more` is true, keep polling to finish reading the changes. Explorations with the same timestamp are delivered together. A pick is already written as the decision's answer in the status; act on the note and the requests.
 
 **Annotations:** read-only · idempotent
 
