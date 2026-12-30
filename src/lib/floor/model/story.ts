@@ -8,7 +8,7 @@
 import { z } from 'zod';
 import { COVERAGE_STATES } from '../states';
 
-/** An act of the story, in play order. */
+/** An act of the story, in play order as far as it is known (`notRecorded.order`). */
 export const StoryActSchema = z.object({ id: z.string().min(1), title: z.string().min(1) });
 /** Where quests happen: the rows of the board. */
 export const StoryPlaceSchema = z.object({ id: z.string().min(1), name: z.string().min(1) });
@@ -92,8 +92,8 @@ export const FloorStorySchema = z.object({
   problems: z.array(StoryProblemSchema),
   /** Present only for an imported story that names endings. */
   endings: z.array(StoryEndingSchema).optional(),
-  /** How many quests lack each fact, so the board can ask an agent for it. */
-  notRecorded: z.object({ act: z.number(), place: z.number(), line: z.number(), needs: z.number() }),
+  /** How many quests lack each fact, so the board can ask an agent for it. `order`: acts nobody gave a place among the others. */
+  notRecorded: z.object({ act: z.number(), place: z.number(), line: z.number(), needs: z.number(), order: z.number() }),
   /** Where the quests were read, in words. */
   sources: z.array(z.string()),
   /** A source that is there and could not be read, or that was left out, with the reason. */

@@ -1,5 +1,7 @@
 # Poof 3D Trial, Phase 1b: the Trial World and the First Asset Compiler Implementation Plan
 
+> **Retired 2026-12-22.** Poof's own 3D engine was removed in favour of Godot; this document is history. See "No 3D engine" in `docs/architecture/standard.md`.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Cook a deterministic 1024 m by 1024 m test world whose one playable profile holds more than 4 GiB of unique content after deduplication, and prove from the cooked files alone that it is real, decodable and able to demand five turnovers of the resident set.

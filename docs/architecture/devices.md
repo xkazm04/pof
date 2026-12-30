@@ -1,14 +1,24 @@
-# Devices: who may answer from another machine
+# Devices: who may use Poof from another machine
 
-Poof listens on the network, and everything can be read from anywhere. Answering, and anything that writes or starts an
-agent, works on the computer Poof runs on. Another device (a phone on the same network) asks once and is allowed once, at
-that computer. The guards that use this are in [runtime-patterns.md](runtime-patterns.md).
+Poof listens on the network, and opens only on the computer it runs on. Another device (a phone on the same network) asks
+once and is allowed once, at that computer; from then on it reads and answers. Until then it gets the page to ask on, and
+nothing of any game: no name, no picture, no list. The guards that use this are in [runtime-patterns.md](runtime-patterns.md).
+
+## The door
+
+`src/proxy.ts` stands before every API route and before `/voice` and `/art`, the pages the server fills with a game's
+words. It passes this computer, a device that was let in, and a tool with the operator token (`mayRead`, `src/lib/api-auth.ts`).
+Anything else gets a 403 that says how to ask, or from a page the Floor Plan, which holds nothing of a game itself. Open to
+anyone are only the three calls a device asks with: `/api/devices/me`, `/request` and `/claim`. A new page that the server
+fills must be named in the `matcher` there; `every-route.test.ts` reads every page and every route.
 
 ## This computer
 
 `peerOf` (`src/lib/devices/peer.ts`) reads the socket: a loopback address, or the address the computer was called at.
 `src/instrumentation.ts` stamps every request with the answer, over whatever the caller sent. A request a proxy or tunnel
-passed on (it carries forwarding headers) counts as another machine; so does a request with no stamp. `Host`, `Origin`,
+passed on (it carries forwarding headers) counts as another machine; so does a request with no stamp. The port answers a
+second or two before the stamp is in place, and nothing overwrites what such a request says of itself: so the stamp holds a
+mark only this process knows, and a request without it is sent once more (`cameTooEarly`, a 307 to the same address). `Host`, `Origin`,
 `Referer` and forwarded headers are never used to decide that a caller is here.
 
 In development (`npm run dev`) Next serves its page parts to known names only: `next.config.ts` lists this computer's own
@@ -46,14 +56,23 @@ port of the same address gets the cookie from the browser, but its writes name i
 
 ## In the pages
 
-`src/components/floor/shell/devices/`. A band under the Floor Plan's header, on every layer: on another device it says the
-device can look, not answer, with "Ask to use this device" and then the code; on the computer Poof runs on it shows who
-asks, with Refuse and Allow (nothing takes the focus, and Allow waits `arrivalGuard`). The header's "This Poof" button opens
-a dialog of sections; Devices lists the approved ones with Remove. A new section is one entry in `SECTIONS`
-(`ThisPoofDialog.tsx`). The other pages (Voice, Art) show the server's own refusal, which says where to ask.
+`src/components/floor/shell/devices/`. A page opened at another address than `localhost` asks `/api/devices/me` first. A
+device that was not let in gets `DeviceGate` in place of any page: "This Poof is private", "Ask to use this device", then
+the code; it goes on by itself once it is allowed. A device that is removed gets it back when its window comes back.
+
+On the computer Poof runs on, a band under the Floor Plan's header shows who asks, on every layer, with Refuse and Allow
+(nothing takes the focus, and Allow waits `arrivalGuard`). At that computer under its network address the browser sends no
+proof that this is the page: it reads everything, and the band says it can look and not answer, with the same way to ask.
+The header's "This Poof" button opens a dialog of sections; Devices lists the approved ones with Remove. A new section is
+one entry in `SECTIONS` (`ThisPoofDialog.tsx`).
 
 ## Honest limits
 
+- `npm run dev` is Next's development server. Its own addresses (`/_next/...`, the MCP endpoint of Next among them) do not
+  pass the door. They tell the folder Poof runs from, the addresses of the open pages and their errors. A production build
+  (`npm run build`, then `npm start`) serves none of them.
+- A page a removed device still has open keeps what it already shows, and its open event stream goes on until it is closed.
+  That stream says that something changed and when, never what; every read that would follow is refused.
 - Over plain http, somebody able to read the traffic of the network could copy the credential and use it until it is
   removed. Serving Poof over https is the remedy; Poof does not do that by itself.
 - A program on this computer can forge a browser's headers, take a page token and answer as the owner. It could also read

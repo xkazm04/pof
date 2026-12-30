@@ -1,5 +1,5 @@
-﻿import { z } from 'zod';
-import { apiError, apiSuccess } from '@/lib/api-utils';
+import { z } from 'zod';
+import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
 import { RecordId } from '@/lib/game-status/recordShape';
 import { CANON_KINDS, type TimelineItem, type TimelineRead } from '@/lib/series/wire';
 import { CARRY_STATES } from '@/lib/series/carry';
@@ -48,6 +48,6 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     }
     return apiSuccess(readCanon(db, series, query.data));
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'Canon read failed', 500);
+    return apiFault(e, 'Canon read failed');
   }
 }

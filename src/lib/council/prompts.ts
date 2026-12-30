@@ -147,8 +147,10 @@ export function parseScores(json: unknown, ids: readonly string[]): Result<Recor
   for (const id of ids) {
     const s = scores[id] as Record<string, unknown> | undefined;
     if (!s || typeof s !== 'object') return { ok: false, error: `judge answer has no score for output ${id}` };
-    const score = s.score;
-    if (typeof score !== 'number' || !Number.isFinite(score) || score < 0 || score > 10) return { ok: false, error: `judge score for ${id} is not a number 0-10` };
+    // `Number` reads null, '' and false as 0: a score the judge did not give must not count as the worst one.
+    const given = typeof s.score === 'number' || (typeof s.score === 'string' && s.score.trim() !== '');
+    const score = given ? Number(s.score) : NaN;
+    if (!Number.isFinite(score) || score < 0 || score > 10) return { ok: false, error: `judge score for ${id} is not a number 0-10` };
     out[id] = { score, reason: typeof s.reason === 'string' ? s.reason : '' };
   }
   const extra = Object.keys(scores).filter((k) => !ids.includes(k));

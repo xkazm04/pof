@@ -5,7 +5,7 @@
  */
 import fs from 'node:fs';
 import type { NextRequest } from 'next/server';
-import { apiError } from '@/lib/api-utils';
+import { apiError, apiFault } from '@/lib/api-utils';
 import { getVoiceDb, VOICE_GAMES } from '@/lib/voice/conn';
 import { isInVoiceDir } from '@/lib/voice/storage';
 import { getTake, getVoice } from '@/lib/voice/voice-db';
@@ -33,6 +33,6 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     if (!file || !isInVoiceDir(file) || !fs.existsSync(file)) return apiError('no such audio', 404);
     return fileResponse(file, 'audio/mpeg', req.headers.get('range'), { 'Cache-Control': 'private, max-age=3600' });
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'voice audio GET failed', 500);
+    return apiFault(e, 'voice audio GET failed');
   }
 }

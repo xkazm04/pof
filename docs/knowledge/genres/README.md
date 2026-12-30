@@ -10,7 +10,7 @@ weeks after GPT 6.3 Astra shipped). One playbook per showcase genre; every claim
 | [browser-strategy.md](browser-strategy.md) | Travian-like browser strategy |
 | [browser-arpg.md](browser-arpg.md) | Diablo-like browser action RPG |
 | [hex-tbs.md](hex-tbs.md) | Heroes of Might and Magic 3 style turn-based strategy |
-| [mech-shooter.md](mech-shooter.md) | Mech action combat shooter |
+| [mech-shooter.md](mech-shooter.md) | Mech action combat shooter (with a first-hand section on our own ended trial, Stitcher) |
 | [jrpg.md](jrpg.md) | jRPG |
 | [crpg-fallout.md](crpg-fallout.md) | cRPG / Fallout style |
 | [wasteland-racing.md](wasteland-racing.md) | Mad Max style vehicular racing/combat |

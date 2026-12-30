@@ -1,4 +1,4 @@
-﻿import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { GET as list } from '@/app/api/series/route';
 import { readFileSync } from 'node:fs';
 import { GET as detail } from '@/app/api/series/[id]/route';

@@ -3,22 +3,25 @@
  * sent is checked against the route's schema and, where the store can, applied to the same database.
  */
 import Database from 'better-sqlite3';
-import { rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { ReviewThoughtBodySchema, runParse, type ReviewThoughtBody } from '@pof-std/contracts';
 import HallApp from '@/components/floor/hall/HallApp';
 import { apiSource, fixtureSource, subscribeFloor } from '@/components/floor/data/floorSource';
+import { thoughtView } from '@/components/floor/hall/thoughtModel';
+import type { Entry } from '@/components/floor/hall/docket';
 import { hallMemory } from '@/components/floor/hall/hallMemory';
 import { floorFixture } from '@/lib/floor/fixtures';
+import { tracked, unchanged } from '@/lib/floor/read/deps';
 import { floorGame } from '@/lib/floor/read/game';
 import { buildOperations } from '@/lib/floor/read/hall/operations';
 import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { logWork } from '@/lib/game-status/productionWrites';
 import { ensureStatusTables } from '@/lib/game-status/statusDb';
 import { setMeta } from '@/lib/game-status/writes';
-import { resumeSessionThought, reviewThought } from '@/lib/dispatch/thoughtStore';
+import { resumeSessionThought, reviewThought, thoughtProgress } from '@/lib/dispatch/thoughtStore';
 import { APPLY_FAILED_MARK } from '@/lib/dispatch/apply';
 import { commandsMark } from '@/lib/dispatch/gateCommands';
 import { UI_TIMEOUTS } from '@/lib/constants';
@@ -66,8 +69,8 @@ function seed(state: string, partIndex: number, parts: Part[], reason: string | 
   parts.forEach((p, i) => put.run(G, T, i, `part-${i}`, p.title, p.state, JSON.stringify(p.items ?? []), p.note ?? null, AT));
 }
 
-function operations() {
-  const g = floorGame(G, { db, now: NOW, root: null, snapshot: buildSnapshot(G, NOW, { db }) });
+function operations(root: string | null = null) {
+  const g = floorGame(G, { db, now: NOW, root, snapshot: buildSnapshot(G, NOW, { db }) });
   if (!g.ok) throw new Error('no game');
   return buildOperations(g.data).operations;
 }
@@ -247,6 +250,50 @@ it('a session thought says who works it and that the item is unread', async () =
   expect(says(c)).toContain('Your session has not read it yet.');
 });
 
+const nowSays = (c: HTMLElement) => c.querySelector('[data-role="hall-thought-now"]')?.textContent ?? '';
+/** The part began and the thought's run last said something this many minutes ago. */
+function worked(part: number, run: number, note: string) {
+  const now = Date.now(); // read once: a change of part stamps both rows with one time
+  const minutesAgo = (n: number) => new Date(now - n * 60_000).toISOString();
+  db.prepare('UPDATE gs_thought_parts SET updated_at = ?').run(minutesAgo(part));
+  db.prepare('UPDATE gs_work SET note = ?, updated_at = ?').run(note, minutesAgo(run));
+}
+
+it('a thought being worked says for how long, and what its agent reported last', async () => {
+  seed('running', 0, [{ title: 'Concept', state: 'running' }]);
+  worked(125, 125, 'Working on: Concept');
+  let c = await open();
+  expect(nowSays(c)).toBe("NowConcept has been worked on for 2 h 5 min.No word from Poof's agent yet.");
+  cleanup();
+  worked(125, 12, 'Two of three pictures are done');
+  c = await open();
+  expect(nowSays(c)).toBe('NowConcept has been worked on for 2 h 5 min.Two of three pictures are done12 min ago');
+  cleanup();
+  db.prepare("UPDATE gs_thoughts SET state = 'applying'").run();
+  worked(3000, 4, 'Applying: Sir Aldric');
+  c = await open();
+  expect(nowSays(c)).toBe('NowThe checks and the merge have been running for 4 min.');
+  cleanup();
+  db.prepare("UPDATE gs_thoughts SET state = 'stuck'").run();
+  expect(sent().now).toBeUndefined();
+});
+
+it('a session that works without having acked its message is not called unread, and can be told again', async () => {
+  seed('running', 0, [{ title: 'Concept', state: 'running' }]);
+  db.prepare("UPDATE gs_thoughts SET worker = 'session'").run();
+  db.prepare("INSERT INTO gs_inbox (game_id, id, kind, payload_json, state, created_at, expires_at) VALUES (?, 'ib-1', 'thought', ?, 'pending', ?, ?)")
+    .run(G, JSON.stringify({ thoughtId: T, event: 'sent', applied: 'Sent' }), AT, '2026-12-28T12:00:00.000Z');
+  expect(sent()).toMatchObject({ unread: true });
+  expect(sent().now).toBeUndefined();
+  expect(thoughtProgress(G, { thoughtId: T, note: 'Lore written' }, { db, now: new Date(NOW.getTime() + 60_000) }).ok).toBe(true);
+  expect(sent()).toMatchObject({ tellAgain: true, now: { since: AT, note: 'Lore written' } });
+  const c = await open();
+  expect(c.textContent).not.toContain('it has not read it yet');
+  expect(nowSays(c)).toContain('Lore written');
+  expect(resumeSessionThought(G, T, { db, now: new Date(NOW.getTime() + 120_000) }).ok).toBe(true);
+  expect(sent()).toMatchObject({ unread: true });
+});
+
 it('a session thought whose messages were all read can be told again, and does not wait for the owner', async () => {
   seed('running', 0, [{ title: 'Concept', state: 'running' }]);
   db.prepare("UPDATE gs_thoughts SET worker = 'session'").run();
@@ -277,6 +324,38 @@ it('a pick not yet sent stays through a re-read of the Hall and a look away', as
   expect(says(view.container)).toContain('Enter picks "Hood"');
   view.unmount();
   expect(says(await open())).toContain('Enter picks "Hood"');
+});
+
+it('a picture or sound made again under its old name gets a new address, and a pick leaves it alone', () => {
+  reviewing();
+  const root = makeTempDir('pof-test-hall-again-');
+  mkdirSync(join(root, 'art'));
+  const put = (what: string) => { for (const n of ['a.png', 'line.mp3']) writeFileSync(join(root, 'art', n), what); };
+  put('first');
+  const read = tracked(() => operations(root));
+  const addresses = (ops: ReturnType<typeof operations>) => {
+    const view = thoughtView({ id: `${G}:thought:${T}`, op: ops.find((o) => o.id.endsWith(T)) } as unknown as Entry);
+    const items = view.parts[0].items;
+    return [items.find((i) => i.id === 'voice')?.audio, items.find((i) => i.id === 'art')?.choices[0].image];
+  };
+  const first = addresses(read.value);
+  expect(first).toEqual([expect.stringMatching(/path=art%2Fline\.mp3&v=[\d.]+$/), expect.stringMatching(/path=art%2Fa\.png&v=[\d.]+$/)]);
+  expect(reviewThought(G, T, { action: 'pick', partIndex: 0, itemId: 'art', variantId: 'a' }, { db, now: NOW }).ok).toBe(true);
+  expect(addresses(operations(root))).toEqual(first);
+
+  put('made again');
+  expect(unchanged(read.deps)).toBe(false); // or the Hall would keep its earlier answer
+  const again = addresses(operations(root));
+  expect(again[0]).not.toBe(first[0]);
+  expect(again[1]).not.toBe(first[1]);
+});
+
+it('a picture whose file does not come says so instead of a broken image', async () => {
+  reviewing();
+  const c = await open();
+  await act(async () => { fireEvent.error(c.querySelector('[data-option="art/a"] img') as HTMLImageElement); });
+  expect(c.querySelector('[data-option="art/a"] img')).toBeNull();
+  expect(c.querySelector('[data-option="art/a"]')?.textContent).toContain('Its picture cannot be shown here.');
 });
 
 it('a picture named by asset is drawn from the game, and one Poof does not hold says so', async () => {

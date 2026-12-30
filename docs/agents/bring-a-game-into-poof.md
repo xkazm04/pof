@@ -56,7 +56,8 @@ Your user may have only an idea, with no folder and no files. Then the chat is y
 curl -s http://127.0.0.1:3001/api/games
 ```
 
-A JSON answer with `"success":true` means it is up.
+A JSON answer with `"success":true` means it is up. An answer that says this Poof is private means it is up and takes you for another
+machine (a session in WSL or a container): the user starts Poof with `POF_OPERATOR_TOKEN` set, and you send the same as `x-operator-token`.
 
 Otherwise **ask the user to start it in a terminal of their own**, and wait for them to say it is up:
 

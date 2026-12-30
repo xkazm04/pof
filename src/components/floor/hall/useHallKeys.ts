@@ -23,13 +23,18 @@ export interface HallKeyDeps {
   onExit: () => void;
   /** Only while the matter hides the list (a phone): back to the list. */
   toList?: () => void;
+  /** The list hides the matter (a phone): a row opens its item. */
+  listOnly?: boolean;
 }
 
 const focused = () => (document.activeElement instanceof HTMLElement ? document.activeElement : null);
 const inField = (el: HTMLElement | null) => !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT');
+const ROW = '[data-role="hall-docket-item"]';
+/** A button in focus takes Enter and Space as its click. The row of the open item does not: its click would only open it again. */
+const pressable = (el: HTMLElement | null, listOnly: boolean) => el?.tagName === 'BUTTON' && (listOnly || !el.matches(`${ROW}[aria-current="true"]`));
 const focusQuestion = (root: HTMLElement | null) => root?.querySelector<HTMLElement>('#hall-question')?.focus({ preventScroll: true });
 
-export function useHallKeys({ c, clips, session, root, search, playTake, onExit, toList }: HallKeyDeps): void {
+export function useHallKeys({ c, clips, session, root, search, playTake, onExit, toList, listOnly = false }: HallKeyDeps): void {
   const own: KeyScope[] = c.dialog ? ['map', 'hall', 'dialog'] : ['map', 'hall'];
   // A modal the shell opens over the Hall (Find) owns the keys: read at press time, the Hall then binds nothing.
   const ctx = {
@@ -47,6 +52,13 @@ export function useHallKeys({ c, clips, session, root, search, playTake, onExit,
     if (e.kind === 'voice') playTake(id); else c.pick(id);
     focusQuestion(root.current);
   };
+  const step = (n: number) => {
+    const el = focused(), inRow = !!el?.closest(ROW), onControl = el?.tagName === 'BUTTON' || el?.tagName === 'SUMMARY';
+    c.step(n);
+    if (inRow) requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(`${ROW}[aria-current="true"]`)?.focus());
+    // A filter or section pressed before keeps the focus, and Enter would press it again instead of answering the item.
+    else if (onControl) requestAnimationFrame(() => focusQuestion(root.current));
+  };
   const handlers: KeyHandlers = {
     'hall.back': () => {
       const el = focused();
@@ -58,8 +70,8 @@ export function useHallKeys({ c, clips, session, root, search, playTake, onExit,
       const go = () => { search.current?.focus(); search.current?.select(); };
       if (toList) { toList(); requestAnimationFrame(go); } else go();
     },
-    'hall.next': () => { const inRow = !!focused()?.closest('[data-role="hall-docket-item"]'); c.step(1); if (inRow) requestAnimationFrame(() => root.current?.querySelector<HTMLElement>('[data-role="hall-docket-item"][aria-current="true"]')?.focus()); },
-    'hall.prev': () => { const inRow = !!focused()?.closest('[data-role="hall-docket-item"]'); c.step(-1); if (inRow) requestAnimationFrame(() => root.current?.querySelector<HTMLElement>('[data-role="hall-docket-item"][aria-current="true"]')?.focus()); },
+    'hall.next': () => step(1),
+    'hall.prev': () => step(-1),
     // The reply bar's field; a matter's own field only where the bar has none (a voice's note is not "the note").
     'hall.note': () => (root.current?.querySelector<HTMLTextAreaElement>('[data-role="hall-reply-bar"] textarea') ?? root.current?.querySelector<HTMLTextAreaElement>('main textarea'))?.focus(),
     'hall.confirm': (_b, ev) => {
@@ -67,8 +79,10 @@ export function useHallKeys({ c, clips, session, root, search, playTake, onExit,
       if (ev.repeat) return;
       const el = focused();
       // Enter on a focused control is that control's click, except on the option already chosen (Enter confirms it).
-      if (el?.tagName === 'BUTTON' && !(el.dataset.pick !== undefined && el.getAttribute('aria-pressed') === 'true')) { el.click(); return; }
+      if (el && pressable(el, listOnly) && !(el.dataset.pick !== undefined && el.getAttribute('aria-pressed') === 'true')) { el.click(); return; }
       if (el?.tagName === 'SUMMARY') { el.click(); return; }
+      // The next item comes by itself: the row this one was opened from must not take the Enter meant for that.
+      if (el?.matches(ROW)) focusQuestion(root.current);
       void c.confirm();
     },
     'hall.undo': () => session.flash('A recorded answer cannot be undone. Open it and press Answer again to change it.'),
@@ -83,7 +97,7 @@ export function useHallKeys({ c, clips, session, root, search, playTake, onExit,
     'hall.compare': () => { if (c.items.length > 1) { clips.toggle(false); c.openMatch(undefined, true); } },
     'hall.play': () => {
       const el = focused();
-      if (el?.tagName === 'BUTTON') { el.click(); return; }
+      if (el && pressable(el, listOnly)) { el.click(); return; }
       if (c.active?.kind === 'voice') { const first = c.q ? pickOrder(c.active, c.q)[0] : undefined; playTake(c.listening || first || ''); } else clips.toggle();
     },
     help: () => c.setDialog({ kind: 'keys' }),

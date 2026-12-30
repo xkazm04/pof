@@ -29,8 +29,8 @@ export function BackCover({ stage }: { stage: Stage }) {
           </button>
         </div>
         <p className="bc-fine">
-          A preview. The games in the first collection and the store are samples with stylised gameplay art; the ten in the Showcase are real. Start with
-          an agent gives you one sentence for your AI coding agent, which then sets Poof up on your computer from its GitHub repository.
+          This site is a preview. The games in the first collection and the store are samples with stylized gameplay art; the ten in the Showcase are real.
+          “Start with an agent” gives you one sentence for your AI coding agent, which then sets Poof up on your computer from its GitHub repository.
         </p>
       </div>
     </footer>

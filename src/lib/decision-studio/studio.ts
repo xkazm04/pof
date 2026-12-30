@@ -26,12 +26,14 @@ import path from 'node:path';
 import type Database from 'better-sqlite3';
 import { logger } from '@/lib/logger';
 import { publishStatusChanged } from '@/lib/game-status/events';
+import { hideMakers } from '@/lib/council/makerNames';
 import { labelFor } from '@/lib/council/presets';
 import type { CouncilRun, CouncilRunInput, OutputKind } from '@/lib/council/types';
 import { isWellFormedGameId } from '@/lib/games/types';
 import { TEXT_MAX, isKnownDimension, recordOwnerAction, retiredReason, unknownDimension } from '@/lib/game-status/writes';
 import { RETIRED_DIMENSIONS, currentDimensionId } from '@pof-std/contracts';
 import { presetSeats, readCouncilRun, revealCouncilRun, startCouncilRun, stopCouncilRun } from './councilPort';
+import { councilPrompt } from './councilBrief';
 import { pickStands } from './decisionNow';
 import { keptAnswer, pickedIds } from './kept';
 import { makersRevealed } from './makers';
@@ -59,6 +61,7 @@ function guard<T>(fn: () => T, failed = 'studio write failed, nothing was change
     return { ok: true, data: fn() };
   } catch (e) {
     if (e instanceof Refusal) return { ok: false, error: e.message, status: e.status };
+    logger.error(`[studio] ${failed}:`, e);
     return { ok: false, error: `${failed}: ${e instanceof Error ? e.message : String(e)}`, status: 500 };
   }
 }
@@ -177,7 +180,7 @@ export function openExploration(gameId: string, asked: string, question: string,
       db.prepare(`INSERT INTO studio_explorations (id, game_id, dimension, question, state, picked_variant_id, created_at, updated_at, opened_by)
         VALUES (?, ?, ?, ?, 'exploring', NULL, ?, ?, ?)`).run(id, gameId, dimension, q, at, at, by ?? null);
       return toExploration(db, explorationRow(db, gameId, id));
-    })();
+    }).immediate();
   });
   if (res.ok) announce(gameId, opts.now);
   return res;
@@ -268,7 +271,7 @@ function insertRound(
  * (copied into `<round>/<label>/`). `opts.roundId` is for a council round whose folder was reserved at start.
  */
 export function addRound(
-  gameId: string, explorationId: string, input: RoundInput, opts: { now?: Date; roundId?: string } = {},
+  gameId: string, explorationId: string, input: RoundInput, opts: { now?: Date; roundId?: string; labels?: readonly string[] } = {},
 ): StudioResult<Exploration> & { leftOut?: string[] } {
   let createdDir: string | null = null;
   /** `<option>/<file>` of a copied folder that its name marks as a secret. */
@@ -285,7 +288,7 @@ export function addRound(
     const councilRunId = str(input.councilRunId, 'councilRunId', 200);
     if (!Array.isArray(input.variants) || input.variants.length === 0) refuse('variants must be a non-empty list');
     if (input.variants.length > VARIANTS_MAX) refuse(`at most ${VARIANTS_MAX} variants per round`);
-    const variants = input.variants.map((v, i) => ({ ...cleanVariant(v, i), label: labelFor(i) }));
+    const variants = input.variants.map((v, i) => ({ ...cleanVariant(v, i), label: opts.labels?.[i] ?? labelFor(i) }));
 
     const roundId = opts.roundId ?? newId('r');
     const dir = roundDir(gameId, ex.id, roundId);
@@ -316,7 +319,7 @@ export function addRound(
       if (cur.state !== 'exploring') refuse(`exploration ${ex.id} is ${cur.state}; rounds are added only while it is exploring`, 409);
       insertRound(db, ex.id, roundId, at, { direction, by: input.by, blind: input.blind === true, ...(councilRunId ? { councilRunId } : {}) }, placed);
       return toExploration(db, explorationRow(db, gameId, ex.id));
-    })();
+    }).immediate();
   });
   if (!res.ok && createdDir) {
     try { fs.rmSync(createdDir, { recursive: true, force: true }); } catch { /* best effort */ }
@@ -350,29 +353,6 @@ export function pickAnswer(summary: string, dimension: string, n: number, label:
   const room = TEXT_MAX - tail.length;
   const s = head.length > room ? `${head.slice(0, Math.max(0, room - 1))}…` : head;
   return `${s}${tail}`;
-}
-
-function councilPrompt(db: Database.Database, ex: ExplorationRow, direction: string, kind: OutputKind): string {
-  const ex2 = toExploration(db, ex);
-  const lines = [
-    `You are proposing one variant for a design decision of the game "${ex.game_id}".`,
-    `Decision ${ex.dimension}: ${ex.question}`,
-  ];
-  if (ex2.rounds.length) {
-    lines.push('', 'Earlier rounds and the owner\'s reactions:');
-    for (const r of ex2.rounds) {
-      lines.push(`Round ${r.n} (asked: ${r.direction})`);
-      for (const v of r.variants) {
-        lines.push(`- ${v.label}${v.verdict !== 'none' ? ` [${v.verdict}]` : ''}: ${v.summary}${v.note ? ` - owner's note: ${v.note}` : ''}`);
-      }
-    }
-  }
-  if (ex.owner_note) lines.push('', `The owner's note on this decision: ${ex.owner_note}`);
-  lines.push('', `The owner's direction for this round: ${direction}`, '');
-  if (kind === 'text') lines.push('Answer in plain text. The FIRST line is a one-line answer to the decision; then the trade-offs and rationale.');
-  else if (kind === 'image') lines.push('Produce one image that shows your answer to the decision.');
-  else lines.push('Produce a self-contained runnable page (index.html plus local assets, no network) that lets the owner try your answer.');
-  return lines.join('\n');
 }
 
 function keptImageRefs(gameId: string, ex: Exploration): string[] {
@@ -519,7 +499,7 @@ export function submit(gameId: string, s: StudioSubmit, opts: { now?: Date } = {
           : pickAnswer(override ? override.replace(/\s+/g, ' ') : v.summary, ex.dimension, v.n, v.label, note);
         db.prepare(`UPDATE studio_explorations SET state = 'picked', picked_variant_id = ?, picked_ids_json = ?, updated_at = ? WHERE id = ?`)
           .run(pickedId, kept ? JSON.stringify(kept.map((k) => k.id)) : null, at, ex.id);
-        // Last statement of the transaction: the owner door commits with the pick or not at all.
+        // Nested in this transaction: the owner door commits with the pick or not at all.
         const r = recordOwnerAction(gameId, { kind: 'answer', dimension: ex.dimension, value }, { now: new Date(at) });
         if (!r.ok) refuse(`the pick was not recorded: ${r.error}`, r.status);
         out.inboxId = r.data.inboxId;
@@ -548,7 +528,8 @@ export function submit(gameId: string, s: StudioSubmit, opts: { now?: Date } = {
           VALUES (?, ?, ?, ?, NULL, 'pending', ?, NULL, NULL)`).run(id, gameId, ex.id, note, at);
         out.requestId = id;
       } else if (more && presetSeatList) {
-        const cur = toExploration(db, ex);
+        // Read again: the marks and the note sent with this ask are part of what the council is told.
+        const cur = toExploration(db, explorationRow(db, gameId, ex.id));
         const lastKind = cur.rounds.at(-1)?.variants[0]?.kind;
         const kind = more.kind ?? lastKind ?? 'text';
         const roundId = newId('r');
@@ -557,7 +538,7 @@ export function submit(gameId: string, s: StudioSubmit, opts: { now?: Date } = {
           roundId, direction: more.direction, blind: true,
           input: {
             mode: 'attempts',
-            brief: { prompt: councilPrompt(db, ex, more.direction, kind), kind, ...(refs.length ? { refs } : {}) },
+            brief: { prompt: councilPrompt(db, cur, more.direction, kind), kind, ...(refs.length ? { refs } : {}) },
             seats: presetSeatList, blind: true, origin: `${STUDIO_ORIGIN_PREFIX}${ex.id}`, outDir: roundDir(gameId, ex.id, roundId),
           },
         };
@@ -573,7 +554,7 @@ export function submit(gameId: string, s: StudioSubmit, opts: { now?: Date } = {
       if (cleanVerdicts.length || override || note || more) db.prepare('UPDATE studio_explorations SET updated_at = ? WHERE id = ?').run(at, ex.id);
       wrote = changes() !== before;
       return { ...out, exploration: toExploration(db, explorationRow(db, gameId, ex.id)) };
-    })();
+    }).immediate();
   });
   if (!res.ok) return res;
 
@@ -641,10 +622,23 @@ function outputFiles(dir: string, seatId: string, files: readonly string[] | und
     .filter((f) => fileInsideDir(dir, f));
 }
 
+/** The one line an option is called by, and a pick's recorded answer: a seat's Markdown is not part of either. */
+function plainLine(text: string): string | undefined {
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.replace(/^\s*(?:(?:#{1,6}|>|[-*+]|\d{1,2}[.)])\s+)+/, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/\*\*|__|`/g, '').replace(/(^|[\s(])[*_](\S(?:.*?\S)?)[*_](?=$|[\s).,;:!?])/g, '$1$2').trim();
+    // A rule or a fence is no answer.
+    if (/[\p{L}\p{N}]/u.test(line)) return line;
+  }
+  return undefined;
+}
+
 function landRun(row: CouncilRunRow, run: CouncilRun, now: Date): { state: 'landed' | 'failed'; note?: string } {
   const dir = roundDir(row.game_id, row.exploration_id, row.round_id);
   const seats = new Map(run.seats.map((s) => [s.id, s]));
   const variants: VariantInput[] = [];
+  /** An option keeps its seat's letter: the run's card says "Seat A failed, seat B finished" beside it. */
+  const labels: string[] = [];
   const errors: string[] = [];
   for (const o of run.outputs) {
     // A stopped seat's kept work (`partial`) lands too, named unfinished: it was paid for and the owner can still judge it.
@@ -654,9 +648,13 @@ function landRun(row: CouncilRunRow, run: CouncilRun, now: Date): { state: 'land
     const seat = seats.get(o.seatId);
     const files = outputFiles(dir, o.seatId, o.files);
     const text = (o.text ?? '').trim();
-    const first = text.split(/\r?\n/).find((l) => l.trim())?.trim();
-    const summary = (unfinished ? `Unfinished: ${first ?? 'this seat was stopped before it was done'}` : first ?? `Variant ${o.label}`).slice(0, SUMMARY_MAX);
+    const first = plainLine(text);
+    const whole = unfinished ? `Unfinished: ${first ?? 'this seat was stopped before it was done'}` : first ?? `Variant ${o.label}`;
+    const summary = whole.length > SUMMARY_MAX ? `${whole.slice(0, SUMMARY_MAX - 1).trimEnd()}…` : whole;
+    // One seat's broken work must not take the others' with it: `addRound` refuses the whole round.
     if (o.kind !== 'text' && files.length === 0) { errors.push(`${o.label}: no files on disk`); continue; }
+    if (o.kind === 'spike' && !/\.html?$/i.test(files[0])) { errors.push(`${o.label}: no page to open`); continue; }
+    labels.push(o.label);
     variants.push({
       kind: o.kind, summary,
       ...(text && text !== summary ? { body: text.slice(0, BODY_MAX) } : {}),
@@ -667,7 +665,7 @@ function landRun(row: CouncilRunRow, run: CouncilRun, now: Date): { state: 'land
   if (variants.length === 0) return { state: 'failed', note: `the council run ${run.state} with no usable output${errors.length ? `: ${errors.join('; ')}` : ''}` };
   const r = addRound(row.game_id, row.exploration_id, {
     direction: row.direction, by: 'council', blind: row.blind === 1, councilRunId: run.id, variants: variants.slice(0, VARIANTS_MAX),
-  }, { now, roundId: row.round_id });
+  }, { now, roundId: row.round_id, labels });
   if (!r.ok) return { state: 'failed', note: r.error };
   return { state: 'landed', ...(errors.length ? { note: `some seats failed: ${errors.join('; ')}` } : {}) };
 }
@@ -679,7 +677,9 @@ export function syncRounds(gameId: string, now: Date = new Date()): number {
   try {
     const db = getStudioDb();
     const rows = db.prepare(`SELECT * FROM studio_council_runs WHERE game_id = ? AND state = 'running'`).all(gameId) as CouncilRunRow[];
-    const settle = db.prepare('UPDATE studio_council_runs SET state = ?, note = ?, settled_at = ? WHERE run_id = ?');
+    // Another Poof server on this database may land the same run: whoever comes second changes nothing.
+    const settle = db.prepare(`UPDATE studio_council_runs SET state = ?, note = ?, settled_at = ? WHERE run_id = ? AND state = 'running'`);
+    const open = db.prepare(`SELECT 1 FROM studio_council_runs WHERE run_id = ? AND state = 'running'`);
     for (const row of rows) {
       let run: CouncilRun | null;
       try { run = readCouncilRun(row.run_id); } catch (e) {
@@ -691,16 +691,20 @@ export function syncRounds(gameId: string, now: Date = new Date()): number {
       try {
         // The round and its settled row are one write, so a run is never landed and then called failed.
         const out = db.transaction(() => {
+          if (!open.get(row.run_id)) return null;
           const o = landRun(row, run, now);
           settle.run(o.state, o.note ?? null, now.toISOString(), row.run_id);
           return o;
-        })();
+        }).immediate();
+        if (!out) continue;
         settled += 1;
         if (out.state === 'landed') landed += 1;
       } catch (e) {
         // One run that cannot be landed must not hold back the ones after it, nor block its decision for ever.
         const why = e instanceof Error ? e.message : String(e);
         logger.warn(`[decision-studio] council run ${row.run_id} could not be landed: ${why}`);
+        // Another writer held the database: nothing is wrong with the run, and the next read lands it.
+        if (String((e as { code?: unknown } | null)?.code ?? '').startsWith('SQLITE_BUSY')) continue;
         settle.run('failed', `could not be landed: ${why}`, now.toISOString(), row.run_id);
         settled += 1;
       }
@@ -713,13 +717,18 @@ export function syncRounds(gameId: string, now: Date = new Date()): number {
   return landed;
 }
 
-/** Studio council runs of a game: running ones first, then the most recent settled ones (capped). */
+/**
+ * Studio council runs of a game: running ones first, then the most recent settled ones (capped). The note says why a
+ * seat failed in its program's words, so it names no model while the round's makers are hidden.
+ */
 export function listCouncilRuns(gameId: string, limit = 20): StudioCouncilRun[] {
-  const rows = getStudioDb().prepare(`SELECT * FROM studio_council_runs WHERE game_id = ?
-    ORDER BY (state = 'running') DESC, created_at DESC LIMIT ?`).all(gameId, limit) as CouncilRunRow[];
+  const rows = getStudioDb().prepare(`SELECT c.*, e.state AS question FROM studio_council_runs c
+    LEFT JOIN studio_explorations e ON e.id = c.exploration_id WHERE c.game_id = ?
+    ORDER BY (c.state = 'running') DESC, c.created_at DESC LIMIT ?`).all(gameId, limit) as (CouncilRunRow & { question: string | null })[];
+  const hidden = (r: (typeof rows)[number]) => r.blind === 1 && !makersRevealed(r.question ?? 'exploring');
   return rows.map((r) => ({
     runId: r.run_id, explorationId: r.exploration_id, roundId: r.round_id, direction: r.direction,
-    state: r.state as StudioCouncilRun['state'], createdAt: r.created_at, ...(r.note ? { note: r.note } : {}),
+    state: r.state as StudioCouncilRun['state'], createdAt: r.created_at, ...(r.note ? { note: hidden(r) ? hideMakers(r.note) : r.note } : {}),
   }));
 }
 

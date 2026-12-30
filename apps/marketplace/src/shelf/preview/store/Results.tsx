@@ -122,7 +122,7 @@ export function Results({ list, shown, view, filters, adult, catalog, picked, op
             Clear filters <Icon name="close" size={15} />
           </button>
         )}
-        <Select name="sort" label="Order" choices={SORT_CHOICES} value={filters.sort ?? ''} onChange={onSort} />
+        <Select name="sort" label="Sort by" choices={SORT_CHOICES} value={filters.sort ?? ''} onChange={onSort} />
         <div className="layout" role="group" aria-label="View">
           {(['grid', 'list'] as const).map((k) => (
             <button key={k} type="button" aria-label={`${titleCase(k)} view`} aria-pressed={view === k} onClick={(e) => onView(k, e.currentTarget)}>
@@ -171,7 +171,7 @@ export function Reader({ game: g, catalog, open, animate }: { game: ShelfGame | 
         <div className="burst" aria-hidden="true">
           <span>?</span>
         </div>
-        <p>Point at a game to read it here.</p>
+        <p>Point to a game to read about it here.</p>
       </div>
     );
   }
@@ -202,10 +202,10 @@ export function Reader({ game: g, catalog, open, animate }: { game: ShelfGame | 
         <p>{g.logline}</p>
         <dl className="mini-facts">
           <div>
-            <dt>AI in play</dt>
+            <dt>Live AI</dt>
             <dd>
               {RUNTIME_LONG[g.ai.mode]}
-              {g.ai.mode === 'none' ? '' : g.ai.fallback === 'authored' ? ' Plays without a model too.' : ' Needs a model to run.'}
+              {g.ai.mode === 'none' ? '' : g.ai.fallback === 'authored' ? ' Also plays without a model.' : ' Needs a model to run.'}
             </dd>
           </div>
           <div>

@@ -4,7 +4,7 @@
  * listed. Run only on the owner's Export press or `voice.mjs export`.
  */
 import type { NextRequest } from 'next/server';
-import { apiError, apiSuccess } from '@/lib/api-utils';
+import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
 import { gameRootFor, noGameRootReason } from '@/lib/games/gameRoot';
 import type { GameId } from '@/lib/games/types';
@@ -29,6 +29,6 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     const r = await exportQuest(db, gameId, b.questId, root);
     return r.ok ? apiSuccess(r.data) : apiError(r.error, 422);
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'voice export POST failed', 500);
+    return apiFault(e, 'voice export POST failed');
   }
 }

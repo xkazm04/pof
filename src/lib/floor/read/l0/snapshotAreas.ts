@@ -27,6 +27,7 @@ import { combatTables, LORE_BROKEN, loreBroken, questLedger, questLedgerId, stor
 import { catalogsOf } from '../l2/catalog';
 import { resolveOnce } from '../once';
 import { achievementsArea } from './productionAreas';
+import { techArea } from './techArea';
 import { claimState, proofReader } from '../claims';
 import { isSettled, type DecisionState } from '@/lib/floor/states';
 import { dimensionsOf } from './roomDimensions';
@@ -234,7 +235,9 @@ export function snapshotAreas(game: FloorGame): Area[] {
     }
   }
 
-  if (!snap) return out;
+  const tech = techArea(game, prod?.metrics ?? [], metricValue);
+  // Nobody has reported on the game yet: what Poof reads itself still shows.
+  if (!snap) return tech ? [...out, tech] : out;
   const reviewed = reviewedChecks(game);
   for (const d of DECISION_AREAS) {
     if (out.some((a) => a.id === d.id)) continue;
@@ -247,17 +250,7 @@ export function snapshotAreas(game: FloorGame): Area[] {
     if (a) out.push(a);
   }
 
-  const metrics = prod?.metrics ?? [];
-  const measures = metrics.filter((m) => m.kind !== 'stack');
-  if (metrics.length) {
-    out.push({
-      id: 'tech', group: 'core', label: 'Tech', state: measures.length ? 'measured' : 'partial',
-      metrics: measures.map((m) => compact({ label: m.label, value: metricValue(m.value), unit: m.unit, target: m.target, better: m.better, kind: m.kind, note: trunc(m.note, 4000) })),
-      stack: metrics.filter((m) => m.kind === 'stack').map((m) => ({ label: m.label, value: String(m.value).slice(0, 600) })),
-      ...(measures.length ? {} : { note: 'only the stack is recorded; nothing measures performance yet' }),
-      source: 'status snapshot production.metrics',
-    });
-  }
+  if (tech) out.push(tech);
 
   const vision = decisionsOf(snap, 'vision', 'Vision', reviewed);
   out.push({

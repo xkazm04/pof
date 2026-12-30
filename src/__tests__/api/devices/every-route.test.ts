@@ -1,7 +1,8 @@
 // @vitest-environment node
 /**
- * Every route of `src/app/api`, by what another machine that was not approved may do with it. A new writing route has
- * no row here and fails; so does a new read that refuses such a device.
+ * Every route of `src/app/api` and every page, by what another machine that was not let in may do with it: ask to be let
+ * in, and nothing else. The door (`src/proxy.ts`) refuses the rest, reads included; behind it a writing route refuses by
+ * itself too. A new writing route has no row here and fails.
  */
 import { describe, expect, it, vi } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -9,7 +10,7 @@ import { hostname } from 'node:os';
 import { join, relative } from 'node:path';
 import { NextRequest } from 'next/server';
 import { config, proxy } from '@/proxy';
-import { AT, PHONE, desk, params } from './fixtures';
+import { AT, DESK, PHONE, desk, params } from './fixtures';
 
 vi.unmock('@/lib/devices/peer');
 
@@ -59,7 +60,7 @@ const WRITES: Record<string, 'owner' | 'operator' | 'desk' | 'question'> = {
   'POST story/walk': 'operator',
 };
 
-/** Reads that another machine does not get: page tokens, what only an agent or the owner at the desk reads. */
+/** Reads that refuse by themselves as well: page tokens, what only an agent or the owner at the desk reads. */
 const CLOSED_READS = [
   'devices',
   'games/[gameId]/decisions/gate',
@@ -106,19 +107,64 @@ describe('every route, from another machine that was not approved', () => {
     else expect(status).toBe(403);
   });
 
-  it.each(each(false))('$key is read, unless it is listed as closed', async (route) => {
-    // An unknown game and unknown ids: a read gets as far as "not found" without touching a real folder or provider.
-    const gate = route.name.endsWith('/gate');
-    const status = await call(route, PHONE, { ...IDS, gameId: gate ? 'gtai' : 'no-such-game', room: 'x', kind: 'x', key: 'x', path: ['x'] });
-    if (CLOSED_READS.includes(route.name)) expect(status).toBe(403);
-    else expect([401, 403]).not.toContain(status);
+  it.each(each(false).filter((r) => CLOSED_READS.includes(r.name)))('$key refuses by itself', async (route) => {
+    expect(await call(route, PHONE, IDS)).toBe(403);
+  });
+});
+
+describe('the door', () => {
+  /** The path of a route or page as an address, every `[id]` filled. */
+  const path = (name: string) => `/${name}`.replace(/\[(?:\.\.\.)?\w+\]/g, 'x');
+  const through = (to: string, headers: Record<string, string>, method = 'GET') => proxy(new NextRequest(`${AT}${to}`, { method, headers }));
+  const passed = (r: Response) => r.headers.get('x-middleware-next') === '1';
+  /** What a device needs to ask, and all it gets. */
+  const ASKING = ['GET devices/me', 'POST devices/request', 'POST devices/claim'];
+  const ALL = [...each(true), ...each(false)];
+
+  it('knows all the routes', () => {
+    expect(ALL.length).toBeGreaterThan(80);
+    expect(ASKING.filter((k) => !ALL.some((r) => r.key === k))).toEqual([]);
+  });
+
+  it.each(ALL)('$key: closed to a device that was not let in, open to this computer', async (route) => {
+    const to = path(`api/${route.name}`), refused = through(to, forged(), route.verb);
+    expect(passed(through(to, DESK, route.verb))).toBe(true);
+    if (ASKING.includes(route.key)) { expect(passed(refused)).toBe(true); return; }
+    expect(refused.status).toBe(403);
+    expect(((await refused.json()) as { error: string }).error).toContain('Ask to use this device');
+  });
+
+  it('is not walked around by another spelling of an address', () => {
+    for (const to of ['/api/games/', '/api/devices/me/../../games', '/%61pi/games', '/api/devices/me/x']) expect(passed(through(to, PHONE)), to).toBe(false);
+  });
+
+  it('lets a tool on another machine in with the operator token only', () => {
+    vi.stubEnv('POF_OPERATOR_TOKEN', 's3cret');
+    expect(passed(through('/api/games', { ...PHONE, 'x-operator-token': 's3cret' }))).toBe(true);
+    expect(passed(through('/api/games', { ...PHONE, authorization: 'Bearer s3cret' }))).toBe(true);
+    expect(through('/api/games', { ...PHONE, 'x-operator-token': 'wrong' }).status).toBe(403);
+    // At this computer a read needs none.
+    expect(passed(through('/api/games', DESK))).toBe(true);
+    vi.unstubAllEnvs();
+  });
+
+  /** `/` reads the game in the browser. A page that is only an old address sends to it. Any other may hold a game's words. */
+  it('stands before every page the server may fill', () => {
+    const APP = join(process.cwd(), 'src', 'app');
+    const pages = readdirSync(APP, { recursive: true, encoding: 'utf8' }).map((f) => f.replace(/\\/g, '/')).filter((f) => /(^|\/)page\.tsx$/.test(f));
+    const filled = pages.filter((f) => f !== 'page.tsx' && !/\bredirect\(/.test(readFileSync(join(APP, f), 'utf8'))).map((f) => `/${f.replace(/\/page\.tsx$/, '')}`);
+    expect(filled.length).toBeGreaterThan(1);
+    expect(config.matcher).toEqual(['/api/:path*', ...filled.sort().reverse()]);
+    for (const page of filled) {
+      const r = through(`${page}?g=my-game&from=x`, PHONE);
+      expect([r.status, r.headers.get('location')]).toEqual([307, `${AT}/?g=my-game`]);
+      expect(passed(through(page, DESK))).toBe(true);
+    }
   });
 });
 
 describe('the host name of a read', () => {
-  const at = (host: string) => proxy(new NextRequest('http://x/api/games', { headers: { host } })).status;
-
-  it('covers every API path', () => expect(config.matcher).toBe('/api/:path*'));
+  const at = (host: string) => proxy(new NextRequest('http://x/api/games', { headers: { ...DESK, host } })).status;
 
   it('passes this machine\u2019s addresses and names, and the ones the owner listed', () => {
     vi.stubEnv('POF_ALLOWED_HOSTS', 'poof.example');

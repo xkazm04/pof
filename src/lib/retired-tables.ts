@@ -47,7 +47,7 @@ function save(conn: Database.Database, tables: readonly Table[], file: string, o
         const saved = count(out, t.name);
         if (saved !== t.rows) throw new Error(`${saved} of ${t.rows} rows of ${t.name} were saved`);
       }
-    })();
+    }).immediate();
   } finally {
     out.close();
   }
@@ -82,7 +82,7 @@ export function retireTables(
       if (fs.existsSync(file)) throw new Error(`${file} is already there`);
       fs.renameSync(temp, file);
     }
-    conn.transaction(() => { for (const t of present) conn.exec(`DROP TABLE "${t.name}"`); })();
+    conn.transaction(() => { for (const t of present) conn.exec(`DROP TABLE "${t.name}"`); }).immediate();
     return ok({ dropped: present.map((t) => t.name), rows: held.reduce((n, t) => n + t.rows, 0), file });
   } catch (e) {
     return err(e instanceof Error ? e.message : String(e));

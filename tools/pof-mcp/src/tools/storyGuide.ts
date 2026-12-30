@@ -33,7 +33,7 @@ One board of every quest of a game: places down, acts across, with what each que
 - Quest files Poof already reads, the beats of the recorded acts (the main story, \`setProduction { acts }\`) and a story imported with \`pof_story_import\`, whose \`project\` must be the game's id. An import adds links and choices to quests it names (\`realises[].entityId\`, else the same id); its own quests show only when nothing else has one.
 
 ## A record's \`data\`
-- \`act\`: the act's id or name, as in the recorded acts.
+- \`act\`: the act's id or name, as in the recorded acts. Their order comes from \`setProduction { acts }\`; without it only from a number in the name ("Act 2"). An act with neither is shown as having no recorded place, and no need of a later act is reported for it.
 - \`place\`: where it happens, one short name. The rows of the board.
 - \`storyline\`: whose quests belong together, usually one person.
 - \`needs\`: quests that all come first: ids of the same collection, or \`<collection>/<id>\`. Write \`[]\` when nothing does, so it does not read as not recorded.

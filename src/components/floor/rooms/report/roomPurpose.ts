@@ -26,6 +26,7 @@ const ROOMS: Readonly<Record<string, RoomPurpose>> = {
   codex: { shows: ['Characters, places and factions, with sources', 'The timeline, and the holes in it'], why: 'No agent has written this game\u2019s lore yet.', ask: 'collect the characters, places, threads and timeline from the story documents and send them with setLore, each with its source. List what is unclear as a hole.' },
   achievements: { shows: ['Every achievement and what unlocks it', 'Which are wired and tested'], why: 'Nothing in the project lists achievements yet.', ask: 'list the achievements the game\u2019s files define and send them with setProduction as achievements.' },
   'llm-cost': { shows: ['What the models cost, by task and by day'], why: 'No model run has been recorded yet.' },
+  'game-history': { shows: ['The latest changes, day by day', 'How many files are new, changed and removed'], why: 'Git did not answer for the game\u2019s folder. Poof asks again within the hour.' },
 };
 
 export function roomPurpose(room: string | undefined, title: string): RoomPurpose {

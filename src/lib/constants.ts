@@ -52,6 +52,8 @@ export const UI_TIMEOUTS = {
    *  A 10k-node walk finishes in seconds, so the progress bar needs sub-second
    *  ticks to read as progress rather than a jump. */
   storyWalkPoll: 750,
+  /** How long the pointer rests on a name of a board before its tip stands over the names around it. */
+  nameTipRest: 450,
   /** Debounce before persisting a free-text / numeric field edit (audio scene
    *  description, per-zone soundscape text, audio settings) — one write per
    *  typing pause instead of one per keystroke. */
@@ -78,8 +80,8 @@ export const UI_TIMEOUTS = {
   deviceIdleExpiry: 90 * 24 * 60 * 60 * 1000,
   /** The last use of an approved device is written at most this often. */
   deviceSeenEvery: 60_000,
-  /** How often the Hall recounts how long a council seat has been working. */
-  councilClockTick: 30_000,
+  /** How often the Hall recounts how long a council seat or a thought's part has been working. */
+  hallClockTick: 30_000,
   /** How long after a server start the first safe copy of the database is made, so the start does not wait for it. */
   copyStartDelay: 5000,
   /** How often a running Poof looks whether a day has passed since the last safe copy. */
@@ -88,6 +90,8 @@ export const UI_TIMEOUTS = {
   copyMaxAge: 24 * 60 * 60 * 1000,
   /** How often a running thought's Poof writes that it still runs it. */
   thoughtOwnerBeat: 60_000,
+  /** How long a thought's session may still close by itself once the owner has answered the part it handed in. */
+  thoughtCloseGrace: 5_000,
   /** After this long without that, another Poof takes the thought for dead even if the process id looks alive. */
   thoughtOwnerStale: 5 * 60_000,
   /** How often a thought that waits for another one's merge into the same game looks again. */

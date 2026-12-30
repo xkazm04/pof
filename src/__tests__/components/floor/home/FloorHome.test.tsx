@@ -48,6 +48,12 @@ describe('which game / opens', () => {
     expect(window.location.search).toBe('?g=beta&at=quests/quest:a');
   });
 
+  it('at localhost without asking whether this device was let in', async () => {
+    render(<FloorHome />);
+    await plan();
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).not.toContain('/api/devices/me');
+  });
+
   it('sample data that the address asks for, though no such game is in the list', async () => {
     window.history.replaceState(null, '', '/?g=rtai&sample=1');
     render(<FloorHome />);

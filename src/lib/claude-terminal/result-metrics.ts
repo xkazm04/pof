@@ -85,3 +85,24 @@ export function extractResultMetrics(
     isError: parsed.is_error === true,
   };
 }
+
+/** `Failure` in the data of a `result` or `error` event: absent fields are not known. */
+export interface RunFailure {
+  /** What went wrong, in the CLI's own words. */
+  detail?: string;
+  /** The conversation `--resume` named is not on this computer (any more): only a new one can go on. */
+  conversationGone?: true;
+}
+
+const DETAIL_MAX = 600;
+const GONE = /no conversation found with session id/i;
+
+/** Why a run ended in an error: from its `result` message, or from the last lines it printed when it sent none. */
+export function runFailure(result: Record<string, unknown> | undefined, stderr = ''): RunFailure {
+  const errors = Array.isArray(result?.errors) ? result.errors.filter((e): e is string => typeof e === 'string') : [];
+  const said = typeof result?.result === 'string' ? result.result : '';
+  const kind = typeof result?.subtype === 'string' && result.subtype !== 'success' ? result.subtype.replaceAll('_', ' ') : '';
+  const detail = (errors.join('; ') || said || stderr || kind).replace(/\s+/g, ' ').trim().slice(0, DETAIL_MAX);
+  const gone = result?.startup_failure_reason === 'resume_target_not_found' || GONE.test(errors.join(' ')) || GONE.test(stderr);
+  return { ...(detail ? { detail } : {}), ...(gone ? { conversationGone: true as const } : {}) };
+}

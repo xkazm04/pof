@@ -14,6 +14,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import type Database from 'better-sqlite3';
+import { logger } from '@/lib/logger';
 import { publishStatusChanged } from '@/lib/game-status/events';
 import { logWork } from '@/lib/game-status/productionWrites';
 import { getStatusDb } from '@/lib/game-status/statusDb';
@@ -85,12 +86,13 @@ export function handOff(gameId: string, opts: { now?: Date } = {}): StudioResult
       db.prepare(`INSERT INTO studio_requests (id, game_id, exploration_id, direction, kind, state, created_at, settled_at, note)
         VALUES (?, ?, '', ?, ?, 'pending', ?, NULL, NULL)`).run(requestId, gameId, handoffDirection(gameId, workId), HANDOFF_KIND, now.toISOString());
       return { ok: true, data: { floorPlanUrl: url, phase, workId, requestId } };
-    })();
+    }).immediate();
     // The request row is not a status write: the page is told once everything is in.
     if (res.ok && !res.data.already && !db.inTransaction) publishStatusChanged(gameId, now.toISOString());
     return res;
   } catch (e) {
     if (e instanceof HandoffRefusal) return { ok: false, error: e.message, status: e.status };
+    logger.error(`[studio] the handoff of ${gameId} failed, nothing was changed:`, e);
     return { ok: false, error: `the handoff failed, nothing was changed: ${e instanceof Error ? e.message : String(e)}`, status: 500 };
   }
 }

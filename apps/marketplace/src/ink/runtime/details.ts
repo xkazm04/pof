@@ -1,4 +1,4 @@
-// The close reading ("Stylised art"): a native dialog with the current scene's drawing, enlarged, pannable and
+// The close reading ("Stylized art"): a native dialog with the current scene's drawing, enlarged, pannable and
 // zoomable, beside its notes. As in the prototype; notes are written with textContent (no markup from strings).
 // It takes one history entry while it is open (the shelf's layerHistory), so a phone's Back closes it and stays here.
 import { closeEntry, openEntry } from '@m/shelf/runtime/layerHistory';

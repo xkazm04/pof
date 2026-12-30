@@ -7,7 +7,7 @@
 import { checkGameRules } from '@/lib/game-status/rules';
 import { getStatusDb } from '@/lib/game-status/statusDb';
 import type { NextRequest } from 'next/server';
-import { apiError, apiSuccess } from '@/lib/api-utils';
+import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
 import { unknownGame } from '@/lib/game-status/gameRefusal';
 import { isWellFormedGameId } from '@/lib/games/types';
 import { buildSnapshot } from '@/lib/game-status/snapshot';
@@ -30,6 +30,6 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
     }).length;
     return apiSuccess({ ...snap, ...(brokenMustRules ? { brokenMustRules } : {}) });
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'status GET failed', 500);
+    return apiFault(e, 'status GET failed');
   }
 }

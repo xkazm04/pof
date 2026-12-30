@@ -1,8 +1,9 @@
 'use client';
 
 /**
- * A band under the header, on every layer. On another device: that it can look and not answer, and the way to ask.
- * On the computer Poof runs on: that a device asks, with its code, and Refuse or Allow.
+ * A band under the header, on every layer. On the computer Poof runs on: that a device asks, with its code, and Refuse or
+ * Allow. At that computer under another address than `localhost` the browser sends no proof that this is the page, so the
+ * band says it can look and not answer, with the way to ask. A device that was not let in never gets here (`DeviceGate`).
  */
 import { useState } from 'react';
 import { useAsk, useDeviceMe } from './client';

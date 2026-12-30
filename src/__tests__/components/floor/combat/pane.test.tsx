@@ -1,6 +1,6 @@
 /** The pane of the Combat lab: what to know, a pair, a weapon, what is gone, and the way to an agent. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, fireEvent } from '@testing-library/react';
 import { forgetCombatViews } from '@/components/floor/combat/session';
 import { thoughtMemory } from '@/components/floor/thoughts/thoughtMemory';
 import { render, waitFor } from '@testing-library/react';
@@ -26,6 +26,22 @@ describe('what to know', () => {
     expect(living.querySelectorAll('button[type="button"]')).toHaveLength(6);
     expect(know.querySelector('[data-role="combat-sessions"]')?.hasAttribute('open')).toBe(false);
     expect(know.querySelector('[data-role="combat-arena"]')).not.toBeNull();
+  });
+
+  it('offers the request for a new run where the numbers may be old, else where something was not measured', async () => {
+    const written: string[] = [];
+    Object.assign(navigator, { clipboard: { writeText: async (t: string) => { written.push(t); } } });
+    const c = await mountLab(bigCombat(3, 3));
+    await click(c.querySelector('[data-role="combat-older"] [data-copy]') as HTMLElement);
+    for (const word of ['"Every weapon against every enemy" (evidence/matrix.json)', 'The enemy table changed on 13 December 2026', 'Night warden', 'new file', 'new id', '"recordCombat"']) expect(written[0]).toContain(word);
+    expect(button(c, 'Copy a request to measure them')).toBeUndefined();
+    cleanup();
+    const names = Array.from({ length: 25 }, (_, i) => `Gun ${i}`);
+    const d = await mountLab(tiny([[1]], { unmeasured: { weapons: names, enemies: [] } }));
+    await click(button(d, 'Copy a request to measure them') as HTMLElement);
+    expect(written[1]).toContain('Gun 19 and 5 more.');
+    cleanup();
+    expect((await mountLab(tiny([[1]]))).querySelector('[data-copy]')).toBeNull();
   });
 
   it('says a date that is not recorded, and nothing about files', async () => {
@@ -71,12 +87,60 @@ describe('a chosen pair, weapon or enemy', () => {
     expect(thoughtMemory.of('smoke-run').text).toBe('mine');
   });
 
+  it('hands over the second pair with its own sentence, not the first one\u2019s, also by the key', async () => {
+    const c = await mountLab(bigCombat(3, 3));
+    thoughtMemory.change('smoke-run', { canHand: true });
+    const chosen = () => c.querySelector('[data-role="combat-pair"] h2')?.textContent ?? '';
+    await click(cell(c, 0, 0));
+    await click(button(c, 'Tell an agent about this') as HTMLElement);
+    const first = chosen();
+    expect(thoughtMemory.of('smoke-run').text).toContain(first);
+    await click(cell(c, 1, 2));
+    // What `t` and the "+" menu do.
+    thoughtMemory.attachOpen('smoke-run');
+    const kept = thoughtMemory.of('smoke-run');
+    expect(chosen()).not.toBe(first);
+    expect(kept.text).toContain(chosen());
+    expect(kept.text).not.toContain(first);
+    expect(chosen().startsWith(kept.records?.items[0].name ?? 'none')).toBe(true);
+    thoughtMemory.change('smoke-run', { text: `${kept.text}Make it 5 seconds.` });
+    await click(cell(c, 2, 1));
+    await click(button(c, 'Tell an agent about this') as HTMLElement);
+    expect(thoughtMemory.of('smoke-run').text).toMatch(/Make it 5 seconds\.$/);
+  });
+
   it('tells a weapon against the enemies', async () => {
     const c = await mountLab(bigCombat(3, 14));
     await click(cell(c, 0, -1));
     expect(side(c)).toContain('Weapon');
-    expect(c.querySelector('[data-list="Against the enemies"]')?.querySelectorAll('[data-ranked]')).toHaveLength(10);
+    const rows = [...(c.querySelector('[data-list="Against the enemies"]')?.querySelectorAll<HTMLElement>('[data-ranked]') ?? [])];
+    expect(rows).toHaveLength(10);
+    // A row says the number of its cell in the shade of its cell.
+    for (const row of rows) {
+      const one = [...c.querySelectorAll<HTMLElement>('[role="gridcell"][data-mark="line"]')].find((x) => x.getAttribute('aria-label')?.includes(`against ${row.querySelector('b')?.textContent}:`));
+      const time = row.querySelector<HTMLElement>('[data-look]');
+      expect(time?.dataset.look).toBe(one?.dataset.look);
+      expect(time?.textContent).toContain(one?.textContent);
+    }
     expect([...c.querySelectorAll('[data-role="combat-acts"] a')].map((a) => a.textContent)).toEqual(['Open the weapon']);
+  });
+
+  it('opens what is chosen at its top, and comes back to the list as it was left', async () => {
+    const c = await mountLab(bigCombat(18, 12));
+    const pane = c.querySelector('aside') as HTMLElement;
+    const read = (top: number) => { pane.scrollTop = top; fireEvent.scroll(pane); };
+    const living = () => c.querySelectorAll('[data-role="combat-living"] button');
+    await click([...living()].find((b) => b.textContent?.startsWith('Show')) as HTMLElement);
+    const all = living().length;
+    expect(all).toBeGreaterThan(6);
+    read(240);
+    await click(living()[3]);
+    expect([c.querySelector('[data-role="combat-pair"]') !== null, pane.scrollTop]).toEqual([true, 0]);
+    read(500);
+    await click(c.querySelector('[data-list] [data-ranked]') as HTMLElement);
+    expect(pane.scrollTop).toBe(0);
+    await click(c.querySelector('[data-role="combat-back"]') as HTMLElement);
+    expect([living().length, pane.scrollTop]).toEqual([all, 240]);
   });
 
   it('says a thing that is no longer in the test, with the way back', async () => {

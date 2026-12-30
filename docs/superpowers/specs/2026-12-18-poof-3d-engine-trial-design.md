@@ -1,5 +1,7 @@
 # Poof 3D engine: the executor trial (design)
 
+> **Retired 2026-12-22.** Poof's own 3D engine was removed in favour of Godot; this document is history. See "No 3D engine" in `docs/architecture/standard.md`.
+
 Date: 2026-12-18. Status: approved by the owner on 2026-12-18 as the basis for the implementation plan. Nothing in this document is built yet.
 
 Authors: Claude Fable 5.2 with GPT 6.3 Astra (xhigh) as second architect, over four rounds.

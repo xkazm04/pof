@@ -73,6 +73,7 @@ function unreadable(f: TurnFacts): string[] {
 /** What to do about the first reason a claim does not stand (the reasons are written by `unprovenReasons` in the app). */
 function proveAgain(reason: string): string {
   if (/ fails\.$/.test(reason)) return 'Fix what it found, then run it again and record the result';
+  if (/passed (?:for an earlier answer|before this answer was given)\.$/.test(reason)) return 'Build what the answer says now, then run the check again and record the result';
   if (/names no file/.test(reason)) return 'Record it again with a runRef naming its report or log';
   if (/changed since|not there/.test(reason)) return 'Run it again on the files as they are now and record the result';
   return 'Run a check and record it with its report';

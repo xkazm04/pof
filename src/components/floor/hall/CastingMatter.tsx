@@ -9,7 +9,7 @@ import { Tooltip } from '@/components/ui/Tooltip';
 import AudioPlayer from '../media/AudioPlayer';
 import { AskForVoices } from '@/components/voice/castingParts';
 import { voiceApiFor } from '@/components/voice/voiceApi';
-import { noteHeard, playedThrough } from '@/components/voice/castingRule';
+import { noteHeard, wasHeard } from '@/components/voice/castingRule';
 import { useGateToken } from '@/components/workroom/gate';
 import { invalidateFloor } from '../data/floorSource';
 import type { Take } from './docket';
@@ -34,11 +34,11 @@ function TakeRow({ t, i, p }: { t: Take; i: number; p: MatterProps }) {
   const round = openRound(p.e);
   const judged = !!round?.writable && round.takes.includes(t);
   const chosen = judged && markOf(q, t) === 'cast';
-  const hear = (a: EventTarget, ended?: boolean) => { if (judged && round?.id && playedThrough(a as HTMLMediaElement, ended)) noteHeard(round.id, t.id); };
+  const hear = (a: EventTarget) => { if (judged && round?.id && wasHeard(a as HTMLMediaElement)) noteHeard(round.id, t.id); };
   const cls = [c.take, temp ? c.temp : '', held ? c.held : '', listening === t.id ? c.active : '', chosen ? c.chosen : ''].filter(Boolean).join(' ');
   return (
     <div className={cls} data-option={t.id} data-sample={t.id} data-role="hall-audition-take"
-      onTimeUpdate={(ev) => hear(ev.target)} onEnded={(ev) => hear(ev.target, true)}>
+      onTimeUpdate={(ev) => hear(ev.target)} onEnded={(ev) => hear(ev.target)}>
       <div className={c.main}>
         <div className={c.tname}>
           <b>{i < 0 ? 'Ref' : i + 1}</b>

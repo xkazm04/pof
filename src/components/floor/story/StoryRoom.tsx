@@ -38,7 +38,7 @@ function Played({ story, source, gameId, chosen, onBack }: { story: FloorStory; 
   return (
     <StoryMap story={story} chosen={chosen} onBack={onBack} leads={play.byQuest} addFile={<AddStoryFile gameId={gameId} />}
       playPane={imported ? (pick) => <PlaySection play={play} onPick={pick} /> : undefined}
-      actions={(q) => <QuestActions key={q.id} q={q} source={source} gameId={gameId} />}
+      actions={(q) => <QuestActions key={q.id} q={q} leads={play.byQuest.get(q.id)} source={source} gameId={gameId} />}
       problemActions={(p, first) => <ProblemActions p={p} first={first} source={source} gameId={gameId} />} />
   );
 }

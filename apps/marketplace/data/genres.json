@@ -114,7 +114,7 @@
    "audio",
    "dialogue"
   ],
-  "ask": "A hospital at night and one torch. Every scene costs light.",
+  "ask": "A hospital at night and one flashlight. Every scene costs light.",
   "icon": "M12 3a7 7 0 0 0-7 7v4l2 2v4h10v-4l2-2v-4a7 7 0 0 0-7-7zM9.5 11.5h.01M14.5 11.5h.01M10.5 20v-3M13.5 20v-3"
  },
  {
@@ -131,7 +131,7 @@
    "branching narrative",
    "dialogue"
   ],
-  "ask": "A winter road and a stalled bus. Food runs out before kindness does, or the other way round.",
+  "ask": "A winter road and a stalled bus. Food runs out before kindness does, or the other way around.",
   "icon": "M3 20L12 4l9 16zM8.5 20L12 14l3.5 6"
  },
  {
@@ -250,7 +250,7 @@
    "difficulty and teaching",
    "audio"
   ],
-  "ask": "Three laps of a harbour city. The rival should lose by inches.",
+  "ask": "Three laps of a harbor city. The rival should lose by inches.",
   "icon": "M5 21V4M5 4h13l-3 4 3 4H5"
  },
  {

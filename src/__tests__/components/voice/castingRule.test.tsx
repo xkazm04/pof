@@ -3,7 +3,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { OpenRound } from '@/components/voice/castingRoundPanel';
-import { playedThrough } from '@/components/voice/castingRule';
+import { wasHeard } from '@/components/voice/castingRule';
 import { VoiceGame } from '@/components/voice/voiceApi';
 import type { RoundView } from '@/lib/voice/castingDb';
 
@@ -16,13 +16,14 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); sessionStorage.clear(); });
 const sounded = (...ranges: [number, number][]) => ({ duration: 10, currentTime: 10, played: { length: ranges.length, start: (i: number) => ranges[i][0], end: (i: number) => ranges[i][1] } }) as unknown as HTMLMediaElement;
 
 it('counts what really sounded, not where the recording stands', () => {
-  expect(playedThrough(sounded([9, 10]), true)).toBe(false);
-  expect(playedThrough(sounded([0, 4], [5, 10]))).toBe(true);
+  expect(wasHeard(sounded([9, 10]))).toBe(false);
+  expect(wasHeard(sounded([0, 4], [5, 10]))).toBe(true);
 });
 
 it('casts only a voice played through, says who goes as declined, and sends them so', async () => {
   const sent: { verdicts: { voiceId: string; verdict: string }[] }[] = [];
-  vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.includes('view=cost')) return new Response(JSON.stringify({ success: true, data: { casts: {} } }));
     if (init?.body) sent.push(JSON.parse(String(init.body)));
     return new Response(JSON.stringify({ success: true, data: { warning: null } }));
   }));

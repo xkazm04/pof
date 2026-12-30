@@ -24,6 +24,10 @@ git-ignored contest folders under `.contest/` on the owner's machine (read 2026-
 - `src/content/frameworks.ts`: SHELF `site/genres.js` `FRAMEWORK_COPY`, verbatim.
 - `src/content/facts.ts`: FACTS, restated as typed data with a status per claim.
 
+- 2026-12-28: the visible words of `games.json`, `genres.json` and `showcase.json` were put into US English (two titles:
+  "Snowplow Saga", "Tattoo Parlor After Dark"; the tag `cosy` is now `cozy`, `flatshare` `roommates`, `funfair` `carnival`).
+  The art prompts (`screen`, `scene`) are unchanged.
+
 The data import was a one-off script (merge rule above); `test/data.test.ts` pins the result.
 
 ## Fonts (`src/fonts/`)

@@ -13,6 +13,7 @@ import { goneNote, rowPicture } from './pictures';
 import { storedLore, voiceCoverage, voicesByCharacter } from '../sources';
 import { noteWords, questDocs } from '../l2/quest';
 import { artState, itemState } from '../l2/artState';
+import { checkList } from '../ownChecks';
 import { displayName, plainNote } from '../l2/noteWords';
 
 type Snap = StatusSnapshot;
@@ -150,9 +151,11 @@ export function actsCollection(game: FloorGame, snap: Snap, area: FloorL0Area | 
   };
 }
 
-export function techInfo(game: FloorGame, snap: Snap, area: FloorL0Area | undefined): L1 | null {
-  const m = snap.production?.metrics ?? [];
-  if (!m.length) return null;
+/** The room Tech: what agents measured, and the checks the game runs on itself, which need no report. */
+export function techInfo(game: FloorGame, snap: Snap | null, area: FloorL0Area | undefined): L1 | null {
+  const m = snap?.production?.metrics ?? [];
+  const checks = checkList(game);
+  if (!m.length && !checks) return null;
   const cards = m.filter((x) => typeof x.value === 'number' && typeof x.target === 'number' && x.better).map((x) => {
     const v = x.value as number;
     const t = x.target as number;
@@ -161,13 +164,14 @@ export function techInfo(game: FloorGame, snap: Snap, area: FloorL0Area | undefi
   const lists = [
     { title: 'Stack', items: m.filter((x) => x.kind === 'stack').map((x) => `${x.label} ${x.value}`), source: 'The game\'s status record, its measurements' },
     { title: 'Quality gates', items: m.filter((x) => x.kind === 'quality').map((x) => `${x.label}: ${x.value}`), source: 'The game\'s status record, its measurements' },
-    { title: 'Open blockers (tech)', items: snap.blockers.filter((b) => b.area === 'tech').map((b) => trunc(b.title, 4000) ?? b.id), source: 'The game\'s status record, its open problems' },
+    { title: 'Open blockers (tech)', items: (snap?.blockers ?? []).filter((b) => b.area === 'tech').map((b) => trunc(b.title, 4000) ?? b.id), source: 'The game\'s status record, its open problems' },
   ].filter((l) => l.items.length);
   return {
     gameId: game.id, node: 'tech', title: area?.label ?? 'Tech', real: true, kindHint: 'info',
-    source: 'The game\'s status record: its measurements and its tech decisions.', rows: [], facets: [],
+    source: [snap ? 'The game\'s status record: its measurements and its tech decisions.' : '', checks ? `The results of the game's own checks, one file each in ${checks.items[0].file.replace(/\/[^/]*$/, '')}.` : ''].filter(Boolean).join(' '), rows: [], facets: [],
+    ...(checks ? { checks } : {}),
     facts: m.map((x) => compact({ label: x.label, value: typeof x.value === 'number' ? x.value : trunc(String(x.value), 600), unit: x.unit, kind: x.kind, note: trunc(x.note, 4000), at: x.at?.slice(0, 40), device: x.device, ...(typeof x.target === 'number' ? (x.better ? { target: x.target, better: x.better } : {}) : x.better ? { better: x.better } : {}), history: x.history?.map((h) => ({ at: h.at.slice(0, 40), value: h.value })), source: `The game's status record, measurement "${x.label}"${x.device ? ` on ${x.device}` : ''}` })),
-    lists, cards: [...cards, ...decisionCards(game, snap, ['tech'])],
+    lists, cards: [...cards, ...(snap ? decisionCards(game, snap, ['tech']) : [])],
   };
 }
 

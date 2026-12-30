@@ -8,8 +8,7 @@
  * the handle explicitly so they stay testable against any connection.
  */
 import type Database from 'better-sqlite3';
-import { getDb } from '@/lib/db';
-import { addMissingColumns } from '@/lib/db-utils';
+import { addMissingColumns, tablesOf } from '@/lib/db-tables';
 
 export interface RegisteredGameRow {
   id: string;
@@ -33,17 +32,7 @@ export function createRegisteredGamesTable(db: Database.Database): void {
   addMissingColumns(db, 'registered_games', { title: 'TEXT' });
 }
 
-// Keyed on the live handle (the one-DDL-per-handle rule) so a swapped connection re-runs the DDL.
-let readyDb: Database.Database | null = null;
-
-export function getRegisteredGamesDb(): Database.Database {
-  const db = getDb();
-  if (readyDb !== db) {
-    createRegisteredGamesTable(db);
-    readyDb = db;
-  }
-  return db;
-}
+export const getRegisteredGamesDb = tablesOf(createRegisteredGamesTable);
 
 /** Every registered row, oldest first (registration order is the listing order). */
 export function listRegisteredRows(db: Database.Database): RegisteredGameRow[] {

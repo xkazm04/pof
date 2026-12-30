@@ -416,8 +416,10 @@ test('a claim that does not stand says the step that fits its reason', async () 
   snap.dimensions['play.item1'].unproven = ['The check "a" fails.'];
   snap.dimensions['story.item2'].unproven = ['The check "b" names no file.'];
   snap.dimensions['systems.item3'].unproven = ['The check "c": x.json changed since it was checked: checked 1 May.'];
+  snap.dimensions['tech.item5'].unproven = ['The check "d" passed for an earlier answer.'];
   const next: string[] = (await turn(snap)).next;
   const of = (id: string) => next.find((l) => l.includes(`${id} is not proven`))!;
+  assert.match(of('tech.item5'), /Build what the answer says now, then run the check again/);
   assert.match(of('play.item1'), /Fix what it found, then run it again/);
   assert.match(of('story.item2'), /Record it again with a runRef naming its report or log/);
   assert.match(of('systems.item3'), /Run it again on the files as they are now/);

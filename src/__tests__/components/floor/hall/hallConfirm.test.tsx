@@ -63,3 +63,29 @@ it('Enter on a section, a filter or a mark that is on presses it and sends nothi
   await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
   expect(posts).toEqual([]);
 });
+
+/** One frame: the step moves the focus after the next item is drawn. */
+const frame = () => act(async () => { await new Promise((r) => requestAnimationFrame(() => r(null))); });
+
+it('J after a press on a section or a filter gives Enter to the item it brought', async () => {
+  const c = await onADraft();
+  const tab = c.querySelector('[data-role="hall-section-bar"] button[aria-pressed="true"]') as HTMLElement;
+  tab.focus();
+  fireEvent.click(tab);
+  while (current(c) !== 'rtai:vision.pitch') key('j');
+  await frame();
+  expect(document.activeElement?.id).toBe('hall-question');
+  key('Enter');
+  await waitFor(() => expect(posts.map((p) => p.body.dimension)).toEqual(['vision.pitch']));
+});
+
+it('Enter after a click on a row confirms the item it opened', async () => {
+  const c = await onADraft();
+  const row = c.querySelector('[data-entry="rtai:vision.feeling"]') as HTMLElement;
+  row.focus();
+  fireEvent.click(row);
+  await waitFor(() => expect(says(c)).toMatch(/confirms the agent's draft/));
+  key('Enter');
+  expect(document.activeElement?.id).toBe('hall-question');
+  await waitFor(() => expect(posts.map((p) => p.body.dimension)).toEqual(['vision.feeling']));
+});

@@ -20,6 +20,11 @@ const CLOSED: Readonly<Partial<Record<FilterKey, readonly string[]>>> = {
 };
 /** Filters that sit in the extra row: it opens when the address sets one, so the visitor sees why the shelf is short. */
 const EXTRA: readonly FilterKey[] = ['access', 'fallback', 'safe', 'work', 'tag'];
+/** Tags that were spelled another way before 28 Dec 2026: a link sent before then still finds its games. */
+const RENAMED = new Map(Object.entries({
+  cosy: 'cozy', 'creepy-cosy': 'creepy-cozy', colourful: 'colorful', defence: 'defense', favours: 'favors', flatshare: 'roommates', funfair: 'carnival',
+  harbour: 'harbor', honour: 'honor', labour: 'labor', sledge: 'sled', theatre: 'theater',
+}));
 /** A search longer than this is not a search. */
 const MAX_QUERY = 80;
 
@@ -39,7 +44,8 @@ export function readAddress(search: string, catalog: Catalog, tags: readonly str
     out.genre = genre.id;
     out.type = genre.framework;
   }
-  const tag = q.get('tag');
+  const asked = q.get('tag') ?? '';
+  const tag = RENAMED.get(asked) ?? asked;
   if (tag && tags.includes(tag)) out.tag = tag;
   const query = q.get('query')?.trim().slice(0, MAX_QUERY);
   if (query) out.query = query;

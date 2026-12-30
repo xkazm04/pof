@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { validate } from '../../../scripts/validate.mjs';
-import { greenRecord, KITS_ROOT, OUTSIDE, standardHash } from '../../../scripts/validate-cache.mjs';
+import { greenRecord, OUTSIDE, standardHash } from '../../../scripts/validate-cache.mjs';
 import { makeTempDir } from '../helpers/temp-dirs';
 
 const write = (root: string, file: string, text: string) => {
@@ -17,7 +17,7 @@ function repo() {
   write(root, 'standard/packages/a/src/index.ts', 'export const a = 1;');
   write(root, 'standard/vitest.config.ts', '');
   for (const f of OUTSIDE) write(root, f, f);
-  const env: Record<string, string> = { POOF_KITS_ROOT: path.join(root, 'kits') };
+  const env: Record<string, string> = {};
   const unchanged = greenRecord(root, 'node_modules/.cache/pof-validate/standard-tests.green.json', 'run', { env });
   return { root, env, unchanged };
 }
@@ -52,7 +52,6 @@ describe('the standard tests of validate', () => {
     ['the lockfile', (root: string) => write(root, 'package-lock.json', 'other')],
     ['what is installed', (root: string) => write(root, 'node_modules/.package-lock.json', 'other')],
     ['the run-folder helper outside standard/', (root: string) => write(root, 'src/__tests__/helpers/run-folder.ts', 'other')],
-    ['the kits outside the repo', (root: string) => write(root, 'kits/town/public/town.glb', 'x')],
   ])('run again after a change of %s', async (_what, change) => {
     const r = repo();
     await run(r);
@@ -106,6 +105,5 @@ describe('the standard tests of validate', () => {
     }
     expect([...found].filter((f) => !OUTSIDE.includes(f))).toEqual([]);
     expect(found).toContain('src/__tests__/helpers/run-folder.ts');
-    expect(fs.readFileSync('standard/packages/trial-world/src/groundSets.ts', 'utf8')).toContain(`'${KITS_ROOT}'`);
   });
 });

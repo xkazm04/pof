@@ -65,7 +65,7 @@ export function fmt(n: number | undefined): string {
 const SINGULAR: Readonly<Record<string, string>> = {
   entries: 'entry', pieces: 'piece', effects: 'effect', poses: 'pose', arenas: 'arena', families: 'family', scripts: 'script',
   places: 'place', props: 'prop', weapons: 'weapon', vehicles: 'vehicle', characters: 'character', indicators: 'indicator', beats: 'beat',
-  moves: 'move', tables: 'table', creatures: 'creature', abilities: 'ability', items: 'item', 'voiced lines': 'voiced line', flows: 'flow',
+  checks: 'check', moves: 'move', tables: 'table', creatures: 'creature', abilities: 'ability', items: 'item', 'voiced lines': 'voiced line', flows: 'flow', changes: 'change',
   'authored quests': 'authored quest', 'combat-lab enemies': 'combat-lab enemy', 'lore entries': 'lore entry',
 };
 export function one(unit: string, n: number): string { return n === 1 && SINGULAR[unit] ? SINGULAR[unit] : unit; }
@@ -137,6 +137,8 @@ export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummar
     if (poofs.length) s.kept = poofs;
   }
   const targets = m.filter((x) => num(x.target) !== undefined);
+  // The checks a game runs on itself (`read/ownChecks`): one that passed on another version says nothing about it now.
+  const checks = m.filter((x) => x.kind === 'check'), before = checks.filter((x) => x.value !== 'pass' && x.value !== 'fail').length;
   // A lore room (the read model's codex area): a count of entries and the share of their facets the lore document writes.
   const facets = m.find((x) => x.unit === '%' && x.breakdown?.written !== undefined);
 
@@ -158,13 +160,18 @@ export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummar
         if (x.better === 'lower' ? v <= t : v >= t) met++; else missed++;
       } else if (x.value === 'fail') fails++;
     }
-    s.value = m.length; s.unit = 'indicators'; s.size = m.length;
+    s.value = s.size = m.filter((x) => x.kind !== 'alert').length; s.unit = 'indicators';
     const words = missed ? `${missed} of ${met + missed} targets missed` : met ? `${met === 1 || fails ? '' : 'all '}${met} ${met === 1 ? 'target' : 'targets'} met` : fails ? '' : 'recorded, no targets';
     // Beside a failing check nothing says that all is met, and the check stands first when no target is missed.
     s.sub = (missed ? [words, fails ? failWords(fails) : ''] : [fails ? failWords(fails) : '', words]).filter(Boolean).join(' \u00B7 ');
     if (fails) s.short = [...(missed ? [`${missed} missed \u00B7 ${failWords(fails)}`] : []), failWords(fails)];
     s.progress = { done: met, partial: 0, todo: missed + fails, words: ['met', '', 'missed'], missed: true };
     s.tech = { met, missed };
+  } else if (checks.length && m.every((x) => x.kind === 'check' || x.kind === 'alert')) {
+    const passed = checks.filter((x) => x.value === 'pass').length;
+    s.value = s.size = checks.length; s.unit = 'checks';
+    s.sub = passed ? `${passed} of ${checks.length} passed` : '';
+    s.progress = { done: passed, partial: 0, todo: checks.length - passed - before, words: ['passed', '', 'failed'], missed: true, ...(before ? { unknown: before } : {}) };
   } else if (a.decisions && !m.length && a.state === 'measured') {
     const c = (k: string) => a.decisions?.counts[k] ?? 0;
     const settled = c('confirmed') + c('locked') + c('evidenced') + c('na'), n = a.decisions.dimensions;
@@ -253,6 +260,11 @@ export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummar
   // A failing check is counted on the tile whatever it is called (the targets branch has worded its own).
   const fails = s.tech ? 0 : m.filter((x) => x.value === 'fail').length;
   if (fails) { s.sub = [failWords(fails), s.sub].filter(Boolean).join(' \u00B7 '); s.short = [failWords(fails)]; }
+  if (before) {
+    const rest = `${before} passed before, may not now`;
+    s.short = s.sub ? [...(s.short ?? []), s.sub, ...(s.short ? [] : [s.sub.split(' \u00B7 ')[0]])] : ['passed before, may not now'];
+    s.sub = [s.sub, rest].filter(Boolean).join(' \u00B7 ');
+  }
   if (a.state === 'partial') {
     // What the partial area really is, in its own note's words (the prototype's per-id ISNOT table is not ported).
     const clause = firstClause(a.note ?? '');

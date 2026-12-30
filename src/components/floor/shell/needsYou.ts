@@ -21,7 +21,7 @@ import { whenIdle } from './whenIdle';
 /** What the entry asks of the owner, before its name: a name alone ("Combat map") does not say what waits there. */
 export function askOf(e: Pick<Entry, 'kind' | 'bucket' | 'name'>): string {
   const verb = e.kind === 'voice' ? 'Cast the voice'
-    : ({ 'Stale judge reviews': 'Old review', 'Checks to review': 'Failed check', 'New rounds': 'New round', 'Choose an option': 'Choose', 'Open question': 'Decide', 'Drafts to confirm': 'Confirm', 'Depends on a decision': 'Decide' } as Partial<Record<string, string>>)[e.bucket];
+    : ({ 'Stale judge reviews': 'Old review', 'Checks to review': 'Failed check', 'New rounds': 'New round', 'Choose an option': 'Choose', 'Open question': 'Decide', 'Asked now': 'Decide', 'Drafts to confirm': 'Confirm', 'Depends on a decision': 'Decide' } as Partial<Record<string, string>>)[e.bucket];
   return verb ? `${verb}: ${e.name}` : e.name;
 }
 

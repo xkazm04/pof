@@ -45,7 +45,7 @@ describe('the Crate scenes', () => {
     expect(STATUS.higgsfield).toBe('planned');
     expect(STATUS.voiceCast).toBe(FACTS.voiceCastingPipeline);
     const markup = renderToStaticMarkup(createElement(CrateMarkup, { stage: null }));
-    expect(markup).toContain(`${STATUS_LABEL[FACTS.voiceCastingPipeline]}</em>A cast voice for every character.`);
+    expect(markup).toContain(`${STATUS_LABEL[FACTS.voiceCastingPipeline]}</em>Voice casting for every character.`);
     expect(STATUS.development).toBe('designing');
     expect(() => testStatus('a claim FACTS never made')).toThrow();
   });

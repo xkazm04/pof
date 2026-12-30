@@ -5,7 +5,7 @@
  * the agent reads next in one transaction (`dismiss` makes no inbox item: it names a failed click by `inboxId`). Answers `{ inboxId, snapshotAt, supersededId? }`.
  */
 import type { NextRequest } from 'next/server';
-import { apiError, apiSuccess } from '@/lib/api-utils';
+import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
 import { isWellFormedGameId } from '@/lib/games/types';
 import { statusGateRefusal } from '@/lib/game-status/gate';
 import { recordOwnerAction, type OwnerAction } from '@/lib/game-status/writes';
@@ -39,6 +39,6 @@ export async function POST(req: NextRequest, ctx: Ctx) {
       inboxId: r.data.inboxId, snapshotAt: now.toISOString(), ...(r.data.supersededId ? { supersededId: r.data.supersededId } : {}),
     });
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'status action failed', 500);
+    return apiFault(e, 'status action failed');
   }
 }

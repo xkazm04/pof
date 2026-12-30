@@ -1,5 +1,5 @@
-﻿import { requireOperator } from '@/lib/api-auth';
-import { apiError, apiSuccess } from '@/lib/api-utils';
+import { requireOperator } from '@/lib/api-auth';
+import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
 import { statusGateRefusal } from '@/lib/game-status/gate';
 import type { WriteResult } from '@/lib/game-status/writes';
 import { setSeriesRules } from '@/lib/series/seriesRules';
@@ -38,6 +38,6 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     }
     return result.ok ? apiSuccess(result.data) : apiError(result.error, result.status);
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'Series write failed', 500);
+    return apiFault(e, 'Series write failed');
   }
 }

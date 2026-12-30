@@ -40,4 +40,20 @@ describe('db bootstrap asserts the journal mode it was given', () => {
     expect(warn.mock.calls.map((c) => String(c[0])).filter((m) => /journal_mode/i.test(m))).toEqual([]);
     db.close();
   });
+
+  // This build of SQLite lowers the setting by itself once a file is in WAL, at the first write and at every later open,
+  // so both are looked at: right after the open alone, a missing pragma still reads FULL.
+  it('flushes every commit to the disk, after a write and on every later open', async () => {
+    const dir = process.env.TEMP || process.env.TMPDIR || '/tmp';
+    process.env.POF_DB_PATH = `${dir}/pof-test-synchronous-${process.pid}-${Date.now()}.db`;
+    for (const start of ['first', 'second']) {
+      vi.resetModules();
+      const { getDb } = await import('@/lib/db');
+      const db = getDb();
+      db.exec('CREATE TABLE IF NOT EXISTS probe (key TEXT)');
+      db.prepare('INSERT INTO probe (key) VALUES (?)').run(start);
+      expect(db.pragma('synchronous', { simple: true }), start).toBe(2);
+      db.close();
+    }
+  });
 });

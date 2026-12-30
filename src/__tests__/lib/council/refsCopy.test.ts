@@ -35,6 +35,14 @@ describe('claude spike seat reference copies', () => {
     expect(copies.map((f) => fs.readFileSync(path.join(seatDir, REFS_DIR, f), 'utf8')).sort()).toEqual(['picture of s1', 'picture of s2']);
     for (const f of copies) expect(note).toContain(`${REFS_DIR}/${f}`);
   });
+  it('a page with more files than are listed still has its entry, first', () => {
+    const seatDir = path.join(tmp(), 's1');
+    fs.mkdirSync(path.join(seatDir, 'assets'), { recursive: true });
+    for (let i = 0; i < 230; i++) fs.writeFileSync(path.join(seatDir, 'assets', `${i}.png`), '');
+    fs.writeFileSync(path.join(seatDir, 'index.html'), '');
+    const files = listOutputFiles(seatDir, path.dirname(seatDir), 'index.html');
+    expect([files[0], files.length, new Set(files).size]).toEqual(['s1/index.html', 200, 200]);
+  });
   it('adds nothing when there are no refs', () => {
     expect(copyRefsInto([], tmp())).toBe('');
   });

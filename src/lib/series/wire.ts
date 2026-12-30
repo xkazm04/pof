@@ -1,4 +1,4 @@
-﻿import type { CanonEntry } from '@/lib/series/canonShape';
+import type { CanonEntry } from '@/lib/series/canonShape';
 import type { CarryState, EntryCarry, PartCarry, Stand } from '@/lib/series/carry';
 import type { Series, SeriesPart } from '@/lib/series/seriesShape';
 import type { SetSeriesRulesBody } from '@/lib/game-status/ruleShape';

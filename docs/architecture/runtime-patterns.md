@@ -3,9 +3,12 @@
 What every route handler and every file in `src/` follows. How data is stored is in
 [state-and-persistence.md](state-and-persistence.md); how pages are built is in [ui-shell.md](ui-shell.md).
 
-## Who may call a writing route
+## Who may call a route
 
-The network is open: anything that reaches the port can read, and can write any header it likes. A page on any website can
+`src/proxy.ts` stands before **every** route under `/api`, reads included: it passes this computer, a device the owner let in
+and a tool with `POF_OPERATOR_TOKEN`, and refuses everything else ([devices.md](devices.md), "The door"). A read needs no more.
+
+A handler that writes asks again by itself. Anything that reaches the port can write any header it likes, and a page on any website can
 also POST `text/plain` to this machine with no CORS preflight. So every handler that writes checks first who calls. "This
 computer" is told by the socket (`isThisComputer`, `src/lib/devices/peer.ts`, stamped at server start); another device is told
 by the credential the owner approved for it ([devices.md](devices.md)). There are two checks:
@@ -26,13 +29,15 @@ by the credential the owner approved for it ([devices.md](devices.md)). There ar
 
 All of them refuse a request whose `Host` is not a name of this machine, because a page can point its own DNS name here.
 `localhost`, IP addresses and the computer's own name pass (with or without `.local`); list any other in `POF_ALLOWED_HOSTS`,
-comma separated. A caller with the operator token is not asked by the guard. `src/proxy.ts` asks the same before **every**
-route under `/api`, reads included, with or without a token. A proxy makes Next buffer a request body up to 10 MB and cut it
+comma separated. A caller with the operator token is not asked by the guard. `src/proxy.ts` asks the same before every
+route, with or without a token. A proxy makes Next buffer a request body up to 10 MB and cut it
 there, so no route may take a larger one.
 
 `src/__tests__/api/cross-site-writes.test.ts` reads every `route.ts`: a writing verb without a check fails there, and each is
-called with a foreign `Origin`. `src/__tests__/api/devices/every-route.test.ts` lists what another machine may do with each
-route: a new writing route has no row and fails, and so does a new read that refuses such a device.
+called with a foreign `Origin`. `src/__tests__/api/devices/every-route.test.ts` sends each route through the door from another
+machine, and lists the guard each writing route has behind it: a new one has no row and fails.
+Both can read a handler only as `export const POST` or `export function POST` in `src/app/api/**/route.ts`;
+`src/__tests__/api/route-exports.test.ts` refuses any other form or place, and a server action.
 
 A path that comes from a request is checked twice: as text (relative, no `..`, inside its folder) and on disk, after links are followed
 (`src/lib/floor/read/places.ts`, `src/lib/decision-studio/fileArea.ts`). Use those, do not write another.
@@ -45,7 +50,10 @@ Answers are `{ success: true, data }` or `{ success: false, error }` (`src/types
 |---|---|
 | `apiSuccess(data, status?)`, `apiError(message, status?, details?)` | `apiFetch<T>(url, init?)` returns the data, throws on an error |
 | `readJsonObject(req)`: a body that is not a JSON object is a 400 | `tryApiFetch<T>(url, init?)` returns a `Result<T, string>` |
-| `withRoute(handler, fallback)`: a throw is logged and becomes a 500 | an answer that is not JSON reads "Request failed (HTTP n)" |
+| `withRoute(handler, fallback)`, or `apiFault(e, fallback)` in a handler's own `catch`: a throw is logged and becomes a 500 | an answer that is not JSON reads "Request failed (HTTP n)" |
+
+No fault stays silent: `src/__tests__/api/route-faults.test.ts` calls every handler with a request and a database that throw, and expects the
+envelope and a line in the log. A 500 that a write module answers itself (`run` in `game-status/writes.ts`, `guard` in the Studio) is logged there.
 
 **Every failed answer leaves one line.** `apiError` with 500 or more logs itself, with method and path when the route is
 wrapped in `withRoute`; it stays quiet when the route logged the same words just before. An answer built without

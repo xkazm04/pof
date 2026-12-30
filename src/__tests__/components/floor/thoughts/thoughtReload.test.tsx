@@ -36,6 +36,38 @@ describe('a reload of the tab', () => {
     expect(thoughtMemory.of('g2').text).toBe('Other game');
   });
 
+  it('still tells a sentence of the page from the words of the owner', () => {
+    const about = (id: string) => {
+      thoughtMemory.change('g1', { canHand: true });
+      thoughtMemory.look('g1', { room: 'quests', roomName: 'Quests', id, name: id, open: [], steps: [], says: `${id} waits.` });
+      thoughtMemory.attachOpen('g1');
+      return thoughtMemory.of('g1').text;
+    };
+    expect(about('Rope')).toBe('Rope waits. ');
+    reload();
+    expect(about('Lamp')).toBe('Lamp waits. ');
+    thoughtMemory.change('g1', { text: 'Lamp waits. Leave it out.' });
+    reload();
+    expect(about('Rope')).toBe('Lamp waits. Leave it out.');
+  });
+
+  it('still knows which words a page wrote: they go with the record they were about', () => {
+    const about = (id: string, says?: string) => ({ room: 'weapons', roomName: 'Weapons', id, name: id, open: [], steps: [], ...(says ? { says } : {}) });
+    const tell = (target: ReturnType<typeof about>) => { thoughtMemory.look('g1', target); thoughtMemory.attachOpen('g1'); thoughtMemory.unlook('g1', target); };
+    thoughtMemory.change('g1', { canHand: true });
+    tell(about('claw', 'Claw: 22 seconds. '));
+    expect(thoughtMemory.of('g1').text).toBe('Claw: 22 seconds. ');
+    reload();
+    thoughtMemory.change('g1', { canHand: true });
+    tell(about('claw'));
+    expect(thoughtMemory.of('g1').text).toBe('Claw: 22 seconds. ');
+    tell(about('pistol'));
+    expect([thoughtMemory.of('g1').text, thoughtMemory.of('g1').records?.items[0].id]).toEqual(['', 'pistol']);
+    thoughtMemory.change('g1', { text: 'Louder' });
+    tell(about('claw', 'Claw: 22 seconds. '));
+    expect(thoughtMemory.of('g1').text).toBe('Louder');
+  });
+
   it('does not offer a sent thought again', async () => {
     const handle = createRef<ThoughtsHandle>();
     render(<Thoughts handle={handle} gameId="g1" title="Ember" />);

@@ -15,7 +15,7 @@ This page covers the data: the contract, the store, the writes, the rules of the
 | `src/lib/game-status/statusDb.ts` | the `gs_*` tables on the shared `getDb()` (`getStatusDb`, `ensureStatusTables`, which also runs the upgrades below) |
 | `src/lib/game-status/writes.ts` | every write: validated, one transaction each, a history line each |
 | `src/lib/game-status/snapshot.ts` | `buildSnapshot(gameId, now)` |
-| `src/lib/game-status/proof.ts`, `stamps.ts` | what proves a claim, and what a named file was when it was written ("Proven", "Changed since it was checked") |
+| `src/lib/game-status/proof.ts`, `stamps.ts` | what proves a claim, and what a named file was when it was written ("Proven", "Changed since it was checked", "Changed since it was reported") |
 | `src/lib/game-status/events.ts` | the per-game `status.changed` SSE registry |
 | `src/lib/game-status/recordShape.ts`, `records.ts` | the game's own records: their shape (client-safe), and the store with its reads and writes (below) |
 | `src/lib/game-status/productionWrites.ts`, `floorWrites.ts`, `mediaFacts.ts` | the writes of the production and the metrics, of the plan's structure, lore and maps, and the facts measured from a media file |
@@ -51,7 +51,7 @@ shown, and it is logged once for each content it had (`src/lib/game-status/damag
 | `gs_meta` | `game_id` | pitch, genre, engine, phase, launch_at, launch_label, milestones_json (sorted by date), onboarded_at, updated_at. **A game has a status once this row exists**; any write creates it. |
 | `gs_decisions` | `game_id, dimension` | state, answer, proposal, reason, source, decided_by, decided_at. A decision with no row is `open`. |
 | `gs_problems` | `game_id, id` | kind, dimension, severity, title, detail, cause, owner, action_json (`ProblemAction`), opened_at, status, fixed_at |
-| `gs_evidence` | (rows) | dimension, name, run_ref, checked, passed, at, file_path, file_home, file_size, file_mtime, file_hash, file_commit |
+| `gs_evidence` | (rows) | dimension, name, run_ref, checked, passed, at, answer, file_path, file_home, file_size, file_mtime, file_hash, file_commit |
 | `gs_quest_evidence` | (rows) | quest, name, run_ref, checked, passed, at and the file columns of `gs_evidence`: tests of quests, never a decision's check |
 | `gs_assets` | `game_id, id` | name, category, stage, licence, source, tool, model, path, media_json (a media file's facts), home (`game`, `poof`, or null when the file was in neither folder: "Two homes for files"), file_at, file_size, file_mtime, file_hash, file_commit |
 | `gs_collections` | `game_id, id` | label, one (the word for one record), plan_group, about, parts_json (the parts every record goes through, in order) |
@@ -107,7 +107,7 @@ refused with the reason it left.
 
 | `op` | Input | Effect |
 |------|-------|--------|
-| `writeDecision` | `{ dimension, action, value?, proposal?, reason?, source?, by?, evidence? }` | `action`: `ask` (one decision is asked at a time; the previous one returns to `proposed` with a draft, else to the state it was asked from), `propose`, `confirm` (value or the proposal), `change`, `lock`, `na` (reason), `evidence` (`{ name, passed, runRef?, checked? }`; only a settled decision; pass -> `evidenced`, fail -> `confirmed`, a lock stays locked; what it reads as is in "The snapshot rules"), `block` (reason), `reopen`. `source` is kept when omitted. A `locked` decision refuses every action but `evidence` (409). |
+| `writeDecision` | `{ dimension, action, value?, proposal?, reason?, source?, by?, evidence? }` | `action`: `ask` (one decision is asked at a time; the previous one returns to `blocked` when it was, else to `proposed` with a draft, else to the state it was asked from), `propose`, `confirm` (value or the proposal), `change`, `lock`, `na` (reason), `evidence` (`{ name, passed, runRef?, checked? }`; only a settled decision; pass -> `evidenced`, fail -> `confirmed`, a lock stays locked; what it reads as is in "The snapshot rules"), `block` (reason), `reopen`. `source` is kept when omitted. `reason` is kept only while the words it was given for stay: another draft or answer without its own reason has none, by an agent or by the owner; why it was `na` or `blocked` ends with that state. A `locked` decision refuses every action but `evidence` (409). **While an `answer` or `move` click of the owner on the decision is pending**, every action but `evidence` is refused (409) with the click's id and the calls that read and settle it: it may have landed in the middle of the agent's turn, unread. |
 | `openProblem` | `{ id?, kind, dimension, severity, title, detail?, cause?, owner?, action?, by? }` | a new open problem (`id` defaults to `p-<8 hex>`; an existing id is 409) |
 | `fixProblem` | `{ id, note?, by? }` | open -> fixed |
 | `addEvidence` | `{ dimension, name, passed, runRef?, checked?, by? }` | records a check result without moving the decision |
@@ -119,7 +119,7 @@ refused with the reason it left.
 | `settleDrift` | `{ collection, id, field, sourceAt, action, why?, by? }` | settles one copied field after its source changes. [Series](series.md) |
 | `recordCombat` | `{ id, title, file, note?, by? }` | points the Combat lab at a test's result file ("Combat tests"); the file is read once and refused when missing, in no known format or naming something twice. The answer counts `weapons, enemies, views, measured, stillAlive, notMeasured` and names `recordsNotFound`. History kind `records-set`, only when something changed |
 | `removeCombat` | `{ id, reason, by? }` | takes a recorded test away (the row is marked); history kind `records-removed` |
-| `importAssets` | `{ assets: [{ id, name, category?, stage?, licence?, source?, tool?, model?, path?, home?, media? }], by? }` | upsert by id; a re-import of the same records writes nothing (idempotent). The answer counts `homes { game, poof, notFound }`; a `home` that contradicts the folder is refused. **Media facts are measured at import** (`mediaFacts.ts` `withMeasuredMedia`, before the write): a GIF's per-frame ms, duration, size and a frame strip (`~/.pof/games/<id>/strips/<path>.strip.png`, `sharp`), an audio file's duration and `PEAK_BUCKETS` (200) peaks (`ffmpeg`). A measured key replaces the agent's; a file Poof cannot read keeps the agent's values and is named in the answer's `mediaFacts.unmeasured` |
+| `importAssets` | `{ assets: [{ id, name, category?, stage?, licence?, source?, tool?, model?, path?, home?, media? }], by? }` | upsert by id; **a field left out stays as it is stored, `null` or an empty text clears it**, so a call about one fact never takes the licence or the source away; a re-import of the same records writes nothing (idempotent). When the file has another content and the call names no `media`, a GIF or a sound is measured again and of any other file the stored `bytes`, `w`, `h`, `frames`, `durationMs`, `strip` and `peaks` go: they were measured of the old file. The answer counts `homes { game, poof, notFound }`; a `home` that contradicts the folder is refused. **Media facts are measured at import** (`mediaFacts.ts` `withMeasuredMedia`, before the write): a GIF's per-frame ms, duration, size and a frame strip (`~/.pof/games/<id>/strips/<path>.strip.png`, `sharp`), an audio file's duration and `PEAK_BUCKETS` (200) peaks (`ffmpeg`). A measured key replaces the agent's; a file Poof cannot read keeps the agent's values and is named in the answer's `mediaFacts.unmeasured` |
 | `setMeta` | `{ pitch?, genre?, engine?, phase?, launchAt?, launchLabel?, milestones?, by? }` | sets the given fields; the first write onboards the game. `launchLabel` is 1..60 characters ("Steam Next Fest"); `milestones` is 1..8 `{ label, date: YYYY-MM-DD, done? }`, stored sorted by date (the same set in another order is no change) |
 | `setView` | `{ target, room?, hall?, clear?, by? }` | stores a view (below); no page draws one; history kind `view-set` |
 | `setProduction` | `{ acts?, characters?, inventory?, metrics?, economy?, achievements?, by? }` | `productionWrites.ts`: each part given replaces that part, the rest is kept. `economy` (`EconomyEntrySchema[]`, up to 60): the economy's items beside its decision cards, each quoting the sentence it is read from (`quote` + `source`), `into`/`from` naming a currency of the list, `value` only when a source states one; `achievements` (`AchievementsPartSchema`): the game's achievements with three stage states each (icon, conditions, implemented) and an optional `proof` file (the answer's `notProven` names those reported built without a readable one), the `basis` sentence per stage and an optional quoted `planned` total; the whole is validated as one (every act a character or item names must exist, ids unique, `{ asset }` portraits and item pictures imported, a group's `kind` one of its room's kinds); the same production again is no change; history kind `production-set`. A story beat, a coverage item and an inventory item take an optional `proof`, as a record's part does; `notProven` lists those reported done without one that stands. Since a part is replaced whole, the answer's `removed` names what the given parts no longer hold, and `basedOn { <part>: mark }` (the mark of `poof_status_get { part }`) refuses a part changed since it was read, 409, nothing written (`productionGuard.ts`). `setView` likewise says which of `room` and `hall` it took away |
@@ -129,7 +129,7 @@ refused with the reason it left.
 | `changeLore` | `lore: { asOf, <section>?: [entries], remove?: { <section>: [ids] } }`, `by?` | `loreChange.ts`: replaces and adds entries by id, removes the named ones, keeps the rest, in one transaction; same checks and history kind. A fault stored earlier in an entry the call does not send does not stop it. Refuses without stored lore, or when the stored lore can not be read |
 | `setSurvey` | `{ items: [...] }` (`pof.survey/1`), `by?` | `floorWrites.ts`: the map captures, whole; every `file` must exist in the game root or `~/.pof/games/<id>/`; history kind `survey-set` |
 | `submitPart`, `thoughtProgress`, `setRecipe`, `finishThought` | see [dispatch.md](dispatch.md) | an agent's report on a thought |
-| `recordMetric` | `{ id, label?, kind?, value, unit?, target?, better?, device?, note?, at?, by? }` | `productionWrites.ts`: one tech indicator as just measured, stored in the production's `metrics`. A new id needs `label` and `kind` (stack, perf, size, quality); a known id keeps what is not given and its previous numeric value moves into `history` (last `METRIC_HISTORY_MAX` = 30). A history line (`production-set`) only on the first record and when the indicator crosses its target |
+| `recordMetric` | `{ id, label?, kind?, value, unit?, target?, better?, device?, note?, at?, by? }` | `productionWrites.ts`: one tech indicator as just measured, stored in the production's `metrics`. A new id needs `label` and `kind` (stack, perf, size, quality); a known id keeps what is not given and its previous numeric value moves into `history` (last `METRIC_HISTORY_MAX` = 30). A history line (`production-set`) only on the first record, when the indicator crosses its target, and when words replace the number so it can not be held against it |
 | `departRule` | `{ rule, reason, by? }` | Records a departure for this game from an applicable inherited rule. Use the rule's read ID, `series~<id>`. The rule reads as departed with the recorded reason. |
 
 ## The game's own records
@@ -151,6 +151,8 @@ kinds, engines or genres is assumed. Poof draws one room for each collection and
 - A part reported `done` whose proof does not stand reads **Reported done** on the Floor Plan, not Done
   ([floor-plan.md](floor-plan.md), "Reported done is a state of its own"). A record whose parts are all done or reported
   reads Reported done when any of them does.
+- The same happens to a part whose proof was written again after the report ("Changed since it was reported").
+  Reporting the part again takes the file as it is now, with who said it and when; saying the same of the same file changes nothing.
 - Limits: 500 records in a call and 200,000 characters for a stored record body.
 - To edit an existing record, use `changeRecords`. Give field paths in `set`, excerpts in `text`, and expected values in `was`. Dotted keys can use brackets such as `data["a.b"]`. Numeric segments use the original positions within an entry. Use the entry's `basedOn` or check the containing list with `was` when editing positions from a previous read. Use `link` and `unlink` for references and `tag` and `untag` for tags. The write reads the current record in the same transaction. An entry that fails comes back in `notMade` with its reason and current value.
 - Pass the records read's `asOf` as `basedOn` on `setRecords` or `removeRecords`. A conflicting record produces a 409 naming its writer and time, and the whole call rolls back. The guard includes edits with the same `by`. Without the mark, `setRecords` reports recent changes including those by the same name in `changedBefore`. Record writes return a fresh `asOf`.
@@ -193,6 +195,9 @@ typed into a call: an agent hands over a result file (`recordCombat`), Poof keep
 - **Older**: the weapon or enemy tables changed after the test ran. Where that can not be judged, nothing is claimed; a changed record
   claims nothing, since a record does not say whether its change could move a number. `unmeasured` names what the game has now and the test did not include.
 
+- **Before and after.** A run after a change to the game is a new file under a new id, never the old file rewritten: only then can the
+  Combat lab say what became faster or slower ([floor-plan.md](floor-plan.md), "Two test runs are compared"). Pairs are matched by id.
+  The page's request for a new run (`askAgain`, beside the warning that the numbers may be old and the names nobody measured) asks for it.
 - **What agents are told.** `poof_status_guide { topic: "combat" }` is the format with an example the writer takes
   (`tools/pof-mcp/src/tools/combatGuide.ts`); `poof_status_get { part: "combat" }` answers each test's counts, date, what may be old and
   what was not measured, and with `id` one weapon's or enemy's row, never the grid. `part: "rooms"` adds `readFromGame`: of quests,
@@ -210,8 +215,8 @@ it is named on, as text, a picture, a video, a model or a sound ([floor-plan.md]
 
 | Claim | Where the file is named | How it reads without one |
 |---|---|---|
-| a decision's passing check | `runRef` (one readable file among the passing checks is enough) | the decision reads `confirmed` |
-| a record's part reported `done` | `proof` | it reads Reported done; `reported.proven` is false, and its words say why |
+| a decision's passing check | `runRef` (one readable file among the passing checks of the present answer is enough) | the decision reads `confirmed` |
+| a record's part reported `done` | `proof`, still what it was when it was reported | it reads Reported done; `reported.proven` is false, and its words say why |
 | a story beat, a character's coverage item or an inventory item reported `done` | `proof` (`setProduction`) | it reads Reported done with the sentence that says why ([floor-plan.md](floor-plan.md)); the write's `notProven` names it |
 | an achievement | `implemented` done and `proof` names a readable file (`achievementProof`) | counted as reported built; its room shows Implemented as Reported done with the reason, the plan area reads measured only when all are proven |
 
@@ -225,6 +230,17 @@ one thing (`proven-needs-file.test.ts`).
 **The proof can be opened where it is claimed** through one control (`l2/proof/ProofButton.tsx`), fed by the file the
 reader carried (`read/proof/open.ts`): record pages, the chosen beat on the map of an act, and in the Hall a failed check that names a report
 (`operations[].report`; outside a record the window comes from `l2/proof/ProofHost.tsx`). A page never works out a path.
+
+### A check is about the answer it was recorded for
+
+A check's row keeps the answer that stood then (`gs_evidence.answer`). After another answer, by an agent or by the
+owner, the old pass stays in the list, marked as run before the wording changed, and no longer proves the decision:
+`unproven` says `The check "<name>" passed for an earlier answer.`, also on a confirmed decision, so what is left to do
+names it. When the earlier answer comes back, its check counts again. A check recorded while no answer stood, or while a
+draft waited beside one, keeps an empty text and proves no answer that comes later (`passed before this answer was
+given`): nobody knows which words were tested. A failing check still counts until it passes. A row from before the column
+keeps null and counts as it did. The row says what stood when the check was **written**, not what was tested: an owner's
+answer that lands while a check runs is taken for the one it was about.
 
 ## Changed since it was checked
 
@@ -248,6 +264,20 @@ name runs again. An asset's change is only a mark (the Asset files room, "Since 
 list). Importing the asset again takes the file as it is now. Hashes are kept in memory by path, size and time, and a
 server cache is dropped when a file's size or time changes (`deps.ts`). A file rewritten with the same size and time is
 not noticed.
+
+## Changed since it was reported
+
+A record's part reported `done` keeps the same print of its proof (`print` in the stored part: path, home, size, modified
+time, SHA-256), taken before the write's transaction by `stamps.ts` `stampProofs`; a writer can not send one. The table
+above decides on every read. `changed` and `missing` end the proof: the part reads Reported done on the tile, in the room
+and on its page, with `X changed since it was reported: ...`, and `poof_records_get` lists it in `notProven`. A
+`too-large` or `not-known` answer does not. Nothing stored moves, so a file put back as it was counts again.
+
+- A proof that every test run writes again (one report for the whole game) ends all it proves with each run that comes out
+  different. That is meant: nobody has looked at the new report yet. A file of its own per run keeps standing.
+- A part from before prints were kept has none and reads as it did, until it is reported again.
+- Not covered: story beats, coverage and inventory items, and achievements. `setProduction` replaces a whole part, so it
+  can not tell an item that was reported again from one that was only written back.
 
 ## Slow measuring
 
@@ -324,7 +354,8 @@ facts themselves. An agent has no reason to write one today.
      until it is settled, then the check waits for the owner again; a review closes it until a newer failure.
      The Hall's list asks for all stale reviews at once (after a dialog that names them): one `recheck` for each.
      `poof_inbox` phrases both for the agent.
-   - `decide-for-me`: with a proposal, the proposal is confirmed (decided by `Claude Code`); without one, only the inbox item.
+   - `decide-for-me`: with a proposal, the proposal is confirmed (decided by `Claude Code`); without one, only the inbox item,
+     and the Hall keeps the question with the agent while that item is pending.
    - `move` + dimension + `value` in `open | confirmed | locked | na`: the owner moves the decision. Confirming a
      proposed decision makes its draft the answer, also when an earlier answer is still stored. Hall's Confirm draft
      sends the text the owner read in `draft`, up to 4,000 characters. If the stored proposal is different or missing,
@@ -357,7 +388,8 @@ facts themselves. An agent has no reason to write one today.
   check that passes never hides another that fails. It stays a failing gate in the Hall (`evidence-<row>`, the row of
   that result) until the same check passes, the owner marks it reviewed, or the decision is "not needed".
   - **Reviewed** closes the Hall item only. The owner looked, and the check still fails, so the decision stays unproven.
-  - The `evidence` action answers the state as it reads, and `notProven` when its pass does not prove the decision;
+  - The `evidence` action answers the state as it reads (`readsAs` in `proof.ts`, the snapshot's own rule), and `notProven`
+    when its pass does not prove the decision: a check that fails or names no file, or a problem on it that is still open;
     its history line is then `evidence-added`, not `proven`. `addEvidence` of a pass answers `notProven` the same way.
 - **Proven needs a file Poof can read** ("Proven" below). A decision stored `evidenced` with no passing check that names
   one reads `confirmed`, with the reason in `unproven`.
@@ -369,6 +401,8 @@ facts themselves. An agent has no reason to write one today.
   in `orderedDimensions` order (area, then project size, then set order). Absent when none.
 - **Areas**, first match: `na` (nothing applies), `blocked`, `attention` (an open problem in the area), `asked`, `done`
   (nothing open, proposed or blocked), `waiting` (nothing settled), `partial`.
+- `work` is every planned, running and paused run, then the others updated within 7 days, at most 40 in all: finished runs
+  never push out one that still goes on.
 - `history` is the newest 200 lines; `inbox` is `{ pending, oldestPendingAt?, pendingDimensions?, pendingProblems? }`; `assets` is counted by stage and category.
 - **Ids** (`wireDimension`): every dimension read from the store (history lines, problems, evidence, inbox items) is
   shown as its current id: a renamed id as its new one, a retired id as its home. History rows keep the id they were

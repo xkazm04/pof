@@ -27,7 +27,7 @@ export default function PreviewBrowse() {
         <div>
           <span className="stamp now">Samples</span>
           <h2>Every game on this shelf is a sample</h2>
-          <p>They show how the store will read once real games pass certification. There are no prices, ratings or play counts here, because none exist yet.</p>
+          <p>They show how the store will look once real games pass certification. There are no prices, ratings or play counts here, because none exist yet.</p>
           <ShelfLink className="primary as-btn" href="/" data-turn="stage">
             Make the first real one <Icon name="right" />
           </ShelfLink>

@@ -16,7 +16,7 @@ export function RealGames() {
       <div>
         <span className="stamp">Made with Poof</span>
         <h2 id="real-h">Ten real games, one agent each</h2>
-        <p>Each one grew from a single approved picture in about {hours} hours of an AI agent’s work. Watch them being played and see what went into them.</p>
+        <p>Each one grew from a single approved picture in about {hours} hours of AI agent work. Watch them in action and see what went into them.</p>
         <ShelfLink className="primary as-btn" href="/showcase/" data-turn="ink">
           See the ten games <Icon name="right" />
         </ShelfLink>

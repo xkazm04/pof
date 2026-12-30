@@ -28,7 +28,7 @@ const wait = (ms = 0) => act(async () => { await vi.advanceTimersByTimeAsync(ms)
 const press = async (name: string) => { fireEvent.click(screen.getByRole('button', { name })); await wait(); };
 const posted = (url: string) => sent.filter((s) => s.url === url && s.method === 'POST');
 
-describe('on a device that is not approved', () => {
+describe('where the page can not prove that it is the owner\u2019s', () => {
   it('says it can look and not answer, asks with a nonce of its own, shows the code and then that it was allowed', async () => {
     answers = { '/api/devices/me': { here: false, canAct: false }, '/api/devices/request': { code: '123456', expiresAt: 0 }, '/api/devices/claim': { state: 'waiting' } };
     render(<DeviceBand gameId="gtai" />);
@@ -72,6 +72,7 @@ describe('on the computer Poof runs on', () => {
     await wait();
     const band = screen.getByTestId('device-asks');
     expect(band.textContent).toContain('424242');
+    expect(band.textContent).toContain('open this Poof and answer for you');
     expect(band.textContent).toContain('iPhone, Safari');
     expect(band.textContent).toContain('not verified');
     expect(document.activeElement).toBe(document.body);

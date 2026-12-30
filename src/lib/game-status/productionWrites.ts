@@ -17,7 +17,7 @@ import { stampProductionEntries } from '@/lib/game-status/nodeTimes';
  *  - `recordMetric { id, label?, kind?, value, unit?, target?, better?, device?, note?, at?, by? }`: record one tech
  *    indicator as just measured. A new id needs label and kind; a known id keeps what is not given, and its previous
  *    numeric value moves into `history` (the last `METRIC_HISTORY_MAX`). A history line is written when an indicator
- *    is first recorded or crosses its target, never for a routine re-measure.
+ *    is first recorded, crosses its target or can no longer be held against it, never for a routine re-measure.
  */
 import { randomUUID } from 'node:crypto';
 import type Database from 'better-sqlite3';
@@ -278,8 +278,10 @@ export function recordMetric(gameId: string, input: MetricInput, opts: WriteOpts
     const met = metricMet(next);
     const was = cur ? metricMet(cur) : undefined;
     if (cur && met === was) return { value: { id: next.id, met }, changed: true };
-    const value = `${next.value}${next.unit ? ` ${next.unit}` : ''}`;
-    const what = !cur ? `Indicator recorded: ${next.label} ${value}` : `${next.label} ${met ? 'meets' : 'misses'} its target: ${value}`;
+    const value = `${next.value}${next.unit && typeof next.value === 'number' ? ` ${next.unit}` : ''}`;
+    // Words in place of a number neither meet a target nor miss it.
+    const said = met === undefined ? 'can not be held against its target now' : `${met ? 'meets' : 'misses'} its target`;
+    const what = !cur ? `Indicator recorded: ${next.label} ${value}` : `${next.label} ${said}: ${value}`;
     const historyId = appendHistory(db, gameId, at, { who, kind: 'production-set', what });
     return { value: { id: next.id, met, historyId }, changed: true };
   });

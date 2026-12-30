@@ -8,7 +8,7 @@
  * `{ commandsSeen }`, the fingerprint of the list the page showed; another list, or none, is a 409 (`gateCommands.ts`).
  */
 import type { NextRequest } from 'next/server';
-import { apiError, apiSuccess } from '@/lib/api-utils';
+import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
 import { getOriginFromRequest } from '@/lib/constants';
 import { ensurePofMcpConfig } from '@/lib/dispatch/pofMcpConfig';
 import { isWellFormedGameId } from '@/lib/games/types';
@@ -42,6 +42,6 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     const thought = getThought(gameId, id) ?? cur;
     return apiSuccess({ thought, ...(c.ok ? {} : { runner: c.error }) });
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'resuming the thought failed', 500);
+    return apiFault(e, 'resuming the thought failed');
   }
 }

@@ -22,8 +22,7 @@
  * `pick_inbox_id`, `opened_by` and `picked_ids_json` (`./kept.ts`).
  */
 import type Database from 'better-sqlite3';
-import { getDb } from '@/lib/db';
-import { addMissingColumns } from '@/lib/db-utils';
+import { addMissingColumns, tablesOf } from '@/lib/db-tables';
 
 export function ensureStudioTables(db: Database.Database): void {
   db.exec(`
@@ -119,17 +118,7 @@ export function ensureStudioTables(db: Database.Database): void {
   addMissingColumns(db, 'studio_notices', { words_json: 'TEXT' });
 }
 
-// Keyed on the live handle so a swapped connection re-runs the DDL.
-let readyDb: Database.Database | null = null;
-
-export function getStudioDb(): Database.Database {
-  const db = getDb();
-  if (readyDb !== db) {
-    ensureStudioTables(db);
-    readyDb = db;
-  }
-  return db;
-}
+export const getStudioDb = tablesOf(ensureStudioTables);
 
 export interface ExplorationRow {
   id: string;

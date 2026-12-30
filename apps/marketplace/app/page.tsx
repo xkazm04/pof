@@ -11,7 +11,7 @@ export const metadata: Metadata = pageMeta({
   title: shelfTitle('Make a game'),
   description:
     'You direct. Your AI agents build. Poof is a game studio that runs on your own machine. Start with one sentence for your AI coding agent.',
-  image: { src: '/art/shelf/action.webp', alt: 'A drawn action scene, the cover of Poof' },
+  image: { src: '/art/shelf/action.webp', alt: 'An action scene from the cover of Poof' },
 });
 
 export default function Home() {

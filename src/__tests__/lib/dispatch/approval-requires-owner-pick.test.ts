@@ -14,7 +14,7 @@ const recipe: Recipe = {
 
 vi.mock('@/lib/dispatch/recipes', () => ({ gameRecipe: () => recipe }));
 
-it('requires an owner pick even when the submitted item already names a picked variant', () => {
+it('requires an owner pick, and takes none from the agent that submits', () => {
   const db = new Database(':memory:');
   try {
     const game = 'lanternfall';
@@ -23,15 +23,15 @@ it('requires an owner pick even when the submitted item already names a picked v
     if (!created.ok) throw new Error(created.error);
     const { id } = created.data.thought;
 
-    const submitted = submitPart(game, {
+    const submit = (picked?: string) => submitPart(game, {
       thoughtId: id, partIndex: 0,
       items: [{
-        id: 'art', label: 'Art concept', type: 'image', picked: 'gilded',
+        id: 'art', label: 'Art concept', type: 'image', ...(picked ? { picked } : {}),
         variants: [{ id: 'rusted', label: 'Rusted armor' }, { id: 'gilded', label: 'Gilded armor' }],
       }],
     }, opts);
-
-    expect(submitted.ok).toBe(true);
+    expect(submit('gilded')).toMatchObject({ ok: false, status: 400 });
+    expect(submit().ok).toBe(true);
     const approve = { action: 'approve', partIndex: 0 } as const;
     expect(reviewThought(game, id, approve, opts)).toMatchObject({ ok: false, status: 409 });
     expect(reviewThought(game, id, { action: 'pick', partIndex: 0, itemId: 'art', variantId: 'rusted' }, opts).ok).toBe(true);

@@ -2,11 +2,13 @@
  * The Poof file area the council may write into, and the guards that keep client-supplied paths
  * inside it. Outputs land in `<dir of the DB>/games/<gameId>/explore/...` (`~/.pof/games/` by
  * default); an `outDir` from a request is not trusted: it must resolve inside that root, with no
- * symlink escape. Context refs may also live in a known game folder.
+ * symlink escape. Context refs may also live in a known game folder; a file that by its name holds secrets is never one,
+ * because a ref is sent to the models.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { resolveDbPath } from '@/lib/db';
+import { isSecretName } from '@/lib/floor/read/proof/secret';
 import type { Result } from '@/types/result';
 
 /** `<dir of the DB>/games`: the root every council `outDir` must live under. */
@@ -56,7 +58,7 @@ export function checkOutDir(outDir: unknown, root: string = fileAreaRoot()): Res
   return { ok: true, data: resolved };
 }
 
-/** Accept refs only when each is an absolute existing file inside one of `roots`. */
+/** Accept refs only when each is an absolute existing file inside one of `roots` whose name does not say it holds secrets. */
 export function checkRefs(refs: unknown, roots: readonly string[]): Result<string[], string> {
   if (refs === undefined) return { ok: true, data: [] };
   if (!Array.isArray(refs)) return { ok: false, error: 'brief.refs must be an array of absolute file paths' };
@@ -64,10 +66,18 @@ export function checkRefs(refs: unknown, roots: readonly string[]): Result<strin
   for (const r of refs) {
     if (typeof r !== 'string' || !path.isAbsolute(r)) return { ok: false, error: `brief.refs: "${String(r)}" is not an absolute path` };
     const resolved = path.resolve(r);
-    if (!roots.some((root) => isStrictlyInside(realish(root), realish(resolved)))) {
+    // `.env::$DATA` opens `.env` on Windows under a name no rule knows.
+    if (process.platform === 'win32' && resolved.slice(2).includes(':')) return { ok: false, error: `brief.refs: ${resolved} is not a plain file name` };
+    const real = realish(resolved);
+    const root = roots.map(realish).find((x) => isStrictlyInside(x, real));
+    if (root === undefined) {
       return { ok: false, error: `brief.refs: ${resolved} is outside the Poof file area and every known game folder` };
     }
     if (!fs.existsSync(resolved) || !fs.statSync(resolved).isFile()) return { ok: false, error: `brief.refs: ${resolved} is not a file on disk` };
+    // The real name (a link or a Windows short name can hide it), and the one that was given.
+    if (isSecretName(path.relative(root, real)) || isSecretName(path.basename(resolved))) {
+      return { ok: false, error: `brief.refs: ${resolved} is not sent to a model: its name says it holds secrets` };
+    }
     out.push(resolved);
   }
   return { ok: true, data: out };

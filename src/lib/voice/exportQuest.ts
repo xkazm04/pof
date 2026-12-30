@@ -8,7 +8,8 @@
  * of the line's speaker, the speaker's cast voice, and the voice's take profile). A model change is a re-cast
  * event (registry `game-dialogue-voice-pipeline`): changing the profile's model un-proves the lines rendered
  * with the old one, so what is exported always matches the voice's current recipe; a take that went stale is skipped with its reason. Unproven lines are not touched (a temp voice the audio lane set stays).
- * Nothing unproven is ever written: a line without a current approved take is skipped and listed.
+ * Nothing unproven is ever written: a line without a current approved take is skipped and listed. So is a proven line
+ * the game's quest file does not have yet: no line would play the file, so none is written and it is not counted.
  * Every written file is MASTERED to the game's voice target (`mastering.ts`: mono, loudnorm to the
  * `audio_mix.json` loudness) and measured after, so the report shows each line's level against it. The file
  * is a copy of the room's as-game master (`asGame.ts`), so what ships is exactly what the owner heard.
@@ -22,9 +23,10 @@ import { lineState, staleReason, voiceCtx, whyNotProven } from '@/lib/voice/line
 import { convertToOgg, measureAudio } from '@/lib/voice/storage';
 import { MASTER_TOLERANCE_LU, voiceMasterTarget, type VoiceMasterTarget } from '@/lib/voice/mastering';
 import { asGameFile } from '@/lib/voice/asGame';
+import { gameLines, gameQuestFile, readGameQuest } from '@/lib/voice/gameQuest';
 import type { Result } from '@/types/result';
 
-export type SkipCode = 'no-approval' | 'stale-approval' | 'write-failed' | 'convert-failed';
+export type SkipCode = 'no-approval' | 'stale-approval' | 'not-in-game' | 'write-failed' | 'convert-failed';
 
 export interface ExportReport {
   questId: string;
@@ -55,7 +57,7 @@ export async function exportQuest(
   db: Database.Database, gameId: string, questId: string, gameRoot: string, deps: ExportDeps = DEFAULT_DEPS,
 ): Promise<Result<ExportReport, string>> {
   if (!/^[a-z0-9-]+$/.test(questId)) return { ok: false, error: `bad quest id ${questId}` };
-  const questFile = path.join(gameRoot, 'project', 'quests', questId, 'quest.json');
+  const questFile = gameQuestFile(gameRoot, questId);
   if (!fs.existsSync(questFile)) return { ok: false, error: `the game has no ${path.relative(gameRoot, questFile)}` };
   if (running.has(questFile)) return { ok: false, error: `An export of ${questId} is already running. Wait for it to finish, then press Export again.` };
   running.add(questFile);
@@ -80,7 +82,9 @@ async function writeQuestLines(
   }
   const mastering = voiceMasterTarget(gameRoot);
   const report: ExportReport = { questId, written: [], skipped: [], stale: [], mastering, questFile };
-  const inGame = exportedTakes(questFile);
+  const before = readGameQuest(questFile);
+  if (!before.ok) return { ok: false, error: `Nothing was exported: the game's quest.json can not be read. ${before.error} Repair it, then press Export again.` };
+  const inGame = gameLines(before.data.doc);
   const audioByLine = new Map<string, { path: string; takeId: string; voiceId: string; model: string }>();
   const ctx = voiceCtx(db, gameId);
   for (const line of lines) {
@@ -91,6 +95,10 @@ async function writeQuestLines(
       const why = whyNotProven(line, mine, ctx);
       const outOfDate = mine.some((t) => t.verdict === 'approved' && staleReason(t, line, ctx) !== null);
       report.skipped.push({ lineId: line.lineId, code: outOfDate ? 'stale-approval' : 'no-approval', reason: `not proven (${st.state})${why ? `: ${why}` : ''}` });
+      continue;
+    }
+    if (!inGame.has(line.lineId)) {
+      report.skipped.push({ lineId: line.lineId, code: 'not-in-game', reason: `proven, but the game's quest.json has no line ${line.lineId} yet: wire the line into the game, then export again` });
       continue;
     }
     const rel = `assets/audio/voice/${questId}/${line.lineId}.ogg`;
@@ -128,33 +136,25 @@ async function writeQuestLines(
     report.stale.push({ lineId: line.lineId, takeId: played, reason: `the game still plays take ${played.slice(0, 8)}, no longer proven here (${reason})` });
   }
   if (audioByLine.size > 0) {
-    const raw = fs.readFileSync(questFile, 'utf8');
-    const q = JSON.parse(raw) as { lines?: Array<{ id: string; audio?: unknown; audioTake?: unknown }> };
-    for (const l of q.lines ?? []) {
+    // Read again: the lines took a while, and what the game's own side wrote meanwhile stays.
+    const now = readGameQuest(questFile);
+    const unsaved = (why: string) => ({ ok: false as const, error: `${report.written.length} line files were written, but quest.json could not be updated. ${why} Press Export again.` });
+    if (!now.ok) return unsaved(now.error);
+    const { doc: q, eol } = now.data;
+    for (const l of q.lines) {
       const a = audioByLine.get(l.id);
       if (!a) continue;
       l.audio = a.path;
       l.audioTake = { takeId: a.takeId, voiceId: a.voiceId, model: a.model };
     }
-    const eol = raw.includes('\r\n') ? '\r\n' : '\n';
     const tmp = `${questFile}.${process.pid}.${randomUUID()}.tmp`; // the game's own file: replaced whole, never left half-written
     try {
       fs.writeFileSync(tmp, JSON.stringify(q, null, 2).replace(/\n/g, eol) + eol);
       fs.renameSync(tmp, questFile);
     } catch (e) {
       fs.rmSync(tmp, { force: true });
-      return { ok: false, error: `${report.written.length} line files were written, but quest.json could not be updated (the game may hold it). Press Export again. ${e instanceof Error ? e.message : String(e)}` };
+      return unsaved(`The game may hold it (${e instanceof Error ? e.message : String(e)}).`);
     }
   }
   return { ok: true, data: report };
-}
-
-/** line id -> the take id an earlier Voice-room export left in the game (`audioTake.takeId`). */
-function exportedTakes(questFile: string): Map<string, string> {
-  try {
-    const q = JSON.parse(fs.readFileSync(questFile, 'utf8')) as { lines?: Array<{ id: string; audio?: unknown; audioTake?: { takeId?: unknown } }> };
-    return new Map((q.lines ?? []).flatMap((l) => (typeof l.audio === 'string' && l.audio && typeof l.audioTake?.takeId === 'string' ? [[l.id, l.audioTake.takeId] as [string, string]] : [])));
-  } catch {
-    return new Map();
-  }
 }

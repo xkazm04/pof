@@ -8,7 +8,7 @@
  *  - `files` and `image` are paths. Where a file lives says whose it is: in the game's folder it is the game's own, in
  *    `~/.pof/games/<id>/` it is Poof's (a concept, a reference, a capture). Poof never copies between the two.
  *  - a part's `state` is what the writer reports. `proof` names what shows it (a test run, a capture); without one the
- *    page says that none was named.
+ *    page says that none was named. A proof written again after the report no longer shows it (`ProofPrint`).
  */
 import { z } from 'zod';
 import { RelPath, ViewImageRefSchema } from '@pof-std/contracts';
@@ -42,7 +42,9 @@ const FileSchema = z.union([RelPath, z.strictObject({ path: RelPath, what: Words
 export type RecordFile = { path: string; what?: string };
 
 export const PartInputSchema = z.strictObject({ state: z.enum(PART_STATES), note: Words(2000).optional(), proof: Words(400).optional(), data: Data.optional() });
-export interface StoredPart { state: PartState; note?: string; proof?: string; data?: JsonObject; by: string; at: string }
+/** What the file a proof names was when the part was reported done. Poof takes it; a writer can not send one. */
+export interface ProofPrint { path: string; home: 'game' | 'poof'; size: number; mtime: number; hash: string | null }
+export interface StoredPart { state: PartState; note?: string; proof?: string; print?: ProofPrint; data?: JsonObject; by: string; at: string }
 
 /** `null` clears a field, a field left out stays as it is. */
 export const RecordLinkSchema = z.strictObject({ collection: CollectionId, id: RecordId, why: Words(200).optional() });
@@ -114,7 +116,7 @@ export const TAKEN_ROOMS: Readonly<Record<string, string>> = {
   'combat-lab': 'the Combat lab fills it from a test result file (recordCombat)',
   'story-map': 'the Story map fills it from the quests; record them in the collection "quests"',
   economy: 'the decisions and setProduction { economy } fill it', dialogue: 'the lines of the quests fill it',
-  'asset-files': 'importAssets fills it', 'llm-cost': 'Poof counts it',
+  'asset-files': 'importAssets fills it', 'llm-cost': 'Poof counts it', 'game-history': 'Poof reads it from the history of the game\u2019s folder',
   combat: 'the decisions about combat fill it; name what you record (combos, damage-types, arenas)',
   controls: 'the decisions about movement and controls fill it; name what you record (key-bindings, moves)',
   'ai-difficulty': 'the decisions about AI and difficulty fill it; name what you record (behaviours, difficulty-levels)',

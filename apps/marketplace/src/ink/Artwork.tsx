@@ -24,7 +24,7 @@ function Guardians() {
 
 export function Artwork() {
   return (
-    <div className="artwork" role="img" aria-label="Stylised art of a robot cat carrying a giant pen.">
+    <div className="artwork" role="img" aria-label="Stylized art of a robot cat carrying a giant pen.">
       <div className="plate">
         <div className="paperdots"></div>
         <svg id="burst" className="full" viewBox="0 0 1000 800">

@@ -102,10 +102,8 @@ docs/index.bleve/
 # BEGIN ai-registry linked skills (managed by ai-registry/scripts/link-skills.mjs)
 # The links are machine state; the declaration lives in .ai/manifest.yaml `skills:`.
 /.claude/skills/consult
-/.claude/skills/npm-updates
 /.claude/skills/perfect
 /.claude/skills/scan-sweep
-/.claude/skills/ship-loop
 # END ai-registry linked skills
 
 # BEGIN ai-registry linked skills (managed by ai-registry/scripts/link-registry.mjs)
@@ -114,10 +112,9 @@ docs/index.bleve/
 /.claude/skills/consult
 /.claude/skills/contest
 /.claude/skills/lens-scan
-/.claude/skills/npm-updates
 /.claude/skills/perfect
 /.claude/skills/scan-sweep
-/.claude/skills/ship-loop
+/.claude/skills/mvp
 /.claude/skills/spark
 /.claude/rules/ai-registry-access.md
 /.claude/rules/ai-registry-game-production.md
@@ -142,3 +139,29 @@ __pycache__/
 
 # Isolated test data for the game net checks
 /.game-net-test-tmp/
+# Kept on the owner's computer only (owner's decision, 2026-12-29). The written documents beside these are committed.
+# Voice casting sheets: this is source code that exists nowhere else. Take these four lines out to publish it.
+/src/lib/voice/castingSheet.ts
+/src/lib/voice/castingSubmit.ts
+/src/app/api/games/*/voice/casting/sheet/
+/src/__tests__/lib/voice/castingSheet.test.ts
+# gtai: prologue pictures, council data, prompt logs, a trial sweep
+/games/gtai/art-direction/prologue-cast/
+/games/gtai/art-direction/trivet/characters/_prompts/*.log
+/games/gtai/quests/_council/20261120-prologue/*
+/games/gtai/quests/_council/20261121-prologue-r1/*
+!/games/gtai/quests/_council/20261120-prologue/*.md
+!/games/gtai/quests/_council/20261121-prologue-r1/*.md
+/games/gtai/night/tmp_*
+# Council data of a /tiger hunt
+/tiger/hunts/*/*.json
+# Machine records, fixtures and scratch
+/.personas/backlog-digest.json
+/.personas/skill-registry.json
+/.ai/conform-runs/merged/7511e160-4c55-42ca-b04b-8ef83e472112.json
+/.ai/conform-runs/merged/dc250652-98a2-49cc-a5a6-87be9efdd0e8.json
+/public/orrery-fixtures/
+/docs/_scratch*
+/loop_*.npz
+/probe.txt
+*.stackdump

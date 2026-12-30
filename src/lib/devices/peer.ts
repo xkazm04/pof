@@ -9,7 +9,12 @@
  *   network can hold a connection from such an address.
  * - `away`: anything else, and a request a proxy or tunnel on this machine passed on (it carries forwarding headers).
  * - No stamp (the server did not start through the instrumentation): treated as `away`.
+ *
+ * The port answers a second or two before the stamp is in place, and Next holds such a request until it is ready. It
+ * carries whatever its sender wrote, so a stamp holds a mark that only this server process knows; one without it is no
+ * stamp (`cameTooEarly`).
  */
+import { randomUUID } from 'node:crypto';
 import diagnostics from 'node:diagnostics_channel';
 import type { IncomingMessage } from 'node:http';
 
@@ -18,12 +23,20 @@ const CHANNEL = 'http.server.request.start';
 const FORWARDED = ['forwarded', 'x-forwarded-for', 'x-real-ip', 'via'];
 
 type Headers = { get(name: string): string | null };
+type Peer = 'here' | 'away';
+
+// One mark and one subscription per process: each route bundle may evaluate this module again.
+const held = globalThis as typeof globalThis & { __poofPeers?: boolean; __poofPeerMark?: string };
+const MARK = (held.__poofPeerMark ??= randomUUID());
+
+/** The header as this process writes it. */
+export const stampOf = (peer: Peer): string => `${peer} ${MARK}`;
 
 const plain = (address: string | undefined): string => (address ?? '').replace(/^::ffff:/i, '');
 const isLoopback = (address: string): boolean => address === '::1' || /^127\./.test(address);
 
 /** Where a request comes from, by its socket and the headers it arrived with. */
-export function peerOf(req: Pick<IncomingMessage, 'headers'> & { socket: { remoteAddress?: string; localAddress?: string } }): 'here' | 'away' {
+export function peerOf(req: Pick<IncomingMessage, 'headers'> & { socket: { remoteAddress?: string; localAddress?: string } }): Peer {
   const from = plain(req.socket.remoteAddress);
   if (!from || FORWARDED.some((name) => req.headers[name] !== undefined)) return 'away';
   return isLoopback(from) || from === plain(req.socket.localAddress) ? 'here' : 'away';
@@ -31,18 +44,23 @@ export function peerOf(req: Pick<IncomingMessage, 'headers'> & { socket: { remot
 
 const stamp = (message: unknown): void => {
   const req = (message as { request?: IncomingMessage }).request;
-  if (req) req.headers[PEER_HEADER] = peerOf(req);
+  if (req) req.headers[PEER_HEADER] = stampOf(peerOf(req));
 };
 
 /** Stamp every request of this process. Once: a dev server registers again after a reload. */
 export function stampPeers(): void {
-  const g = globalThis as typeof globalThis & { __poofPeers?: boolean };
-  if (g.__poofPeers) return;
-  g.__poofPeers = true;
+  if (held.__poofPeers) return;
+  held.__poofPeers = true;
   diagnostics.subscribe(CHANNEL, stamp);
 }
 
 /** True only for a request the server itself stamped as coming from this computer. */
 export function isThisComputer(h: Headers): boolean {
-  return h.get(PEER_HEADER) === 'here';
+  return h.get(PEER_HEADER) === stampOf('here');
+}
+
+/** The request came before this server could tell where from. Sent once more it is stamped. */
+export function cameTooEarly(h: Headers): boolean {
+  const said = h.get(PEER_HEADER);
+  return held.__poofPeers === true && said !== stampOf('here') && said !== stampOf('away');
 }

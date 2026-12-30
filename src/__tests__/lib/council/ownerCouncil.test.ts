@@ -38,10 +38,10 @@ describe('what is refused before anything starts', () => {
   });
 });
 
-/** A fake CLI: a script on disk that writes `file` into its working folder and ends as told. */
+/** A fake CLI: a script on disk that writes `file` (none when empty) into its working folder and ends as told. */
 function fakeCli(name: string, file: string, out: string, code: number): string {
   const js = path.join(BASE, `${name}.cjs`);
-  fs.writeFileSync(js, `require('fs').writeFileSync(${JSON.stringify(file)}, 'x'); process.stdout.write(${JSON.stringify(out)}); process.exitCode = ${code};`);
+  fs.writeFileSync(js, `${file ? `require('fs').writeFileSync(${JSON.stringify(file)}, 'x'); ` : ''}process.stdout.write(${JSON.stringify(out)}); process.exitCode = ${code};`);
   const bin = path.join(BASE, process.platform === 'win32' ? `${name}.cmd` : name);
   fs.writeFileSync(bin, process.platform === 'win32' ? `@"${process.execPath}" "${js}" %*\r\n` : `#!/bin/sh\nexec "${process.execPath}" "${js}" "$@"\n`, { mode: 0o755 });
   return bin;
@@ -58,6 +58,64 @@ describe('a CLI that ends in an error after writing its file', () => {
     expect(run.outputs[0]).toMatchObject({ state: 'failed', partial: true, files: ['s1/index.html'] });
     expect(run.outputs[0].error).toMatch(error);
     expect(run.state).toBe('failed');
+  });
+});
+
+describe('a page that took a long session', () => {
+  it('is finished, not unfinished: the result a CLI prints last is read after many MB of transcript', async () => {
+    const js = path.join(BASE, 'long.cjs');
+    fs.writeFileSync(js, `require('fs').writeFileSync('index.html', 'x');
+      const line = JSON.stringify({ type: 'user', data: 'x'.repeat(60000) }) + '\\n';
+      process.stdout.write(line.repeat(100));
+      process.stdout.write(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'A calm page', usage: { input_tokens: 9, output_tokens: 4 } }) + '\\n');`);
+    const bin = path.join(BASE, process.platform === 'win32' ? 'long.cmd' : 'long');
+    fs.writeFileSync(bin, process.platform === 'win32' ? `@"${process.execPath}" "${js}" %*\r\n` : `#!/bin/sh\nexec "${process.execPath}" "${js}" "$@"\n`, { mode: 0o755 });
+    configureCouncilRunner({ adapters: { claude: claudeSeat(bin) }, areaRoot: AREA, refRoots: () => [], slotDir: path.join(BASE, 'slots') });
+    const run = (await waitForRun(startRun(input(game(), { brief: { prompt: 'A page.', kind: 'spike' }, seats: [{ id: 's1', cli: 'claude', model: 'fake-1', label: 'F' }] })).id)) as CouncilRun;
+    expect(run.outputs[0]).toMatchObject({ state: 'done', text: 'A calm page', files: ['s1/index.html'], usage: { inputTokens: 9, outputTokens: 4 } });
+    expect(run.outputs[0].partial).toBeUndefined();
+  });
+});
+
+describe('what a failed seat used is told as its program reported it', () => {
+  const claude = (over: object) => `${JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'not json', usage: { input_tokens: 60, cache_read_input_tokens: 10, output_tokens: 7 }, ...over })}\n`;
+  const codex = [{ type: 'item.completed', item: { type: 'agent_message', text: 'not json' } }, { type: 'turn.completed', usage: { input_tokens: 70, output_tokens: 7 } }].map((l) => `${JSON.stringify(l)}\n`).join('');
+  const schema = { type: 'object' };
+  const text = { prompt: 'p', kind: 'text' as const };
+  const page = { prompt: 'p', kind: 'spike' as const };
+  it.each([
+    ['claude, an error', 'claude', text, '', claude({ is_error: true, result: 'stopped' }), 1],
+    ['claude, an answer that is not the JSON asked for', 'claude', { ...text, schema }, '', claude({}), 0],
+    ['claude, no page', 'claude', page, '', claude({}), 0],
+    ['claude, an error after the page', 'claude', page, 'index.html', claude({ subtype: 'error_max_turns', is_error: true }), 1],
+    ['codex, an error', 'codex', text, '', codex, 1],
+    ['codex, an answer that is not the JSON asked for', 'codex', { ...text, schema }, '', codex, 0],
+    ['codex, no page', 'codex', page, '', codex, 0],
+    ['codex, an error after the page', 'codex', page, 'index.html', codex, 1],
+  ] as const)('%s', async (name, cli, brief, file, out, code) => {
+    const bin = fakeCli(`u-${name.replace(/[^a-z]+/gi, '-')}`, file, out, code);
+    configureCouncilRunner({ adapters: { claude: claudeSeat(bin), codex: codexSeat(bin) }, areaRoot: AREA, refRoots: () => [], slotDir: path.join(BASE, 'slots') });
+    const run = (await waitForRun(startRun(input(game(), { brief, seats: [{ id: 's1', cli, model: 'fake-1', label: 'F' }] })).id)) as CouncilRun;
+    expect(run.outputs[0].state).toBe('failed');
+    expect(run.outputs[0].usage).toEqual({ inputTokens: 70, outputTokens: 7 });
+  });
+
+  it('a judge whose scores are refused', async () => {
+    const g = game();
+    const source = startRun(input(g));
+    await waitForRun(source.id);
+    configure(async () => ({ ok: true, text: '{}', json: {}, usage: { inputTokens: 70, outputTokens: 7 } }));
+    const judge = (await waitForRun(startRun(input(g, { mode: 'judge', brief: { ...text, of: { runId: source.id } } })).id)) as CouncilRun;
+    expect(judge.outputs.map((o) => [o.state, o.usage])).toEqual(Array(2).fill(['failed', { inputTokens: 70, outputTokens: 7 }]));
+  });
+
+  it('a program that says nothing, or 0, leaves it unknown', async () => {
+    for (const out of ['', claude({ is_error: true, usage: { input_tokens: 0, output_tokens: 0 } })]) {
+      const bin = fakeCli(`u-none-${out.length}`, '', out, 1);
+      configureCouncilRunner({ adapters: { claude: claudeSeat(bin) }, areaRoot: AREA, refRoots: () => [], slotDir: path.join(BASE, 'slots') });
+      const run = (await waitForRun(startRun(input(game(), { seats: [{ id: 's1', cli: 'claude', model: 'fake-1', label: 'F' }] })).id)) as CouncilRun;
+      expect(run.outputs[0].usage).toBeUndefined();
+    }
   });
 });
 

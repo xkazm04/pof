@@ -20,5 +20,6 @@ Rules that bind every change here:
 - Import with `@m/` (this app's `src/`). Never `@/` or the repo's `src/`; `test/boundaries.test.ts` fails on it.
 - No new npm dependency: everything resolves from the repo-root `node_modules`.
 - No hex colours outside `src/tokens.css` (canvas/WebGL code uses `@m/tokens`). No raw `console`.
+- Words a visitor reads are US English, without em dashes; `test/us-english.test.ts` fails on either.
 - Absent data is an omitted key, never `null`.
 - The pages are ports of contest winners: reproduce them; improvements go through `/perfect`.

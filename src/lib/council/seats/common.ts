@@ -14,7 +14,8 @@ const SKIP_NAMES = new Set(['.git', 'node_modules', QA_DIR, REFS_DIR]);
 const MAX_FILES = 200;
 
 /**
- * Every file under `seatDir`, relative to `runOutDir` with forward slashes; `first` (if present) leads.
+ * The files under `seatDir` (at most 200), relative to `runOutDir` with forward slashes; `first` (if present) leads and
+ * is never the one left out: a page with more files than that is still a page.
  * Skips `_qa/`, `node_modules/` and `.git/` at any depth.
  */
 export function listOutputFiles(seatDir: string, runOutDir: string, first?: string): string[] {
@@ -29,15 +30,9 @@ export function listOutputFiles(seatDir: string, runOutDir: string, first?: stri
     }
   };
   if (fs.existsSync(seatDir)) walk(seatDir);
-  if (first) {
-    const lead = path.relative(runOutDir, path.join(seatDir, first)).split(path.sep).join('/');
-    const i = out.indexOf(lead);
-    if (i > 0) {
-      out.splice(i, 1);
-      out.unshift(lead);
-    }
-  }
-  return out;
+  if (!first || !fs.existsSync(path.join(seatDir, first))) return out;
+  const lead = path.relative(runOutDir, path.join(seatDir, first)).split(path.sep).join('/');
+  return [lead, ...out.filter((f) => f !== lead)].slice(0, MAX_FILES);
 }
 
 /** The last `max` characters of a CLI's output, whitespace folded. */

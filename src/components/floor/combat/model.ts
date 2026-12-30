@@ -3,13 +3,13 @@ import type { CombatResult, CombatValue } from '@/lib/floor/model/combat';
 
 export type SortBy = 'name' | 'fastest' | 'slowest';
 
-/** A number of seconds as short as it can be said: "0.4", "12", "0.05". */
-export const secs = (v: number): string => (v === 0 ? '0' : v < 0.1 ? v.toFixed(2) : v < 100 ? String(Math.round(v * 10) / 10) : Math.round(v).toLocaleString('en-US'));
+/** A number of seconds as short as it can be said: "0.4", "12", "0.05". Under a second in hundredths: 0.12 and 0.07 are not both 0.1. */
+export const secs = (v: number): string => (v === 0 ? '0' : v < 0.005 ? '<0.01' : v < 1 ? String(Math.round(v * 100) / 100) : v < 100 ? String(Math.round(v * 10) / 10) : Math.round(v).toLocaleString('en-US'));
 
 export const alive = (limit: number | null): string => (limit === null ? 'still alive when the time ran out' : `alive after ${secs(limit)} s`);
 
 /** The whole of what one pair says, for a screen reader, a list and a message. */
-export const sayValue = (v: CombatValue, limit: number | null): string => (v === null ? 'not measured' : v === 'alive' ? alive(limit) : `${secs(v)} seconds`);
+export const sayValue = (v: CombatValue, limit: number | null): string => (v === null ? 'not measured' : v === 'alive' ? alive(limit) : `${secs(v)} ${secs(v) === '1' ? 'second' : 'seconds'}`);
 export const shortValue = (v: CombatValue, limit: number | null): string => (v === null ? 'not measured' : v === 'alive' ? alive(limit) : `${secs(v)} s`);
 /** What a cell shows: a number, the word "alive", or a dash for a pair nobody measured. */
 export const cellWord = (v: CombatValue): string => (v === null ? '\u2013' : v === 'alive' ? 'alive' : secs(v));

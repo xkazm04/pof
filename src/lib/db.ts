@@ -6,7 +6,7 @@ import { logger } from '@/lib/logger';
 import { startLogFile } from '@/lib/logFile';
 import { watchReads } from '@/lib/db-changes';
 import { applyPendingRestore } from '@/lib/copies/apply';
-import { makeCopyNow } from '@/lib/copies/make';
+import { copyBeforeChange } from '@/lib/copies/beforeChange';
 import { noteMissingDatabase } from '@/lib/copies/missing';
 import { retireTables } from '@/lib/retired-tables';
 
@@ -94,6 +94,10 @@ function bootstrap(conn: Database.Database): void {
   if (journalMode !== 'wal') {
     logger.warn(`[db] journal_mode requested WAL but SQLite applied "${journalMode}" for ${DB_PATH}`);
   }
+  // Every commit is on the disk before it is answered. This build of SQLite lowers that by itself for a file in WAL, and
+  // then a power cut or a crash of the system loses the last answers the owner gave and saw saved; they are kept nowhere
+  // else. It costs about half a millisecond a commit. The setting belongs to the connection, never to the file.
+  conn.pragma('synchronous = FULL');
   // Enforce foreign keys for the whole shared connection (SQLite defaults them OFF, per
   // connection). Without this, declared `REFERENCES ... ON DELETE CASCADE` clauses are
   // decorative — deletes leak orphan child rows and inserts can reference nonexistent
@@ -103,7 +107,7 @@ function bootstrap(conn: Database.Database): void {
 
   const isBehind = () => (conn.pragma('user_version', { simple: true }) as number) < SCHEMA_VERSION;
   if (!isBehind()) return;
-  copyBeforeUpgrade(conn);
+  if (conn.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' LIMIT 1").get()) copyBeforeChange(conn, openSqliteFile);
   // Scripts and the command-line harness open this file too, so the upgrade holds the write lock from its first look
   // to the version stamp, and asks for the version again once it has the lock: whoever came second finds the work done.
   conn.transaction(() => { if (isBehind()) upgrade(conn); }).immediate();
@@ -118,11 +122,4 @@ function upgrade(conn: Database.Database): void {
   }
   if (retired.data.file) logger.info(`[db] ${retired.data.rows} row(s) of removed features were saved in ${retired.data.file}, then their tables were dropped`);
   conn.pragma(`user_version = ${SCHEMA_VERSION}`);
-}
-
-/** A safe copy before the schema of a database that holds something is changed. A failed one does not stop the start. */
-function copyBeforeUpgrade(conn: Database.Database): void {
-  if (!conn.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' LIMIT 1").get()) return;
-  const r = makeCopyNow(conn, { dbPath: DB_PATH, reason: 'before-migration', open: openSqliteFile });
-  if (!r.ok) logger.warn(`[db] before the schema upgrade: ${r.error}`);
 }

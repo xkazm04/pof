@@ -92,7 +92,7 @@ Owner decision 2026-12-19: the public repository is the address, and the hand-of
   data or the shelf's client catalog); `frameworkHandoff(framework)` for a spread. The repository address is
   `POOF_REPO_URL` in `src/content/facts.ts`, never a literal in a page.
 - **The dialog** (`AgentDialog.tsx`, own CSS module): title "Start with an agent"; one plain line (paste this into your AI
-  coding agent, such as Claude Code or OpenAI Codex; it sets up Poof and opens your game, playable); the label of what the
+  coding agent, such as Claude Code or OpenAI Codex; it sets up Poof and opens your game, ready to play); the label of what the
   sentence carries (`handoffLabel`: `Like {game} · {genre} · {framework}`); the sentence in a read-only box (`user-select:
   all`) with a primary Copy button (Clipboard API, falling back to a hidden textarea + `execCommand`; "Copied" state and a
   `role="status"` line); on a touch device with the Web Share API a first button "Send it to my computer" shares the sentence (no agent
@@ -283,6 +283,10 @@ No art is base64 in code: the boundary test fails on any `data:image/...;base64,
   least 13 px (shelf `--small` clamps at 13 px; `test/shelf-css-floors.test.ts`, `test/ink-type-floors.test.ts`).
   At 369 px and below the masthead nav tightens letter spacing and drops its decorative dot to keep a gap
   (a 320 px screen on `/preview/featured/` still touches).
+- The site is in US English without em dashes, the 240 sample games, the genres and the showcase included
+  (`test/us-english.test.ts` reads every page's source and every data field a visitor can see). A sample set in Britain keeps its
+  places (a tram, a moor, a narrowboat) in American spelling. The art prompts in the data (`screen`, `scene`) are never shown and
+  stay as they were sent.
 - First-timer words are shared across the three surfaces: agents named "your AI coding agent (such as
   Claude Code or OpenAI Codex)", pricing "free, on your computer, your own AI subscription or key", no
   "open-source" claim in the present tense, no repository address as a literal in a page (it reaches the page

@@ -8,6 +8,8 @@ export interface CombatKeyOptions {
   boardRef: RefObject<HTMLDivElement | null>;
   inputRef: RefObject<HTMLInputElement | null>;
   back: () => void;
+  /** The next pair of the list being gone through. */
+  step: (dir: 1 | -1) => void;
   /** Enter in the search field. */
   pickFirst: () => void;
 }
@@ -27,6 +29,8 @@ export function moveFrom(box: HTMLElement, from: HTMLElement, key: string): HTML
 export function useCombatKeys(o: CombatKeyOptions): void {
   const h: KeyHandlers = {
     'combat.back': () => o.back(),
+    'combat.next': () => o.step(1),
+    'combat.prev': () => o.step(-1),
     'combat.search': () => { o.inputRef.current?.focus(); o.inputRef.current?.select(); },
     'combat.activate': () => {
       const el = document.activeElement;

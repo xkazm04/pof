@@ -40,8 +40,6 @@ describe('the context map', () => {
       'src/__tests__/scripts/pof-mcp-inbox-hook.test.ts',
       'src/__tests__/scripts/showcase-concepts.test.ts',
       'src/__tests__/scripts/starter-check.test.ts',
-      'standard/packages/engine-cook/test/textureRecook.test.ts',
-      'standard/packages/engine-stream/test/runtimeOrder.test.ts',
       'standard/packages/story-engine/test/gameValidate.secrets.test.ts',
       'standard/packages/story-engine/test/gameValidate.test.ts',
     ];

@@ -1,4 +1,4 @@
-﻿import type Database from 'better-sqlite3';
+import type Database from 'better-sqlite3';
 import { gameNet } from '@/lib/game-net/read';
 import { resolveNodeId } from '@/lib/game-net/net';
 import { seriesRuleBreaks } from '@/lib/game-status/rules';

@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { pageMeta, shelfTitle } from '@m/content/meta';
 import { getFrameworkIds, getGenres } from '@m/data/load';
+import { STARTER_COUNT } from '@m/shelf/agent/handoff';
 import { shelfGenres } from '@m/shelf/data';
 import { Scene } from '@m/shelf/make/Scene';
 import { frameworkPair, ShelfPage } from '@m/shelf/ShelfPage';
@@ -34,8 +35,8 @@ export async function generateMetadata({ params }: PageProps<'/make/[framework]/
   if (!s) return {};
   return pageMeta({
     title: shelfTitle(s.genre.name),
-    description: `${s.genre.hook} Start a ${s.genre.name} game with Poof: one sentence for your AI coding agent opens a first version you can play.`,
-    image: { src: `/art/shelf/genres/${s.genre.img}.webp`, alt: `${s.genre.name}, stylised gameplay art` },
+    description: `${s.genre.hook} ${s.genre.name} is one of ${STARTER_COUNT} starting points in Poof: paste one sentence into your AI coding agent and play a first version.`,
+    image: { src: `/art/shelf/genres/${s.genre.img}.webp`, alt: `${s.genre.name}, stylized gameplay art` },
   });
 }
 

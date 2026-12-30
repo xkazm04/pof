@@ -47,6 +47,25 @@ describe('a chosen quest', () => {
     expect(thoughtMemory.of('smoke-run').records).toBeNull();
   });
 
+  it('that can not be reached says why, by the button and by the shortcut; one with nothing wrong says nothing', async () => {
+    const c = await mountMap(story);
+    const stuck = story.quests.find((q) => q.stuck && q.tell)!, fine = story.quests.find((q) => !q.stuck && q.tell)!, text = () => thoughtMemory.of('smoke-run').text;
+    await click(mark(c, stuck.id));
+    act(() => thoughtMemory.attachOpen('smoke-run'));
+    const says = `The Story map says: \u201C${stuck.title}\u201D can not be reached. ${stuck.stuck!.say} `;
+    expect(text()).toBe(says);
+    await click(button(acts(c), 'Tell an agent about this'));
+    expect(text()).toBe(says);
+    // Its sentence is not carried over to a quest it does not speak of, nor to a list of records.
+    await click(mark(c, fine.id));
+    await click(button(acts(c), 'Tell an agent about this'));
+    expect(text()).toBe('');
+    await click(mark(c, stuck.id));
+    act(() => thoughtMemory.attachOpen('smoke-run'));
+    act(() => thoughtMemory.handOver('smoke-run', { room: 'quests', roomName: 'Quests', items: [{ id: fine.id, name: fine.title, open: [] }] }));
+    expect(text()).toBe('');
+  });
+
   it('that is no record offers the request to copy instead', async () => {
     const bare: FloorStory = { ...story, quests: story.quests.map((q) => (q.id === withRecord.id ? { ...q, tell: undefined, page: undefined } : q)) };
     const c = await mountMap(bare);
@@ -89,6 +108,19 @@ describe('a problem', () => {
     expect(thoughtMemory.of('smoke-run').records?.items[0].id).toBe(story.problems[0].quests[0]);
     expect(thoughtMemory.of('smoke-run').text).toContain(story.problems[0].say);
     expect(thoughtMemory.of('smoke-run').asked).toBe(true);
+  });
+
+  it('looked at after another one brings its own sentence; words the owner wrote stay', async () => {
+    const [a, b] = story.quests.filter((q) => q.tell).slice(3, 5);
+    const c = await mountMap({ ...story, problems: [a, b].map((q) => ({ id: q.id, kind: 'lost-need' as const, say: `${q.title} waits for nothing.`, quests: [q.id] })) });
+    const tell = (id: string) => click(button(c.querySelector(`[data-problem="${id}"]`)!, 'Tell an agent about this'));
+    const kept = () => { const k = thoughtMemory.of('smoke-run'); return [k.records?.items[0].id, k.text]; };
+    await tell(a.id);
+    await tell(b.id);
+    expect(kept()).toEqual([b.tell!.id, `The Story map says: ${b.title} waits for nothing. `]);
+    thoughtMemory.change('smoke-run', { text: `${kept()[1]}Leave it out.` });
+    await tell(a.id);
+    expect(kept()).toEqual([a.tell!.id, `The Story map says: ${b.title} waits for nothing. Leave it out.`]);
   });
 
   it('that names no record offers the request to copy', async () => {

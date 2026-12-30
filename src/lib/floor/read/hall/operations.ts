@@ -13,7 +13,8 @@ import { logDamaged } from '@/lib/game-status/damaged';
 import { ProblemActionSchema, RecipeSchema, THOUGHT_ENDED, type ThoughtItem, type ThoughtState, type WorkState } from '@pof-std/contracts';
 import { APPLY_FAILED_MARK, applyStopOf } from '@/lib/dispatch/apply';
 import { commandsMark, gateClick, mergeBranchOf } from '@/lib/dispatch/gateCommands';
-import { canTellSessionAgain } from '@/lib/dispatch/thoughtPending';
+import { findThoughtFile, thoughtFolders } from '@/lib/dispatch/thoughtFiles';
+import { canTellSessionAgain, waitsUnread } from '@/lib/dispatch/thoughtPending';
 import { checkKey } from '@/lib/game-status/proof';
 import { wireDimension } from '@/lib/game-status/snapshot';
 import { INBOX_TTL_MS, SUPERSEDED_NOTE } from '@/lib/game-status/writes';
@@ -23,6 +24,7 @@ import { jsonOf, looseObject, parseWith } from '@/lib/floor/door';
 import { compact, trunc } from '@/lib/floor/read/derive';
 import { hasTable, type FloorGame } from '@/lib/floor/read/game';
 import { imagePath } from '@/lib/floor/read/l0/snapshotAreas';
+import { pofGameDir } from '@/lib/floor/read/places';
 import { catalogLabel } from '@/lib/records/vocabulary';
 import type { HallOperation } from '@/lib/floor/types';
 import { decisionId } from './decisions';
@@ -56,20 +58,26 @@ function thoughtWait(state: string, reason: string | null, parts: readonly Thoug
 const NOTE_MAX = 2000;
 
 /** The items of the part under review, each field bounded by the contract's own limit. */
-function reviewItems(game: FloorGame, json: string): Record<string, unknown>[] {
+function reviewItems(game: FloorGame, t: ThoughtRow, json: string): Record<string, unknown>[] {
   const raw = jsonOf(json);
   const list = raw.ok && Array.isArray(raw.data) ? raw.data as Partial<ThoughtItem>[] : [];
+  const folders = thoughtFolders(t, game.root, pofGameDir(game.id));
+  // A part made again keeps its file names: the stamp tells the page that a picture it already holds is another one now.
+  const stampOf = (rel: unknown) => {
+    const f = typeof rel === 'string' ? findThoughtFile(folders, rel) : undefined;
+    return f?.ok ? f.data.stamp : undefined;
+  };
   // `{ path }` is the thought's own file; `{ asset }` is a picture of the game, shown when the media route has it.
   const picture = (v: unknown): Record<string, unknown> => {
     const ref = v as { path?: unknown; asset?: unknown } | undefined;
     if (!ref) return {};
-    if (str(ref.path)) return { image: ref.path };
+    if (str(ref.path)) return compact({ image: ref.path, imageStamp: stampOf(ref.path) });
     const served = hasTable(game.db, 'gs_assets') ? imagePath(game, ref) : undefined;
     return served ? { gameImage: served } : { noPicture: true };
   };
   return list.slice(0, 12).map((i) => compact({
     id: str(i.id), label: trunc(i.label, 60), type: str(i.type), text: trunc(i.text, 8000),
-    ...picture(i.image), audio: trunc(i.audio, 400),
+    ...picture(i.image), audio: trunc(i.audio, 400), audioStamp: stampOf(i.audio),
     files: i.files?.slice(0, 60).map((f) => trunc(f, 400)),
     variants: i.variants?.slice(0, 6).map((v) => compact({ id: str(v.id), label: trunc(v.label, 60), text: trunc(v.text, 2000), ...picture(v.image) })),
     explorationId: str(i.explorationId), picked: str(i.picked),
@@ -77,10 +85,25 @@ function reviewItems(game: FloorGame, json: string): Record<string, unknown>[] {
 }
 
 /**
+ * What a thought that is being worked has to show for it: since when, and the last thing its worker reported. A change
+ * of part writes the run's note at the part's own time, so a later note is the worker's (`thoughtProgress`). The
+ * checks and the merge touch no part: the run's time is their start, or for a session its last word on them.
+ */
+function thoughtNow(db: FloorGame['db'], t: ThoughtRow, parts: readonly ThoughtPartRow[]): Record<string, unknown> | undefined {
+  const part = parts.find((x) => x.idx === t.part_index);
+  if (!part || (t.state !== 'running' && t.state !== 'applying')) return undefined;
+  const run = hasTable(db, 'gs_work') ? db.prepare('SELECT note, updated_at FROM gs_work WHERE game_id = ? AND id = ?').get(t.game_id, t.work_run_id) as Pick<WorkRow, 'note' | 'updated_at'> | undefined : undefined;
+  const said = run && str(run.note) ? { note: trunc(run.note, 400), at: run.updated_at } : undefined;
+  if (t.state === 'applying') return t.worker === 'session' ? said : run && { since: run.updated_at };
+  return { since: part.updated_at, ...(said && said.at > part.updated_at ? said : {}) };
+}
+
+/**
  * What the owner's review of a thought needs. Items are sent only for a part that can be answered now (waiting for
  * review, or approved and stopped in apply), so the text of the other parts does not travel with the Hall.
  */
-function thoughtReview(game: FloorGame, t: ThoughtRow, parts: readonly ThoughtPartRow[], unread: boolean): Record<string, unknown> {
+function thoughtReview(game: FloorGame, t: ThoughtRow, parts: readonly ThoughtPartRow[]): Record<string, unknown> {
+  const unread = hasTable(game.db, 'gs_inbox') && waitsUnread(game.db, t as Parameters<typeof waitsUnread>[1]);
   const current = parts.find((x) => x.idx === t.part_index);
   const canSendBack = t.state === 'stuck' && current?.state === 'approved' && current.idx === parts.at(-1)?.idx && applyStopOf(t.reason) !== null;
   // Poof adds the failure under the owner's words on such a send-back; both count against one limit.
@@ -90,13 +113,14 @@ function thoughtReview(game: FloorGame, t: ThoughtRow, parts: readonly ThoughtPa
     worker: t.worker === 'session' ? 'session' : 'poof',
     // A session thought's worker learns of it from the inbox; until it reads the item, nobody is on it.
     unread: unread || undefined,
+    now: unread ? undefined : thoughtNow(game.db, t, parts),
     parts: parts.map((x) => {
       const [own, failed] = (x.note ?? '').split(APPLY_FAILED_MARK);
       const answerable = x === current && (t.state === 'review' || canSendBack);
       return compact({
         id: x.part_id, index: x.idx, title: trunc(x.title, 600), gate: trunc(x.gate, 600), state: x.state,
         note: trunc([unreadItems(game, t.id, x), str(own?.trim())].filter(Boolean).join(' ') || undefined, NOTE_MAX), applyFailed: trunc(str(failed?.trim()), NOTE_MAX),
-        items: answerable ? reviewItems(game, x.items_json) : undefined,
+        items: answerable ? reviewItems(game, t, x.items_json) : undefined,
       });
     }),
   };
@@ -204,7 +228,6 @@ export function buildOperations(game: FloorGame): { operations: HallOperation[];
       used.add('db:gs_problems');
     }
   }
-  const unread = new Set<string>();
   if (hasTable(db, 'gs_inbox')) {
     const states = thoughtStates(db, g);
     const clicks = db.prepare('SELECT * FROM gs_inbox WHERE game_id = ? ORDER BY created_at, rowid').all(g) as InboxRow[];
@@ -215,7 +238,6 @@ export function buildOperations(game: FloorGame): { operations: HallOperation[];
       if (!read) logDamaged(g, 'owner answer', q.id, q.payload_json);
       const pending = q.state === 'pending';
       const thought = thoughtOf(q);
-      if (thought && pending) unread.add(thought);
       const replaced = q.settled_note === SUPERSEDED_NOTE || latest.get(`thought:${thought}`) !== q.id;
       const done = thought ? thoughtItemNote(q, states.get(thought), replaced) : q.state === 'failed' ? dealtWith(q, latest) : undefined;
       const failedLive = q.state === 'failed' && !done;
@@ -279,7 +301,7 @@ export function buildOperations(game: FloorGame): { operations: HallOperation[];
         ...(open ? thoughtWait(t.state, t.reason, parts) : { needs: 'none' }), open, status: t.state,
         reason: t.state === 'failed' || t.state === 'cancelled' ? trunc(str(t.reason), 4000) : undefined,
         recipe: recipe ? compact({ title: trunc(str(recipe.title), 600), summary: trunc(str(recipe.summary), 4000) }) : undefined,
-        ...thoughtReview(game, t, parts, unread.has(t.id)),
+        ...thoughtReview(game, t, parts),
         handed: handedView(game, t.records_json),
         runs: open ? thoughtRuns(game, t, parts) : undefined,
         // The resume route's own rule: a session that read every message and went quiet can be told again.

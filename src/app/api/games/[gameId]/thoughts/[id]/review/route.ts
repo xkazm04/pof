@@ -10,7 +10,7 @@
  */
 import type { NextRequest } from 'next/server';
 import { ReviewThoughtBodySchema, runParse } from '@pof-std/contracts';
-import { apiError, apiSuccess } from '@/lib/api-utils';
+import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
 import { getOriginFromRequest } from '@/lib/constants';
 import { ensurePofMcpConfig } from '@/lib/dispatch/pofMcpConfig';
 import { isWellFormedGameId } from '@/lib/games/types';
@@ -54,6 +54,6 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     }
     return apiSuccess({ thought, next, ...(runner ? { runner } : {}) });
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'the review failed', 500);
+    return apiFault(e, 'the review failed');
   }
 }

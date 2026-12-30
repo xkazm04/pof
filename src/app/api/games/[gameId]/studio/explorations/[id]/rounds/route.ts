@@ -14,10 +14,10 @@
  */
 import type { NextRequest } from 'next/server';
 import { requireOperator } from '@/lib/api-auth';
-import { apiError, apiSuccess, readJsonObject } from '@/lib/api-utils';
+import { apiError, apiFault, apiSuccess, readJsonObject } from '@/lib/api-utils';
+import { routeGame } from '@/lib/game-status/routeGame';
 import { exploreRoot } from '@/lib/decision-studio/fileArea';
 import { notShownIn } from '@/lib/decision-studio/optionFiles';
-import { studioGame } from '@/lib/decision-studio/routeHelpers';
 import { settledNotice } from '@/lib/decision-studio/settledNotice';
 import { addRound, type RoundInput } from '@/lib/decision-studio/studio';
 
@@ -25,7 +25,7 @@ type Ctx = { params: Promise<{ gameId: string; id: string }> };
 
 export async function POST(req: NextRequest, ctx: Ctx) {
   try {
-    const g = await studioGame(ctx);
+    const g = await routeGame(ctx);
     if (!g.ok) return g.res;
     const denied = requireOperator(req);
     if (denied) return denied;
@@ -47,6 +47,6 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     const notShown = notShownIn(exploreRoot(g.gameId), g.gameId, r.data.id, r.data.rounds.at(-1) ?? { id: '', variants: [] });
     return apiSuccess({ exploration: r.data, ...(notShown.length ? { notShown } : {}), ...(r.leftOut ? { leftOut: r.leftOut } : {}), ...settledNotice(g.gameId, r.data.dimension) }, 201);
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'adding the round failed', 500);
+    return apiFault(e, 'adding the round failed');
   }
 }

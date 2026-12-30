@@ -8,7 +8,7 @@ import { quoted } from './words';
 
 export interface Node {
   id: string; title: string;
-  /** Its act's place in play order; `null` when not recorded. */
+  /** Its act's place on the board; `null` when not recorded. */
   act: number | null;
   needs: readonly string[]; after: readonly string[];
   /** Needs that name nothing: the name to say, or `null` when only code could name it. */
@@ -17,13 +17,14 @@ export interface Node {
 
 export interface Judged { problems: StoryProblem[]; stuck: Map<string, NonNullable<StoryQuest['stuck']>> }
 
-export function judge(nodes: readonly Node[]): Judged {
+/** `after`: act `a` is played after act `b`. False where nobody recorded their order: that is no fault of the story. */
+export function judge(nodes: readonly Node[], after: (a: number, b: number) => boolean = (a, b) => a > b): Judged {
   const by = new Map(nodes.map((n) => [n.id, n])), problems: StoryProblem[] = [], causes = new Map<string, string>();
   const report = (p: StoryProblem, on: readonly string[], say: (id: string) => string) => {
     problems.push(p);
     for (const id of on) if (!causes.has(id)) causes.set(id, say(id));
   };
-  const later = (n: Node, id: string) => { const a = by.get(id)?.act; return n.act !== null && a !== null && a !== undefined && a > n.act; };
+  const later = (n: Node, id: string) => { const a = by.get(id)?.act; return n.act !== null && a !== null && a !== undefined && after(a, n.act); };
   for (const n of nodes) {
     for (const l of n.lost) {
       const what = l.name === null ? 'something that no quest does' : `${quoted(l.name)}, which is no quest of the game`;

@@ -236,6 +236,24 @@ describe("a thought worked by the owner's own session", () => {
     expect(await brief(id)).toContain(pofGameDir(GAME));
   });
 
+  it('a part whose picture or sound the owner could not be shown is refused, and goes in once the files are there', async () => {
+    const id = (await send('A heist in pictures')).thought.id as string;
+    const variants = [{ id: 'a', label: 'By night', image: { path: 'art/heist-a.png' } }, { id: 'b', label: 'By day', image: { path: 'art/heist-b.png' } }];
+    const submit = (item: Record<string, unknown>) => write({ op: 'submitPart', thoughtId: id, partIndex: 0, items: [{ id: 'outline', label: 'Outline', type: 'text', ...item }] });
+    const missing = await submit({ text: 'see the pictures', audio: 'C:/elsewhere/line.wav', variants });
+    expect(missing.status).toBe(400);
+    for (const s of ['outline/a: no file art/heist-a.png', 'outline/b: no file art/heist-b.png', 'outline: path must be relative', repos.game, 'Nothing was handed in']) expect(missing.error).toContain(s);
+    expect((await submit({})).error).toContain('outline holds nothing');
+    expect(getThought(GAME, id)).toMatchObject({ partIndex: 0, state: 'running', parts: [{ items: [] }, {}] });
+
+    for (const n of ['a.png', 'b.png', 'line.wav']) {
+      fs.mkdirSync(path.join(repos.game, 'art'), { recursive: true });
+      fs.writeFileSync(path.join(repos.game, 'art', `heist-${n}`), n);
+    }
+    const there = await submit({ audio: 'art/heist-line.wav', variants });
+    expect(there.data).toMatchObject({ next: 'continue' });
+  });
+
   it('a game folder that is no git repository finishes without a commit', async () => {
     const plain = path.join(repos.root, 'plain');
     fs.cpSync(path.join(repos.game, 'poof'), path.join(plain, 'poof'), { recursive: true });

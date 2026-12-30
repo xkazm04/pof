@@ -7,8 +7,9 @@ import { spawn, ChildProcess } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import { StringDecoder } from 'string_decoder';
+import { CLAUDE_STRIP_ENV, childEnv } from '@pof-std/bridge';
 import { UI_TIMEOUTS } from '@/lib/constants';
-import { extractResultMetrics, type NormalizedUsage } from '@/lib/claude-terminal/result-metrics';
+import { extractResultMetrics, runFailure, type NormalizedUsage } from '@/lib/claude-terminal/result-metrics';
 import { killProcessTree } from '@/lib/process-tree-kill';
 import { recordSpend } from '@/lib/cli-spend-db';
 import { logger } from '@/lib/logger';
@@ -101,13 +102,21 @@ export interface CLIExecution {
   logFilePath?: string;
   /** Best-known spend attribution for this spawn (see {@link SpawnAttribution}). */
   attribution?: SpawnAttribution;
-  /** Set once the terminal spend row has been persisted — guards single-record. */
+  /** Set once the run's spend row has been persisted: one per run. */
   spendRecorded?: boolean;
   /** Token usage each assistant message reported: what is known of a run that ends without its result. */
   seenUsage?: Map<string, NormalizedUsage>;
+  /** What the run's results reported. Work left in the background makes a run give a second result, or more. */
+  reported?: ReportedRun;
   /** Set by {@link abortExecution} so the spend row is stamped 'aborted'. */
   aborted?: boolean;
+  timedOut?: boolean;
+  /** The run was started with `--resume`. */
+  resumed?: boolean;
 }
+
+/** The last result decides how the run ended. The CLI's cost is a running total; its usage and duration are each result's own. */
+interface ReportedRun { isError: boolean; costUsd: number; durationMs: number; usage: NormalizedUsage }
 
 const globalForExecutions = globalThis as unknown as {
   cliActiveExecutions: Map<string, CLIExecution> | undefined;
@@ -162,35 +171,48 @@ export function extractToolUses(msg: CLIAssistantMessage): Array<{ id: string; n
   return blocksOf(msg).filter(c => c.type === 'tool_use').map(c => ({ id: c.id || '', name: c.name || '', input: c.input || {} }));
 }
 
-/** The usage seen on the way, one figure per message (the CLI repeats a message once per content block). */
-function seenTotals(execution: CLIExecution): NormalizedUsage {
+function addUsage(list: Iterable<NormalizedUsage>): NormalizedUsage {
   const out: NormalizedUsage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheCreationTokens: 0 };
-  for (const u of execution.seenUsage?.values() ?? []) {
+  for (const u of list) {
     for (const k of Object.keys(out) as (keyof NormalizedUsage)[]) out[k] += u[k];
   }
   return out;
 }
 
+/** The usage seen on the way, one figure per message (the CLI repeats a message once per content block). */
+const seenTotals = (execution: CLIExecution) => addUsage(execution.seenUsage?.values() ?? []);
+
+function noteResult(execution: CLIExecution, data: CLIExecutionEvent['data']): void {
+  const before = execution.reported;
+  const usage = data.usage as NormalizedUsage | undefined;
+  const cost = typeof data.costUsd === 'number' ? data.costUsd : 0;
+  execution.reported = {
+    isError: data.isError === true,
+    costUsd: cost || (before?.costUsd ?? 0), // the last result of a crash may carry 0
+    durationMs: (typeof data.durationMs === 'number' ? data.durationMs : 0) + (before?.durationMs ?? 0),
+    usage: addUsage([before?.usage, usage].filter((u) => u !== undefined)),
+  };
+}
+
 /**
- * Persist one execution's spend from its terminal event. Records for EVERY spawn
+ * Persist one execution's spend, when it is over. Records for EVERY spawn
  * — completed, failed, aborted, or synthetic — with best-known attribution and
  * status. A run that ends without its result (stopped, killed) has no cost: 0 is stored,
  * read as "not known" (`spendShare.ts`), with the tokens its messages reported on the way. Never throws (spend recording must not break
  * a run's completion path).
  */
-function recordExecutionSpend(execution: CLIExecution, event: CLIExecutionEvent): void {
+function recordExecutionSpend(execution: CLIExecution): void {
+  if (execution.spendRecorded) return;
+  execution.spendRecorded = true;
   try {
     const attr = execution.attribution ?? {};
-    const isResult = event.type === 'result';
-    const isError = isResult ? event.data.isError === true : true;
+    const { reported } = execution;
     const status: 'completed' | 'failed' | 'aborted' =
-      execution.aborted ? 'aborted' : isResult && !isError ? 'completed' : 'failed';
+      execution.aborted ? 'aborted' : reported && !reported.isError ? 'completed' : 'failed';
 
-    const reported = isResult ? (event.data.usage as NormalizedUsage | undefined) : undefined;
-    const usage = reported?.outputTokens ? reported : seenTotals(execution);
-    const costUsd = isResult && typeof event.data.costUsd === 'number' ? event.data.costUsd : 0;
-    const evDuration = isResult && typeof event.data.durationMs === 'number' ? event.data.durationMs : 0;
-    const durationMs = evDuration > 0 ? evDuration : Date.now() - execution.startTime;
+    const usage = reported?.usage.outputTokens ? reported.usage : seenTotals(execution);
+    const costUsd = reported?.costUsd ?? 0;
+    const durationMs = reported?.durationMs || Date.now() - execution.startTime;
 
     recordSpend({
       moduleId: attr.moduleId,
@@ -198,6 +220,7 @@ function recordExecutionSpend(execution: CLIExecution, event: CLIExecutionEvent)
       taskLabel: attr.taskLabel ?? null,
       sessionKey: attr.sessionKey ?? null,
       costUsd,
+      ...(execution.sessionId ? { session: { id: execution.sessionId, resumed: execution.resumed === true, saved: !execution.aborted && !execution.timedOut } } : {}),
       tokensIn: usage.inputTokens,
       tokensOut: usage.outputTokens,
       cacheReadTokens: usage.cacheReadTokens,
@@ -243,6 +266,9 @@ export function buildCliArgs(
 }
 
 /** Characters cmd.exe acts on even inside double quotes (or that would end the quoting): refused, never escaped. */
+/** How much of the end of a run's error output is kept, to say why it ended. */
+const STDERR_KEPT = 600;
+
 const CMD_UNSAFE = /["%!^&|<>\r\n\0]/;
 /** Characters that split or alter an argument on the cmd.exe line unless the argument is double-quoted. */
 const CMD_NEEDS_QUOTES = /[\s;,=()]/;
@@ -307,6 +333,7 @@ export function startExecution(
     events: [],
     logFilePath,
     attribution: options?.attribution,
+    resumed: !!resumeSessionId,
   };
 
   activeExecutions.set(executionId, execution);
@@ -334,13 +361,11 @@ export function startExecution(
 
   const emitEvent = (event: CLIExecutionEvent) => {
     execution.events.push(event);
+    if (event.type === 'result') noteResult(execution, event.data);
     notifyCaller(event);
-    // Persist the run's spend the moment it terminates — result OR error — so the
-    // ledger counts EVERY spawn, failed and aborted ones too. Guarded to record exactly once per execution.
-    if (!execution.spendRecorded && (event.type === 'result' || event.type === 'error')) {
-      execution.spendRecorded = true;
-      recordExecutionSpend(execution, event);
-    }
+    // An error event is always the end. A result is not: the run may go on with what it left in the background,
+    // so a run that gave one is recorded when its process closes.
+    if (event.type === 'error') recordExecutionSpend(execution);
   };
 
   logMessage('=== Claude Terminal Execution Started ===');
@@ -371,8 +396,10 @@ export function startExecution(
   if (!quoted.ok) return failBeforeSpawn(quoted.reason);
   const args = quoted.args;
 
-  const env = { ...process.env };
-  delete env.ANTHROPIC_API_KEY;
+  // The other keys stay: a game's own tools read them (`games/gtai/voice/voice.mjs` the operator token, the character
+  // recipe the picture key). No ceiling on waiting for subagents in the background (10 minutes by default, then their
+  // work is thrown away): the run's own timeout is the bound.
+  const env = { ...childEnv(CLAUDE_STRIP_ENV), CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: '0' };
 
   try {
     const childProcess = spawn(command, args, {
@@ -392,6 +419,7 @@ export function startExecution(
     let lineBuffer = '';
     let resultEventEmitted = false;
     let assistantMessageCount = 0;
+    let stderrTail = '';
 
     const processLine = (line: string) => {
       const parsed = parseStreamJsonLine(line);
@@ -428,7 +456,7 @@ export function startExecution(
         // instead of being silently dropped — see result-metrics.ts.
         const metrics = extractResultMetrics(parsed as unknown as Record<string, unknown>, execution.sessionId);
         execution.sessionId = metrics.sessionId || execution.sessionId;
-        const resultEvent: CLIExecutionEvent = { type: 'result', data: { sessionId: metrics.sessionId, usage: metrics.usage, durationMs: metrics.durationMs, costUsd: metrics.costUsd, isError: metrics.isError }, timestamp: Date.now() };
+        const resultEvent: CLIExecutionEvent = { type: 'result', data: { sessionId: metrics.sessionId, usage: metrics.usage, durationMs: metrics.durationMs, costUsd: metrics.costUsd, isError: metrics.isError, ...(metrics.isError ? runFailure(parsed as unknown as Record<string, unknown>, stderrTail) : {}) }, timestamp: Date.now() };
         emitEvent(resultEvent);
       }
     };
@@ -447,7 +475,9 @@ export function startExecution(
     });
 
     childProcess.stderr.on('data', (data: Buffer) => {
-      logMessage(`[STDERR] ${data.toString().trim()}`);
+      const text = data.toString();
+      logMessage(`[STDERR] ${text.trim()}`);
+      stderrTail = (stderrTail + text).slice(-STDERR_KEPT);
     });
 
     childProcess.on('close', (code: number) => {
@@ -460,7 +490,7 @@ export function startExecution(
       execution.status = execution.aborted ? 'aborted' : code === 0 ? 'completed' : 'error';
 
       if (code !== 0) {
-        emitEvent({ type: 'error', data: { exitCode: code, message: `Process exited with code ${code}` }, timestamp: Date.now() });
+        emitEvent({ type: 'error', data: { exitCode: code, message: `Process exited with code ${code}`, ...runFailure(undefined, stderrTail) }, timestamp: Date.now() });
       } else if (!resultEventEmitted) {
         // Every run ends with a terminal event: the caller and the spend ledger wait for one.
         if (assistantMessageCount > 0) {
@@ -471,6 +501,7 @@ export function startExecution(
           emitEvent({ type: 'error', data: { message: 'The session ended without a result', noResult: true }, timestamp: Date.now() });
         }
       }
+      recordExecutionSpend(execution);
     });
 
     childProcess.on('error', (err: Error) => {
@@ -487,6 +518,7 @@ export function startExecution(
         // kill the tree or claude's node.exe keeps running past the timeout.
         killProcessTree(childProcess, execution.startTime);
         execution.status = 'error';
+        execution.timedOut = true;
         const timeoutMinutes = UI_TIMEOUTS.cliExecutionTimeout / 60000;
         emitEvent({ type: 'error', data: { message: `Execution timed out after ${timeoutMinutes} minutes`, timedOut: true }, timestamp: Date.now() });
       }

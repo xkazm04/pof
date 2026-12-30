@@ -10,7 +10,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { tryApiFetch } from '@/lib/api-utils';
 import { UI_TIMEOUTS } from '@/lib/constants';
 import type { RoomState, LineDetail } from '@/lib/voice/room';
-import type { CastingDemand } from '@/lib/voice/types';
+import type { CastingDemand, EditCost, TakeProfile } from '@/lib/voice/types';
 import { useVoiceApi } from './voiceApi';
 
 export type Read<T> = { kind: 'loading' } | { kind: 'error'; reason: string } | { kind: 'ready'; data: T; /** Why the last re-read failed: `data` is from before it. */ stale?: string };
@@ -59,6 +59,28 @@ export function useCasting<T>(character: string | null) {
 /** Casting's demand (which speakers have lines and no cast voice): carried by the casting list read. */
 export function useCastingDemand() {
   return useKeyedRead<{ demand: CastingDemand }>(`${useVoiceApi().base}/casting`, UI_TIMEOUTS.voiceRoomPoll);
+}
+
+/** What casting each voice that is not cast would un-prove, by voice id; a voice that is not listed changes nothing. */
+export function useCastCosts() {
+  return useKeyedRead<{ casts: Record<string, EditCost> }>(`${useVoiceApi().base}?view=cost`, UI_TIMEOUTS.voiceRoomPoll);
+}
+
+/** What saving `profile` on a voice would un-prove; `undefined` asks nothing (there is no edit to save). */
+export function useProfileCost(voiceId: string, profile: TakeProfile | undefined) {
+  const { base } = useVoiceApi();
+  return useKeyedRead<{ cost: EditCost }>(profile ? `${base}?view=cost&voiceId=${encodeURIComponent(voiceId)}&profile=${encodeURIComponent(JSON.stringify(profile))}` : null);
+}
+
+export const lines = (n: number) => `${n} ${n === 1 ? 'line' : 'lines'}`;
+
+/** The cost of an edit in words, or null when it changes nothing that is proven. */
+export function costWords(c: EditCost | undefined): string | null {
+  if (!c) return null;
+  return [
+    c.unproves ? `This un-proves ${lines(c.unproves)} you approved. One new take of each is about ${c.chars} characters.` : '',
+    c.proves ? `${lines(c.proves)} you approved before ${c.proves === 1 ? 'counts' : 'count'} again.` : '',
+  ].filter(Boolean).join(' ') || null;
 }
 
 /** The take models the room offers (the Generate form and a voice's take profile). */

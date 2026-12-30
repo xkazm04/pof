@@ -4,10 +4,13 @@
  * (history: who was cast, and which take profile a voice had, before each change).
  */
 import type Database from 'better-sqlite3';
-import { addMissingColumns } from '@/lib/db-utils';
+import { addMissingColumns } from '@/lib/db-tables';
+import { readJsonCell } from '@/lib/db-utils';
+import { logDamaged, storedJson } from '@/lib/game-status/damaged';
 import { announceVoice } from '@/lib/voice/announce';
 import { readbackStateOf } from '@/lib/voice/readbackState';
-import type { QueueLine, ReadbackStatus, TakeProfile, TakeRow, VerdictEvent, VerdictFeedItem, VoiceChange, VoiceRow } from '@/lib/voice/types';
+import { isProfile } from '@/lib/voice/takeProfile';
+import type { QueueLine, ReadbackStatus, TakeProfile, TakeRow, TakeSettings, VerdictEvent, VerdictFeedItem, VoiceChange, VoiceRow } from '@/lib/voice/types';
 
 type Db = Database.Database;
 type Raw = Record<string, unknown>;
@@ -51,14 +54,32 @@ export function createVoiceDb(db: Db): void {
   });
 }
 
-const voiceOf = (r: Raw): VoiceRow => ({ ...(r as unknown as VoiceRow), previews: JSON.parse(String(r.previews)), takeProfile: r.takeProfile ? JSON.parse(String(r.takeProfile)) : null });
+/** The settings of a take that can not be read: a model no provider has, so they match no take profile. */
+const NOT_READABLE: TakeSettings = { model: 'not readable', stability: 0.5, similarityBoost: 0.75, style: 0, speed: 1 };
+
+/** A stored JSON cell. One that can not be read is logged and costs its own row this value, never the list. */
+function cell<T extends object>(gameId: unknown, what: string, row: unknown, raw: unknown, otherwise: T): T {
+  const value = readJsonCell(raw, Array.isArray(otherwise));
+  if (value) return value as T;
+  logDamaged(String(gameId), what, String(row), String(raw));
+  return otherwise;
+}
+
+/** A damaged take profile is not the same as none: `profileUnreadable` says so, and no value stands in for it. */
+function voiceOf(r: Raw): VoiceRow {
+  const stored = r.takeProfile ? readJsonCell(r.takeProfile, false) : null;
+  const takeProfile = isProfile(stored) ? stored : null;
+  const lost = Boolean(r.takeProfile) && !takeProfile;
+  if (lost) logDamaged(String(r.gameId), 'take profile of the voice', String(r.id), String(r.takeProfile));
+  return { ...(r as unknown as VoiceRow), previews: cell(r.gameId, 'previews of the voice', r.id, r.previews, []), takeProfile, ...(lost ? { profileUnreadable: true as const } : {}) };
+}
 const lineOf = (r: Raw): QueueLine => {
   const { whenTags, ...rest } = r;
-  return { ...(rest as unknown as QueueLine), purpose: JSON.parse(String(r.purpose)), when: JSON.parse(String(whenTags ?? '[]')), present: r.present === 1 };
+  return { ...(rest as unknown as QueueLine), purpose: cell(r.gameId, 'purpose of the line', r.lineId, r.purpose, []), when: cell(r.gameId, 'tags of the line', r.lineId, whenTags ?? '[]', []), present: r.present === 1 };
 };
 const takeOf = (r: Raw): TakeRow => {
   const base = r as unknown as TakeRow;
-  return { ...base, settings: JSON.parse(String(r.settings)), ...readbackStateOf(base) };
+  return { ...base, settings: cell(r.gameId, 'settings of the take', r.id, r.settings, NOT_READABLE), ...readbackStateOf(base) };
 };
 
 // ── voices ──
@@ -86,8 +107,12 @@ function recordChange(db: Db, v: VoiceRow, kind: VoiceChange['kind'], before: un
 /** A character's casts and take profile changes, newest first. */
 export function listVoiceChanges(db: Db, gameId: string, characterId: string): VoiceChange[] {
   const rows = db.prepare('SELECT gameId, characterId, voiceId, kind, before, after, at FROM voice_changes WHERE gameId=? AND characterId=? ORDER BY at DESC, id DESC').all(gameId, characterId) as Raw[];
-  const value = (x: unknown) => (typeof x === 'string' ? JSON.parse(x) : null);
-  return rows.map((r) => ({ ...r, before: value(r.before), after: value(r.after) }) as unknown as VoiceChange);
+  const value = (r: Raw, x: unknown) => {
+    const read = storedJson(x as string | null);
+    if (!read.ok) logDamaged(gameId, 'history of the voice', String(r.voiceId), String(x));
+    return read.ok ? read.value ?? null : null;
+  };
+  return rows.map((r) => ({ ...r, before: value(r, r.before), after: value(r, r.after) }) as unknown as VoiceChange);
 }
 /** Set (or, with null, clear) a voice's take profile. The caller has passed the human gate and validated it. */
 export function setTakeProfile(db: Db, id: string, profile: TakeProfile | null, at = Date.now()): void {
@@ -95,7 +120,7 @@ export function setTakeProfile(db: Db, id: string, profile: TakeProfile | null, 
     const v = getVoice(db, id);
     if (v) recordChange(db, v, 'profile', v.takeProfile, profile, at);
     db.prepare('UPDATE voice_voices SET takeProfile=?, updatedAt=? WHERE id=?').run(profile ? JSON.stringify(profile) : null, at, id);
-  })();
+  }).immediate();
   const v = getVoice(db, id);
   if (v) announceVoice(db, v.gameId, at);
 }
@@ -108,7 +133,7 @@ export function castVoice(db: Db, id: string, at = Date.now()): VoiceRow | null 
     recordChange(db, v, 'cast', was?.id ?? null, id, at);
     db.prepare("UPDATE voice_voices SET status='candidate', updatedAt=? WHERE gameId=? AND characterId=? AND status='cast'").run(at, v.gameId, v.characterId);
     db.prepare("UPDATE voice_voices SET status='cast', updatedAt=? WHERE id=?").run(at, id);
-  })();
+  }).immediate();
   announceVoice(db, v.gameId, at);
   return getVoice(db, id);
 }
@@ -181,7 +206,7 @@ export function setVerdict(db: Db, takeId: string, verdict: 'approved' | 'reject
     }
     db.prepare('UPDATE voice_takes SET verdict=?, verdictNote=?, verdictAt=? WHERE id=?').run(verdict, note, at, takeId);
     log.run(takeId, verdict, note, at);
-  })();
+  }).immediate();
   announceVoice(db, t.gameId, at);
   return getTake(db, takeId);
 }
@@ -194,7 +219,7 @@ export function verdictHistory(db: Db, takeIds: readonly string[]): VerdictEvent
 export function verdictFeed(db: Db, gameId: string, since = 0): VerdictFeedItem[] {
   const rows = db.prepare(`SELECT v.takeId, v.verdict, v.note, v.at, t.questId, t.lineId, t.voiceId, t.direction, t.settings
     FROM voice_verdicts v JOIN voice_takes t ON t.id = v.takeId WHERE t.gameId=? AND v.at>? ORDER BY v.at, v.id`).all(gameId, since) as Raw[];
-  return rows.map(({ settings, ...r }) => ({ ...(r as unknown as Omit<VerdictFeedItem, 'model'>), model: String(JSON.parse(String(settings)).model ?? '') }));
+  return rows.map(({ settings, ...r }) => ({ ...(r as unknown as Omit<VerdictFeedItem, 'model'>), model: String(cell(gameId, 'settings of the take', r.takeId, settings, NOT_READABLE).model ?? '') }));
 }
 export function totalChars(db: Db, gameId: string): number {
   return (db.prepare('SELECT COALESCE(SUM(chars),0) AS n FROM voice_takes WHERE gameId=?').get(gameId) as { n: number }).n;

@@ -7,6 +7,8 @@ vi.mock('@/components/floor/combat/shade', async (real) => {
   const { cellLook } = await real<typeof import('@/components/floor/combat/shade')>();
   return { cellLook: (...a: Parameters<typeof cellLook>) => { drawn.n++; return cellLook(...a); } };
 });
+// The lists beside the grid shade their few lines the same way; only the grid is counted here.
+vi.mock('@/components/floor/combat/Line', () => ({ Line: () => null }));
 
 import { forgetCombatViews } from '@/components/floor/combat/session';
 import { bigCombat } from './bigCombat';

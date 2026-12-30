@@ -9,7 +9,7 @@ export interface StoryKeyOptions {
   boardRef: RefObject<HTMLDivElement | null>;
   inputRef: RefObject<HTMLInputElement | null>;
   back: () => void;
-  nextProblem: (dir: 1 | -1) => void;
+  step: (dir: 1 | -1) => void;
   /** Enter in the search field. */
   pickFirst: () => void;
 }
@@ -18,8 +18,8 @@ export function useStoryKeys(o: StoryKeyOptions): void {
   const h: KeyHandlers = {
     'story.back': () => o.back(),
     'story.search': () => { o.inputRef.current?.focus(); o.inputRef.current?.select(); },
-    'story.next': () => o.nextProblem(1),
-    'story.prev': () => o.nextProblem(-1),
+    'story.next': () => o.step(1),
+    'story.prev': () => o.step(-1),
     'story.activate': () => {
       const el = document.activeElement;
       if (el === o.inputRef.current) o.pickFirst();
@@ -29,7 +29,7 @@ export function useStoryKeys(o: StoryKeyOptions): void {
       const box = o.boardRef.current, cur = document.activeElement;
       if (!box) return;
       const on = cur instanceof HTMLElement && box.contains(cur) && cur.hasAttribute('data-nav');
-      const next = on ? moveFrom(box, cur, e.key) : box.querySelector<HTMLElement>('[data-nav][tabindex="0"]');
+      const next = on ? moveFrom(box, cur, e.key) : box.querySelector<HTMLElement>('[aria-current]') ?? box.querySelector<HTMLElement>('[data-nav][tabindex="0"]');
       next?.focus();
       next?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     },

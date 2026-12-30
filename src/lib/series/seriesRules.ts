@@ -58,7 +58,7 @@ export function setSeriesRules(seriesId: string, input: unknown, opts: WriteOpts
     }
     if (added + updated > 0) notify = series.parts.map((part) => part.game);
     return { changed: false, value: { added, updated, unchanged, total } };
-  }, true);
+  });
   if (result.ok && !nested && notify.length) publishSeriesStatusChanged(seriesId, notify, now.toISOString());
   return result;
 }
@@ -109,5 +109,5 @@ export function departRule(gameId: string, input: unknown, opts: WriteOpts = {})
     touchMeta(db, gameId, at);
     appendHistory(db, gameId, at, { who, kind: 'rule-departed', what: `Departed from series rule "${inherited.title}": ${reason}` });
     return { changed: true, value: { departure: { reason, by: who, at } } };
-  }, true);
+  });
 }

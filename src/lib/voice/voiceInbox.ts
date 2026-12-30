@@ -12,6 +12,7 @@
  */
 import type Database from 'better-sqlite3';
 import { VoiceClickSchema, type VoiceClick, type VoiceEvent } from '@pof-std/contracts';
+import { readJsonCell } from '@/lib/db-utils';
 import { publishStatusChanged } from '@/lib/game-status/events';
 import { ensureStatusTables } from '@/lib/game-status/statusDb';
 import { queueClick, touchMeta } from '@/lib/game-status/writes';
@@ -61,7 +62,7 @@ export function pendingVoiceItems(db: Database.Database, to: VoiceInbox, event: 
     AND CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '${field}') = ? AND json_extract(payload_json, '$.store') = ?
       AND json_extract(payload_json, '$.event') IN (${events.map(() => '?').join(',')}) END ORDER BY created_at, rowid`)
     .all(to.game, about, to.store, ...events) as Array<{ id: string; payload_json: string }>;
-  return rows.map((r) => ({ id: r.id, payload: JSON.parse(r.payload_json) as VoiceClick }));
+  return rows.map((r) => ({ id: r.id, payload: readJsonCell(r.payload_json, false) as VoiceClick }));
 }
 
 export function queueVoice(db: Database.Database, to: VoiceInbox, at: number, click: Omit<VoiceClick, 'store'>): void {

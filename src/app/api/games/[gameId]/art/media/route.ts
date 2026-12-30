@@ -5,7 +5,7 @@
  */
 import fs from 'node:fs';
 import type { NextRequest } from 'next/server';
-import { apiError } from '@/lib/api-utils';
+import { apiError, apiFault } from '@/lib/api-utils';
 import { getGame, isBuiltInGameId } from '@/lib/games/registry';
 import { resolveArtMedia } from '@/lib/games/art/readArtRounds';
 import { fileResponse } from '@/lib/file-response';
@@ -25,6 +25,6 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     if (req.headers.get('if-none-match') === headers.ETag) return new Response(null, { status: 304, headers });
     return fileResponse(r.file, r.mime, req.headers.get('range'), headers);
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'art media GET failed', 500);
+    return apiFault(e, 'art media GET failed');
   }
 }

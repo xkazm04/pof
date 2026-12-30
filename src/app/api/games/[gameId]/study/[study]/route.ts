@@ -1,6 +1,6 @@
 /** `GET /api/games/<game>/study/<study>`: one study of the design. What it can be asked for stands in its own document. */
 import type { NextRequest } from 'next/server';
-import { apiError, apiSuccess } from '@/lib/api-utils';
+import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
 import { STUDY } from '@/lib/studies/all';
 import { isStudy, STUDIES } from '@/lib/studies/list';
 import { studyWorld } from '@/lib/studies/read';
@@ -15,6 +15,6 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ gameId: str
     return apiSuccess(STUDY[study](world.data, req.nextUrl.searchParams));
   } catch (e) {
     if (e instanceof StudyAsk) return apiError(e.message, 400);
-    return apiError(e instanceof Error ? e.message : 'The study could not be read', 500);
+    return apiFault(e, 'The study could not be read');
   }
 }

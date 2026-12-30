@@ -4,7 +4,7 @@
  * The page's side of devices (`docs/architecture/devices.md`): what this page may do, a device's asking, and the
  * owner's list. The owner's calls carry the page token; the server refuses them anywhere but at the computer Poof runs on.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { tryApiFetch } from '@/lib/api-utils';
 import { UI_TIMEOUTS } from '@/lib/constants';
 import type { DeviceAsked, DeviceClaim, DeviceList, DeviceMe } from '@/lib/devices/wire';
@@ -12,21 +12,32 @@ import { STATUS_GATE_HEADER } from '@/lib/game-status/gateHeader';
 import { VOICE_GATE_TTL_MS } from '@/lib/voice/gateHeader';
 import { err, type Result } from '@/types/result';
 
-/** What this page may do, read again when the window comes back (a device may have been removed). Null until known. */
-export function useDeviceMe(): { me: DeviceMe | null; reread: () => void } {
+/**
+ * What this page may do, read again when the window comes back (a device may have been removed). `me` is null until
+ * known; `asked` turns true with the first reply, also when that was a failure. `on: false` asks nothing.
+ */
+export function useDeviceMe(on = true): { me: DeviceMe | null; asked: boolean; reread: () => void } {
   const [me, setMe] = useState<DeviceMe | null>(null);
+  const [asked, setAsked] = useState(false);
   const reread = useCallback(() => {
     void tryApiFetch<DeviceMe>('/api/devices/me').then((r) => {
       if (r.ok && typeof r.data?.canAct === 'boolean') setMe(r.data);
+      setAsked(true);
     });
   }, []);
   useEffect(() => {
+    if (!on) return;
     reread();
     window.addEventListener('focus', reread);
     return () => window.removeEventListener('focus', reread);
-  }, [reread]);
-  return { me, reread };
+  }, [on, reread]);
+  return { me, asked, reread };
 }
+
+const never = () => () => {};
+const LOCAL_NAME = /^(localhost|.+\.localhost|127(\.\d+){3}|\[::1\])$/;
+/** The page was opened at a name that only the computer Poof runs on has. The first paint takes it so: there it asks nothing. */
+export const useLocalName = (): boolean => useSyncExternalStore(never, () => LOCAL_NAME.test(window.location.hostname), () => true);
 
 /** The device's own words for itself, from its browser. The owner reads them as unverified. */
 export function deviceName(ua: string): string {

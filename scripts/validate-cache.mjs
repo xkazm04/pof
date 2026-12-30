@@ -15,8 +15,6 @@ export const OUTSIDE = [
 ];
 /** Variables that switch on tests reading things no hash of ours covers: a GPU, a cooked world, a tool. */
 const OPT_IN = /^(POF_TRIAL_|POOF_TRIAL_|POF_COOK_HEAVY|POF_UPDATE_|POF_RENDER_PERF)/;
-/** Where trial-world looks for its showcase kits when `POOF_KITS_ROOT` is not set (`DEFAULT_KITS_ROOT`, held by a test). */
-export const KITS_ROOT = 'C:/Users/kazda/kiro/poof-showcase/games';
 /** Never read by a test: installed packages (the lockfile stands for them), git, and cargo's build folder. */
 const SKIPPED = new Set(['node_modules', '.git', 'target']);
 
@@ -47,9 +45,6 @@ export function standardHash(root, { env = process.env, node = `${process.versio
     for (const f of OUTSIDE) file(f, join(root, f));
     // What is installed can lag behind the lockfile. A worktree's packages are the main checkout's.
     file('installed', join(mainCheckout(root) ?? root, 'node_modules', '.package-lock.json'));
-    const kits = env.POOF_KITS_ROOT ?? KITS_ROOT;
-    add('kits', existsSync(kits) ? 'there' : null);
-    for (const f of filesUnder(kits)) file(`kits/${f}`, join(kits, f));
     return h.digest('hex');
   } catch {
     return null;

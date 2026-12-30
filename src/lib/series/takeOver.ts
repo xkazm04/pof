@@ -231,7 +231,7 @@ export function takeOver(game: string, input: unknown, opts: WriteOpts = {}): Wr
     }
     backfillLinks(game, db, at, by, opts, copies, targets);
     return { value, changed: true };
-  }, true);
+  });
 }
 
 function inspectDrift(db: Database.Database, game: string, row: CopyRow, baseline: Fields, local: GameRecord): RecordDrift {
@@ -265,7 +265,7 @@ export function driftOf(games: readonly string[], db = getStatusDb()): SeriesDri
       const drift = inspectDrift(db, game, row, baseline, local);
       return drift.missing || drift.changes.length ? [drift] : [];
     })),
-  }))();
+  })).deferred();
 }
 
 export function settleDrift(game: string, input: unknown, opts: WriteOpts = {}): WriteResult<{ drift: RecordDrift }> {
@@ -307,5 +307,5 @@ export function settleDrift(game: string, input: unknown, opts: WriteOpts = {}):
       appendHistory(db, game, at, { who: by, kind: 'records-set', what: `${collection}/${id}: ${note}` });
     }
     return { value: { drift: inspectDrift(db, game, row, settled, getGameRecord(db, game, collection, id)!) }, changed: true };
-  }, true);
+  });
 }

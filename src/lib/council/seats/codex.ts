@@ -78,7 +78,7 @@ export function codexSeat(command = 'codex'): SeatAdapter {
           const text = (await readFile(lastFile, 'utf8').catch(() => '')).trim();
           if (!fs.existsSync(path.join(ctx.seatDir, entry))) {
             const ev = parseCodexEvents(r.stdout);
-            return { ok: false, error: `codex made no ${entry} (exit ${String(r.code)}): ${ev.error ?? (text || tailOf(r.stderr || r.stdout))}`, transcript };
+            return { ok: false, error: `codex made no ${entry} (exit ${String(r.code)}): ${ev.error ?? (text || tailOf(r.stderr || r.stdout))}`, usage: usageOf(r.stdout), transcript };
           }
           if (r.code !== 0) {
             const ev = parseCodexEvents(r.stdout);
@@ -100,10 +100,10 @@ export function codexSeat(command = 'codex'): SeatAdapter {
         const ev = parseCodexEvents(r.stdout);
         const fromFile = await readFile(lastFile, 'utf8').catch(() => undefined);
         const text = (fromFile ?? ev.lastMessage ?? '').trim();
-        if (r.code !== 0 || text === '') return { ok: false, error: `codex exited ${String(r.code)}: ${ev.error ?? tailOf(r.stderr || r.stdout)}`, transcript };
+        if (r.code !== 0 || text === '') return { ok: false, error: `codex exited ${String(r.code)}: ${ev.error ?? tailOf(r.stderr || r.stdout)}`, usage: usageOf(r.stdout), transcript };
         if (job.json) {
           const parsed = parseJsonAnswer(text);
-          if (!parsed.ok) return { ok: false, error: parsed.detail, transcript };
+          if (!parsed.ok) return { ok: false, error: parsed.detail, usage: usageOf(r.stdout), transcript };
           return { ok: true, text, json: parsed.value, usage: usageOf(r.stdout), transcript };
         }
         return { ok: true, text, usage: usageOf(r.stdout), transcript };

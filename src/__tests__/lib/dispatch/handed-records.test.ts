@@ -144,7 +144,7 @@ describe('records handed to a thought', () => {
       expect(said(part)).toContain(`replaces the whole ${part} list`);
       expect(said(part)).toContain(`basedOn: { ${part}:`);
     }
-    expect(said('assets')).toContain('a field left out is cleared');
+    expect(said('assets')).toContain('A field you leave out stays as it is stored, an empty text clears it');
     expect(said('none')).toContain('no tool that writes the state');
   });
 

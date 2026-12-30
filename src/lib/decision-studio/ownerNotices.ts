@@ -8,6 +8,8 @@
  */
 import { randomUUID } from 'node:crypto';
 import type Database from 'better-sqlite3';
+import { readJsonCell } from '@/lib/db-utils';
+import { logDamaged } from '@/lib/game-status/damaged';
 import { getStudioDb, type NoticeRow } from './studioDb';
 
 export const NOTICE_PREFIX = 'nt-';
@@ -26,9 +28,22 @@ export function supersedeNotices(db: Database.Database, explorationId: string, a
 /** Words of an unread pile, and the change they were said with: `parked`, `resumed`, or neither. */
 export interface NoticeWords { note: string; with: string | null }
 
-export function noticeWords(row: NoticeRow | undefined): NoticeWords[] {
-  return row?.words_json ? (JSON.parse(row.words_json) as NoticeWords[]) : [];
+/** Stands where the owner's words were, so the agent asks rather than reads silence. */
+const WORDS_NOT_READ: NoticeWords = { note: '(Poof: the words the owner sent here can not be read; ask the owner)', with: null };
+
+/** A list of the notice. A damaged one is logged: the notice still tells the agent which question changed. */
+function listOf<T>(row: NoticeRow, what: string, raw: string, otherwise: T[]): T[] {
+  const list = readJsonCell(raw, true) as T[] | null;
+  if (!list) logDamaged(row.game_id, `${what} of the notice`, row.id, raw);
+  return list ?? otherwise;
 }
+
+export function noticeWords(row: NoticeRow | undefined): NoticeWords[] {
+  return row?.words_json ? listOf(row, 'words', row.words_json, [WORDS_NOT_READ]) : [];
+}
+
+/** The options the notice is about. */
+export const noticeOptions = (row: NoticeRow | undefined): string[] => (row ? listOf<string>(row, 'options', row.variant_ids, []) : []);
 
 /** Queue one notice inside the caller's transaction, folding the unread one of the same question into it. */
 export function queueNotice(
@@ -36,7 +51,7 @@ export function queueNotice(
   c: { change?: 'parked' | 'resumed'; variantIds: readonly string[]; note?: string },
 ): void {
   const old = pendingOf(db, explorationId);
-  const ids = [...new Set([...(old ? (JSON.parse(old.variant_ids) as string[]) : []), ...c.variantIds])];
+  const ids = [...new Set([...noticeOptions(old), ...c.variantIds])];
   const change = c.change ?? old?.change ?? null;
   const words: NoticeWords[] = [...noticeWords(old), ...(c.note ? [{ note: c.note, with: change }] : [])];
   supersedeNotices(db, explorationId, at);

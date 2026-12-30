@@ -65,7 +65,7 @@ export function Cover({ frameworks, panels }: { frameworks: readonly [ShelfFrame
             </li>
           ))}
         </ol>
-        <p className="fine-print">The pictures on this page are illustrations. Poof itself comes from its GitHub repository, set up by your agent.</p>
+        <p className="fine-print">The pictures above are illustrations. Your agent sets up Poof from its GitHub repository.</p>
       </section>
     </>
   );

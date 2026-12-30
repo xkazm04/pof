@@ -5,7 +5,7 @@
  * a game without art answers `configured: false` with the reason; a bad round name is 400 and an unknown round 404.
  */
 import type { NextRequest } from 'next/server';
-import { apiError, apiSuccess } from '@/lib/api-utils';
+import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
 import { getGame, isBuiltInGameId } from '@/lib/games/registry';
 import { isRoundName } from '@/lib/games/art/artConfig';
 import { readArtBoard, readArtRound } from '@/lib/games/art/readArtRounds';
@@ -23,6 +23,6 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     const view = readArtRound(game, round);
     return view ? apiSuccess(view) : apiError(`no art round ${round}`, 404);
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'art GET failed', 500);
+    return apiFault(e, 'art GET failed');
   }
 }

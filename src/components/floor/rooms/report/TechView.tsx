@@ -1,9 +1,10 @@
 'use client';
 
 /**
- * The tech room as measured indicators: each reading with a target on one track whose middle tick is the target (misses
- * first), the readings nobody set a target for, and beside them the stack, open problems and the tech decisions. A
- * reading opens to its note; a reading taken long before the newest run says so.
+ * The tech room: the checks the game runs on itself (`GameChecks`), then the measured indicators: each reading with a
+ * target on one track whose middle tick is the target (misses first), the readings nobody set a target for, and beside
+ * them the stack, open problems and the tech decisions. A reading opens to its note; a reading taken long before the
+ * newest run says so.
  */
 import type { ReactNode } from 'react';
 import type { FloorL1 } from '@/lib/floor/types';
@@ -14,6 +15,7 @@ import { Icon } from '../parts/Icon';
 import { progress, type RoomDecision } from './decisionModel';
 import { DecisionGroup, type DecisionRows } from './DecisionViews';
 import { techModel, type Indicator } from './techModel';
+import { checkMatches, GameChecks } from './GameChecks';
 import { TrendLine } from './TrendLine';
 import { showFocused } from './useInfoList';
 import s from './tech.module.css';
@@ -27,19 +29,25 @@ export function TechView({ collection, rows, all, decisions, query, info, none }
   const byState = info === 'meets' || info === 'misses';
   const targets = m.targets.filter((x) => hit(x) && (info === 'all' || (byState && x.meets === (info === 'meets'))));
   const plain = info === 'all' ? m.plain.filter(hit) : [];
+  const own = collection.checks, checks = own && info === 'all' ? own.items.filter((c) => checkMatches(c, query)) : [];
+  /** Where the readings begin in the list the keys walk. */
+  const from = checks.length;
   // Few readings: the stack joins them and the decisions get the other half, instead of a half-empty column.
-  const sparse = m.targets.length + m.plain.length < 7;
+  const sparse = m.targets.length + m.plain.length + (own?.items.length ?? 0) < 7;
   const stack = m.stack.length > 0 && <section><h2>Built with</h2><dl className={s.stack}>{m.stack.map((x) => <div key={x.label} data-hint={x.note}><dt>{x.label}</dt><dd>{x.value}</dd></div>)}</dl></section>;
   const judged = m.targets.filter((x) => x.meets !== undefined);
   const misses = judged.filter((x) => !x.meets).length;
-  if ((query || info !== 'all') && !targets.length && !plain.length && !decisions.length) return none;
+  /** Nothing stands beside the readings, whatever is searched: they take the whole width instead of facing an empty card. */
+  const alone = !all.length && !m.problems.length && (sparse || !stack);
+  if ((query || info !== 'all') && !checks.length && !targets.length && !plain.length && !decisions.length) return none;
   return (
-    <div className={s.tech} data-sparse={sparse || undefined}>
-      <div className={s.pane} data-role="l1-scroller" data-count={targets.length + plain.length} onFocus={showFocused}>
+    <div className={s.tech} data-sparse={sparse || undefined} data-alone={alone || undefined}>
+      <div className={s.pane} data-role="l1-scroller" data-count={from + targets.length + plain.length} onFocus={showFocused}>
+        {own && info === 'all' && <GameChecks checks={own} shown={checks} />}
         {m.targets.length > 0 && (
           <section>
             <h2>Against targets<span>{misses ? `${misses} of ${judged.length} missed` : `all ${judged.length} met`}</span></h2>
-            {grouped(targets, (x, i, inGroup) => <TargetLine key={x.id} x={x} pick={i} inGroup={inGroup} />)}
+            {grouped(targets, (x, i, inGroup) => <TargetLine key={x.id} x={x} pick={from + i} inGroup={inGroup} />)}
             {!targets.length && <p className={s.none}>{query ? 'No target has these words.' : 'None here with this filter.'}</p>}
           </section>
         )}
@@ -49,7 +57,7 @@ export function TechView({ collection, rows, all, decisions, query, info, none }
             <h2>Measured, no target set<span>{plain.length}</span></h2>
             {grouped(plain, (x, i, inGroup) => (
               <details key={x.id} className={s.line} data-plain="">
-                <summary data-pick={targets.length + i}>
+                <summary data-pick={from + targets.length + i}>
                   {x.meets === undefined ? <span /> : <State meets={x.meets} words={['Passed', 'Failed']} />}
                   <Name x={x} inGroup={inGroup} />
                   <span className={s.value}>{x.meets === undefined && <>{x.shown}{x.unit && <small>{x.unit}</small>}</>}</span>
@@ -63,11 +71,11 @@ export function TechView({ collection, rows, all, decisions, query, info, none }
         )}
         {sparse && stack}
       </div>
-      <div className={s.pane} data-role="l1-scroller" data-count={targets.length + plain.length + decisions.length} onFocus={showFocused}>
+      {!alone && <div className={s.pane} data-role="l1-scroller" data-count={from + targets.length + plain.length + decisions.length} onFocus={showFocused}>
         {!sparse && stack}
         {m.problems.length > 0 && <section><h2>Open problems<span>{m.problems.length}</span></h2><ul className={s.problems}>{m.problems.map((x) => <li key={x}>{x}</li>)}</ul></section>}
-        {decisions.length > 0 && <DecisionGroup rows={rows} title="Technology decisions" items={decisions} of={progress(all)} from={targets.length + plain.length} />}
-      </div>
+        {decisions.length > 0 && <DecisionGroup rows={rows} title="Technology decisions" items={decisions} of={progress(all)} from={from + targets.length + plain.length} />}
+      </div>}
     </div>
   );
 }

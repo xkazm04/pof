@@ -32,7 +32,7 @@ export function HoleLine({ holes, onOpen }: { holes?: Holes; onOpen: (room: stri
     if (only) onOpen(LORE_ROOM, 'hole', only); else onOpen(LORE_ROOM);
   };
   return (
-    <p className={css.holes} data-role="hall-holes">
+    <p className={css.also} data-role="hall-holes">
       <span>{holes ? holesSaid(holes) : LORE_UNREAD}</span>
       <a href={href} onClick={go}>{!holes ? 'See why in the Lore room' : only ? 'Open it in the Lore room' : 'See the holes in the Lore room'}</a>
     </p>

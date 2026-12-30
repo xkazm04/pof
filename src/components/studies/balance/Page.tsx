@@ -1,4 +1,4 @@
-﻿import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { NetDoor } from '@/components/floor/net/GameNet';
 import page from '@/components/floor/shared/Page.module.css';
 import { stepsOf, type Break, type NumberField, type NumberRow, type Numbers, type WorthOf } from '@/lib/studies/balance/numbers';

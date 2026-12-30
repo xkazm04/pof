@@ -6,7 +6,7 @@
  * first take). The casting log is regenerated after the submission.
  */
 import type { NextRequest } from 'next/server';
-import { apiError, apiSuccess } from '@/lib/api-utils';
+import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
 import { getVoiceDb, questRoot, VOICE_GAMES } from '@/lib/voice/conn';
 import { gateRefusal } from '@/lib/voice/gate';
 import { getVoice, setProviderVoiceId } from '@/lib/voice/voice-db';
@@ -59,6 +59,6 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     }
     return apiSuccess({ round: r.round, log: writeCastingLog(db, questRoot(), gameId, round.characterId), warning });
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'voice casting submit POST failed', 500);
+    return apiFault(e, 'voice casting submit POST failed');
   }
 }

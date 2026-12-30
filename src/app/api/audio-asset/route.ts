@@ -2,9 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { readFileSync, statSync } from 'node:fs';
 import { join, normalize, relative, isAbsolute } from 'node:path';
 import { AUDIO_DIR } from '@/lib/audio-dir';
-import { apiError } from '@/lib/api-utils';
+import { apiError, withRoute } from '@/lib/api-utils';
 
-export async function GET(request: NextRequest) {
+export const GET = withRoute(async (request: NextRequest) => {
   const relPath = new URL(request.url).searchParams.get('relPath');
   if (!relPath) return apiError('Missing relPath', 400);
 
@@ -24,4 +24,4 @@ export async function GET(request: NextRequest) {
   const bytes = readFileSync(abs);
   const ext = abs.toLowerCase().endsWith('.wav') ? 'audio/wav' : 'audio/mpeg';
   return new NextResponse(new Uint8Array(bytes), { status: 200, headers: { 'Content-Type': ext, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' } });
-}
+}, 'Unable to read the clip');

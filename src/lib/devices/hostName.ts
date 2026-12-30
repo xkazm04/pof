@@ -1,7 +1,8 @@
 /**
  * Which addresses a request may be sent to. A web page can point its own DNS name at this machine and then read it as
- * its own origin, so the `Host` must be a name this machine is known by. Kept free of the database: `src/proxy.ts`
- * asks it for every API request.
+ * its own origin, so the `Host` must be a name this machine is known by. It asks nothing but the request and
+ * the environment, and `src/proxy.ts` asks it first. What the proxy asks next (`mayRead`) does load the database code; the
+ * database is opened there only for a request from another machine that carries a device's cookie.
  */
 import { isIP } from 'node:net';
 import { hostname } from 'node:os';

@@ -14,10 +14,14 @@ import { storeRead } from '../storeRead';
 export type Prod = NonNullable<StatusSnapshot['production']>;
 
 /** The game's quest packages as shown (the game's copy when it reads: `questCopies`), no grading: cheap enough for the index. */
-export function questDocs(game: FloorGame): QuestPackage[] {
-  if (!game.dataIds.some((d) => QUEST_LEDGER_IDS.includes(d))) return [];
+export const questDocs = (game: FloorGame): QuestPackage[] => questLedger(game).quests;
+
+/** The packages, and the ids of those on disk that do not load. */
+export function questLedger(game: FloorGame): ReturnType<typeof readShownLedger> {
+  const none = { quests: [], unloaded: [] };
+  if (!game.dataIds.some((d) => QUEST_LEDGER_IDS.includes(d))) return none;
   dependOnQuests();
-  return perRead(game, 'quest-docs', () => storeRead('the quest files', [], () => readShownLedger(resolveGamesRoot()).quests));
+  return perRead(game, 'quest-docs', () => storeRead('the quest files', none, () => readShownLedger(resolveGamesRoot())));
 }
 
 export const questSource = (id: string): string => `${questDirRel(id)}/quest.json`;

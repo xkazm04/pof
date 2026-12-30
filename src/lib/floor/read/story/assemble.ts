@@ -5,24 +5,25 @@
 import type { FloorStory, StoryLine, StoryPlace, StoryProblem, StoryQuest } from '@/lib/floor/model/story';
 import type { Board, Draft, Ref } from './draft';
 import type { ActName } from './mainStory';
+import { orderActs, type ActOrder } from './actOrder';
 import { judge, type Node } from './problems';
 import { actTitle, nameKey } from './words';
 
 export type Assembled = Pick<FloorStory, 'acts' | 'places' | 'lines' | 'quests' | 'problems' | 'notRecorded'>;
 
-function actsOf(recorded: readonly ActName[], drafts: readonly Draft[]): { acts: ActName[]; of: (name: string | undefined) => string | null } {
-  const acts = recorded.map((a) => ({ ...a })), byName = new Map<string, string>();
-  for (const a of acts) for (const n of [a.title, a.id]) byName.set(nameKey(n), a.id);
+function actsOf(recorded: readonly ActName[], drafts: readonly Draft[]): ActOrder & { of: (name: string | undefined) => string | null } {
+  const plan = recorded.map((a) => ({ ...a })), named: ActName[] = [], byName = new Map<string, string>();
+  for (const a of plan) for (const n of [a.title, a.id]) byName.set(nameKey(n), a.id);
   for (const d of drafts) {
     if (!d.act || byName.has(nameKey(d.act))) continue;
     const title = actTitle(d.act);
     // "act-1" and "Act 1" are one act also when no act plan names it.
     const id = byName.get(nameKey(title)) ?? nameKey(d.act);
-    if (!acts.some((a) => a.id === id)) acts.push({ id, title });
+    if (![...plan, ...named].some((a) => a.id === id)) named.push({ id, title });
     byName.set(nameKey(d.act), id);
     byName.set(nameKey(title), id);
   }
-  return { acts, of: (name) => (name ? byName.get(nameKey(name)) ?? null : null) };
+  return { ...orderActs(plan, named), of: (name) => (name ? byName.get(nameKey(name)) ?? null : null) };
 }
 
 function rowsOf(drafts: readonly Draft[]): { places: StoryPlace[]; lines: StoryLine[]; at: (d: Draft) => { place: string | null; line: string | null } } {
@@ -53,7 +54,7 @@ function stated(d: Draft) {
 
 export function assemble(board: Board, recorded: readonly ActName[], checks: readonly StoryProblem[]): Assembled {
   const drafts = [...board.drafts].sort((a, b) => Number(b.kind === 'main') - Number(a.kind === 'main'));
-  const { acts, of } = actsOf(recorded, drafts);
+  const { acts, later, unknown, of } = actsOf(recorded, drafts);
   const { places, lines, at } = rowsOf(drafts);
   const order = new Map(acts.map((a, i) => [a.id, i]));
   const resolve = (refs: readonly Ref[] | undefined) => {
@@ -70,7 +71,7 @@ export function assemble(board: Board, recorded: readonly ActName[], checks: rea
     return { d, needs: needs.found, after: after.found.filter((x) => !needs.found.includes(x)), lost: [...needs.lost, ...after.lost] };
   });
   const nodes: Node[] = linked.map(({ d, needs, after, lost }) => ({ id: d.id, title: d.title, act: order.get(of(d.act) ?? '') ?? null, needs, after, lost }));
-  const { problems, stuck } = judge(nodes);
+  const { problems, stuck } = judge(nodes, (a, b) => later(acts[a].id, acts[b].id));
   const quests = linked.map(({ d, needs, after }): StoryQuest => {
     const s = stuck.get(d.id);
     return { ...stated(d), act: of(d.act), ...at(d), needs, after, ...(s ? { stuck: s } : {}) };
@@ -81,6 +82,7 @@ export function assemble(board: Board, recorded: readonly ActName[], checks: rea
     notRecorded: {
       act: lacks((q) => q.act === null), place: lacks((q) => q.kind === 'quest' && q.place === null),
       line: lacks((q) => q.kind === 'quest' && q.line === null), needs: lacks((q, i) => q.kind === 'quest' && linked[i].d.needs === undefined && linked[i].d.after === undefined),
+      order: unknown,
     },
   };
 }

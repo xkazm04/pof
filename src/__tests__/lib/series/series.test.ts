@@ -1,4 +1,4 @@
-﻿import Database from 'better-sqlite3';
+import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setRecords } from '@/lib/game-status/records';
 import { floorGame } from '@/lib/floor/read/game';
@@ -258,6 +258,14 @@ describe('series storage', () => {
     expect(listProposals(db, series.id)).toEqual([expect.objectContaining({ kind: 'setSeries', current: extended, proposed: revised })]);
     expect(acceptCanon(series.id, { proposalId: proposal.id }, { db, owner: true }).ok).toBe(true);
     expect(getSeries(db, series.id)).toEqual(revised);
+  });
+
+  it('asks nobody about a membership that could not be saved: the canon would lose its source', () => {
+    expect(setCanon(series.id, { entries: [{ ...entry, weight: 'fixed' }] }, { db }).ok).toBe(true);
+    const without: Series = { ...series, parts: series.parts.slice(1) };
+    expect(setSeries(series.id, { series: without }, { db })).toMatchObject({ ok: false, status: 409, error: expect.stringContaining('needs a source') });
+    expect(listProposals(db, series.id)).toEqual([]);
+    expect(setSeries(series.id, { series: without }, { db, owner: true }).ok).toBe(false);
   });
 
   it('protects the effect of owner stands on open canon when an agent reorders parts', () => {

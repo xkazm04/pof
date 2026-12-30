@@ -1,4 +1,4 @@
-﻿import { apiError, apiSuccess } from '@/lib/api-utils';
+import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
 import { getSeries, getSeriesDb } from '@/lib/series/seriesDb';
 import { readSeries } from '@/lib/series/seriesRead';
 import { SeriesId } from '@/lib/series/seriesShape';
@@ -11,6 +11,6 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     const series = getSeries(db, id);
     return series ? apiSuccess(readSeries(db, series)) : apiError('Unknown series', 404);
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'Series read failed', 500);
+    return apiFault(e, 'Series read failed');
   }
 }

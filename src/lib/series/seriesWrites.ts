@@ -1,4 +1,4 @@
-﻿import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type Database from 'better-sqlite3';
 import { z } from 'zod';
 import { RecordId } from '@/lib/game-status/recordShape';
@@ -41,7 +41,7 @@ function seriesWrite<T>(id: string, opts: SeriesWriteOpts, body: (db: Database.D
   const now = opts.now ?? new Date();
   const nested = db.inTransaction;
   // The shared transaction helper validates a game slug. Use a valid internal slug and publish the affected games ourselves.
-  const result = run('series', { ...opts, db, now }, (db, at) => ({ changed: false, value: body(db, at, notify) }), true);
+  const result = run('series', { ...opts, db, now }, (db, at) => ({ changed: false, value: body(db, at, notify) }));
   if (result.ok && !nested && notify.size) publishSeriesStatusChanged(id, [...notify], now.toISOString());
   return result;
 }
@@ -103,17 +103,18 @@ export function setSeries(id: string, input: unknown, opts: SeriesWriteOpts = {}
       if (other && other.id !== id) refuse(`Game "${game}" already belongs to series "${other.id}".`, 409);
     }
     const canon = listCanon(db, id);
-    if (!opts.owner && previous && protectedMembership(db, previous, series, canon)) {
-      const hallGame = previous.parts[0].game;
-      askProposal(db, at, notify, id, hallGame, who,
-        { kind: 'setSeries', current: previous, proposed: series }, 'Should the membership of this series change?');
-      return { conflict: `Changing these parts affects fixed canon or an owner's stand. See the question in "${hallGame}".` };
-    }
+    // What could not be saved is refused before anybody is asked: the owner's yes would only meet the same refusal.
     for (const entry of canon) validateEntry(entry, order, 409);
     // Rules have their own store and may not have been written yet.
     if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'gs_series_rules'").get()) {
       const rules = db.prepare('SELECT id, since FROM gs_series_rules WHERE series_id = ?').all(id) as { id: string; since: string }[];
       for (const rule of rules) if (!order.has(rule.since)) refuse(`Series rule "${rule.id}" starts in part "${rule.since}".`, 409);
+    }
+    if (!opts.owner && previous && protectedMembership(db, previous, series, canon)) {
+      const hallGame = previous.parts[0].game;
+      askProposal(db, at, notify, id, hallGame, who,
+        { kind: 'setSeries', current: previous, proposed: series }, 'Should the membership of this series change?');
+      return { conflict: `Changing these parts affects fixed canon or an owner's stand. See the question in "${hallGame}".` };
     }
     db.prepare(`INSERT INTO gs_series (id, title, about, by, updated_at) VALUES (?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET title = excluded.title, about = excluded.about, by = excluded.by, updated_at = excluded.updated_at`)

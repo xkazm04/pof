@@ -60,6 +60,7 @@ The second column includes what followed the owner's answers of the same day (de
 | 4 | `96e7088aa`, then what it left without a caller: `b3b9c6d6a`, `578602283`, `f5e1f2570`, `614aae646`, `c1b7af15a` |
 | C | `ac1c889b2` |
 | B3, first slice | `ade41beca`, `1d900efc6` |
+| B3, second slice (2026-12-28): the checks a game runs on itself, in the room Tech | `src/lib/floor/read/ownChecks.ts` |
 | Decisions 4 and 6 | `819079013` |
 | Decision 5 | `17406e8b9`, `3e7f598c8`, `1dcf1fede` |
 | B1 | `acfb1f877`, `0754fb454` |
@@ -71,8 +72,8 @@ The second column includes what followed the owner's answers of the same day (de
 - **`GlbViewer` went in wave 1**, although the plan kept it. B1 did not take it back: its viewer is new (`src/components/floor/media/model/`) and uses `three` alone, so `@react-three/fiber` and `drei` left with it (45 packages).
 - **The Night room went.** No page takes the owner's verdict on a night's results. The `/gta` skill asks in the chat and writes `verdicts.json`
   itself. These answers belong in the Hall: part of B2.
-- **`evidence/readEvidence.ts` and `whereItStands.ts` stay** without a page. They are the readers B3 starts from. The `build-health` route and
-  `godot/buildHealth.ts` stayed with them until 2026-12-25, when they went as unused code.
+- **`whereItStands.ts` stays** without a page. It is a reader B3 starts from; `evidence/readEvidence.ts` has reached the
+  room Tech. The `build-health` route and `godot/buildHealth.ts` stayed with them until 2026-12-25, when they went as unused code.
 - **No table was dropped in these waves.** The 16 tables that `db.ts` created had no reader and no writer left; they went on 2026-12-25 (wave 5).
 
 **Measured on two games** with `node scripts/floor/walk.mjs <game>`, which opens every page at 1440 and 390 px and writes nothing:
@@ -126,7 +127,7 @@ so Track C waits for something nobody can do.
 |---|---|---|---|
 | **B1** (done) | **See 3D and video.** `.glb` and `.mp4` on a record, with turntable and compare | A `.glb` had no media type and a video was dropped. `.blend` and `.uasset` cannot be drawn, so the agent keeps a preview in Poof's folder ([project-status.md](project-status.md), "What Poof can show of a file"). Not done: a 3D model among the variants of a Studio question in the Hall | M |
 | **B2** | **Direct and review from the Hall.** Send a thought, see its parts, approve, send back, resume | routes and store exist, no component calls them; the Hall says "This cannot be answered from the Hall yet" (`hall/reply.ts:105`). Port from `f0c1cc1ad`. First step, a bug: the Hall reads `recipe.parts`, the server sends `parts` beside it | XL, in four parts |
-| **B3** | **Poof reads the game itself.** Engine and version, new and changed files, commits, test reports, build size; a drafted `pof.game.json` | all seven kinds of facts are typed in by an agent. Two readers exist and never reach the Floor Plan (`whereItStands.ts`, `evidence/readEvidence.ts`) | L |
+| **B3** | **Poof reads the game itself.** Engine and version, new and changed files, commits, test reports, build size; a drafted `pof.game.json` | all seven kinds of facts are typed in by an agent. Test reports (`evidence/gameChecks.ts`), new and changed files and commits are read since 2026-12-28: see "B3, what changed" below. One reader exists and never reaches the Floor Plan (`whereItStands.ts`) | L |
 | **B4** | **Is it still true?** Keep hash and commit with each asset and check; mark what changed since | first slice landed: see "B4, the first slice" below | M |
 | **B5** | **Time and trend.** Launch date, milestones, earlier values of a metric, licences | stored, and no page reads them | M |
 | **B6** | **A small agent surface.** One brief (what is decided, what is next, what waits for the owner) and one report (what I made, with its files), beside the calls that exist | an agent assembles this from several reads and writes today | M |
@@ -135,8 +136,14 @@ so Track C waits for something nobody can do.
 they name; a read says `unchanged`, `changed`, `missing`, `too large to compare` or `not known`, apart from the
 verdict, and a changed file under a passing check stops the decision reading as proven
 ([project-status.md](project-status.md) "Changed since it was checked"). With it: a failing check no longer hides
-behind a passing one, and proven needs a file Poof can read. Not in it: fingerprints of a record part's `proof`, the
-Hall and the plan drawing the mark, and facts read from the game's git history (B3).
+behind a passing one, and proven needs a file Poof can read. Since 2026-12-28 a record's part keeps the print of its
+`proof` too, and a proof written again since stops it reading Done, on the plan as in the room. Not in it: the same for story
+beats, coverage and inventory items and achievements, and a mark in the Hall.
+
+**B3, what changed (landed 2026-12-28).** The room "What changed" is read from the git history of the game's own folder, for any
+engine and with no report ([floor-plan.md](floor-plan.md), "What changed is read from the game's own folder"). Measured with
+`scripts/floor/walk.mjs`: `castra-clausa`, on which no agent has reported, went from 0 of 0 rooms with a fact to 1 of 1, `rtai` from
+3 of 5 to 4 of 6. Not in it: engine and version, build size, a drafted `pof.game.json`, and work not committed yet.
 
 B1 came first: it makes Blender and Unreal work visible, and it was small. B2 is the centre of managing. B3 and B4 make the facts worth trusting.
 

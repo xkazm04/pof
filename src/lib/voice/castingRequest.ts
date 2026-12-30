@@ -22,7 +22,7 @@ export function askForVoices(db: Database.Database, gameId: string, characterId:
       ON CONFLICT(gameId, characterId) DO UPDATE SET direction = excluded.direction, askedAt = excluded.askedAt, afterRound = excluded.afterRound`)
       .run(gameId, characterId, direction, at, gameId, characterId);
     queueVoice(db, to, at, { event: 'asked', character: characterId, applied: `You asked for voices for ${nameOf(characterId)}`, ...(direction ? { note: direction } : {}) });
-  })();
+  }).immediate();
   announceVoice(db, gameId, at);
   announceInbox(to, at);
   return { ok: true, data: { direction, askedAt: at } };
@@ -35,7 +35,7 @@ export function takeBackRequest(db: Database.Database, gameId: string, character
   db.transaction(() => {
     db.prepare('DELETE FROM voice_cast_requests WHERE gameId = ? AND characterId = ?').run(gameId, characterId);
     queueVoice(db, to, at, { event: 'taken-back', character: characterId, applied: `You took back your request for voices for ${nameOf(characterId)}` });
-  })();
+  }).immediate();
   announceVoice(db, gameId, at);
   announceInbox(to, at);
 }

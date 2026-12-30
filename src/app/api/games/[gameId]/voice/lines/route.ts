@@ -1,6 +1,6 @@
 /** `GET /api/games/[gameId]/voice/lines?questId=&lineId=` — one line: text, speaker, bible, takes, history. */
 import type { NextRequest } from 'next/server';
-import { apiError, apiSuccess } from '@/lib/api-utils';
+import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
 import { getVoiceDb, questRoot, VOICE_GAMES } from '@/lib/voice/conn';
 import { lineDetail } from '@/lib/voice/room';
 
@@ -15,6 +15,6 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     const d = lineDetail(getVoiceDb(), gameId, questRoot(), questId, lineId);
     return d ? apiSuccess(d) : apiError(`no line ${questId}/${lineId} in the queue`, 404);
   } catch (e) {
-    return apiError(e instanceof Error ? e.message : 'voice line GET failed', 500);
+    return apiFault(e, 'voice line GET failed');
   }
 }

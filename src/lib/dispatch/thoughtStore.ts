@@ -160,7 +160,7 @@ function setPart(db: Database.Database, gameId: string, id: string, index: numbe
 
 interface RowPatch {
   state?: ThoughtState; part_index?: number; reason?: string | null; branch?: string; title?: string; room?: string;
-  recipe_json?: string; session_id?: string; worktree?: string; turns?: number;
+  recipe_json?: string; session_id?: string | null; worktree?: string; turns?: number;
   pid?: number | null; pid_started_at?: number | null;
 }
 
@@ -482,7 +482,10 @@ function workedPart(db: Database.Database, gameId: string, thoughtId: string, pa
   return { row, part };
 }
 
-/** Agent op `submitPart`: the current part's items; a `review` part -> `review` (thought `review`), an `auto` part -> `approved` and the next part `running`. */
+/**
+ * Agent op `submitPart`: the current part's items; a `review` part -> `review` (thought `review`), an `auto` part ->
+ * `approved` and the next part `running` (`continue`; an interrupted `poof` thought stays interrupted: `wait`).
+ */
 export function submitPart(gameId: string, body: SubmitPartBody, opts: WriteOpts = {}): WriteResult<{ thought: Thought; next: NextStep }> {
   return run(gameId, opts, (db, at) => {
     const b = parsed(SubmitPartBodySchema, body);
@@ -502,6 +505,8 @@ export function submitPart(gameId: string, body: SubmitPartBody, opts: WriteOpts
     }
     const wrongType = b.items.filter((i) => spec.produces.find((p) => p.id === i.id)?.type !== i.type);
     if (wrongType.length) refuse(`wrong type for ${wrongType.map((i) => `${i.id} (expected ${spec.produces.find((p) => p.id === i.id)?.type})`).join(', ')}`);
+    const prePicked = b.items.filter((i) => i.picked !== undefined);
+    if (prePicked.length) refuse(`only the owner picks: leave \`picked\` out of ${prePicked.map((i) => i.id).join(', ')}`);
     const noVariants = b.items.filter((i) => spec.produces.find((p) => p.id === i.id)?.pick && !i.variants && !i.explorationId);
     if (noVariants.length) refuse(`these items are picks: give them variants (or an explorationId): ${noVariants.map((i) => i.id).join(', ')}`);
     const title = b.title?.trim() || undefined;
@@ -514,7 +519,7 @@ export function submitPart(gameId: string, body: SubmitPartBody, opts: WriteOpts
     });
     if (spec.gate === 'review') {
       setPart(db, gameId, row.id, part.idx, { state: 'review', items }, at);
-      setRow(db, row, { state: 'review', title }, at);
+      setRow(db, row, { state: 'review', title, reason: null }, at);
       mirror(db, gameId, row, 'review', `Waiting for your review: ${part.title}`, at);
       appendHistory(db, gameId, at, { who, kind: 'thought-part', from: part.state, to: 'review', what: `Part ready for your review: ${labels(b.items)} (${name})` });
       return { value: { thought: assemble(db, gameId, row.id), next: 'wait' as NextStep }, changed: true };
@@ -524,10 +529,14 @@ export function submitPart(gameId: string, body: SubmitPartBody, opts: WriteOpts
     if (!next) refuse(`part ${part.idx} runs on by itself but no part follows it (a recipe must end in review)`, 500);
     setPart(db, gameId, row.id, part.idx, { state: 'approved', items }, at);
     setPart(db, gameId, row.id, nextIndex, { state: 'running' }, at);
-    setRow(db, row, { state: 'running', part_index: nextIndex, turns: 0, title }, at);
-    mirror(db, gameId, row, 'running', `Working on: ${next.title}`, at);
-    appendHistory(db, gameId, at, { who, kind: 'thought-part', from: part.state, to: 'approved', what: `Part done: ${part.title}, next ${next.title} (${name})` });
-    return { value: { thought: assemble(db, gameId, row.id), next: 'continue' as NextStep }, changed: true };
+    // A session of Poof's own run that outlived a restart: its part is kept, but no run is there to start the next one,
+    // and a thought that reads `running` can not be resumed. It keeps waiting for the owner's Resume.
+    const orphan = row.worker !== 'session' && row.state !== 'running';
+    const state = orphan ? row.state as ThoughtState : 'running';
+    setRow(db, row, { state, part_index: nextIndex, turns: 0, title, ...(orphan ? {} : { reason: null }) }, at);
+    mirror(db, gameId, row, state, orphan ? `Waits for Resume, next is: ${next.title}` : `Working on: ${next.title}`, at);
+    appendHistory(db, gameId, at, { who, kind: 'thought-part', from: part.state, to: 'approved', what: `Part done: ${part.title}, next ${next.title}${orphan ? ' when you press Resume' : ''} (${name})` });
+    return { value: { thought: assemble(db, gameId, row.id), next: (orphan ? 'wait' : 'continue') as NextStep }, changed: true };
   });
 }
 
@@ -600,7 +609,8 @@ export interface ThoughtPatch {
   state?: ThoughtState;
   reason?: string | null;
   branch?: string;
-  sessionId?: string;
+  /** Null when its conversation is gone: the next turn starts a new one. */
+  sessionId?: string | null;
   worktree?: string;
   turns?: number;
   /** The session's process; null once it ended. */

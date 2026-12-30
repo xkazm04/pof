@@ -25,8 +25,12 @@ export function combatAt(chosen: Chosen | null): FloorAt {
   return { layer: 'item', room: COMBAT_ROOM, kind: chosen.kind, key };
 }
 
-export function choose(chosen: Chosen | null): void {
+/** One name for what is chosen; '' for nothing. */
+export const chosenKey = (chosen: Chosen | null): string => { const at = combatAt(chosen); return at.layer === 'item' ? `${at.kind}:${at.key}` : ''; };
+
+/** `step`: the next one of a list takes the place of the one shown, so on a phone Back still leads to the list. */
+export function choose(chosen: Chosen | null, step = false): void {
   const phone = onePaneNow();
   if (!chosen) { if (phone) navigateBack(combatAt(null)); else navigate(combatAt(null), 'replace'); return; }
-  navigate(combatAt(chosen), phone ? 'push' : 'replace');
+  navigate(combatAt(chosen), phone && !step ? 'push' : 'replace');
 }

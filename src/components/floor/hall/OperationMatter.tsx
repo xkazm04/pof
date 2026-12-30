@@ -13,6 +13,7 @@ import { Question, Related, Tag, siblingsOf, type MatterProps } from './parts';
 import { draftOf, failingOf } from './reply';
 import { ThoughtMatter } from './ThoughtMatter';
 import { isThought } from './thoughtModel';
+import { WordlessAnswers } from './WordlessAnswers';
 import { CouncilRunMatter } from './CouncilRunMatter';
 import { cap, daysOld, hallDate, sentence } from './format';
 import { at, atArr, atNum, atStr, num } from './json';
@@ -129,7 +130,7 @@ function Evidence({ e, d, q, pick, art, jump, media }: MatterProps) {
   );
 }
 
-function Generic({ e, d, art, media, jump }: MatterProps) {
+function Generic({ e, d, q, pick, art, media, jump }: MatterProps) {
   const op = e.op;
   if (!op) return null;
   const action = at(op, 'action');
@@ -140,7 +141,7 @@ function Generic({ e, d, art, media, jump }: MatterProps) {
   return (
     <>
       {/* A question is headed by what it asks; every other folio by its kind and state. */}
-      <Question title={op.kind === 'ask' && !e.choices.length ? e.name : `${e.state} · ${cap(op.status)}`}
+      <Question title={op.kind === 'ask' && !e.choices.length ? e.name : `${e.state} · ${cap(op.status)}`} aside={<WordlessAnswers e={e} q={q} pick={pick} />}
         lede={[atStr(op, 'by'), op.at && hallDate(op.at, true), op.settledAt ? `Closed ${hallDate(op.settledAt)}` : ''].filter(Boolean).join('  ·  ')} />
       <div className={o.folio}>
         <article className={`${ui.card} ${o.paper}`}>

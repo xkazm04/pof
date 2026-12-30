@@ -42,7 +42,7 @@ export function useGameTabs(): GameTab[] {
     const genre = genreWord(m.genre);
     const maturity = m.maturity ? cap(m.maturity.split(/[;:]/)[0].replace(/\s*\(.*?\)/g, '').trim()) : undefined;
     return {
-      id: g.id, title: m.title || g.title, line: [genre, engine, `${areas} areas`].filter(Boolean).join(' \u00B7 '),
+      id: g.id, title: m.title || g.title, line: [genre, engine, `${areas} ${areas === 1 ? 'area' : 'areas'}`].filter(Boolean).join(' \u00B7 '),
       ...(maturity ? { maturity } : {}), ...(needs.has(g.id) ? { waiting: needs.get(g.id) } : {}), hint: `${m.title}: ${m.genre ?? ''}${m.maturity ? `, ${m.maturity}` : ''}`,
     };
   });

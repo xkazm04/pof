@@ -101,7 +101,7 @@ describe('the quests of the records and the act plan', () => {
     expect(quest(s, 'flood').needs).toEqual([]);
     expect(quest(s, 'flood').stuck?.kind).toBe('cause');
     expect(s.problems[1].say).toContain('golden key');
-    expect(s.notRecorded).toEqual({ act: 1, place: 5, line: 5, needs: 2 });
+    expect(s.notRecorded).toEqual({ act: 1, place: 5, line: 5, needs: 2, order: 1 });
   });
 
   it('marks the quest a waiting thought was handed', () => {

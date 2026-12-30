@@ -1,4 +1,4 @@
-﻿import { z } from 'zod';
+import { z } from 'zod';
 import { RecordId } from '@/lib/game-status/recordShape';
 import { PartGameId } from '@/lib/series/seriesShape';
 import { CANON_KINDS } from '@/lib/series/wire';

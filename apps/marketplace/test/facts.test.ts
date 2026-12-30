@@ -42,7 +42,7 @@ describe('the starters', () => {
     expect(starters).toHaveLength(16);
     expect(starters.filter((s) => s.status !== 'ready')).toEqual([]);
     for (const rows of [SCENE_ROWS.story.ships, SCENE_ROWS.action.ships]) {
-      expect(rows[0]).toEqual(['today', 'Its starter plays in a browser tab, with nothing to install for players']);
+      expect(rows[0]).toEqual(['today', 'Its starter game plays in a browser tab, with nothing for players to install']);
       expect(rows.slice(1).every(([status]) => status === 'build')).toBe(true);
     }
   });

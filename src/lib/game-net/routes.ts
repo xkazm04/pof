@@ -1,5 +1,5 @@
 import type { NextRequest } from 'next/server';
-import { apiError, apiSuccess } from '@/lib/api-utils';
+import { apiError, apiFault, apiSuccess } from '@/lib/api-utils';
 import { affects } from '@/lib/game-net/affects';
 import { taskBrief } from '@/lib/game-net/answers';
 import { NODE_KINDS, nodeId } from '@/lib/game-net/net';
@@ -25,7 +25,7 @@ function route(answer: Query) {
       if (!game.ok) return apiError(game.error.error, game.error.status);
       return answer(req.nextUrl.searchParams, game.data, gameId);
     } catch (e) {
-      return apiError(e instanceof Error ? e.message : 'Game net read failed', 500);
+      return apiFault(e, 'Game net read failed');
     }
   };
 }

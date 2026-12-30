@@ -1,4 +1,4 @@
-﻿import { breaksOf, numbersOf, worthOf, type Break, type Numbers, type WorthOf } from '@/lib/studies/balance/numbers';
+import { breaksOf, numbersOf, worthOf, type Break, type Numbers, type WorthOf } from '@/lib/studies/balance/numbers';
 import { StudyAsk, type Study } from '@/lib/studies/world';
 
 export interface BalanceAnswer {

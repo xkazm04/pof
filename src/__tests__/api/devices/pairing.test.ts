@@ -14,6 +14,8 @@ import { DELETE as remove } from '@/app/api/devices/[id]/route';
 import { OPEN_REQUEST_CAP } from '@/lib/devices/requests';
 import { UI_TIMEOUTS } from '@/lib/constants';
 import { getDb } from '@/lib/db';
+import { proxy } from '@/proxy';
+import { PEER_HEADER, stampOf } from '@/lib/devices/peer';
 import type { DeviceList } from '@/lib/devices/wire';
 import { AT, PHONE, desk, get, params, send } from './fixtures';
 
@@ -145,6 +147,17 @@ describe('an approved device', () => {
     expect((await owned()).devices).toEqual([]);
   });
 
+  it('reads from Allow until Remove, and nothing before or after', async () => {
+    const reads = (headers: Record<string, string>) => proxy(get('/api/games/gtai/floor', headers)).status;
+    expect(reads(PHONE)).toBe(403);
+    const { cookie } = await pair(1);
+    expect(reads({ ...PHONE, cookie })).toBe(200);
+    expect(reads({ ...PHONE, cookie: `${cookie}x` })).toBe(403);
+    const [device] = (await owned()).devices;
+    await remove(send('DELETE', `/api/devices/${device.id}`, desk()), params({ id: device.id }));
+    expect(reads({ ...PHONE, cookie })).toBe(403);
+  });
+
   it('is not used by another website, on a write or over https', async () => {
     const { cookie } = await pair(1);
     const foreign: Record<string, string>[] = [{ origin: 'http://192.168.1.10:8080' }, { origin: 'null' }, { 'sec-fetch-site': 'same-site' }];
@@ -175,7 +188,7 @@ describe('with an operator token set', () => {
       expect(await run({ ...PHONE, 'x-operator-token': 's3cret' })).toBe(400);
       expect(await run({ ...PHONE, 'x-operator-token': 'wrong' })).toBe(401);
       expect(await run(desk())).toBe(400);
-      expect(await run({ host: 'localhost:3000', 'x-poof-peer': 'here' })).toBe(401);
+      expect(await run({ host: 'localhost:3000', [PEER_HEADER]: stampOf('here') })).toBe(401);
       // A copied page token is not an operator token on another machine.
       expect(await run({ ...PHONE, 'x-poof-gate': desk()['x-poof-gate'] })).toBe(403);
     } finally {

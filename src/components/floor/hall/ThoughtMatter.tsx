@@ -8,9 +8,10 @@ import { HandedList } from '../thoughts/HandedList';
 import { Prose } from './Prose';
 import { Question, Related, type MatterProps } from './parts';
 import { ThoughtItems } from './ThoughtItems';
-import { thoughtView, WORKER_WORD, type ThoughtPartView } from './thoughtModel';
-import { cap, hallDate, sentence } from './format';
+import { thoughtView, WORKER_WORD, type ThoughtPartView, type ThoughtView } from './thoughtModel';
+import { cap, hallDate, lasted, sentence } from './format';
 import { at, atStr } from './json';
+import { useNow } from './useNow';
 import o from './Ops.module.css';
 import t from './Thought.module.css';
 import ui from './ui.module.css';
@@ -40,6 +41,24 @@ function Timeline({ parts, live, partIndex }: { parts: ThoughtPartView[]; live: 
   );
 }
 
+/** What is happening on a thought that is being worked: for how long, and what its worker reported last and when. */
+function Working({ view }: { view: ThoughtView }) {
+  const now = useNow(true);
+  const { since, note, at: said } = view.now ?? {};
+  const lately = (iso: string) => lasted(now - Date.parse(iso));
+  const part = view.current?.title ?? 'This part';
+  const session = view.worker === 'session';
+  return (
+    <div data-role="hall-thought-now">
+      <div className={`${ui.label} ${o.labelDeep}`}>Now</div>
+      {since ? <Prose text={view.state === 'applying' ? `The checks and the merge have been running for ${lately(since)}.`
+        : session ? `${part} went to your session ${lately(since)} ago.` : `${part} has been worked on for ${lately(since)}.`} /> : null}
+      {note && said ? <><Prose text={note} /><p className={ui.by}>{`${cap(lately(said))} ago`}</p></>
+        : view.state === 'running' ? <p className={ui.by}>{`No word from ${session ? 'it' : "Poof's agent"} yet.`}</p> : null}
+    </div>
+  );
+}
+
 export function ThoughtMatter(p: MatterProps) {
   const { e, d, jump } = p;
   const op = e.op;
@@ -63,6 +82,7 @@ export function ThoughtMatter(p: MatterProps) {
           <Prose text={op.detail} />
           {handed ? <><div className={`${ui.label} ${o.labelDeep}`}>Records you handed over</div><HandedList handed={handed} onOpen={p.openRoom} /></> : null}
           {view.unread ? <p className={ui.local} data-role="hall-session-unread">Sent to your session; it has not read it yet.</p> : null}
+          {view.now ? <Working view={view} /> : null}
           {waiting && op.open ? <><div className={`${ui.label} ${o.labelDeep}`}>Waiting</div><Prose text={sentence(waiting)} /></> : null}
           {view.runs && view.live ? <ApplyCommands runs={view.runs} /> : null}
           {reason ? <><div className={`${ui.label} ${o.labelDeep}`}>{op.status === 'cancelled' ? 'Why it was cancelled' : 'Why it failed'}</div><Prose text={reason} /></> : null}

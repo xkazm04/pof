@@ -6,6 +6,7 @@
  */
 import { memo, useLayoutEffect, useMemo, type CSSProperties, type MouseEvent, type RefObject } from 'react';
 import type { CombatSide, CombatValue } from '@/lib/floor/model/combat';
+import type { Way } from './compare';
 import { cellWord, sayValue, type Scale } from './model';
 import type { Chosen } from './place';
 import { cellLook } from './shade';
@@ -14,10 +15,11 @@ import type { WeaponRow } from './useCombatShown';
 import { columnWidth } from './columns';
 import s from './Grid.module.css';
 
-interface CellProps { v: CombatValue; r: number; c: number; scale: Scale; limit: number | null; label: string }
-const Cell = memo(function Cell({ v, r, c, scale, limit, label }: CellProps) {
+/** `was`, `way`: what the test before said of this pair, when that is not what it says now. */
+interface CellProps { v: CombatValue; r: number; c: number; scale: Scale; limit: number | null; label: string; was?: string; way?: Way }
+const Cell = memo(function Cell({ v, r, c, scale, limit, label, was, way }: CellProps) {
   return (
-    <button type="button" role="gridcell" className={s.cell} data-r={r} data-c={c} data-look={cellLook(v, scale)} tabIndex={-1} aria-label={`${label}: ${sayValue(v, limit)}`}>
+    <button type="button" role="gridcell" className={s.cell} data-r={r} data-c={c} data-look={cellLook(v, scale)} data-way={way} tabIndex={-1} aria-label={`${label}: ${sayValue(v, limit)}${was ? `, was ${was}` : ''}`}>
       {cellWord(v)}
     </button>
   );
@@ -27,7 +29,7 @@ const Row = memo(function Row({ row, r, enemies, scale, limit }: { row: WeaponRo
   return (
     <div className={s.row} role="row">
       <button type="button" role="rowheader" className={s.name} data-r={r} data-c={-1} tabIndex={-1}>{row.side.name}</button>
-      {row.values.map((v, c) => <Cell key={enemies[c].id} v={v} r={r} c={c} scale={scale} limit={limit} label={`${row.side.name} against ${enemies[c].name}`} />)}
+      {row.values.map((v, c) => <Cell key={enemies[c].id} v={v} r={r} c={c} scale={scale} limit={limit} label={`${row.side.name} against ${enemies[c].name}`} was={row.changes?.[c]?.was} way={row.changes?.[c]?.way} />)}
     </div>
   );
 });
@@ -64,7 +66,7 @@ export function Grid({ gameId, weapons, enemies, scale, limit, chosen, boardRef,
     for (const el of box.querySelectorAll('[data-mark]')) { el.removeAttribute('data-mark'); el.removeAttribute('aria-current'); }
     for (const el of box.querySelectorAll('[tabindex="0"]')) el.setAttribute('tabindex', '-1');
     if (r >= 0) for (const el of box.querySelectorAll(`[data-r="${r}"]`)) el.setAttribute('data-mark', 'line');
-    if (c >= 0) for (const el of box.querySelectorAll(`[data-c="${c}"]`)) el.setAttribute('data-mark', 'line');
+    if (c >= 0) for (const el of box.querySelectorAll(`[data-c="${c}"]`)) el.setAttribute('data-mark', 'column');
     const me = r >= 0 || c >= 0 ? box.querySelector(`[data-r="${r}"][data-c="${c}"]`) : null;
     me?.setAttribute('data-mark', 'me');
     me?.setAttribute('aria-current', 'true');

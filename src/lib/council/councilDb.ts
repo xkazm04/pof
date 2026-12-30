@@ -4,13 +4,10 @@
  * full truth, seat identity included; blind stripping happens in the runner's read path.
  */
 import type Database from 'better-sqlite3';
-import { getDb } from '@/lib/db';
-import { addMissingColumns } from '@/lib/db-utils';
+import { addMissingColumns, tablesOf } from '@/lib/db-tables';
 import type {
   CouncilBrief, CouncilMode, CouncilOutput, CouncilRun, OutputKind, OutputState, RunState, Seat,
 } from '@/lib/council/types';
-
-let readyDb: Database.Database | null = null;
 
 function ensureTables(db: Database.Database): void {
   db.exec(`
@@ -52,14 +49,7 @@ function ensureTables(db: Database.Database): void {
   addMissingColumns(db, 'council_runs', { owner_pid: 'INTEGER' });
 }
 
-export function getCouncilDb(): Database.Database {
-  const db = getDb();
-  if (readyDb !== db) {
-    ensureTables(db);
-    readyDb = db;
-  }
-  return db;
-}
+export const getCouncilDb = tablesOf(ensureTables);
 
 interface RunRow {
   id: string; mode: string; brief: string; seats: string; blind: number; revealed_at: string | null;
@@ -134,7 +124,7 @@ export function insertRun(run: CouncilRun, ownerPid: number = process.pid): void
       ended_at: run.endedAt ?? null, owner_pid: ownerPid,
     });
     for (const o of run.outputs) insOut.run({ id: o.id, run_id: run.id, seat_id: o.seatId, label: o.label, state: o.state, kind: o.kind });
-  })();
+  }).immediate();
 }
 
 /** True when a run was ever given this folder. Windows names the same folder in any case. */

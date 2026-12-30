@@ -9,15 +9,17 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 export const CAST_UNHEARD = 'Play it through first';
 
+/** This much of a clip, really played, counts as heard (the last words of a line may trail into silence). */
 export const HEARD_FRACTION = 0.8;
 
-/** Whether the browser's played ranges cover enough of the recording, even after seeking. */
-export function playedThrough(audio: HTMLMediaElement, ended?: boolean): boolean;
-export function playedThrough({ duration, played }: HTMLMediaElement): boolean {
-  if (!Number.isFinite(duration) || duration <= 0 || !played) return false;
-  let seconds = 0;
-  for (let i = 0; i < played.length; i++) seconds += played.end(i) - played.start(i);
-  return seconds / duration >= HEARD_FRACTION;
+/** Has it been heard? Counts the parts that were played: moving the position to the end is not hearing it. */
+export function wasHeard(a: Pick<HTMLMediaElement, 'played' | 'duration' | 'currentTime' | 'ended'>): boolean {
+  if (!a.played) return false;
+  // A clip whose length the browser does not know has none until it ended.
+  const whole = Number.isFinite(a.duration) ? a.duration : a.ended ? a.currentTime : 0;
+  let sum = 0;
+  for (let i = 0; i < a.played.length; i += 1) sum += a.played.end(i) - a.played.start(i);
+  return whole > 0 && sum / whole >= HEARD_FRACTION;
 }
 
 /** What is said of the voices left unmarked beside a cast; empty when there is none. */

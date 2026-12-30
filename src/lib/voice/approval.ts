@@ -4,7 +4,7 @@
  */
 import { staleReason, type VoiceCtx } from '@/lib/voice/lineQueue';
 import { describeProfile } from '@/lib/voice/takeProfile';
-import type { QueueLine, TakeRow, TakeSettings } from '@/lib/voice/types';
+import { profileLost, type QueueLine, type TakeRow, type TakeSettings } from '@/lib/voice/types';
 
 export const TEXT_EDITED_REFUSAL = 'This take speaks an older text of the line (the quest package changed); it cannot be approved.';
 
@@ -23,8 +23,11 @@ export function approvalRefusal(take: TakeRow, line: QueueLine | null, ctx: Voic
     }
     case 'audition':
       return `This take is an audition: ${line.speaker} has no cast voice; cast ${line.speaker} first (Cast tab), then approve a take in the cast voice.`;
-    case 'profile-changed':
-      return `This take was rendered with a recipe (${describeSettings(take.settings)}) that is not its voice's take profile (${describeProfile(ctx.voices.get(take.voiceId)?.takeProfile)}); generate a new take (Generate defaults to the profile) or change the profile.`;
+    case 'profile-changed': {
+      const voice = ctx.voices.get(take.voiceId);
+      if (voice?.profileUnreadable) return profileLost(voice.name);
+      return `This take was rendered with a recipe (${describeSettings(take.settings)}) that is not its voice's take profile (${describeProfile(voice?.takeProfile)}); generate a new take (Generate defaults to the profile) or change the profile.`;
+    }
     case 'recast':
       return "This take is not in the speaker's cast voice; cast that voice first, or approve a take in the cast voice.";
   }

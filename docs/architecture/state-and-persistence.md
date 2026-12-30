@@ -6,10 +6,12 @@ record.
 ## The database
 
 `~/.pof/pof.db`, or the path in `POF_DB_PATH`. `getDb()` (`src/lib/db.ts`) is the only place that opens it for the app;
-`src/__tests__/lib/db-containment.test.ts` holds that. It opens in WAL mode (and warns when SQLite applied another), switches foreign keys on,
+`src/__tests__/lib/db-containment.test.ts` holds that. It opens in WAL mode (and warns when SQLite applied another), flushes every commit to the disk (`synchronous = FULL`: an answer the
+page called saved survives a power cut), switches foreign keys on,
 and publishes the connection only after every statement of the start has succeeded, so a failed start is tried again.
 
-Each module creates its own tables on first use:
+Each module creates its own tables on first use, through `tablesOf(ensure)` (`src/lib/db-tables.ts`): it runs `ensure` once for every
+connection, and again when its first run was inside a transaction, because a rollback takes new tables with it.
 
 | Tables | Owner |
 |---|---|
@@ -34,19 +36,27 @@ why, and the next start tries again. An older Poof can still open the file: it m
 
 ### Changing a table
 
-- **A new column on a module's own table**: `addMissingColumns(db, table, { name: declaration })` (`src/lib/db-utils.ts`). It looks again
-  under the write lock, because another process may be adding the same column.
+- **A new column on a module's own table**: `addMissingColumns(db, table, { name: declaration })` (`src/lib/db-tables.ts`). It looks again
+  under the write lock, because another process may be adding the same column, and a table with rows gets a safe copy first.
+- **A step that rewrites rows of a module's own table**: call `beforeTableChange(db)` once you know there is something to
+  change, before the transaction. It keeps the safe copy; all steps of one start share it.
+- **Every other test starts from an empty file and cannot see a forgotten one.** `src/__tests__/lib/core-database/older-database.test.ts` upgrades a
+  database made of the first shape of every table (`first-shapes.sql` beside it) and compares it with a new one. A new table adds one line
+  there, which the test prints; the lines that are there never change.
 - **A one-off step in `db.ts`**: raise `SCHEMA_VERSION` and add the step to `upgrade()`. The whole upgrade is one
   IMMEDIATE transaction; whoever waits for the lock finds the work done.
 - Never drop a table or a column that holds the owner's rows without an export.
 
 ### Rules for reading and writing
 
-- A write that touches several rows is one transaction. An event goes out after the commit: a write that changes what
-  the Floor Plan shows publishes `status.changed` for the game (`publishStatusChanged`), and one that changed nothing
-  stays quiet.
-- **A JSON column is parsed with a guard** (`readJsonCell`, or a zod schema). A damaged row keeps its place in the list by its
-  id; it never empties the page.
+- A write that touches several rows is one transaction, and it takes the write lock when it begins: `db.transaction(fn).immediate()`
+  (the lint rule `poof/write-lock`). A plain call that reads first loses its write when another process commits in between: SQLite
+  refuses it at once, without the busy wait. Slow work (files, git) is done before the transaction opens.
+- An event goes out after the commit: a write that changes what the Floor Plan shows publishes `status.changed` for the game
+  (`publishStatusChanged`), and one that changed nothing stays quiet. A write inside another transaction says nothing; the outer one does.
+- **A JSON column is parsed with a guard** (`readJsonCell` or `storedJson`; the lint rule `poof/json-cell`). A damaged row keeps its
+  place in the list by its id, is logged once (`logDamaged`), never empties the page and never reads as better than it is: a voice whose
+  take profile is damaged proves no line and starts no paid take. Writing the row again repairs it.
 - **An unreadable store is not an empty one**: say so ([floor-plan.md](floor-plan.md), "A store that fails").
 - Times are stored as ISO UTC. Days, weeks and months are cut in one named zone by `src/lib/analytics/report-window.ts`, and
   windows are half open, so nothing is counted twice.
@@ -61,7 +71,7 @@ checked with `integrity_check` and only then given its name, `pof-<time>-<reason
 | When | Who |
 |---|---|
 | shortly after a server start, then once a day, only when the data changed | `startSafeCopies()` (`start.ts`) |
-| before a schema upgrade | `getDb()` |
+| before an upgrade changes tables that hold something | `copyBeforeChange` (`beforeChange.ts`), called by `getDb()` for the tables of `db.ts` and by `db-tables.ts` for the others; once per connection |
 | before a restore, when asked for and again when done | `service.ts`, `apply.ts` |
 | on "Copy now" | `POST /api/copies` |
 
@@ -137,6 +147,9 @@ Every one of them may be blocked or empty: the page then starts from the server'
 
 ## What runs cost
 
-`startExecution` writes one row to `cli_spend` when a run ends: tokens, cost, how it ended and what it was for. The model spend room
+`startExecution` writes one row to `cli_spend` when a run ends: tokens, cost, how it ended and what it was for. A run that resumes
+a session reports the cost of the whole session, so the row keeps that total (`session_id`, `session_total_usd`) and its `cost_usd`
+is only what the run added. A run that was stopped keeps no total, as the session itself does not. (Rows from before
+2026-12-28 hold the reported totals: the later turns of a thought are counted too high there.) The model spend room
 of the Floor Plan reads the ledger (`src/lib/floor/read/l1/spend.ts`). Budget periods are UTC days and months
 (`src/lib/cli-spend/budgetPreview.ts`). Council runs use the owner's subscriptions and are not in it.

@@ -16,7 +16,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); sessionStorage.clear(); loca
 
 it('keeps the comment over a refused submit, and keeps the warning after the round closes', async () => {
   let answer: unknown = { success: false, error: 'held' };
-  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ json: () => Promise.resolve(answer) })));
+  vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve({ json: () => Promise.resolve(url.includes('view=cost') ? { success: true, data: { casts: {} } } : answer) })));
   const done = vi.fn();
   const page = () => render(<VoiceGame gameId="gtai"><CastUnsaved voices={[]} /><OpenRound r={ROUND} gate="T" onChanged={done} lineageName={() => null} /></VoiceGame>);
   const first = page();

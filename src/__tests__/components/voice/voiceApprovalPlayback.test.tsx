@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { VoiceGame } from '@/components/voice/voiceApi';
@@ -14,10 +15,19 @@ const take: TakeView = {
   verdictAt: null, createdAt: 1, stale: false, reason: null,
 };
 
+/** The page keeps what was heard; here it is kept as the page does. */
+function OneTake() {
+  const [heard, setHeard] = useState(false);
+  return (
+    <VoiceTake take={take} n={1} voiceName="Guard" playing={false} gate={{ token: 'page-token', error: null }} heard={heard}
+      onHeard={() => setHeard(true)} onChanged={() => {}} onNext={null} />
+  );
+}
+
 it('unlocks approval only after 80 percent of the take has actually played', () => {
   const { container } = render(
     <VoiceGame gameId="gtai">
-      <VoiceTake take={take} voiceName="Guard" gate={{ token: 'page-token', error: null }} onChanged={() => {}} />
+      <OneTake />
     </VoiceGame>,
   );
   const audio = container.querySelector('audio')!;

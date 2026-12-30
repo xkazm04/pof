@@ -59,7 +59,7 @@ export function Tools({ filters: f, adult, genres, tags, stuck, onQuery, onFrame
         </div>
         <Select name="genre" label="Genre" choices={genres} value={v('genre')} onChange={onSelect} />
         <Select name="time" label="Length" choices={LENGTH_CHOICES} value={v('time')} onChange={onSelect} />
-        <Select name="ai" label="AI in play" choices={AI_CHOICES} value={v('ai')} onChange={onSelect} />
+        <Select name="ai" label="Live AI" choices={AI_CHOICES} value={v('ai')} onChange={onSelect} />
         <Select
           name="audience"
           label="Audience"

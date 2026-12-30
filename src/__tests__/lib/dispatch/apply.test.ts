@@ -4,7 +4,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { continueThought, setRunnerDeps, stopThought, thoughtRunSettled } from '@/lib/dispatch/runner';
 import { runGit } from '@/lib/dispatch/git';
 import { boundedReason, runGateCommand } from '@/lib/dispatch/apply';
@@ -224,6 +224,67 @@ describe('thought worktree', () => {
     // A kept branch with no worktree gets one again.
     const back = await prepareThoughtWorktree(paths, t.id);
     expect(back.ok && back.data.reused).toBe(true);
+  });
+
+  /** The game's own ignored packages, two folders down, and a thought's worktree whose agent linked them in. */
+  async function linkedDeep(): Promise<{ worktree: string; keep: string; link: string }> {
+    const packages = path.join(repos.game, 'apps', 'web', 'node_modules');
+    const keep = path.join(packages, 'pkg', 'keep.txt');
+    fs.mkdirSync(path.dirname(keep), { recursive: true });
+    fs.writeFileSync(keep, 'packages of the main checkout\n');
+    fs.appendFileSync(path.join(repos.game, '.git', 'info', 'exclude'), 'node_modules\n');
+    const wt = await prepareThoughtWorktree(paths, new FakeStore().add(RECIPE).id);
+    if (!wt.ok) throw new Error(wt.error);
+    const link = path.join(wt.data.worktree, 'apps', 'web', 'node_modules');
+    fs.mkdirSync(path.dirname(link), { recursive: true });
+    fs.symlinkSync(packages, link, 'junction');
+    return { worktree: wt.data.worktree, keep, link };
+  }
+
+  it('removal never deletes through a link further down: the main checkout keeps its packages', async () => {
+    const { worktree, keep } = await linkedDeep();
+    expect(await removeThoughtWorktree(paths, worktree)).toMatchObject({ ok: true });
+    expect(fs.existsSync(worktree)).toBe(false);
+    expect(fs.existsSync(keep)).toBe(true);
+  });
+
+  it('a link the game or its submodule tracks does not read as a change, and does not keep the worktree', async (ctx) => {
+    const linked = (dir: string) => {
+      fs.symlinkSync(repos.pof, path.join(dir, 'shared'), 'dir');
+      repos.git(dir, 'add', 'shared');
+      repos.git(dir, 'commit', '-q', '-m', 'a tracked link');
+    };
+    vi.stubEnv('GIT_CONFIG_COUNT', '2');
+    vi.stubEnv('GIT_CONFIG_KEY_0', 'core.symlinks').stubEnv('GIT_CONFIG_VALUE_0', 'true');
+    vi.stubEnv('GIT_CONFIG_KEY_1', 'protocol.file.allow').stubEnv('GIT_CONFIG_VALUE_1', 'always');
+    try {
+      const wt = await prepareThoughtWorktree(paths, new FakeStore().add(RECIPE).id);
+      if (!wt.ok) throw new Error(wt.error);
+      const { worktree } = wt.data;
+      const engine = path.join(repos.root, 'engine');
+      fs.mkdirSync(engine);
+      repos.git(engine, 'init', '-q', '-b', 'main');
+      // Windows lets a program make a symlink only in developer mode or as administrator.
+      try { linked(engine); } catch { return ctx.skip(); }
+      linked(worktree);
+      repos.git(worktree, 'submodule', '--quiet', 'add', engine, 'engine');
+      repos.git(worktree, 'commit', '-q', '-m', 'a submodule');
+      expect(fs.lstatSync(path.join(worktree, 'engine', 'shared')).isSymbolicLink()).toBe(true);
+      expect(await removeThoughtWorktree(paths, worktree)).toMatchObject({ ok: true });
+      expect(fs.existsSync(worktree)).toBe(false);
+      expect(fs.existsSync(path.join(repos.pof, 'README.md'))).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('a link that can not be taken out keeps the worktree, and says which one', async () => {
+    const { worktree, keep, link } = await linkedDeep();
+    const unlink = vi.spyOn(fs.promises, 'unlink').mockRejectedValue(new Error('EPERM: in use'));
+    const refused = await removeThoughtWorktree(paths, worktree);
+    unlink.mockRestore();
+    expect(refused).toMatchObject({ ok: false, error: expect.stringContaining(link) });
+    expect([fs.existsSync(link), fs.existsSync(keep)]).toEqual([true, true]);
   });
 
   it('refuses to remove a folder that is not a thought worktree', async () => {

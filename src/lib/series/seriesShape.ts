@@ -1,4 +1,4 @@
-﻿import { z } from 'zod';
+import { z } from 'zod';
 import { GAME_ID_PATTERN } from '@/lib/games/types';
 
 export const SeriesId = z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}$/);

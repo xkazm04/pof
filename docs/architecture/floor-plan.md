@@ -57,10 +57,11 @@ Hall's decision card, its Record dialog, an operation's linked decision and the 
 the stored `decided_by`: `You picked`, `Recorded by agent · <tool>` (the stored name is who wrote the line, so an agent
 never claims the owner's choice), or `Picker not recorded`. A check is **stale** when it ran before the decision's
 wording last changed (`wordingChangedAt` over the append-only `gs_history`: a draft, a changed answer, a confirm or lock
-with new words, or "not needed"); the reader sets `checks[].stale` and `changedAt` on the decision page. The **decision
+with new words, or "not needed"), or when it was recorded for another answer than the one the decision has now, by an
+agent or by the owner; the reader sets `checks[].stale` and `changedAt` on the decision page. The **decision
 legend** folds the ladder (Not started, Asked now, Proposed, Confirmed, Locked, Proven) and the two states that are not
 rungs (Blocked, Not needed) in the Hall's own words, with the current state marked. A decision that does not read as
-proven says why (`unproven`: a failing check, no readable file, a changed file).
+proven says why (`unproven`: a failing check, no readable file, a changed file, a check of an earlier answer).
 
 ## Data: one direction
 
@@ -115,7 +116,8 @@ proven says why (`unproven`: a failing check, no readable file, a changed file).
   Partial: its mark is a speech bubble with a quote, its piece of a bar is a double line. A record's part, a story beat, an
   item of a character's coverage, an inventory item, a record without parts (it has no place to name a proof) and an
   achievement's Implemented stage read it when reported done and `game-status/proof.ts` says not proven; `read/claims.ts` is
-  the one place a reader asks. A quest beat takes the state of the act beat that names it. A quest's own steps are graded from
+  the one place a reader asks. A record's part whose proof was written again after the report reads it too, with that reason
+  ([project-status.md](project-status.md), "Changed since it was reported"). A quest beat takes the state of the act beat that names it. A quest's own steps are graded from
   its files and reports, so they keep their state. A page's correction of a claim (a picture gone from the game folder, a
   character's voice with no recording) wins over both Done and Reported done: it reads Partial. **One counting rule**: never counted as done, never a gap or incomplete, and when
   there is any it is its own number (`reportedCount`) and its own piece of the bar, on the tile, the room's figures, strip
@@ -127,6 +129,8 @@ proven says why (`unproven`: a failing check, no readable file, a changed file).
 - **A folder that could not be searched is unknown with its reason**, never missing and never 0 (`notSearchable` in
   `read/l2/projectFiles.ts`): sounds, pictures, quest and dialogue lines alike. A search that found nothing says which files it
   could not read (`read/l2/assetUses.ts`, `soundGaps`). A Unity asset is also searched by the guid in its `.meta`.
+- **The checks a game runs on itself** stand first in Tech, read from the files its tools write, with the version of the game each
+  ran on ([game-workspaces.md](game-workspaces.md), "Evidence a game writes"). An older pass never has the mark of a pass.
 - **Measured over time.** Tech keeps the readings of one indicator together across devices and draws a line only from two or
   more dated readings, placed by time. Vision shows the stored launch date and milestones, counted from the day of reading.
   The inventory, characters and acts rooms name who last wrote the whole production record.
@@ -148,6 +152,11 @@ proven says why (`unproven`: a failing check, no readable file, a changed file).
 - **The room and the page are compared, not trusted.** `l2-conformance.test.ts` gives every catalog mixed step results and
   compares each row with its page: name, state and every step. `l2-agreement.test.ts` holds the cases an empty store cannot
   show (a picture that is gone, a line in two beats, a speaker under another id). A new kind of page joins the first by itself.
+- **What changed is read from the game's own folder.** The room `game-history` (`read/gameHistory.ts`) needs no agent, engine or
+  setting, only a git checkout: every change so far, those of 30 days, the newest by day, and how many files are new, changed,
+  removed or moved against 30 days ago. The tile leads with the total, because the plan reads a falling figure as a loss.
+  Merges are not counted and unsaved work is not seen, and the room says so. No checkout, no commit or nothing of this game in it:
+  no room. Git fails: `no-source`, never 0. A copy with only the newest history (a shallow clone) is `partial`.
 - **A store that fails is not an empty one.** `read/storeRead.ts` lets the page build and puts one warning in the log.
   A `codex` catalog with records keeps the room while no lore is written.
   A stored lore document or a quest folder that can not be read keeps its room on the plan with that reason, and
@@ -185,7 +194,8 @@ process wrote, the schema changed, SQLite counted a row they did not. A kept ans
 **A builder must read files through `door.readJsonFile` or `places.resolveGameFile`, or call
 `dependOnFile(abs)` itself**; a file read any other way can leave a stale answer. A list of files is read the same way:
 the game's own files stand on its checkout's index (`l2/projectFiles.ts`), the files Poof keeps for a game on the stamps
-of their folders (`l2/assetPictures.ts keptFiles`). The browser checks by ETag (304).
+of their folders (`l2/assetPictures.ts keptFiles`), and what changed in a game on the files of its checkout that move with a
+commit (`gameHistory.ts`; `serve.ts` asks git before the build, so the server is not held). The browser checks by ETag (304).
 
 Every read route is kept this way, the Hall and the record pages too. Anything a builder looks at that is no file and no row needs its
 own signal: `dependOn(key, probe)` (running lanes, the list of quest folders), or `dependOnNow` when only a fresh read is right (a
@@ -267,35 +277,56 @@ pane shows at a time, the holes, the board or the chosen entry (`lore/onePane.ts
 so Back and Esc step out and the address still names only the selection. A chosen hole, row or event and a full record
 carry `TellLore`; the copied request stays only where a thought can not be sent. The Hall shows one line, "3 story holes
 need you" (`hall/HoleLine.tsx`), for open decisions and unapproved holes: it is no Hall item and is in no count.
+Beside it stands "30 recorded lines wait for your verdict" with the way to the Voice page (`hall/TakeLine.tsx`,
+`read/hall/takes.ts`): the number of that page's own queue, and no Hall item either. An empty queue says what else waits.
 The plan's Hall tile names the holes when nothing is queued, and both say instead when the lore can not be read.
 
 The Story map (`floor/story/`) draws `FloorStory` (`GET /api/games/[gameId]/floor/story`, `read/story/`): every quest of
 one game from its records, its quest files or the shared catalog, its act plan or composed arc, and its imported story, with
 one list of problems that every number on the page counts. Acts stand across, places down (else storylines, else one row),
 the main story on top, one mark per quest, signed by its coverage state ("!" wrong itself, "?" waits for the owner, hatched
-when a quest before it is wrong). On the Story map the owner can play through an imported story (leads are marked on quests and listed apart from
+when a quest before it is wrong). Acts stand in the order of the act plan, else of the number in their names (`read/story/actOrder.ts`); an act with
+neither is counted as not recorded and never makes a need read as "a later act". On the Story map the owner can play through an imported story (leads are marked on quests and listed apart from
 problems) and add a story file; both writes send the page token. A chosen quest says what each of its choices changes, and the pane lists the
-endings of an imported story. It is built for 240 quests and tested at 800. A place opens into its storylines. The pane
+endings of an imported story. It is built for 240 quests and tested at 800. A place opens into its storylines. **Names**, in the corner of the
+board, puts each quest's name beside its mark: on by itself up to 60 quests and on a phone (`namesShown` in `story/model.ts`), else the marks alone show the
+shape, and the storylines of an open place are always named. The pane
 beside it says what needs a look, or shows the chosen quest; a chosen quest is the map's selection, never a record page, and
-lines are drawn only from and to it, to other columns, at most 12 a side. Open places, the filter, the scroll and a phone's
+lines are drawn only from and to it, to other columns, at most 12 a side. Under a filter the pane lists the quests it leaves,
+act by act (`Listed.tsx`), on a phone in the board's place. What the search finds stays lit on the board while there are words in the
+field. A chosen quest of the list says its number in it and goes on to the next (`useSteps.ts`); closing it returns to the list where it was left
+(`usePane.ts`). Open places, the filter, Names, the scroll and a phone's
 act are kept for the session (`session.ts`). On 720 px one act shows at a time and the chosen quest is its own pane, pushed on
-history. A quest with `tell` is handed to "Send a thought" (from a problem with its sentence written in); otherwise the request
-is copied. A quest, beat or act page links back (`OnStoryMap.tsx`, matched by the quest's `page`). The board is one tab stop:
-arrows walk the row and go to the nearest mark above or below, F searches, N and Shift+N step through the problems, Esc lets
+history; a filter brings up the first act that has some of it, and the strip counts them for each act. A quest with `tell` is handed to "Send a thought" with what the map says is wrong written in (the
+problem pressed, why it can not be reached, its leads); otherwise the request is copied. Such a sentence is the page's (`says` of a
+`RecordTarget`): it goes when the thought is about something else, and never replaces words the owner wrote. A quest, beat or act page links back (`OnStoryMap.tsx`, matched by the quest's `page`). The board is one tab stop:
+arrows walk the row and go to the nearest mark above or below, F searches, N and Shift+N step through the quests of the filter, without one through the quests a problem starts at, from the chosen one, Esc lets
 go of the quest, then the filter, then leaves.
 
 The Combat lab (`floor/combat/`) reads `GET /api/games/[gameId]/floor/combat`: how long each weapon took to kill each enemy as
 the game measured it, with "still alive" and "not measured" kept apart from a number, the date of the run, and whether the
 weapon or enemy tables changed since. A game with no test and no test arena answers `null`. An enemy, powers or close-combat
 table that can not be read keeps its room, which says so and counts nothing from that table. The page is a grid, weapons down
-and enemies across: a number of seconds, the word "alive", or a dash for a pair nobody measured, shaded from the numbers of the
-grid shown. Headings stay in view and only the grid scrolls; choosing redraws no cell. A switch per way of measuring and a list
+and enemies across: a number of seconds (hundredths under one second), the word "alive", or a dash for a pair nobody measured,
+shaded from the numbers of the whole test run, so a shade means the same seconds in every way of measuring. Headings stay in view and only the grid scrolls; choosing redraws no cell. A switch per way of measuring and a list
 of test runs appear only when there is more than one. Weapons and enemies are found by name and sorted by name, fastest or
 slowest (against the chosen enemy or weapon, else the middle value; alive counts as slowest, not measured is last). The pane
 says what to know (a warning first when the tables changed), or the chosen pair, weapon or enemy with links to their pages, to
 an agent (a record with `tell` is handed to "Send a thought" with the sentence of the cell, else the request is copied) and a
 link to copy. On 720 px an enemy or a weapon is chosen first and each step is pushed on history. Esc clears the search, then the
 choice, then leaves. The test run, the way of measuring, the orders and the scroll are kept for the session (`session.ts`).
+**Two test runs are compared** (`combat/compare.ts`, in the browser, from the grids the answer already holds). The test shown is set
+against the one that ran before it, by their dates, until the owner picks another run or none: the pane says how many of the pairs measured in both are different and lists
+them with both numbers, the largest difference first; those cells carry an arrow, down for fewer seconds; a pair, a weapon's or
+enemy's list and the sentence for an agent say what it was. Nothing is claimed that the files do not hold: a pair one test left out
+is not compared, "alive" against a number only counts when the number lies within the time that fight was given, and without
+two dates the pane says that it is not known which ran first and asks the owner to pick. Why they differ is not known, so no word says that the game changed.
+A run is called by its day; two of one day also by title, time or id (`combat/runName.ts`), in the list, on the page and to an agent.
+The two lists of the pane, pairs that are different and pairs still alive, are gone through one after the other
+(`combat/through.ts`): a pair that stands in one says "3 of 10" with Previous and Next, also by `N` and `Shift+N`, and the place is
+kept while something else is looked at. On a phone a step takes the place of the last one, so Back leads to the list.
+What is chosen opens at its name and seconds; what the owner comes back to (the list beside the grid, a phone's list) is
+where they left it (`usePaneScroll.ts`). On a phone the title and the search make room for what is chosen.
 `shell/useOwnPlace.ts` holds what the shell reads of the two places with a board of their own, and `floor/shared/` what they
 both use.
 
@@ -463,6 +494,24 @@ The Hall writes the owner's decisions (through the status, Studio and thought do
   yet waits for the agent, also after a reload. **Answer again** opens any of them for another answer. A click the agent
   could not apply is asked for until the owner answers its target again or presses **Dismiss**; its matter keeps the
   agent's reason either way (`read/hall/operations.ts`, `dealtWith`).
+- **The queue asks for the cheapest answer first** (`docket.ts`, `DECISION_RANK`): what takes one press (an option, a draft to
+  confirm) comes before what has to be written, and what rests on an unsettled decision comes last. In a group, the decision
+  that holds up the most others comes first and says how many ("Holds up 3"); its page names what it depends on and
+  unblocks, each with a way to it (`decisionOf`: the lists hold subjects, not Hall ids). A decision that is answered and
+  stopped by an open problem has nothing to confirm, so it is with the agent; a problem the owner must decide is its own item.
+- **A question can be answered without writing** (`reply.ts`, `wordlessOf`; `WordlessAnswers.tsx`). A decision with no draft and
+  no options takes `1` Let the agent decide or `2` Not needed in this game, and words typed there go along as the note; a
+  problem that asks the owner takes Let the agent decide after its own choices. Nothing is sent before Confirm or Enter. A
+  question left to the agent is with the agent until the agent settles the click, also after a reload; it comes back when the
+  agent drafts, could not do it, or did not read the click in time.
+- **Several questions nobody drafted can be left to the agent at once** ("Leave open questions to the agent" over the list,
+  `LeaveDialog`): the dialog names every one the list shows, except those the owner began to answer. Ticked at first is what
+  an agent works out or drafts anyway (`who` is not `ask`) and rests on nothing unsettled. Each ticked one is its own write
+  through the same door, one after the other, as with the rechecks (`useHallController.ts`, `sendEach`).
+- **What came since the owner last looked is marked "New" in For you and can be listed alone** (`hall/arrived.ts`, read through
+  `lib/floor/doorSeen.ts`; per browser and game): a new question, a new draft or round on an old one, or one that came back.
+  The first visit marks nothing. A mark stays until the owner opened the item and went on, or pressed "Mark all as seen"; on a
+  phone the list alone opens nothing. It never decides what waits, and sample data is not noted.
 - **Typed words are never lost unsent.** A note beside a conflict choice, a recheck, a review or a draft confirmation
   goes with the answer, and the reply bar says so; an ask without choices is answered in the owner's words. A write that
   did not carry some words leaves them in the draft (`reply.ts`, `unsentOf`).
@@ -500,7 +549,10 @@ A record page can send a thought about that record ('Tell an agent about this', 
 - **The composer** is a modal dialog: the words (4,000 characters, the count shown only near the limit), the kind, and
   who works it: the owner's own session (default) or Poof's hidden run, each with what happens, and one line that says
   what Send will do. A room that draws exactly one kind (`THOUGHT_KIND_ROOM`: Characters, Story, Tech) preselects it;
-  elsewhere it is Other. Nothing is added to the owner's words. A page on staged demo data says why it cannot send.
+  elsewhere it is Other. Nothing is added to the owner's words. Where there are none, a page can write in what it shows
+  and the record does not say (`RecordTarget.says`: the Combat lab's pair with its seconds, a problem of the Story map),
+  by its button, `T` or `+` alike; that sentence goes when the thought turns to something else. A page on staged demo data
+  says why it cannot send.
 - **Records can go with it** ([dispatch.md](dispatch.md), "Records handed over"): a room's "Hand 40 to an agent" opens
   this same composer with the listed records, the filter in words and a tick on each ("All", "None", "Remove the
   records"). They stay with the unsent words and are shown the next time the composer is opened.
@@ -540,7 +592,9 @@ check of one of the room's decisions whose newest result fails and which the own
 (`read/gates.ts`, the rule the Hall's operations use). A decision no room lists has its check in the Hall only.
 
 A game whose plan and Hall were both read and hold nothing says so (`plan/NewGame.tsx`), with the request for its agent
-(`CopyRequest` of the home page, naming the game's folder). It leaves with the first fact, and a failed read never shows it.
+(`CopyRequest` of the home page, naming the game's folder). It leaves with the first fact somebody wrote. The rooms Poof fills by
+itself do not end it: Tech with the results of the game's own checks, "What changed" and what the models cost. A failed read never
+shows it.
 
 ## Keys and Find
 

@@ -4,21 +4,19 @@
  * (`@/lib/game-status/proof`) is Done, done without is Reported done. Every other state stays as written. A page that
  * corrects a claim (a picture gone, a recording missing) does so after this.
  */
-import { fileReader, partProof, type ProofRead } from '@/lib/game-status/proof';
+import { fileReader, partProof, type Claim, type ProofRead } from '@/lib/game-status/proof';
 import type { L1Coverage } from '@/lib/floor/types';
 import { NAMES_NO_FILE } from './proofFile';
 import { itemCoverage } from './derive';
 import { perRead, type FloorGame } from './game';
 import { realDirsOf } from './once';
 
-export interface Claim { state: string; proof?: string }
-
 /** The one reader of proofs of a read: a game's folders are looked up once, and a file named twice is looked for once. */
 export const proofReader = (game: FloorGame): ProofRead =>
   perRead(game, 'proof-reader', () => fileReader(game.id, { gameRoot: game.root, realDirs: realDirsOf(game) }));
 
 /** A state as the pages read it: `done` that is not proven is `reported`. */
-export const claimState = <S extends string>(x: { state: S; proof?: string }, read: ProofRead): S | 'reported' =>
+export const claimState = <S extends string>(x: Claim & { state: S }, read: ProofRead): S | 'reported' =>
   (x.state === 'done' && !partProof(x, read).proven ? 'reported' : x.state);
 
 export const partCoverage = (p: Claim | undefined, read: ProofRead): L1Coverage => itemCoverage(p && claimState(p, read));

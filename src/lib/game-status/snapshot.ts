@@ -37,7 +37,7 @@ import { assetSummary, type SummaryRow } from './assetsThere';
 import { logDamaged, storedJson } from './damaged';
 import { readStoredProduction } from './productionRead';
 import { unreadableOf } from './unreadable';
-import { fileReader, latestChecks, unprovenReasons, wireDimension } from './proof';
+import { fileReader, latestChecks, ofAnotherAnswer, readsAs, standingAnswer, unprovenReasons, wireDimension } from './proof';
 import { expireInbox, storedAction } from './writes';
 import { readThoughts } from '@/lib/dispatch/thoughtStore';
 import {
@@ -79,10 +79,14 @@ export function readViews(rows: readonly ViewRow[], bad: Unreadable[] = []): Rec
 /** The stored production as far as it can be read (`./productionRead`). */
 export const readProduction = (row: ProductionRow | undefined): Production | undefined => readStoredProduction(row).production;
 
-/** Planned, running and paused runs, then the others updated within `WORK_WINDOW_MS`, newest first, at most `WORK_MAX`. */
+/**
+ * Planned, running and paused runs, then the others updated within `WORK_WINDOW_MS`, each newest first, at most
+ * `WORK_MAX`. `rows` come newest first; the live ones are put first before the cut, so finished runs never push one out.
+ */
 export function readWork(rows: readonly WorkRow[], now: Date, bad: Unreadable[] = []): WorkRun[] | undefined {
   const since = now.getTime() - WORK_WINDOW_MS;
-  const keep = rows.filter((r) => r.state === 'planned' || r.state === 'running' || r.state === 'paused' || Date.parse(r.updated_at) >= since);
+  const live = (r: WorkRow) => r.state === 'planned' || r.state === 'running' || r.state === 'paused';
+  const keep = [...rows.filter(live), ...rows.filter((r) => !live(r) && Date.parse(r.updated_at) >= since)];
   const out = keep.slice(0, WORK_MAX).flatMap((r) => {
     const w = WorkRunSchema.safeParse(compact({
       id: r.id, title: r.title, by: r.by, state: r.state, room: r.room ?? undefined, note: r.note ?? undefined, thoughtId: r.thought_id ?? undefined,
@@ -149,15 +153,16 @@ export function buildSnapshot(gameId: string, now: Date = new Date(), opts: { db
   const dimensions: Record<string, DecisionView> = {};
   for (const d of order) {
     const row = stored.get(d.id);
-    let state = (row?.state ?? 'open') as DecisionState;
-    const onDim = openProblems.filter((p) => p.dimension === d.id);
-    if (state !== 'na' && onDim.some((p) => p.severity === 'blocked')) state = 'blocked';
+    const na = row?.state === 'na';
     const mine = checks.get(d.id) ?? [];
-    // What claims proof: a decision stored as proven, and a locked one that has a passing check.
-    const claimed = row?.state === 'evidenced' || (row?.state === 'locked' && mine.some((e) => e.passed === 1));
-    const unproven = state === 'na' ? [] : unprovenReasons(mine, claimed, file);
-    const failing = state === 'na' ? [] : mine.filter((e) => e.passed !== 1).map((e) => e.name);
-    if (state === 'evidenced' && (onDim.length > 0 || unproven.length > 0)) state = 'confirmed';
+    const stands = standingAnswer(row), passed = mine.filter((e) => e.passed === 1);
+    // What claims proof: a decision stored as proven, a locked one that has a passing check, and a confirmed one whose
+    // check passed for another answer. Without the last, a changed answer would look checked to who asks what is left.
+    const claimed = row?.state === 'evidenced' || (row?.state === 'locked' && passed.length > 0)
+      || (row?.state === 'confirmed' && passed.some((e) => ofAnotherAnswer(e, stands)));
+    const unproven = na ? [] : unprovenReasons(mine, claimed, file, stands);
+    const failing = na ? [] : mine.filter((e) => e.passed !== 1).map((e) => e.name);
+    const state = readsAs((row?.state ?? 'open') as DecisionState, openProblems.filter((p) => p.dimension === d.id), unproven);
     const ev = latestEvidence.get(d.id);
     const provenance = compact<Provenance>({
       decidedBy: row?.decided_by ?? undefined,

@@ -1,4 +1,4 @@
-﻿import type { CanonEntry } from '@/lib/series/canonShape';
+import type { CanonEntry } from '@/lib/series/canonShape';
 import type { Series } from '@/lib/series/seriesShape';
 
 export const CARRY_STATES = ['against', 'not said', 'changed', 'left out', 'kept', 'not expected'] as const;

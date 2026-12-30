@@ -28,6 +28,7 @@ import { buildAgents } from '../hall/agents';
 import { catalogsOf } from '../l2/catalog';
 import { catalogAreas } from './catalogAreas';
 import { ownAreas } from './ownAreas';
+import { HISTORY_ROOM, historyArea } from '../gameHistory';
 import { snapshotAreas } from './snapshotAreas';
 import { applyStructure, storedStructure } from './structure';
 import { writtenByAgents } from './written';
@@ -83,7 +84,10 @@ export function foldMergedAreas(areas: FloorL0Area[]): FloorL0Area[] {
 /** Shared by the plan, the Hall and the directory: counting every catalog's records is the plan's one expensive part. */
 const keepAreas = createKeep<FloorL0Area[]>();
 
-/** Derived areas: the status snapshot's, the game's own collections, the sample catalogs no other area took, then LLM spend; merged views folded. */
+/**
+ * Derived areas: the status snapshot's, the game's own collections, the sample catalogs no other area took, then LLM spend
+ * and what changed in the game's folder; merged views folded.
+ */
 export function derivedAreas(game: FloorGame): FloorL0Area[] {
   return [...perRead(game, 'derived-areas', () => keepAreas(game, () => deriveAreas(game)))];
 }
@@ -127,7 +131,7 @@ function deriveAreas(game: FloorGame): FloorL0Area[] {
       });
     }
   }
-  return out;
+  return out.some((a) => a.id === HISTORY_ROOM) ? out : [...out, ...historyArea(game)];
 }
 
 const gameSeries = (game: FloorGame) => perRead(game, 'series-membership', () => seriesForGame(game.db, game.id));

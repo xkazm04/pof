@@ -4,6 +4,7 @@
  *
  * `FLOOR_FRESH_DB=<copy of a filled database> FLOOR_FRESH_GAME=<id>` runs the same on real data (never on the owner's own file).
  */
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
@@ -103,6 +104,30 @@ describe('every read of the Floor Plan', () => {
     expect(await says()).toEqual(['kept', false]);
     fs.writeFileSync(path.join(TMP, 'games', G, 'ttk.json'), combatFile(7.25));
     expect(await says()).toEqual(['built', true]);
+  });
+
+  it.skipIf(real)('says what the game\u2019s own checks say now, and asks again when the game has a new commit', async () => {
+    const root = path.join(TMP, 'games', G), file = path.join(root, 'build', 'evidence', 'lint.json');
+    const git = (...a: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { cwd: root, encoding: 'utf8' }).trim();
+    const commit = () => { git('commit', '-q', '--allow-empty', '-m', 'more'); return git('rev-parse', 'HEAD'); };
+    const says = async () => {
+      const r = await ROOM(at(G, 'floor/l1/tech'), ctx({ room: 'tech' })), c = (await r.json()).data?.checks?.items[0];
+      return [/desc="(\w+)"/.exec(r.headers.get('server-timing') ?? '')?.[1], c?.result, c?.on];
+    };
+    const lint = (status: string, at: string) => fs.writeFileSync(file, JSON.stringify({ schema: 'pof.evidence/1', kind: 'lint', gameId: G, commit: at, builtAt: '2026-12-18T09:00:00.000Z', engine: { kind: 'other' }, status, summary: status }));
+    expect((await says()).slice(1)).toEqual([undefined, undefined]);
+    git('init', '-q');
+    const first = commit();
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    lint('pass', first);
+    expect(await says()).toEqual(['built', 'passed', 'now']);
+    expect(await says()).toEqual(['kept', 'passed', 'now']);
+    const second = commit();
+    expect(await says()).toEqual(['built', 'passed', 'older']);
+    lint('fail', second);
+    expect(await says()).toEqual(['built', 'failed', 'now']);
+    git('checkout', '-q', '--detach', first);
+    expect(await says()).toEqual(['built', 'failed', 'elsewhere']);
   });
 
   it('says after a change to a row of any table what a page built from nothing says', async () => {

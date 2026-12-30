@@ -9,18 +9,14 @@
 
 import type Database from 'better-sqlite3';
 import { getDb } from './db';
-import { addMissingColumns } from './db-utils';
+import { addMissingColumns, tablesOf } from './db-tables';
 import type { SpendRecord, SpendGroupStat, DailySpend, BudgetConfig, BudgetStatus, SpendDashboard } from '@/types/cli-spend';
 import { dayKey, monthKey } from '@/lib/analytics/report-window';
 import { budgetPeriods, ENFORCED_BUDGET_ZONE } from '@/lib/cli-spend/budgetPreview';
 
 // ── Schema bootstrap ─────────────────────────────────────────────────────────
 
-let cliSpendEnsuredDb: Database.Database | null = null;
-
-export function ensureCliSpendTables(): void {
-  const db = getDb();
-  if (cliSpendEnsuredDb === db) return;
+function createSpendTables(db: Database.Database): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS cli_spend (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -43,7 +39,8 @@ export function ensureCliSpendTables(): void {
   // recorded server-side for EVERY spawn. Legacy rows default to 'completed'
   // (they were recorded only from clean client results). 'failed' / 'aborted'
   // rows may carry 0 cost and are excluded from the pre-flight estimate.
-  addMissingColumns(db, 'cli_spend', { status: `TEXT NOT NULL DEFAULT 'completed'` });
+  // `session_id` and `session_total_usd`: the Claude session of the run and the total it saved ({@link SpendSession}).
+  addMissingColumns(db, 'cli_spend', { status: `TEXT NOT NULL DEFAULT 'completed'`, session_id: 'TEXT', session_total_usd: 'REAL' });
   db.exec(`CREATE INDEX IF NOT EXISTS idx_cli_spend_module ON cli_spend(module_id)`);
   db.exec(`CREATE INDEX IF NOT EXISTS idx_cli_spend_task_type ON cli_spend(task_type)`);
   db.exec(`CREATE INDEX IF NOT EXISTS idx_cli_spend_recorded ON cli_spend(recorded_at)`);
@@ -55,8 +52,9 @@ export function ensureCliSpendTables(): void {
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     )
   `);
-  cliSpendEnsuredDb = db;
 }
+
+export const ensureCliSpendTables = tablesOf(createSpendTables);
 
 // ── Row mapping ──────────────────────────────────────────────────────────────
 
@@ -81,12 +79,25 @@ function rowToRecord(row: Record<string, unknown>): SpendRecord {
 
 // ── Record ───────────────────────────────────────────────────────────────────
 
+/**
+ * The Claude session a run belongs to. Claude Code (2.1.277 and later) reports the cost of the whole session for a run
+ * that resumes one: what it had saved when the last run closed, and this run's own.
+ */
+export interface SpendSession {
+  id: string;
+  resumed: boolean;
+  /** The run closed by itself, so the session kept its total. A run that was stopped leaves the total before it. */
+  saved: boolean;
+}
+
 export interface RecordSpendInput {
   moduleId?: string;
   taskType?: string;
   taskLabel?: string | null;
   sessionKey?: string | null;
+  /** As the CLI reported it; with a resumed `session`, only what this run adds to it is stored as its cost. */
   costUsd: number;
+  session?: SpendSession;
   tokensIn: number;
   tokensOut: number;
   cacheReadTokens?: number;
@@ -114,6 +125,16 @@ function utcRecordedAt(raw: string | undefined): string {
   return new Date(Number.isNaN(ms) ? Date.now() : ms).toISOString();
 }
 
+/** What the run itself cost. A total below the saved one started over: it is the run's own. */
+function ownCost(db: Database.Database, total: number, session: SpendSession | undefined): number {
+  if (!session?.resumed) return total;
+  const row = db.prepare(
+    'SELECT session_total_usd AS usd FROM cli_spend WHERE session_id = ? AND session_total_usd IS NOT NULL ORDER BY id DESC LIMIT 1',
+  ).get(session.id) as { usd: number } | undefined;
+  const saved = row?.usd ?? 0;
+  return total >= saved ? total - saved : total;
+}
+
 export function recordSpend(input: RecordSpendInput): SpendRecord {
   ensureCliSpendTables();
   const db = getDb();
@@ -121,19 +142,20 @@ export function recordSpend(input: RecordSpendInput): SpendRecord {
   // Derive status from success when the caller doesn't specify one (keeps the
   // legacy client shape working) — a failed run defaults to 'failed'.
   const status = input.status ?? (input.success === false ? 'failed' : 'completed');
+  const total = spendFigure(input.costUsd);
   const info = db
     .prepare(
       `INSERT INTO cli_spend
         (module_id, task_type, task_label, session_key, cost_usd, tokens_in, tokens_out,
-         cache_read_tokens, cache_creation_tokens, duration_ms, success, status, recorded_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         cache_read_tokens, cache_creation_tokens, duration_ms, success, status, recorded_at, session_id, session_total_usd)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       input.moduleId ?? 'unknown',
       input.taskType ?? 'interactive',
       input.taskLabel ?? null,
       input.sessionKey ?? null,
-      spendFigure(input.costUsd),
+      ownCost(db, total, input.session),
       Math.round(spendFigure(input.tokensIn)),
       Math.round(spendFigure(input.tokensOut)),
       Math.round(spendFigure(input.cacheReadTokens)),
@@ -142,6 +164,8 @@ export function recordSpend(input: RecordSpendInput): SpendRecord {
       input.success === false ? 0 : 1,
       status,
       recordedAt,
+      input.session?.id ?? null,
+      input.session?.saved && total > 0 ? total : null,
     );
   const row = db.prepare('SELECT * FROM cli_spend WHERE id = ?').get(info.lastInsertRowid) as Record<string, unknown>;
   return rowToRecord(row);

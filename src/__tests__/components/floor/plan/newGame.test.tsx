@@ -45,6 +45,19 @@ describe('a game nothing is written about', () => {
     expect(written[0]).toContain('D:/games/blank');
   });
 
+  it('stays over the rooms Poof filled itself, as one line that opens', async () => {
+    const { blank, none } = await base();
+    await count(blank, none);
+    const room = (id: string): FloorL0['areas'][number] => ({ id, group: 'core', label: id, state: 'measured', metrics: [{ label: 'changes', value: 2 }] });
+    const { rerender } = render(<NewGame gameId="new" l0={{ ...blank, areas: [room('game-history')] }} waiting={{ count: 0 }} />);
+    expect(screen.getByTestId('floor-new-game').textContent).toContain('Poof found these rooms by itself.');
+    expect(screen.queryByRole('button', { name: 'Copy the request' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Ask your agent' }));
+    expect(screen.getByRole('button', { name: 'Copy the request' })).toBeTruthy();
+    rerender(<NewGame gameId="new" l0={{ ...blank, areas: [room('game-history'), room('codex')] }} waiting={{ count: 0 }} />);
+    expect(screen.queryByTestId('floor-new-game')).toBeNull();
+  });
+
   it('is gone with the first fact, and is not claimed before the Hall was read', async () => {
     const { blank, none } = await base();
     await count(blank, none);

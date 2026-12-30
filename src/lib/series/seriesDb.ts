@@ -1,6 +1,6 @@
-﻿import type Database from 'better-sqlite3';
+import type Database from 'better-sqlite3';
 import { getStatusDb } from '@/lib/game-status/statusDb';
-import { addMissingColumns } from '@/lib/db-utils';
+import { addMissingColumns } from '@/lib/db-tables';
 import { z } from 'zod';
 import { RecordId } from '@/lib/game-status/recordShape';
 import { logDamaged, storedJson } from '@/lib/game-status/damaged';

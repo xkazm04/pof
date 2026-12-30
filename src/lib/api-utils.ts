@@ -22,9 +22,9 @@ const calls = (): Calls | undefined => (globalThis as { __pofCalls?: Calls }).__
 
 /** Method and path of a handler's request, without the query (it can hold a token). */
 function callOf(request: unknown): string | undefined {
-  const r = request as { method?: unknown; url?: unknown } | null | undefined;
-  if (typeof r?.method !== 'string' || typeof r.url !== 'string') return undefined;
   try {
+    const r = request as { method?: unknown; url?: unknown } | null | undefined;
+    if (typeof r?.method !== 'string' || typeof r.url !== 'string') return undefined;
     return `${r.method} ${new URL(r.url).pathname}`;
   } catch {
     return undefined;
@@ -43,6 +43,15 @@ export function apiError(message: string, status = 500, details?: unknown) {
   const body: { success: false; error: string; details?: unknown } = { success: false, error: message };
   if (details !== undefined) body.details = details;
   return NextResponse.json(body satisfies ApiResponse<never>, { status });
+}
+
+/**
+ * A fault: something threw inside a handler. One line in the server's log, with the stack, and a 500 with its words.
+ * What a handler refuses on purpose is {@link apiError}. `route-faults.test.ts` holds every handler to this.
+ */
+export function apiFault(error: unknown, fallbackMessage: string, call?: string) {
+  logger.error(`${fallbackMessage}${call ? ` (${call})` : ''}:`, error);
+  return apiError(error instanceof Error ? error.message : fallbackMessage, 500);
 }
 
 /**
@@ -74,8 +83,7 @@ export async function readJsonObject(
  * Wrap a route handler so any thrown error becomes a logged `500` envelope.
  *
  * Standardizes the try/catch boilerplate every handler repeats: it runs the
- * handler, and on a throw logs via {@link logger} and returns
- * `apiError(error.message ?? fallbackMessage, 500)`. Handlers stay focused on
+ * handler, and on a throw answers with {@link apiFault}. Handlers stay focused on
  * the happy path plus their own validation (`apiError(..., 400)` short-circuits
  * are returned, not thrown, so they pass straight through).
  *
@@ -95,8 +103,7 @@ export function withRoute<Args extends unknown[]>(
       try {
         return await handler(...args);
       } catch (error) {
-        logger.error(`${fallbackMessage}${call ? ` (${call})` : ''}:`, error);
-        return apiError(error instanceof Error ? error.message : fallbackMessage, 500);
+        return apiFault(error, fallbackMessage, call);
       }
     };
     const kept = calls();

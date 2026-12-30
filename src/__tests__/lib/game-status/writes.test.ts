@@ -53,7 +53,8 @@ describe('recordOwnerAction: one transaction', () => {
   it('confirming a new draft on an answered decision records the draft, and only the one that was read', () => {
     const g = freshGame();
     onboard(g);
-    recordOwnerAction(g, { kind: 'answer', dimension: 'vision.scope', value: 'A short game' }, { now: at(1000) });
+    const click = recordOwnerAction(g, { kind: 'answer', dimension: 'vision.scope', value: 'A short game' }, { now: at(1000) });
+    expect(click.ok && ackInbox(g, { id: click.data.inboxId, state: 'applied' }, { now: at(1500) }).ok).toBe(true);
     writeDecision(g, { dimension: 'vision.scope', action: 'propose', proposal: 'Three acts' }, { now: at(2000) });
     expect(decision(g, 'vision.scope')).toMatchObject({ state: 'proposed', answer: 'A short game', proposal: 'Three acts' });
     writeDecision(g, { dimension: 'vision.scope', action: 'propose', proposal: 'Five acts' }, { now: at(3000) });
@@ -249,8 +250,42 @@ describe('validation', () => {
     expect(writeDecision(g, { dimension: 'vision.scope', action: 'change', value: 'A large game' })).toMatchObject({ ok: false, status: 409 });
     // Evidence is still recorded, and the lock holds.
     expect(writeDecision(g, { dimension: 'vision.scope', action: 'evidence', evidence: { name: 'Scope review', passed: true } })).toMatchObject({ ok: true, data: { state: 'locked' } });
-    expect(recordOwnerAction(g, { kind: 'move', dimension: 'vision.scope', value: 'confirmed' }).ok).toBe(true);
+    const unlock = recordOwnerAction(g, { kind: 'move', dimension: 'vision.scope', value: 'confirmed' });
+    expect(unlock.ok && ackInbox(g, { id: unlock.data.inboxId, state: 'applied' }).ok).toBe(true);
     expect(writeDecision(g, { dimension: 'vision.scope', action: 'change', value: 'A large game' }).ok).toBe(true);
+  });
+
+  it('an agent does not take away an answer of the owner it has not settled', () => {
+    const g = freshGame();
+    onboard(g);
+    const dimension = 'look.art';
+    writeDecision(g, { dimension, action: 'confirm', value: 'Riso print' }, { now: T0 });
+    const click = recordOwnerAction(g, { kind: 'answer', dimension, value: 'Oil paint' }, { now: at(1000) });
+    if (!click.ok) throw new Error(click.error);
+    const before = { row: decision(g, dimension), lines: count('gs_history', g) };
+    for (const w of [{ action: 'confirm', value: 'Woodcut' }, { action: 'change', value: 'Woodcut' }, { action: 'lock' }, { action: 'na', reason: 'x' }, { action: 'reopen' },
+      { action: 'propose', proposal: 'Woodcut' }, { action: 'ask' }, { action: 'block', reason: 'x' }] as const) {
+      const r = writeDecision(g, { dimension, ...w }, { now: at(2000) });
+      expect(r).toMatchObject({ ok: false, status: 409 });
+      if (!r.ok) expect(r.error).toMatch(new RegExp(`"Answered: Oil paint".*poof_inbox.*${click.data.inboxId}`));
+    }
+    expect({ row: decision(g, dimension), lines: count('gs_history', g) }).toEqual(before);
+    // A check goes on, and so does another decision.
+    expect(writeDecision(g, { dimension, action: 'evidence', evidence: { name: 'Style', passed: false } }, { now: at(3000) }).ok).toBe(true);
+    expect(writeDecision(g, { dimension: 'vision.scope', action: 'confirm', value: 'Three acts' }, { now: at(3000) }).ok).toBe(true);
+    // Settled, the click was read: the agent may write again.
+    expect(ackInbox(g, { id: click.data.inboxId, state: 'applied' }, { now: at(4000) }).ok).toBe(true);
+    expect(writeDecision(g, { dimension, action: 'change', value: 'Oil paint, thin' }, { now: at(5000) }).ok).toBe(true);
+  });
+
+  it('a decision the owner handed over is the agent\'s to write, and a click that ran out holds nothing back', () => {
+    const g = freshGame();
+    onboard(g);
+    recordOwnerAction(g, { kind: 'decide-for-me', dimension: 'look.art' }, { now: at(1000) });
+    expect(writeDecision(g, { dimension: 'look.art', action: 'confirm', value: 'Woodcut' }, { now: at(2000) }).ok).toBe(true);
+    recordOwnerAction(g, { kind: 'move', dimension: 'look.art', value: 'open' }, { now: at(3000) });
+    expect(writeDecision(g, { dimension: 'look.art', action: 'confirm', value: 'Woodcut' }, { now: at(4000) })).toMatchObject({ ok: false, status: 409 });
+    expect(writeDecision(g, { dimension: 'look.art', action: 'confirm', value: 'Woodcut' }, { now: at(3000 + INBOX_TTL_MS) }).ok).toBe(true);
   });
 
   it('only a settled decision can be proven; a failed proof drops it to confirmed', () => {
@@ -269,6 +304,39 @@ describe('validation', () => {
     writeDecision(g, { dimension: 'vision.scope', action: 'ask' });
     expect(decision(g, 'vision.goal')).toMatchObject({ state: 'proposed' });
     expect(decision(g, 'vision.scope')).toMatchObject({ state: 'asked' });
+  });
+
+  it('a blocked decision that was asked, then left for another question, is still blocked', () => {
+    const g = freshGame();
+    onboard(g);
+    writeDecision(g, { dimension: 'look.art', action: 'block', reason: 'Waits for the artist' });
+    writeDecision(g, { dimension: 'look.art', action: 'ask' });
+    writeDecision(g, { dimension: 'vision.scope', action: 'ask' });
+    expect(decision(g, 'look.art')).toMatchObject({ state: 'blocked', reason: 'Waits for the artist' });
+    writeDecision(g, { dimension: 'tech.engine', action: 'confirm', value: 'Godot' });
+    writeDecision(g, { dimension: 'tech.engine', action: 'block', reason: 'Licence unclear' });
+    writeDecision(g, { dimension: 'tech.engine', action: 'ask' });
+    writeDecision(g, { dimension: 'vision.scope', action: 'ask' });
+    expect(decision(g, 'tech.engine')).toMatchObject({ state: 'blocked', answer: 'Godot', reason: 'Licence unclear' });
+  });
+
+  it('a block outlives a question also when the decision has a draft, and only a new draft ends it', () => {
+    const g = freshGame();
+    onboard(g);
+    const dimension = 'look.art', leave = () => writeDecision(g, { dimension: 'vision.scope', action: 'ask' });
+    writeDecision(g, { dimension, action: 'propose', proposal: 'Riso print' });
+    writeDecision(g, { dimension, action: 'block', reason: 'Waits for the artist' });
+    writeDecision(g, { dimension, action: 'ask' });
+    leave();
+    expect(decision(g, dimension)).toMatchObject({ state: 'blocked', proposal: 'Riso print', reason: 'Waits for the artist' });
+    // What it waited for is not why the draft was right.
+    writeDecision(g, { dimension, action: 'ask' });
+    recordOwnerAction(g, { kind: 'answer', dimension, value: 'Riso print' });
+    expect(decision(g, dimension)).toMatchObject({ state: 'confirmed', answer: 'Riso print', reason: null });
+    writeDecision(g, { dimension: 'tech.engine', action: 'block', reason: 'Licence unclear' });
+    writeDecision(g, { dimension: 'tech.engine', action: 'ask', proposal: 'Godot', reason: 'The team knows it' });
+    leave();
+    expect(decision(g, 'tech.engine')).toMatchObject({ state: 'proposed', proposal: 'Godot', reason: 'The team knows it' });
   });
 
   it('a confirmed answer that was asked again, then left for another question, is still confirmed', () => {
@@ -302,10 +370,11 @@ describe('validation', () => {
     expect(writeDecision(g, { dimension, action: 'ask', proposal }).ok).toBe(true);
     expect(writeDecision(g, { dimension, action: 'ask' })).toMatchObject({ ok: true, data: { state: 'asked' } });
     expect(writeDecision(g, { dimension: 'vision.missing', action: 'ask' })).toMatchObject({ ok: false, status: 400 });
-    expect(decision(g, dimension)).toMatchObject({ state: 'asked', reason });
+    const kept = proposal ? null : reason; // the reason of a block is not why this draft was written
+    expect(decision(g, dimension)).toMatchObject({ state: 'asked', reason: kept });
 
     expect(writeDecision(g, { dimension: 'vision.scope', action: 'ask' })).toMatchObject({ ok: true, data: { state: 'asked' } });
-    expect(decision(g, dimension)).toMatchObject({ state, reason, answer, proposal: proposal ?? null });
+    expect(decision(g, dimension)).toMatchObject({ state, reason: kept, answer, proposal: proposal ?? null });
   });
 
   it('keeps source when a later write omits it', () => {
