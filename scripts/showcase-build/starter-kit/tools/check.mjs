@@ -9,7 +9,16 @@ const a = process.argv.slice(2); const dir = path.resolve(a[0] ?? 'game');
 const genre = (() => { const i = a.indexOf('--genre'); return i >= 0 ? a[i + 1] : null; })();
 const problems = []; const need = (f) => { if (!fs.existsSync(path.join(dir, f))) problems.push(`missing ${f}`); };
 ['game.poof.json', 'index.html', 'main.ts', 'theme.json', 'SHAPE.md', 'README.md'].forEach(need);
-const json = (f) => { try { return JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); } catch (e) { problems.push(`${f}: ${e.message}`); return null; } };
+const json = (f) => {
+  try {
+    const value = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+    if (value !== null && typeof value === 'object' && !Array.isArray(value)) return value;
+    problems.push(`${f} must be a JSON object`);
+  } catch (e) {
+    problems.push(`${f}: ${e.message}`);
+  }
+  return null;
+};
 const game = json('game.poof.json');
 if (game) { if (game.format !== 'pof.engine-game/1') problems.push('game.poof.json format must be pof.engine-game/1'); if (genre && game.id !== genre) problems.push(`game.poof.json id must be ${genre}`); }
 const theme = json('theme.json');
