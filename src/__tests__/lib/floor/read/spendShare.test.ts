@@ -11,8 +11,10 @@ import { llmCostArea } from '@/lib/floor/read/l0';
 import { llmCostCollection } from '@/lib/floor/read/l1/spend';
 import { spendModel } from '@/components/floor/rooms/report/spendModel';
 
+/** Yesterday: the room shows the latest ten days, so a fixed day falls out of it. */
+const RECENT = new Date(Date.now() - 86_400_000).toISOString();
 const run = (costUsd: number, over: Partial<Parameters<typeof recordSpend>[0]> = {}) =>
-  recordSpend({ costUsd, tokensIn: 0, tokensOut: 0, taskType: 'thought-part', sessionKey: 'gtai/t-0000000a', recordedAt: '2026-12-20T10:00:00.000Z', ...over });
+  recordSpend({ costUsd, tokensIn: 0, tokensOut: 0, taskType: 'thought-part', sessionKey: 'gtai/t-0000000a', recordedAt: RECENT, ...over });
 const game = () => {
   const g = floorGame('gtai', { root: null, snapshot: null });
   if (!g.ok) throw new Error('no game');
@@ -55,7 +57,7 @@ describe('runs without a price', () => {
     const m = spendModel(llmCostCollection(game())!);
     expect(m).toMatchObject({ usd: 'cost not known', game: 'cost not known' });
     expect(m.tasks[0]).toMatchObject({ noCost: true });
-    expect(m.days[0]).toMatchObject({ noCost: true });
+    expect(m.days.find((d) => d.key === RECENT.slice(0, 10))).toMatchObject({ noCost: true });
   });
 
   it('a game no run names says so', () => {
