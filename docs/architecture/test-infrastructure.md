@@ -1,7 +1,16 @@
 # How the test suite is set up
 
-Sources of truth: `vitest.config.ts`, `vitest.worker-env.ts`, `vitest.global-setup.ts`, `.gitattributes`. Tests live in `src/__tests__/` and
-mirror the source path. One file: `npx vitest run <path>`.
+The app's Vitest setup lives in `vitest.config.ts`, `vitest.worker-env.ts`, `vitest.global-setup.ts` and `.gitattributes`.
+Keep regressions with the suite for the code they cover and name each test for the behavior it protects.
+
+| Suite | Test location | Command |
+| --- | --- | --- |
+| App and repository scripts | `src/__tests__/`, mirroring the code under test | `npx vitest run <path>` |
+| Standard | `standard/packages/<package>/test/` or `standard/test/` | `npx vitest run --config standard/vitest.config.ts <path>` |
+| MCP | `tools/pof-mcp/src/`, alongside the code under test | `npm --prefix tools/pof-mcp run build` followed by `npm --prefix tools/pof-mcp test` |
+
+The context map checks that tracked source files have an owner. Test files can live in their owning suites without a map entry.
+If a test path is already listed in the map and the file moves, remove the old entry.
 
 ## Node by default, a DOM where it is needed
 

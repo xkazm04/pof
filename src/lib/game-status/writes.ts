@@ -172,6 +172,7 @@ function stateBeforeAsk(db: Database.Database, d: DecisionRow): DecisionRow['sta
   const row = db.prepare(`SELECT from_val FROM gs_history WHERE game_id = ? AND dimension = ? AND kind = 'decision-asked' AND from_val <> 'asked' ORDER BY id DESC LIMIT 1`)
     .get(d.game_id, d.dimension) as { from_val: string } | undefined;
   const was = row?.from_val;
+  if (was === 'blocked') return was;
   if (d.answer) return was === 'evidenced' ? 'evidenced' : 'confirmed';
   return was === 'na' ? 'na' : 'open';
 }

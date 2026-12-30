@@ -144,8 +144,8 @@ export function locate(idx: RoomIndex, kind: FloorL1['kindHint'], d: Entry): Pun
   const first = initialView(idx, kind);
   const v: PunchView = { ...first, show: 'all', order: 'source', sel: d.id, mode: first.mode === 'acts' ? 'entries' : first.mode };
   if (idx.hasActs && d.row.kind !== 'act') v.act = typeof d.row.act === 'string' ? d.row.act : null;
-  const list = v.act ? idx.storyEntries.filter((x) => x.row.act === v.act) : idx.storyEntries;
-  v.page = Math.max(0, Math.floor(list.indexOf(d) / PAGE_SIZE));
+  const { visible } = deriveView(idx, v);
+  v.page = Math.max(0, Math.floor(visible.indexOf(d) / PAGE_SIZE));
   return v;
 }
 

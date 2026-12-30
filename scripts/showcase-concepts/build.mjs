@@ -13,8 +13,7 @@ import { SCREENS } from './screens.mjs';
 const args = process.argv.slice(2);
 const oi = args.indexOf('--out');
 const out = path.resolve(oi >= 0 ? args[oi + 1] : 'showcase-out');
-const here = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
-const genreMeta = JSON.parse(fs.readFileSync(path.join(here, 'genres.json'), 'utf8'));
+const genreMeta = JSON.parse(fs.readFileSync(new URL('./genres.json', import.meta.url), 'utf8'));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // Thumbnails: 720px jpgs (full PNGs are ~3.7 MB each). sharp is resolved from the CWD's node_modules, so run from the repo root;
 // without it the page falls back to the full images.

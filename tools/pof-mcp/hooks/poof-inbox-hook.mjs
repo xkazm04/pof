@@ -13,8 +13,8 @@
  * Behaviour:
  *  - gameId: `POOF_GAME_ID`, else the `id` of the nearest `pof.game.json` searching upward from stdin `cwd`
  *    (then `CLAUDE_PROJECT_DIR`, then the process cwd). No game found: prints nothing.
- *  - GET `<origin>/api/games/<gameId>/status/inbox?state=pending`, origin `POOF_APP_ORIGIN`, else `POF_APP_ORIGIN`,
- *    else `http://127.0.0.1:3001`; `x-operator-token: $POF_OPERATOR_TOKEN` when set (what `requireOperator` reads).
+ *  - GET `<origin>/api/games/<gameId>/status/inbox?state=pending`, using the same origin as the tool client.
+ *    Sends `x-operator-token: $POF_OPERATOR_TOKEN` when set (what `requireOperator` reads).
  *  - That one read holds the clicks and the Hall's requests and notices, each once. It gives up after 1.5 s.
  *  - Nothing pending: prints nothing. Otherwise it lists each item in a line and names the calls that read and settle
  *    them. Poof unreachable or answering an error: one line saying nothing was checked.
@@ -57,8 +57,12 @@ export function resolveGameId(input, env) {
   return null;
 }
 
-export function originOf(env) {
-  return (env.POOF_APP_ORIGIN || env.POF_APP_ORIGIN || DEFAULT_ORIGIN).replace(/\/+$/, '');
+/** The session's origin takes precedence over the shell's origin. Used by the hook and tool client. */
+export function originOf(env = process.env) {
+  const stated = env.POF_APP_ORIGIN || env.POOF_APP_ORIGIN;
+  if (stated) return stated.replace(/\/+$/, '');
+  if (env.PORT) return `http://127.0.0.1:${env.PORT}`;
+  return DEFAULT_ORIGIN;
 }
 
 function oneLine(v, max = 160) {

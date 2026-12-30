@@ -5,6 +5,7 @@
  */
 import { isIP } from 'node:net';
 import { hostname } from 'node:os';
+import { domainToASCII } from 'node:url';
 
 type HeaderBearing = { headers: { get(name: string): string | null } };
 
@@ -17,14 +18,17 @@ export function unknownHostReason(req: HeaderBearing): string | null {
   const host = req.headers.get('host');
   if (host === null) return null;
   const url = `http://${host}`;
-  const name = URL.canParse(url) ? plainName(new URL(url).hostname) : '';
+  const name = URL.canParse(url) ? new URL(url).hostname.replace(/\.$/, '') : '';
   if (name && (name === 'localhost' || name.endsWith('.localhost') || isIP(name.replace(/^\[|\]$/g, '')) !== 0)) return null;
   const own = plainName(hostname()).replace(/\.local$/, '');
   const listed = (process.env.POF_ALLOWED_HOSTS ?? '').split(',').map(plainName).filter(Boolean);
-  if (name && [own, `${own}.local`, ...listed].includes(name)) return null;
+  if (name && ((own && (name === own || name === `${own}.local`)) || listed.includes(name))) return null;
   return `Forbidden: "${name || host}" is not a known name of this machine. Open the app at localhost, or add the name to POF_ALLOWED_HOSTS and restart it.`;
 }
 
 function plainName(name: string): string {
-  return name.trim().toLowerCase().replace(/\.$/, '');
+  const bare = name.trim();
+  // Only names belong in the allowlist. IDNA conversion alone can stop at a URL delimiter.
+  if (/[\s/%\\?#@:]/u.test(bare)) return '';
+  return domainToASCII(bare).replace(/\.$/, '');
 }

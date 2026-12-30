@@ -27,7 +27,8 @@ The `UserPromptSubmit` hook that puts what waits in the inbox in front of the ag
 
 **Decision Studio** (the `decide` group; `docs/architecture/decision-studio.md`): variants of one design decision for the owner to compare in the Floor Plan's Hall.
 - `pof_decide_open {gameId, dimension, question}` / `pof_decide_add_round {gameId, explorationId, direction, variants}` — open the comparison, add up to 12 variants (text, image or a runnable page)
-- `pof_decide_list` / `pof_decide_requests` / `pof_decide_answers` / `pof_decide_request_done` — what is open, what the owner asked for and answered, and settling a request
+- `pof_decide_list` / `pof_decide_requests` / `pof_decide_answers` / `pof_decide_request_done` — what is open, what the owner asked for and answered, and settling a request.
+  Pass each Hall answer page's `next` as `since`, and keep polling while `more` is true.
 
 **Model council** (the `council` group): one brief on several model seats. A run spends one model call per seat, so it starts only with `confirmed: true`, sent after the owner said yes; without it the tool answers what would run.
 - `pof_council_presets`, `pof_council_run {mode, kind, prompt, outDir, preset or seats, …}`, then poll `pof_council_get {runId}`; `pof_council_runs` finds a run whose id is lost, `pof_council_cancel_seat` stops one seat
@@ -61,6 +62,10 @@ judged by the app's route. So a schema must never be narrower than its handler.
 the 25,000 tokens at which Claude Code stops reading). Past that, long lists, maps and texts are shortened, the shape
 stays, and a second text block says what was left out and which arguments narrow the call. On the tools that
 list a `full` argument, `full: true` turns the cap off; any other tool refuses it.
+
+`pof_decide_answers` pages changes, including explorations with the same timestamp. Pass `next` unchanged as `since`
+and keep polling while `more` is true. An exploration too large for a page is returned as a preview marked
+`shortened`. The `details` HTTP path returns its full answer among the explorations in that poll.
 
 ### Annotations (blast radius)
 
@@ -121,8 +126,8 @@ Put the path of your own Poof folder in `args`:
 }
 ```
 
-The address is `POF_APP_ORIGIN`, else `POOF_APP_ORIGIN`, else `PORT`, else `http://127.0.0.1:3001` (the inbox hook reads
-the same two variables and default). When Poof runs with `POF_OPERATOR_TOKEN`, set the same token in this `env` block.
+The tool client and inbox hook use the same address. They check `POF_APP_ORIGIN` first, then `POOF_APP_ORIGIN`,
+then `PORT`, and default to `http://127.0.0.1:3001`. When Poof runs with `POF_OPERATOR_TOKEN`, set the same token in this `env` block.
 
 ## Requirements
 

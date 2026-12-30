@@ -93,18 +93,18 @@ export type Finding = {
 
 const KIND_RANK = new Map<FindingKind, number>(FINDING_KINDS.map((k, i) => [k, i]));
 
-const writes = (sets: readonly Assign[] | undefined): string =>
-  (sets ?? [])
-    .map((a) => JSON.stringify([a.flag, a.op, a.value]))
-    .sort()
-    .join("|");
+/** Group independent flags while preserving the runtime write order within each flag. */
+const writes = (sets: readonly Assign[] | undefined): readonly unknown[] =>
+  [...(sets ?? [])]
+    .sort((a, b) => a.flag < b.flag ? -1 : a.flag > b.flag ? 1 : 0)
+    .map((a) => [a.flag, a.op, a.value]);
 
 /** A condition by what it says, whatever order its keys were written in. */
 const condition = (x: Expr | undefined): unknown =>
   x === undefined ? null : "flag" in x ? [x.flag, x.op, x.value] : "not" in x ? { not: condition(x.not) } : "all" in x ? { all: x.all.map(condition) } : { any: x.any.map(condition) };
 
 /** Two choices with one key go to one screen, change the same and open under the same condition: a `false-choice`. */
-export const choiceKey = (c: Pick<Screen["choices"][number], "to" | "sets" | "when">): string => `${c.to}#${writes(c.sets)}#${JSON.stringify(condition(c.when))}`;
+export const choiceKey = (c: Pick<Screen["choices"][number], "to" | "sets" | "when">): string => JSON.stringify([c.to, writes(c.sets), condition(c.when)]);
 
 function falseChoices(s: Screen, emit: (f: Finding) => void): void {
   const seen = new Map<string, string>();

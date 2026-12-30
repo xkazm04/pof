@@ -3,11 +3,64 @@
  * under its own id.
  */
 import { describe, expect, it } from 'vitest';
-import { levelBytes } from '@pof-std/engine-render3d';
+import { levelBytes, materialTime } from '@pof-std/engine-render3d';
 import type { Catalog } from '@pof-std/contracts';
 import type { Levels } from '@pof-std/engine-world';
 import { createBinder, type InstanceRecord } from '../src/index.ts';
-import { POLICY, idOfKey, poseAt, rig, synthetic, type Rig } from './runtimeWorld.ts';
+import { POLICY, idOfKey, poseAt, rig, rootedWorld, synthetic, type Rig } from './runtimeWorld.ts';
+
+describe('frame timing', () => {
+  const viewport = { width: 32, height: 32 };
+
+  it('starts at tick zero and advances when an empty step completes', async () => {
+    const world = await synthetic();
+    const { runtime } = await rig(world);
+    const initial = runtime.frame(viewport);
+    expect(initial.tick).toBe(0);
+    expect(materialTime(initial.tick, initial.alpha)).toBe(0);
+
+    const completed = await runtime.tick();
+    const frame = runtime.frame(viewport);
+    expect(completed.tick).toBe(1);
+    expect(frame.tick).toBe(1);
+    expect(materialTime(frame.tick, frame.alpha)).toBe(materialTime(1, 0));
+  });
+
+  it('keeps the last completed tick and material time during an upload and advances after it', async () => {
+    const world = await rootedWorld();
+    const { runtime, executor } = await rig(world, { deterministic: true });
+    runtime.setCamera(poseAt(world, 0, 0));
+    let completed = await runtime.settle();
+    runtime.setLighting({ look: 'realistic-v1' });
+
+    const applyResources = executor.applyResources.bind(executor);
+    const duringUpload: ReturnType<typeof runtime.frame>[] = [];
+    executor.applyResources = async (batch) => {
+      duringUpload.push(runtime.frame(viewport));
+      await Promise.resolve();
+      duringUpload.push(runtime.frame(viewport));
+      return applyResources(batch);
+    };
+
+    runtime.setCamera(poseAt(world, 7, 7));
+    for (let i = 0; i < 100; i++) {
+      const next = await runtime.tick();
+      if (duringUpload.length > 0) {
+        for (const frame of duringUpload) {
+          expect(frame.tick).toBe(completed.tick);
+          expect(materialTime(frame.tick, frame.alpha)).toBe(materialTime(completed.tick, 0));
+        }
+        const frame = runtime.frame(viewport);
+        expect(next.tick).toBe(completed.tick + 1);
+        expect(frame.tick).toBe(next.tick);
+        expect(materialTime(frame.tick, frame.alpha)).toBe(materialTime(next.tick, 0));
+        return;
+      }
+      completed = next;
+    }
+    expect(duringUpload, 'moving across the world should upload resources').not.toHaveLength(0);
+  });
+});
 
 describe('steps are serialised', () => {
   it('releaseAll while settle is running resolves with nothing held and no busy batch', async () => {

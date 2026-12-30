@@ -37,10 +37,11 @@ export function withLinks(game: FloorGame, page: FloorL2): FloorL2 {
   const seen = new Set(has.map((x) => { const o = x as { kind?: string; key?: string }; return `${o.kind}:${o.key}`; }));
   const fresh = [...out, ...back].filter((l) => !seen.has(`${l.kind}:${l.key}`) && !!seen.add(`${l.kind}:${l.key}`));
   if (!fresh.length && !lost.length) return page;
+  const omitted = Math.max(0, fresh.length - LINKS_MAX) + Math.max(0, lost.length - LINKS_MAX);
   const added = compact({
     links: has.length || fresh.length ? [...has, ...fresh.slice(0, LINKS_MAX)] : undefined,
     // Beside what the page's own reader already left out.
-    linksCut: fresh.length > LINKS_MAX ? fresh.length - LINKS_MAX + ((page.item as { linksCut?: number }).linksCut ?? 0) : undefined,
+    linksCut: omitted ? omitted + ((page.item as { linksCut?: number }).linksCut ?? 0) : undefined,
     linksLost: lost.length ? lost.slice(0, LINKS_MAX) : undefined,
   });
   return { ...page, item: { ...page.item, ...added } as FloorL2['item'] };

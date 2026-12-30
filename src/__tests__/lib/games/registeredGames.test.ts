@@ -164,6 +164,14 @@ describe('the list of games', () => {
     expect(ids({ POF_GAME_ROOT_GTAI: gameFolder('elsewhere', manifest({ id: 'x-game' })) })).toEqual(['gtai', 'rtai']);
     expect(resolveGame('gtai').ok).toBe(true); // an old address still opens
   });
+
+  it('omits GTAI when its configured directory is a regular file', () => {
+    const root = gameFolder('gtai', manifest({ id: 'other' }));
+    expect(ids({ POF_GAME_ROOT_GTAI: root })).toEqual(['gtai']);
+    expect(ids({ POF_GAME_ROOT_GTAI: path.join(root, 'pof.game.json') })).toEqual([]);
+    expect(ids({ POF_GAME_ROOT_GTAI: path.join(root, 'missing') })).toEqual([]);
+  });
+
 });
 
 describe('the game root', () => {
@@ -176,7 +184,7 @@ describe('the game root', () => {
     expect(gameRootFor('neon-run', { env: { POF_GAME_ROOT_NEON_RUN: path.join(TMP, 'typo') } })).toBeNull();
     fs.rmSync(root, { recursive: true, force: true });
     expect(gameRootFor('neon-run', { env: {} })).toBeNull();
-    expect(noGameRootReason('neon-run', {})).toBe(`no game root for neon-run: POF_GAME_ROOT_NEON_RUN is unset and the registered folder ${root} is not on disk`);
+    expect(noGameRootReason('neon-run', {})).toBe(`no game root for neon-run: POF_GAME_ROOT_NEON_RUN is unset and the registered path ${root} does not resolve to a directory`);
     expect(noGameRootReason('nobody', {})).toMatch(/nobody is not a registered game/);
   });
 

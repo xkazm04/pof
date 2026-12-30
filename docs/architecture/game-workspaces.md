@@ -21,7 +21,7 @@ The facts an agent reports about a game are another matter: [project-status.md](
 | `combatLab`, `art`, `voice` | the settings of the Combat lab's files, `/art` and `/voice` |
 
 `resolveGame(id)` (server, `src/lib/games/registered/registeredGames.ts`) finds any game. `builtInGame(id)` (`registry.ts`) answers for the two built in and
-runs in the browser too. `GET /api/games` lists each real game once: `gtai` only when its folder is on this computer and no
+runs in the browser too. `GET /api/games` lists each real game once: `gtai` only when its path resolves to a directory and no
 registered game has that folder, `pof` never.
 
 **One folder, two ids.** RTAI is registered as `rtai` from the folder that the built-in `gtai` points at. Its voices, quests, art
@@ -70,7 +70,7 @@ or by a file's full path, so nothing of the old folder is served afterwards.
 ## The game's folder
 
 `gameRootFor(id)` (`src/lib/games/gameRoot.ts`): `POF_GAME_ROOT_<ID>` when it is set (id in capitals, `-` becomes `_`), else the registered folder, else a built-in's
-`engine.root` or one of its `otherRoots`. A set variable that points nowhere answers `null`: a typo must not read another checkout.
+`engine.root` or one of its `otherRoots`. A set variable whose path fails to resolve to a directory returns `null` without falling back.
 For a registered game the manifest is read from that folder too, and the owner cannot move the game from the page while it is set.
 `noGameRootReason(id)` says why there is none.
 
@@ -118,6 +118,7 @@ with a page, and the open questions. A reader that failed is named in `problems`
 
 Unattended runs of the game (`games/gtai/night/night.mjs --root <root>`) are read by `src/lib/games/runners/`: each root's `night.json`, schedule, lane states,
 cost and last commit. The Hall shows the lanes that run now, and the combat lab looks for tables in their worktrees. Nothing is written in a runner root.
+The board names an unreadable or damaged `state.json` on its lane and keeps the other lanes visible. A missing state file means no sessions have been recorded.
 When none of the named roots is on disk, the newest three night folders stand in.
 
 ## Quest packages (gtai)
@@ -309,10 +310,10 @@ them, line by line, in play order. The page itself is described in [ui-shell.md]
   browser fetch and signed with a per-process secret (10 minutes). The CLI and agent tools are refused 403
   (`src/__tests__/api/voice-gate.test.ts`). The limit is written down: a local process that forges browser
   headers passes; the gate stops accidents and the agent path, not an adversary. In the page, **Approve unlocks
-  only after the take has been played through** (80 %, `voiceAudio.tsx` `HEARD_FRACTION`): a UI guard against
+  only after the browser reports playback covering 80 % of the take** (`castingRule.ts` `HEARD_FRACTION`): a UI guard against
   approving unheard audio (registry `hitl-approval`, rubber-stamping), not part of the server gate; Reject stays open.
   Cast works the same way for a voice with a preview (a stock voice has none and is judged by its takes). In a casting
-  round, here and in the Hall, 80 % must really have sounded: a jump to the end does not count (`castingRule.ts`).
+  round, here and in the Hall, the same playback threshold applies. Seeking and reaching the end add no coverage by themselves.
   The page (`src/components/workroom/gate.ts`) renews its token at half-life and on focus or
   visibility, keeps a still-good one when a renewal fails, and sends a write once more, with a new token, only when it
   was refused for the token alone (`GATE_TOKEN_REFUSED`, `OPERATOR_TOKEN_REFUSED` in `gateHeader.ts`). Every Voice
@@ -363,7 +364,9 @@ them, line by line, in play order. The page itself is described in [ui-shell.md]
   `audio` only when it is a String) and `audioTake: { takeId, voiceId, model }` beside it. Unproven lines are not
   touched, so a temp voice the game's audio lane set stays until its line is proven here. A line an earlier
   export left in the game (`audioTake`) whose take is no longer proven (text edit, re-cast) is listed as
-  `stale` in the report and left as is: what the game plays is the owner's call. The game root is
+  `stale` in the report, including when a replacement fails to master or write. The report names the line
+  and the take still recorded in the game. Export copies the replacement beside the live Ogg and renames it
+  into place after the copy succeeds, so a failed copy leaves the audio the game plays intact. The game root is
   `gameRootFor` (`POF_GAME_ROOT_GTAI` points tests at a fixture). Every written file is **mastered**
   (`mastering.ts`) the way the game's own processor (`tools/audio/process.py`) renders voice: mono, 44.1 kHz,
   `loudnorm` to the target the game declares in `project/data/tables/audio_mix.json` (`loudness.voice_lufs`,

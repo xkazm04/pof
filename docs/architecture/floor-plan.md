@@ -85,6 +85,7 @@ proven says why (`unproven`: a failing check, no readable file, a changed file).
   catalog with rows that the file does not name still gets a room, under its id in words. Nothing in code adds a record: where
   nobody has written a screen's flow, a clip's state machine or a currency's money flows, the page says that.
 - **Honest states.** `missing`, `unknown` and `not applicable` are three things. A number with no source is absent, never 0.
+  The loot page compares the catalog drop chance with the worked design's recorded normal enemy chance when both are available.
 - **A step's reason has one author.** `read/stepReason.ts` words why a production step stands where it does, for rooms and
   records alike. The check's original text stays with the record and is read under Sources only.
 - **A name has one author.** `read/recordName.ts` names a catalog row for the room, the record, Browse and Find. Every room opens
@@ -201,7 +202,7 @@ the server's models are not read.
 and callers of one key share a request. `data/live.ts` refreshes on the game's status stream and when the tab comes back.
 After a successful write call `invalidateFloor(gameId)`. A surface starts from `source.peek`, does not key on the identity
 of `source`, and keeps what it shows when a background check fails. A room keeps each part it already has the same way
-(`rooms/useRoomData.ts`); with nothing to keep it says that the read failed, with **Try again**, never that the room is empty.
+(`rooms/useRoomData.ts`). If the room has no rows, facts, lists or cards to keep, it shows the read failure and **Try again**.
 
 A confirmed 404 drops the cached model and tells surfaces that may still show it.
 
@@ -323,6 +324,9 @@ those records. A record page links back to the rules it breaks.
 A room nothing measures offers a request for the agent; an address that names no room of the game offers none.
 
 - **One index per collection** (`rooms/model/visibleIds.ts`, `roomIndex`), shared by the room and the record page's pager.
+- **Search matches names in the script they are written in.** Common accents and apostrophes are folded.
+- **The coverage strip opens the page containing the chosen row.** The page number follows the table's display order,
+  including damaged rows placed first.
 - **What a filter offers is what the list holds.** Acts head a story room and are not rows of it (`storyEntries`), so they
   are not counted. A value is worded by `filterWords` (`rooms/model/columns.ts`), in the form and on the tag alike.
 - **The keys walk `data-pick`** (`rooms/useRoomKeys.ts`): the number of a record in its list. Each one takes the focus, also
@@ -360,7 +364,8 @@ Every row of every room opens a record. A kind is four files:
 
 **Links.** A link from a game's own record is followed to any page Poof has, and the target's page lists the records that
 name it, with the writer's reason (`read/linkTargets.ts`, `read/l2/linked.ts`). A link that leads nowhere is shown by name
-as not found. A page lists at most 40 such links and says how many more there are.
+as not found. The reader adds at most 40 resolved links and lists at most 40 unresolved targets. The omitted count includes
+entries beyond either limit and any omissions already reported by the page.
 
 **Open the proof.** Where a record or decision page says something is done, passed or failed and a file is named for it, one
 control opens that file (`l2/proof/`, the payload's `open` from `read/proof/open.ts`): pictures, videos, models and
@@ -447,7 +452,8 @@ The Hall writes the owner's decisions (through the status, Studio and thought do
 - **A question with options can end with several kept.** With two or more marked keep and none chosen, "Finish with N kept"
   (`F`) turns the reply to it and Confirm sends it; `Y` and `X` keep and drop the option in focus (`hall/finish.ts`).
 - **Confirm draft names the draft that was read.** An agent can draft again on an answered decision, so the page shows the
-  draft and the recorded answer apart, and the door refuses a draft that was replaced since (`reply.ts`, `draftOf`).
+  draft and the recorded answer apart. Confirm sends the displayed draft, including at the 4,000-character limit.
+  The door checks it against the stored proposal before recording the answer (`reply.ts`, `draftOf`).
 - **An item leaves the queue when it is answered, and comes back when the game moves past the answer**: a newer round or
   draft, or a click the agent could not apply (`docket.ts`, `recordedNow`). A problem whose choice the agent has not applied
   yet waits for the agent, also after a reload. **Answer again** opens any of them for another answer. A click the agent

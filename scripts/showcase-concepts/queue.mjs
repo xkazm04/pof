@@ -3,7 +3,7 @@
  * showcase-concepts step 2: build the codex-draw queue, one GAMEPLAY SCREENSHOT per concept (screens.mjs + looks.mjs).
  * The concept's own artDirection/imagePrompt are not used: they describe illustration media and cannot be matched in-engine.
  *   node scripts/showcase-concepts/queue.mjs --out <dir> [--only slug,slug] [--file queue.json]
- * Images land in <out>/img/<genre>--<slug>.png. Exits 1 when a concept has no screen or names an unknown look.
+ * Images land in <out>/img/<genre>--<slug>.png. Exits 1 when a selected concept has no screen or names an unknown look.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -41,9 +41,9 @@ const problems = [];
 for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.json')).sort()) {
   const j = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
   for (const c of j.concepts) {
+    if (only && !only.includes(c.slug)) continue;
     const s = SCREENS[c.slug];
     if (!s || !LOOKS[s.look]) { problems.push(`${j.genre}/${c.slug}: ${s ? `unknown look ${s.look}` : 'no screen'}`); continue; }
-    if (only && !only.includes(c.slug)) continue;
     q.push({ name: `${j.genre}--${c.slug}`, prompt: prompt(c, s) });
   }
 }

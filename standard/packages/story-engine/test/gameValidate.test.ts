@@ -191,10 +191,37 @@ describe("the findings say where and what", () => {
     const g: Game = { ...CLEAN, flags: [{ name: "trust", type: "bool", initial: 1 }, CLEAN.flags[1]!] };
     expect(validateGame(g)).toEqual([{ kind: "flag-out-of-domain", at: "trust", message: "`trust` starts at 1, outside its bool domain." }]);
   });
-  it("false-choice compares writes as a set, not a list", () => {
+  it("false-choice ignores interleaving between different flags", () => {
     const sets = [{ flag: "coins", op: "add", value: 1 }, { flag: "trust", op: "set", value: true }] as const;
     const g = bend("s-3", (s) => ({ ...s, choices: [choice("c5", "s-4", { sets }), choice("c16", "s-4", { sets: [sets[1], sets[0]] })] }));
     expect(kinds(g)).toEqual(["false-choice"]);
+  });
+  it("false-choice preserves same-flag write order even across many intervening writes", () => {
+    const deposit = { flag: "coins", op: "add", value: 2 } as const;
+    const empty = { flag: "coins", op: "set", value: 0 } as const;
+    const otherWrites = Array.from({ length: 6 }, () => ({ flag: "trust", op: "set", value: true } as const));
+    const g = bend("s-2", (s) => ({
+      ...s,
+      choices: [
+        choice("empty-then-deposit", "s-2", { sets: [empty, ...otherWrites, deposit] }),
+        choice("deposit-then-empty", "s-2", { sets: [deposit, ...otherWrites, empty] }),
+        choice("same-order", "s-2", { sets: [...otherWrites, empty, deposit] }),
+      ],
+    }));
+    expect(validateGame(g).filter((f) => f.kind === "false-choice").map((f) => [f.screenId, f.at]))
+      .toEqual([["s-2", "same-order"]]);
+  });
+
+  it("false-choice treats absent and empty writes alike and distinguishes a single write to the same missing target", () => {
+    const g = bend("s-2", (s) => ({
+      ...s,
+      choices: [
+        choice("absent-writes", "s-404"),
+        choice("empty-writes", "s-404", { sets: [] }),
+        choice("single-write", "s-404", { sets: [{ flag: "coins", op: "set", value: 0 }] }),
+      ],
+    }));
+    expect(validateGame(g).filter((f) => f.kind === "false-choice").map((f) => f.at)).toEqual(["empty-writes"]);
   });
 });
 

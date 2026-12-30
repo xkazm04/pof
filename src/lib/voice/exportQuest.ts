@@ -72,23 +72,25 @@ async function writeQuestLines(
   const lines = listLines(db, gameId).filter((l) => l.questId === questId);
   if (lines.length === 0) return { ok: false, error: `no queue lines for quest ${questId}` };
   const takes = listTakes(db, gameId, questId);
+  const takesByLine = new Map<string, typeof takes>();
+  for (const take of takes) {
+    const mine = takesByLine.get(take.lineId);
+    if (mine) mine.push(take);
+    else takesByLine.set(take.lineId, [take]);
+  }
   const mastering = voiceMasterTarget(gameRoot);
   const report: ExportReport = { questId, written: [], skipped: [], stale: [], mastering, questFile };
   const inGame = exportedTakes(questFile);
   const audioByLine = new Map<string, { path: string; takeId: string; voiceId: string; model: string }>();
   const ctx = voiceCtx(db, gameId);
   for (const line of lines) {
-    const mine = takes.filter((t) => t.lineId === line.lineId);
+    const mine = takesByLine.get(line.lineId) ?? [];
     const st = lineState(line, mine, ctx);
     const take = st.approvedTakeId ? mine.find((t) => t.id === st.approvedTakeId) : undefined;
     if (!take) {
       const why = whyNotProven(line, mine, ctx);
       const outOfDate = mine.some((t) => t.verdict === 'approved' && staleReason(t, line, ctx) !== null);
       report.skipped.push({ lineId: line.lineId, code: outOfDate ? 'stale-approval' : 'no-approval', reason: `not proven (${st.state})${why ? `: ${why}` : ''}` });
-      const played = inGame.get(line.lineId);
-      const playedTake = played ? mine.find((t) => t.id === played) : undefined;
-      const playedWhy = playedTake ? staleReason(playedTake, line, ctx) : null;
-      if (played) report.stale.push({ lineId: line.lineId, takeId: played, reason: `the game still plays take ${played.slice(0, 8)}, no longer proven here (${st.state}${playedWhy ? `: ${playedWhy}` : ''})` });
       continue;
     }
     const rel = `assets/audio/voice/${questId}/${line.lineId}.ogg`;
@@ -98,10 +100,13 @@ async function writeQuestLines(
       .catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : String(e) }));
     if (!m.ok) { report.skipped.push({ lineId: line.lineId, code: 'convert-failed', reason: m.error }); continue; }
     const treatment = m.data.treatment ?? undefined;
+    const staged = `${dst}.${process.pid}.${randomUUID()}.tmp`;
     try {
       fs.mkdirSync(path.dirname(dst), { recursive: true });
-      fs.copyFileSync(m.data.file, dst);
+      fs.copyFileSync(m.data.file, staged);
+      fs.renameSync(staged, dst);
     } catch (e) { // e.g. the running game holds the file: this line waits, the others and the record go on
+      try { fs.rmSync(staged, { force: true }); } catch { /* report the write failure even if cleanup also fails */ }
       report.skipped.push({ lineId: line.lineId, code: 'write-failed', reason: `could not write ${rel}: ${e instanceof Error ? e.message : String(e)}` });
       continue;
     }
@@ -109,6 +114,18 @@ async function writeQuestLines(
     audioByLine.set(line.lineId, { path: `res://${rel}`, takeId: take.id, voiceId: take.providerVoiceId, model: take.settings.model });
     const onLevel = lufs === null ? null : Math.abs(lufs - mastering.lufs) <= MASTER_TOLERANCE_LU;
     report.written.push({ lineId: line.lineId, path: `res://${rel}`, takeId: take.id, lufs, onLevel, ...(treatment ? { treatment } : {}) });
+  }
+  for (const line of lines) {
+    const played = inGame.get(line.lineId);
+    if (!played || audioByLine.has(line.lineId)) continue;
+    const mine = takesByLine.get(line.lineId) ?? [];
+    const take = mine.find((t) => t.id === played);
+    const why = take ? staleReason(take, line, ctx) : 'take missing from this line';
+    if (!why && take?.verdict === 'approved') continue;
+    const { state } = lineState(line, mine, ctx);
+    const detail = why ?? 'take is not approved';
+    const reason = state === 'proven' ? detail : `${state}: ${detail}`;
+    report.stale.push({ lineId: line.lineId, takeId: played, reason: `the game still plays take ${played.slice(0, 8)}, no longer proven here (${reason})` });
   }
   if (audioByLine.size > 0) {
     const raw = fs.readFileSync(questFile, 'utf8');
@@ -135,8 +152,8 @@ async function writeQuestLines(
 /** line id -> the take id an earlier Voice-room export left in the game (`audioTake.takeId`). */
 function exportedTakes(questFile: string): Map<string, string> {
   try {
-    const q = JSON.parse(fs.readFileSync(questFile, 'utf8')) as { lines?: Array<{ id: string; audioTake?: { takeId?: unknown } }> };
-    return new Map((q.lines ?? []).flatMap((l) => (typeof l.audioTake?.takeId === 'string' ? [[l.id, l.audioTake.takeId] as [string, string]] : [])));
+    const q = JSON.parse(fs.readFileSync(questFile, 'utf8')) as { lines?: Array<{ id: string; audio?: unknown; audioTake?: { takeId?: unknown } }> };
+    return new Map((q.lines ?? []).flatMap((l) => (typeof l.audio === 'string' && l.audio && typeof l.audioTake?.takeId === 'string' ? [[l.id, l.audioTake.takeId] as [string, string]] : [])));
   } catch {
     return new Map();
   }

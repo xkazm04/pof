@@ -1,6 +1,6 @@
 /** A room that cannot be read is not an empty room, and a failed check never takes away what is on the page. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import RoomPage from '@/components/floor/rooms/RoomPage';
 import { fixtureSource, type FloorSource } from '@/components/floor/data/floorSource';
 
@@ -36,6 +36,31 @@ describe('a room whose read fails', () => {
     expect(rows(c)).toBe(8);
     expect(c.querySelectorAll('a[data-role="l1-table-row"]')).toHaveLength(links);
     expect(c.querySelectorAll('[data-role="l1-rail"] nav button').length).toBeGreaterThan(1);
+  });
+
+  it.each(['absent collection', 'empty collection', 'rejected read'])('offers a retry after an empty room refresh fails (%s)', async (scenario) => {
+    const result = await fixtureSource.l1('rtai', 'characters');
+    if (!result.ok || !result.data) throw new Error('Expected the character fixture');
+    const collection = scenario === 'empty collection'
+      ? { ...result.data, rows: [], facts: [], lists: [], cards: [] }
+      : null;
+    const { container: c, rerender } = render(page({ ...fixtureSource, l1: async () => ({ ok: true, data: collection }) }));
+    await screen.findByTestId('room-empty');
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    let broken = true;
+    rerender(page({ ...fixtureSource, l1: async (game, room) => {
+      if (!broken) return fixtureSource.l1(game, room);
+      if (scenario === 'rejected read') throw new Error('the server answered 500');
+      return no();
+    } }));
+    expect((await screen.findByRole('alert')).textContent).toContain('the server answered 500');
+    expect(screen.queryByTestId('room-empty')).toBeNull();
+
+    broken = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(rows(c)).toBe(result.data?.rows.length));
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
 

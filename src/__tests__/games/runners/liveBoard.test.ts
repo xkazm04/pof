@@ -52,3 +52,30 @@ it('a git that never answers leaves the lane without a commit, not without a boa
   expect(live.roots[0].lanes).toHaveLength(6);
   expect(live.roots[0].lanes[0]).not.toHaveProperty('lastCommit');
 });
+
+it('identifies a damaged lane state and still reads every other lane', async () => {
+  const stateFile = (id: string) => path.join(tmp, 'logs', id, 'state.json');
+  const session = { n: 1, code: 0, billing: 'api', costUsd: 2 };
+  const history = Array.from({ length: 1_000 }, (_, i) => ({ ...session, n: i + 1 }));
+  fs.writeFileSync(stateFile('b'), JSON.stringify({ iterations: history }));
+  fs.writeFileSync(stateFile('c'), JSON.stringify({ iterations: [] }));
+  fs.writeFileSync(stateFile('a'), JSON.stringify({ iterations: [session] }));
+  const readLanes = async () => (await readLanesBoardLive('gtai', {
+    now: () => NOW, config: { roots: [tmp] }, git: async () => '',
+  })).roots[0].lanes;
+  const before = await readLanes();
+  expect(before[0]).toMatchObject({ id: 'a', iterations: 1, costUsd: 2 });
+  expect(before[1]).toMatchObject({ id: 'b', iterations: 1_000, costUsd: 2_000 });
+  expect(before[2]).toMatchObject({ id: 'c', iterations: 0 });
+  expect(before[3]).toMatchObject({ id: 'd', iterations: 0 });
+  expect(before[2].stateUnreadable).toBeUndefined();
+  expect(before[3].stateUnreadable).toBeUndefined();
+
+  fs.writeFileSync(stateFile('a'), JSON.stringify({ iterations: [...history, null] }));
+  const [damaged, ...others] = await readLanes();
+  expect(damaged).toMatchObject({
+    id: 'a',
+    stateUnreadable: expect.stringContaining('logs/a/state.json can not be read (iterations[1000] is not a JSON object)'),
+  });
+  expect(others).toEqual(before.slice(1));
+});

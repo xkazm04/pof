@@ -133,7 +133,7 @@ export interface WorldRuntime {
    * with an Error containing `the executor reports a loss`: the caller must destroy, init and call `deviceLost()` first.
    */
   settle(maxTicks?: number): Promise<TickReport>;
-  /** The locked frame of the last completed step, for the camera that step used: culled unless `cull` is false, LODs chosen. */
+  /** The locked frame with the last completed step's tick and camera, culled unless `cull` is false, with LODs chosen. */
   frame(viewport: { width: number; height: number }, o?: { cull?: boolean; debugRole?: TextureRole }): FrameRequest;
   /** The last completed step's account; with no camera `settled` is false and `instances` is empty. */
   trace(): RuntimeTrace;
@@ -206,6 +206,7 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
   let seq = 0;
   let revision = 0;
   let tickNo = 0;
+  let completedTick = 0;
   let frameNo = 0;
   let settled = false;
   let dirty = true;
@@ -495,11 +496,13 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
     }
   }
 
-  function report(r: { applied: boolean; bytes: number; delivery: number; upload: number } | undefined, w: { changed: boolean; ms: number } | undefined, decode = { ms: 0, workMs: 0 }): TickReport {
-    return {
+  function completeStep(r: { applied: boolean; bytes: number; delivery: number; upload: number } | undefined, w: { changed: boolean; ms: number } | undefined, decode = { ms: 0, workMs: 0 }): TickReport {
+    const report: TickReport = {
       tick: tickNo, settled, pending: pendingCount(), batches: (w?.changed ? 1 : 0) + (r?.applied ? 1 : 0), uploadedBytes: r?.bytes ?? 0, revision,
       ms: { decode: decode.ms, decodeWork: decode.workMs, delivery: r?.delivery ?? 0, upload: (r?.upload ?? 0) + (w?.ms ?? 0) }, problems: problems.splice(0),
     };
+    completedTick = report.tick;
+    return report;
   }
 
   /** Rule C (R21): what settle and releaseAll reject with while the executor is lost, instead of ticking to their limit. */
@@ -510,7 +513,7 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
     if (!lossReported) problems.push('the executor reports a loss');
     lossReported = true;
     settled = false;
-    return report(r, undefined, decode);
+    return completeStep(r, undefined, decode);
   }
 
   async function step(): Promise<TickReport> {
@@ -547,7 +550,7 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
     // deviceLost() ran while this step waited on the old executor: everything below belongs to the old device.
     if (deviceGen !== epoch) {
       settled = false;
-      return report(undefined, undefined, h);
+      return completeStep(undefined, undefined, h);
     }
     if (r.lost) return lostStep(r, h);
     const w = applyWorldStep(stepCam);
@@ -558,7 +561,7 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
     settled = cameraGen === stepGen && !w.failed && isSettled(stepCamera);
     shownCam = stepCam;
     shownPose = stepCamera;
-    return report(r, w, h);
+    return completeStep(r, w, h);
   }
 
   /**
@@ -641,7 +644,7 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
     frame(viewport, fo = {}) {
       const pose = shownPose ?? { x: g.originX, y: 100, z: g.originZ, yaw: 0, pitch: -Math.PI / 2, fovY: 1, near: 0.5, far: 4000 };
       const live = binder.live();
-      const f = planFrame(live, pose, viewport, { frame: frameNo++, tick: tickNo, ...fo });
+      const f = planFrame(live, pose, viewport, { frame: frameNo++, tick: completedTick, ...fo });
       const byHandle = new Map(live.map((l) => [l.handle, l]));
       const groups = new Set<string>();
       let triangles = 0;

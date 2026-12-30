@@ -40,6 +40,9 @@ There is one starter per marketplace genre id (`apps/marketplace/data/genres.jso
 | `art/` | The starter's pictures as `.webp`, at most 1.5 MB per starter in total. |
 | `README.md` | What the game is, how to play it, and its controls. |
 
+Both `game.poof.json` and `theme.json` must contain JSON objects. The starter-kit checker
+reports each invalid file and exits with status 1 when it finds problems.
+
 ### theme.json
 
 ```json

@@ -8,7 +8,7 @@
 //            them: "six hundred and fourteen", "six-fourteen", "six oh four", "nineteen twenty-six", "three thousand".
 //   NAMES    every capitalised word that does not open a sentence, less a few honorifics (Madame, Mr, Dr...) and the words
 //            of the game's own role and place names (`common`), which the player sees as a speaker or a place anyway.
-//            Found again whole-word, any case, a possessive included.
+//            Found again whole-word, any case, a possessive included. Names are compared in Unicode NFC.
 //
 // A name a player legitimately knows (the premise's) is still a token: the finding names it and the author decides. A
 // single digit and a name that opens a sentence are not tokens: too common to tell a leak from a coincidence. Pure.
@@ -43,8 +43,8 @@ export function spokenForms(n: number): readonly string[] {
 }
 
 const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const NOT_WORD = "(?<![\\p{L}\\p{N}])";
-const END_WORD = "(?![\\p{L}\\p{N}])";
+const NOT_WORD = "(?<![\\p{L}\\p{M}\\p{N}])";
+const END_WORD = "(?![\\p{L}\\p{M}\\p{N}])";
 
 /** The digit runs of `text`, thousands separators dropped. */
 function numbersIn(text: string): readonly string[] {
@@ -53,18 +53,19 @@ function numbersIn(text: string): readonly string[] {
 
 /** The words of `names` (role and place names), lower-cased: never tokens. */
 export function commonWords(names: readonly string[]): ReadonlySet<string> {
-  return new Set(names.flatMap((n) => n.toLowerCase().split(/[^\p{L}\p{N}]+/u)).filter((w) => w !== ""));
+  return new Set(names.flatMap((n) => n.normalize("NFC").toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u)).filter((w) => w !== ""));
 }
 
 /** The distinctive tokens of a secret's text, each once, in the order it holds them. */
 export function secretTokens(text: string, common: ReadonlySet<string> = new Set()): readonly SecretToken[] {
   const out = new Map<string, SecretToken>();
   for (const n of numbersIn(text)) if (n.length >= 2 && !out.has(`n:${n}`)) out.set(`n:${n}`, { kind: "number", text: n });
-  for (const m of text.matchAll(/\p{Lu}[\p{L}'’-]*/gu)) {
+  const normalized = text.normalize("NFC");
+  for (const m of normalized.matchAll(/\p{Lu}[\p{L}\p{M}'’-]*/gu)) {
     const word = m[0].replace(/['’]s$/u, "").replace(/['’-]+$/u, "");
-    const before = text.slice(0, m.index).replace(/[\s"'“‘(«\[]+$/u, "");
+    const before = normalized.slice(0, m.index).replace(/[\s"'“‘(«\[]+$/u, "");
     if (before === "" || /[.!?:;—]$/u.test(before) || word.length < 2) continue;
-    const parts = word.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w !== "");
+    const parts = word.toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter((w) => w !== "");
     if (parts.every((w) => HONORIFICS.has(w) || common.has(w))) continue;
     if (!out.has(`w:${word.toLowerCase()}`)) out.set(`w:${word.toLowerCase()}`, { kind: "name", text: word });
   }
@@ -86,5 +87,5 @@ function spokenRe(n: string): RegExp {
 export function tokenIn(token: SecretToken, text: string): boolean {
   if (text === "") return false;
   if (token.kind === "number") return numbersIn(text).includes(token.text) || spokenRe(token.text).test(text);
-  return new RegExp(`${NOT_WORD}${escape(token.text)}${END_WORD}`, "iu").test(text);
+  return new RegExp(`${NOT_WORD}${escape(token.text.normalize("NFC"))}${END_WORD}`, "iu").test(text.normalize("NFC"));
 }
