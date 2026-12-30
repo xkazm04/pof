@@ -18,11 +18,13 @@ export interface StatusChangedEvent {
 }
 
 type Listener = (e: StatusChangedEvent) => void;
+type SeriesListener = (series: NonNullable<StatusChangedEvent['series']>) => void;
 interface Channel { seq: number; events: StatusChangedEvent[]; listeners: Set<Listener> }
-interface Registry { channels: Map<string, Channel> }
+interface Registry { channels: Map<string, Channel>; seriesListeners?: Set<SeriesListener> }
 
 const g = globalThis as typeof globalThis & { __pofGameStatusEvents?: Registry };
 const reg: Registry = (g.__pofGameStatusEvents ??= { channels: new Map() });
+const seriesListeners = (reg.seriesListeners ??= new Set());
 
 function channel(gameId: string): Channel {
   let c = reg.channels.get(gameId);
@@ -43,7 +45,16 @@ export function publishStatusChanged(gameId: string, at: string, series?: Status
 }
 
 export function publishSeriesStatusChanged(id: string, games: readonly string[], at: string): void {
-  for (const game of games) publishStatusChanged(game, at, { id, games });
+  const series = { id, games };
+  for (const game of games) publishStatusChanged(game, at, series);
+  for (const listener of seriesListeners) {
+    try { listener(series); } catch (e) { logger.warn('[game-status-events] a series subscriber threw; detaching it', e); seriesListeners.delete(listener); }
+  }
+}
+
+export function subscribeSeriesStatus(listener: SeriesListener): () => void {
+  seriesListeners.add(listener);
+  return () => { seriesListeners.delete(listener); };
 }
 
 /** Replay every buffered event with `seq > after`, then follow live. Returns the unsubscribe. */

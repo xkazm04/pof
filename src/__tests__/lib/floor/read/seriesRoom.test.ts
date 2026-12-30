@@ -2,7 +2,7 @@ import Database from 'better-sqlite3';
 import fs from 'node:fs';
 import path from 'node:path';
 import { NextRequest } from 'next/server';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { GET as GET_PLAN } from '@/app/api/games/[gameId]/floor/route';
 import { GET as GET_STREAM } from '@/app/api/games/[gameId]/status/stream/route';
 import { doorsOf } from '@/components/floor/rooms/model/doors';
@@ -55,7 +55,7 @@ it('refreshes conditionally read plans for every member after committed canon an
     fs.writeFileSync(path.join(root, 'pof.game.json'), JSON.stringify({
       format: 'pof.game/1', id, title: id, engine: { kind: 'other', name: 'Bevy' },
     }));
-    expect(registerGame(root).ok).toBe(true);
+    expect(registerGame(root, { repoRoot: path.join(path.dirname(root), 'poof') })).toMatchObject({ ok: true });
     expect(setRecords(id, { collection: 'fixtures', label: 'Fixtures', records: [{ id: 'flood', name: 'Flood' }] }, { db }).ok).toBe(true);
   }
   expect(setSeries(series, { series: { title: 'The Shore', parts: games.map((game) => ({ game, label: game, place: 'main' })) } }, { db }).ok).toBe(true);
@@ -74,24 +74,30 @@ it('refreshes conditionally read plans for every member after committed canon an
     expect(warm.status).toBe(304);
     expect(warm.headers.get('server-timing')).toContain('"kept"');
   }
-  const stream = await GET_STREAM(new NextRequest(`http://localhost:3000/api/games/${games[0]}/status/stream?after=${Number.MAX_SAFE_INTEGER}`),
-    { params: Promise.resolve({ gameId: games[0] }) });
+  const stream = await GET_STREAM(new NextRequest(`http://localhost:3000/api/games/pof/status/stream?after=${Number.MAX_SAFE_INTEGER}`),
+    { params: Promise.resolve({ gameId: 'pof' }) });
   const reader = stream.body!.getReader();
-  try {
+  const frames: string[] = [];
+  const pump = (async () => {
     const decode = new TextDecoder();
-    expect(decode.decode((await reader.read()).value)).toBe(': open\n\n');
-    expect(decode.decode((await reader.read()).value)).toBe(`data: ${JSON.stringify({
-      type: 'series.current', series: { id: series, games },
-    })}\n\n`);
-  } finally { await reader.cancel(); }
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) return;
+      frames.push(decode.decode(value));
+    }
+  })();
+  const frame = (type: string) => `data: ${JSON.stringify({ type, series: { id: series, games } })}\n\n`;
   const heard: StatusChangedEvent[] = [];
   const stops = games.map((id) => subscribeStatus(id, lastStatusSeq(id), (event) => heard.push(event)));
   try {
+    await vi.waitFor(() => expect(frames).toEqual([': open\n\n', frame('series.current')]));
     expect(setCanon(series, { entries: games.map((game, i) => ({
       id: 'flood-' + i, kind: 'event', says: 'The harbour flooded.', since: games[0], about: [], weight: 'open',
       from: { game, node: 'record:fixtures/flood' }, quote: 'The harbour flooded.',
     })) }, { db }).ok).toBe(true);
     expect(heard.splice(0)).toMatchObject(games.map((gameId) => ({ gameId, series: { id: series, games } })));
+    await vi.waitFor(() => expect(frames.slice(2)).toEqual([frame('series.changed')]));
+    frames.length = 2;
     for (const id of games) {
       const changed = await plan(id);
       expect(changed.status).toBe(200);
@@ -104,6 +110,7 @@ it('refreshes conditionally read plans for every member after committed canon an
       must: { kind: 'has', path: 'summary' },
     }] }, { db }).ok).toBe(true);
     expect(heard).toMatchObject(games.map((gameId) => ({ gameId, series: { id: series, games } })));
+    await vi.waitFor(() => expect(frames.slice(2)).toEqual([frame('series.changed')]));
     for (const id of games) {
       const changed = await plan(id);
       expect(changed.status).toBe(200);
@@ -111,5 +118,9 @@ it('refreshes conditionally read plans for every member after committed canon an
       expect(model.areas.find((area) => area.id === RULES_ROOM)?.metrics).toContainEqual(
         expect.objectContaining({ label: 'broken', value: 1 }));
     }
-  } finally { for (const stop of stops) stop(); }
+  } finally {
+    for (const stop of stops) stop();
+    await reader.cancel();
+    await pump;
+  }
 });

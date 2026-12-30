@@ -26,6 +26,13 @@ const entry: CanonEntry = {
 const stand = (fields: Omit<Stand, 'by' | 'at'>): Stand => ({ ...fields, by: 'Writer', at: '2026-12-30' });
 
 describe('carryOf', () => {
+  it('reports a broken rule even when an earlier part left the entry out', () => {
+    const parts = carryOf(series, [entry], [
+      stand({ game: 'second', entry: entry.id, state: 'left out', why: 'The lamp stays home.', gives: true }),
+    ], { nodeThere: () => true, broken: (game) => game === 'third' ? 'The lamp rule is broken.' : undefined });
+    expect(parts[2].entries).toMatchObject([{ entry: entry.id, state: 'against', what: 'The lamp rule is broken.' }]);
+  });
+
   it('uses the last stand, applies inclusive bounds, keeps change wording in order and reports missing proof', () => {
     const canon = [entry, { ...entry, id: 'short', until: 'second' }, { ...entry, id: 'missing' },
       { ...entry, id: 'later', since: 'third' }, { ...entry, id: 'broken' }];
@@ -90,6 +97,36 @@ describe('carryOf', () => {
     expect(result[39].counts['not said']).toBe(5000);
     expect(performance.now() - start).toBeLessThan(1000);
   });
+});
+
+it('preserves legacy changes to fixed canon and leaves legacy open changes unconfirmed', () => {
+  const db = new Database(':memory:');
+  try {
+    db.exec(`CREATE TABLE gs_carry (
+      series_id TEXT NOT NULL, entry TEXT NOT NULL, game_id TEXT NOT NULL, body_json TEXT NOT NULL,
+      by TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (series_id, entry, game_id)
+    );
+    CREATE TABLE gs_canon (
+      series_id TEXT NOT NULL, id TEXT NOT NULL, seq INTEGER NOT NULL, body_json TEXT NOT NULL,
+      by TEXT NOT NULL, updated_at TEXT NOT NULL, removed_at TEXT, removed_why TEXT,
+      PRIMARY KEY (series_id, id)
+    );`);
+    const fixed = { ...entry, weight: 'fixed' as const };
+    const open = { ...entry, id: 'open-lamp' };
+    const body = JSON.stringify({ state: 'changed', says: 'The lamp burns gold.', why: 'New fuel.' });
+    for (const [seq, canon] of [fixed, open].entries()) {
+      db.prepare("INSERT INTO gs_canon VALUES (?, ?, ?, ?, 'Writer', '2026-12-30', NULL, NULL)")
+        .run(series.id, canon.id, seq, JSON.stringify(canon));
+      db.prepare("INSERT INTO gs_carry VALUES (?, ?, 'second', ?, 'Writer', '2026-12-30')")
+        .run(series.id, canon.id, body);
+    }
+    const stands = listStands(db, series.id);
+    expect(stands.find((stand) => stand.entry === open.id)?.confirmed).toBeUndefined();
+    const parts = carryOf(series, [fixed, open], stands, { nodeThere: () => true, broken: () => undefined });
+    expect(parts[1].entries).toMatchObject([
+      { entry: fixed.id, state: 'changed' }, { entry: open.id, state: 'changed' },
+    ]);
+  } finally { db.close(); }
 });
 
 describe('series storage', () => {
@@ -245,6 +282,12 @@ describe('series storage', () => {
       state: 'against', says: entry.says, what: expect.stringContaining('confirm'),
     });
     const [proposal] = listProposals(db, series.id);
+    const replacement = { entry: entry.id, game: 'pof', state: 'left out', why: 'Keep it at home.' };
+    expect(carry(series.id, { stands: [replacement] }, { db })).toMatchObject({ ok: false, status: 409 });
+    expect(setRecords('pof', { collection: 'lamps', label: 'Lamps', records: [{ id: 'lamp', name: 'Lamp' }] }, { db }).ok).toBe(true);
+    const kept = { entry: entry.id, game: 'pof', state: 'kept', node: 'lamps/lamp' };
+    expect(carry(series.id, { stands: [kept] }, { db })).toMatchObject({ ok: false, status: 409 });
+    expect(readCanon(db, revised).entries[0].carry.pof).toMatchObject({ state: 'against', stand: change });
     expect(acceptCanon(series.id, { proposalId: proposal.id }, { db, owner: true }).ok).toBe(true);
     expect(readCanon(db, revised).entries[0].carry.pof).toMatchObject({ state: 'changed', says: change.says });
     expect(removeCanon(series.id, { ids: [entry.id], reason: 'Obsolete.' }, { db, owner: true }).ok).toBe(true);

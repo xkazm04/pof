@@ -55,7 +55,24 @@ export function ensureSeriesTables(db: Database.Database): void {
     CREATE UNIQUE INDEX IF NOT EXISTS gs_canon_pending_proposal
       ON gs_canon_proposals (series_id, fingerprint) WHERE decision IS NULL;
   `);
-  addMissingColumns(db, 'gs_carry', { confirmed: 'INTEGER NOT NULL DEFAULT 0' });
+  const hasConfirmation = () => db.prepare("SELECT 1 FROM pragma_table_info('gs_carry') WHERE name = 'confirmed'").get();
+  if (!hasConfirmation()) {
+    db.transaction(() => {
+      if (hasConfirmation()) return;
+      addMissingColumns(db, 'gs_carry', { confirmed: 'INTEGER NOT NULL DEFAULT 0' });
+      // Preserve the effective stands on fixed canon at upgrade. Legacy rows have no owner flag.
+      db.exec(`
+        UPDATE gs_carry SET confirmed = 1
+        WHERE CASE WHEN json_valid(body_json) THEN json_extract(body_json, '$.state') END = 'changed'
+          AND EXISTS (
+            SELECT 1 FROM gs_canon
+            WHERE gs_canon.series_id = gs_carry.series_id AND gs_canon.id = gs_carry.entry
+              AND removed_at IS NULL
+              AND CASE WHEN json_valid(gs_canon.body_json) THEN json_extract(gs_canon.body_json, '$.weight') END = 'fixed'
+          )
+      `);
+    }).immediate();
+  }
   if (!db.inTransaction) ready.add(db);
 }
 

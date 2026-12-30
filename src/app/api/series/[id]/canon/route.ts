@@ -1,7 +1,6 @@
 ﻿import { z } from 'zod';
 import { apiError, apiSuccess } from '@/lib/api-utils';
 import { RecordId } from '@/lib/game-status/recordShape';
-import type { CanonEntry } from '@/lib/series/canonShape';
 import { CANON_KINDS, type TimelineItem, type TimelineRead } from '@/lib/series/wire';
 import { CARRY_STATES } from '@/lib/series/carry';
 import { getSeries, getSeriesDb, listCanon, listStands } from '@/lib/series/seriesDb';
@@ -30,17 +29,15 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     if (query.data.view === 'timeline') {
       const { offset = 0 } = query.data;
       const events = listCanon(db, id).filter(({ kind }) => kind === 'event');
-      const byId = new Map(events.map((event) => [event.id, event]));
-      const { parts } = readSeriesCarry(db, series, events, listStands(db, id, [...byId.keys()]));
+      const { parts } = readSeriesCarry(db, series, events, listStands(db, id, events.map(({ id }) => id)));
       const current = new Map<string, string>();
-      const starts = new Map(series.parts.map(({ game }) => [game, [] as CanonEntry[]]));
-      for (const event of events) starts.get(event.since)?.push(event);
       const items: TimelineItem[] = [];
       for (const [index, { game, entries }] of parts.entries()) {
-        for (const event of starts.get(game) ?? []) items.push({ event, game });
-        for (const carry of entries) {
-          const event = byId.get(carry.entry);
-          if (!event || carry.state !== 'changed') continue;
+        const changes = new Map(entries.filter(({ state }) => state === 'changed').map((carry) => [carry.entry, carry]));
+        for (const event of events) {
+          if (event.since === game) items.push({ event, game });
+          const carry = changes.get(event.id);
+          if (!carry) continue;
           const before = current.get(event.id) ?? event.says;
           items.push({ event, game, change: { before, says: carry.says, why: carry.stand?.why } });
           if (series.parts[index].place === 'main' || carry.stand?.gives) current.set(event.id, carry.says);

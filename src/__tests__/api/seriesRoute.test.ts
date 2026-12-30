@@ -43,7 +43,8 @@ it('pages the ordered timeline and places a canon change in the part that made i
       says: `Event ${index}.`, from: { game, node: 'lore:event' }, quote: 'An event.',
     };
   });
-  expect((await put({ op: 'setCanon', entries })).status).toBe(200);
+  const secondEvent = { ...entries[99], id: 'event-second-start' };
+  expect((await put({ op: 'setCanon', entries: [secondEvent, ...entries] })).status).toBe(200);
   expect((await put({ op: 'carry', stands: [{ entry: 'event-000', game: 'pof', state: 'changed', says: 'A new event.', why: 'New evidence.' }] })).status).toBe(200);
   async function page(offset: number) {
     const response = await canon(new Request(timelineUrl + `/canon?view=timeline&offset=${offset}`), timelineCtx);
@@ -51,17 +52,18 @@ it('pages the ordered timeline and places a canon change in the part that made i
     return (await response.json()).data;
   }
   const first = await page(0);
-  expect(first).toMatchObject({ total: 102, nextOffset: 100 });
+  expect(first).toMatchObject({ total: 103, nextOffset: 100 });
   expect(first.items).toHaveLength(100);
-  expect(first.items[99]).toMatchObject({ game: 'pof', event: { id: 'event-099' } });
+  expect(first.items[99]).toMatchObject({ game: 'pof', event: { id: 'event-second-start' } });
   expect(await page(100)).toMatchObject({ nextOffset: null, items: [
     { game: 'pof', event: { id: 'event-000' }, change: { before: 'Event 0.', says: 'A new event.' } },
+    { game: 'pof', event: { id: 'event-099' } },
     { game: 'timeline-third', event: { id: 'event-100' } },
   ] });
   const detailResponse = await detail(new Request(timelineUrl), timelineCtx);
   expect((await detailResponse.json()).data.parts[2]).toMatchObject({
-    counts: { 'not said': 100 },
-    summary: { 'not said': [{ entry: 'event-000', says: 'A new event.' }, { entry: 'event-001', says: 'Event 1.' }] },
+    counts: { 'not said': 101 },
+    summary: { 'not said': [{ entry: 'event-second-start' }, { entry: 'event-000', says: 'A new event.' }] },
   });
 });
 

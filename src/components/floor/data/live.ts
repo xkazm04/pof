@@ -16,21 +16,27 @@ const AWAY_MS = 10_000;
 /** Follow from now on: opening the stream asks once, which covers what the buffered events would announce. */
 const NO_REPLAY = Number.MAX_SAFE_INTEGER;
 
-export function watchGame(gameId: string, refresh: (seriesGames: readonly string[]) => void): () => void {
+export function watchGame(gameId: string, refresh: (seriesGames: readonly string[], refreshOpen: boolean) => void): () => void {
   let es: EventSource | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let last = Date.now();
   let left = Date.now();
 
   const seriesGames = new Set<string>();
+  let refreshOpen = false;
   const now = () => {
     timer = null;
     last = Date.now();
     const games = [...seriesGames];
     seriesGames.clear();
-    refresh(games);
+    const openChanged = refreshOpen || games.includes(gameId);
+    refreshOpen = false;
+    refresh(games, openChanged);
   };
-  const soon = () => { timer ??= setTimeout(now, Math.max(0, SETTLE_MS - (Date.now() - last))); };
+  const soon = (openChanged = true) => {
+    refreshOpen ||= openChanged;
+    timer ??= setTimeout(now, Math.max(0, SETTLE_MS - (Date.now() - last)));
+  };
 
   const open = () => {
     if (es || typeof EventSource === 'undefined') return;
@@ -43,12 +49,12 @@ export function watchGame(gameId: string, refresh: (seriesGames: readonly string
     };
     es.onmessage = (m) => {
       const event = looseObject(String(m.data));
-      if (event?.type !== 'status.changed' && event?.type !== 'series.current') return;
+      if (event?.type !== 'status.changed' && event?.type !== 'series.current' && event?.type !== 'series.changed') return;
       const series = event.series;
       if (series && typeof series === 'object' && 'games' in series && Array.isArray(series.games)) {
         for (const game of series.games) if (typeof game === 'string') seriesGames.add(game);
       }
-      soon();
+      soon(event.type === 'status.changed');
     };
     // What was written before it opened, or while it was broken, was not announced here.
     es.onopen = () => { lineBack(gameId); soon(); };

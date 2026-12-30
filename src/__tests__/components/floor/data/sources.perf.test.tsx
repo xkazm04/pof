@@ -19,7 +19,12 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const count = (tail: string) => asked.filter((u) => u.endsWith(tail)).length;
 
 describe('the open game and the switcher', () => {
-  it.each(['status.changed', 'series.current'])('refreshes warm member plans and switcher summaries after %s', async (type) => {
+  it.each([
+    ['status.changed', 'rtai'],
+    ['series.current', 'rtai'],
+    ['series.changed', 'unrelated'],
+    ['series.current', 'unrelated'],
+  ])('refreshes warm member plans after %s with %s open', async (type, openGame) => {
     class Stream {
       static latest: Stream;
       onmessage?: (message: { data: string }) => void;
@@ -28,7 +33,7 @@ describe('the open game and the switcher', () => {
     }
     vi.stubGlobal('EventSource', Stream);
     const m = await import('@/components/floor/shell/sources');
-    const h = renderHook(() => ({ open: m.useFloorData('rtai'), all: m.useFloorSummaries(['pof', 'rtai']) }));
+    const h = renderHook(() => ({ open: m.useFloorData(openGame), all: m.useFloorSummaries(['pof', 'rtai']) }));
     await waitFor(() => expect(h.result.current.all.size).toBe(2));
     rev = 1;
     act(() => Stream.latest.onmessage?.({ data: JSON.stringify({
@@ -38,7 +43,7 @@ describe('the open game and the switcher', () => {
       const other = h.result.current.all.get('pof');
       expect(other?.ok && other.l0.asOf).toBe('2026-01-01T00:00:01.000Z');
       const open = h.result.current.open;
-      expect(open?.ok && open.l0.asOf).toBe('2026-01-01T00:00:01.000Z');
+      expect(open?.ok && open.l0.asOf).toBe(openGame === 'rtai' ? '2026-01-01T00:00:01.000Z' : '2026-01-01T00:00:00.000Z');
     }, { timeout: 5000 });
     expect(count('gtai/floor')).toBe(0);
   });

@@ -321,10 +321,11 @@ export function carry(id: string, input: unknown, opts: SeriesWriteOpts = {}): W
     });
     if (!opts.owner) {
       const conflicts = changed.flatMap(({ entry, game, input, previous }) => {
-        if (!previous?.confirmed && (entry.weight !== 'fixed' || input.state !== 'changed')) return [];
         const old = storedJson(previous?.body_json);
         const current = old.ok && typeof old.value === 'object' && old.value !== null
           ? StandInputSchema.safeParse({ ...old.value, entry: entry.id, game }).data ?? null : null;
+        const fixedChange = entry.weight === 'fixed' && (input.state === 'changed' || current?.state === 'changed');
+        if (!previous?.confirmed && !fixedChange) return [];
         askProposal(db, at, notify, id, entry.from.game, who,
           { kind: 'carry', current, proposed: { entry: entry.id, game, ...input } },
           `Should the stand on canon "${entry.id}" in "${game}" change?`);

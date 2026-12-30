@@ -59,9 +59,13 @@ For each entry that holds in a part (`since` not after it, `until` not before it
 
 A main part passes on its resolved changes and omissions. A side story passes them on only with `gives: true`. Another telling neither takes
 nor gives canon, and its own source entries are visible at the source. Fixing an open entry puts earlier agent changes against canon until
-the owner confirms them. Stands saved before Poof recorded owner authorization need confirmation when they change fixed canon.
+the owner confirms them. While the entry is fixed, replacing one of those changes also needs an owner decision.
+On upgrade, Poof preserves existing changes on active fixed canon as confirmed. Legacy rows recorded the author name
+without an owner flag, so the upgrade uses the effective fixed stands at migration. Legacy changes on open canon
+still need confirmation if the entry becomes fixed later.
 A kept stand must name a readable node when written. For `outcomes` with `stands: all`,
-a stand says for **each** outcome how the part honours it, and one that is missing makes the whole `not said`, naming it.
+a stand says for **each** outcome how the part honours it. When there is no conflict or inherited omission, a missing
+outcome makes the stand read `not said` and names the missing outcome.
 
 ```ts
 export type CarryState = 'kept' | 'changed' | 'left out' | 'against' | 'not said' | 'not expected';
@@ -89,7 +93,7 @@ There are at most 500 rules per series. A repeated id or a start outside the ser
 `departRule(gameId, { rule, reason, by? })` takes the inherited read id `series~<id>` and records who departed, when and why.
 It also accepts the original series rule id for existing callers.
 The game's rules read marks an inherited rule with `series` and `seriesRule` and uses `series~<id>` as its read id so local ids can coexist.
-The plan and task brief report an agreed departure as `departed` with its reason. A broken rule naming an entry puts that entry against the canon in the part unless the part recorded a departure.
+The plan and task brief report an agreed departure as `departed` with its reason. A broken rule naming an entry puts that entry against the canon in the part even after an inherited omission. A recorded departure resolves the rule conflict.
 The tables are `gs_series_rules` and `gs_rule_departures` in `src/lib/game-status/statusDb.ts`. Their reads and writes live in `src/lib/series/seriesRules.ts`.
 
 ## 5. Work that carries over (`src/lib/series/takeOver.ts`)
@@ -135,12 +139,14 @@ write impact handling so downstream work and the plan can react to the changed r
   says and the door to the node that shows it. Above it, in one sentence each: how much of the canon a part carries, what it goes against, and
   what was not said. Filters by part, state and kind; the keyboard reaches every mark; 5,000 rows stay quick.
 - **One world, in order:** `?view=timeline` on the canon read returns up to 100 items per request in story order. An event begins
-  in its starting part and each resolved change appears in the part that makes it. Activating an item opens that entry at its source or changed stand.
+  in its starting part and each resolved change appears in the part that makes it. Within a part, starts and changes
+  share the stored canon order. Activating an item opens that entry at its source or changed stand.
 - **A game's plan** links to all series at `/series`. Members have a "Carries over" room with counts and a link to their series.
   The empty index explains how to start with registered games and `setSeries`. This game in Find searches canon sourced in or applicable to that game.
 - In the brief of a part, canon that names the task's nodes or has a stand on one of them comes right after the rules, `fixed` first.
   The brief uses the words that hold in that part. The shared brief renderer already applies path redaction to canon because it processes every section. [Game net](game-net.md)
-- A committed canon or inherited-rule edit invalidates previously read plans for the affected series members.
+- A committed canon or inherited-rule edit invalidates previously read plans for the affected series members, even
+  with an unrelated game open. Reconnecting checks warm member plans across series.
 
 Open `/series/<id>` from the Carries over room of a member game. The canon matrix shows up to 200 rows per page
 with room to scroll across the parts. A mark opens the words, reasons and evidence of that stand. The owner can edit or remove an entry from its source mark

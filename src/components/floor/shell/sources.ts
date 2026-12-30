@@ -109,13 +109,13 @@ export function useFloorData(gameId: string): Picked | null {
     const unsubscribe = subscribeFloor(gameId, renew);
     const unmedia = subscribeMedia(gameId, renew);
     const unwatchMedia = watchMedia(gameId);
-    const unwatch = watchGame(gameId, (seriesGames) => {
+    const unwatch = watchGame(gameId, (seriesGames, refreshOpen) => {
       if (seriesGames.includes(gameId)) invalidateFloor(gameId);
-      refreshFloor(gameId, modelsOf(gameId, placeInAddress(window.location.search)));
+      if (refreshOpen) refreshFloor(gameId, modelsOf(gameId, placeInAddress(window.location.search)));
       for (const id of seriesGames) {
-        if (id === gameId || !apiSource.peek?.l0(id)) continue;
+        if (id === gameId) continue;
         invalidateFloor(id);
-        refreshFloor(id, [floorRoutes.l0(id)]);
+        if (apiSource.peek?.l0(id)) refreshFloor(id, [floorRoutes.l0(id)]);
       }
     });
     return () => { live = false; unsubscribe(); unmedia(); unwatchMedia(); unwatch(); if (soon) clearTimeout(soon); };

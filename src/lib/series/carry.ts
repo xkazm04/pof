@@ -59,11 +59,11 @@ export function carryOf(series: Series, canon: readonly CanonEntry[], stands: re
         state = 'against';
         what = stand.node ? `The node "${stand.node}" is ${world.nodeUnreadable?.(game, stand.node) ? 'unreadable' : 'gone'}.`
           : 'No node shows what was kept.';
-      } else if (!stand && inherited?.omittedBy) {
+      } else if (broken) { state = 'against'; what = broken; }
+      else if (!stand && inherited?.omittedBy) {
         state = 'not expected';
         what = `Left out by "${inherited.omittedBy}".`;
       } else if (missingWhat) { state = 'not said'; what = missingWhat; }
-      else if (broken) { state = 'against'; what = broken; }
       else {
         state = stand?.state ?? 'not said';
       }
