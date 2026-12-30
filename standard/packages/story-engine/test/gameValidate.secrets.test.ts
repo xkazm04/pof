@@ -48,6 +48,18 @@ describe("a secret's distinctive tokens", () => {
     expect(secretTokens("Mireille owes Dufresne's cousin 3,000 francs and 7 favours.", common)).toEqual([{ kind: "number", text: "3000" }]);
     expect(secretTokens("She hid it. Lavelle is the alias: Room 9.", common)).toEqual([]);
   });
+  it("combining marks stay with names and common names match across Unicode forms", () => {
+    const alias = "\u0160\u00e1rka";
+    const decomposed = alias.normalize("NFD");
+    const marked = "Lavelle\u0338";
+    expect(secretTokens(`Signed by ${(`${decomposed} `).repeat(40)}and ${marked}.`)).toEqual([
+      { kind: "name", text: alias },
+      { kind: "name", text: marked },
+    ]);
+    expect(secretTokens(`Signed by ${alias}.`, commonWords([decomposed]))).toEqual([]);
+    expect(tokenIn({ kind: "name", text: decomposed }, alias)).toBe(true);
+    expect(tokenIn({ kind: "name", text: "Lavelle" }, marked)).toBe(false);
+  });
   it("a number is found as digits or spoken, never inside a longer number", () => {
     expect(spokenForms(614)).toEqual(["six hundred and fourteen", "six hundred fourteen", "six fourteen"]);
     expect(spokenForms(1926)).toContain("nineteen twenty six");
@@ -84,6 +96,25 @@ describe("secret-in-open-text", () => {
       ["s-2", "lines[l9].text", "40"],
       ["s-2", "lines[l9].text", "Theo"],
     ]);
+  });
+  it("reports a distinctive sealed name written with combining accents in open dialogue", () => {
+    const alias = "\u0160\u00e1rka";
+    const sealed: Game = {
+      ...DATE,
+      roles: DATE.roles.map((role) => role.heart === undefined ? role : {
+        ...role,
+        heart: { ...role.heart, secrets: [{ text: `She signed as ${alias}.`, secret: true }] },
+      }),
+    };
+    expect(leaks(sealed)).toEqual([]);
+    const g = bendDate("s-2", (s) => ({
+      ...s,
+      lines: [
+        { id: "letter", roleId: "ada", text: `The signature reads ${alias.normalize("NFD")}.`, takes: [] },
+        { id: "longer", roleId: "ada", text: `The label reads ${alias.normalize("NFD")}son.`, takes: [] },
+      ],
+    }), sealed);
+    expect(leaks(g)).toEqual([["s-2", "lines[letter].text", alias]]);
   });
   it("a name the premise gives the player is still reported: the author decides", () => {
     const g: Game = { ...NIGHT_CLERK, roles: NIGHT_CLERK.roles.map((r) => (r.heart === undefined ? r : { ...r, heart: { ...r.heart, secrets: [{ ...r.heart.secrets[0], text: "The heiress Claire Vasseur is upstairs.", secret: true as const }] } })) };
