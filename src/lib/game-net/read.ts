@@ -9,6 +9,7 @@ import { buildStory } from '@/lib/floor/read/story';
 import { floorHref, type FloorAt } from '@/lib/floor/url';
 import { LORE_ENTRIES, LORE_ROOM } from '@/lib/floor/loreEntry';
 import { eachLoreLink, LORE_SECTIONS } from '@/lib/game-status/loreChecks';
+import { leaves } from '@/lib/game-status/recordSearch';
 import { listRules } from '@/lib/game-status/rules';
 import { checkRules, ruleSelector } from '@/lib/game-status/ruleCheck';
 import { fileCandidates } from '@/lib/floor/read/proofFile';
@@ -20,6 +21,10 @@ import { buildNet, sentences, type EdgeHow, type NetEdge, type NetNode, type Nod
 const nodeText = (...parts: (string | null | undefined)[]) => sentences(parts.filter(Boolean).join(' ')).slice(0, 2).join(' ').trim();
 const page = (room: string, kind: string, key: string): FloorAt => ({ layer: 'item', room, kind, key });
 const asText = (value: unknown) => typeof value === 'string' ? value : undefined;
+
+function* recordProse(data: unknown) {
+  for (const [, words, isText] of leaves('data', data)) if (isText) yield words;
+}
 
 export function readNet(game: FloorGame) {
   return perRead(game, 'game-net', () => {
@@ -39,9 +44,11 @@ export function readNet(game: FloorGame) {
     const byCollection = new Map(collections.map((c) => [c.id, c]));
     const records = new Map(collections.flatMap((c) => c.records.map((r) => ['record:' + c.id + '/' + r.id, { record: r, collection: c }] as const)));
     const byPage = new Map<string, string>();
+    const prose = new Map<string, Iterable<string>>();
     for (const [id, { record: r, collection: c }] of records) {
       const key = ownKey(c.id, r.id);
       add('record', c.id + '/' + r.id, r.name, nodeText(r.summary, ...Object.values(r.parts ?? {}).map((p) => p.note)), { at: r.updatedAt, state: r.state, unreadable: r.unreadable }, page(c.room, 'pipeline', key));
+      if (r.data) prose.set(id, recordProse(r.data));
       targets.set(ownAt(c.id, r.id), id);
       byPage.set(key, id);
     }
@@ -190,7 +197,7 @@ export function readNet(game: FloorGame) {
       for (const ref of refs) for (const asset of assetsByPath.get(ref.replaceAll('\\', '/')) ?? []) edge(id, asset, 'uses-file', 'Names this file');
       if (image && 'asset' in image) edge(id, 'asset:' + image.asset, 'uses-file', 'Uses this image');
     }
-    return { title: game.def.title, net: buildNet(nodes, edges), records, rules, results, doors, snapshot, aliases, decisionRows, assetsByPath };
+    return { title: game.def.title, net: buildNet(nodes, edges, prose), records, rules, results, doors, snapshot, aliases, decisionRows, assetsByPath };
   });
 }
 export type NetRead = ReturnType<typeof readNet>;

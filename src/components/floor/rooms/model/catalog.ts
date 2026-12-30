@@ -105,7 +105,7 @@ function entryOf(row: Row, index: number, fs: readonly Facet[], keys: readonly s
     unsure: !damaged && (record ? record === 'unknown' : states.includes('unknown')),
     any: states.some((s) => s !== 'n/a' && s !== 'unknown'),
     ref, fields, nn, code, mid, tail, tight,
-    search: ` ${[nn, code, mid, tail, tight].join(' ')}`,
+    search: ` ${[nn, code, mid, tail, tight, ...row.searchWords?.map(norm) ?? []].join(' ')}`,
   };
 }
 

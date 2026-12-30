@@ -17,7 +17,7 @@ does that with its own tools and reports the result as facts with their source.
 - `poof_brief_get {gameId, task, about?, tokens?}` gathers task context with a size budget.
 - `poof_net_get {gameId, of?, node?, stale?}` reads impact, neighboring facts or the stale list. Use guide topic `net` for the workflow and end the task with status write `report`.
 - `poof_rules_get {gameId, state?, rule?, collection?, record?}` reads the current design rule findings. Use `poof_status_guide {topic: "rules"}` for `setRules`, `removeRules`, and examples.
-- `poof_records_get {gameId, collection?, id?, ids?, text?, notText?, whole?, from?}` searches stored records or reads whole pages with an `asOf` mark. Use `changeRecords` through `poof_status_write` for edits to existing records.
+- `poof_records_get {gameId, collection?, id?, ids?, text?, notText?, whole?, from?}` searches stored records or reads whole pages. Pass the opaque `next` as `from` with the same filters to keep paging with the initial `asOf`. Search hits give up to five places per record and an editable excerpt where applicable. Use `changeRecords` through `poof_status_write` for edits. Successful record writes return a fresh `asOf`.
 - `poof_inbox {gameId}` — everything the owner did that waits for the agent (clicks, thoughts, and from the Hall requests, notes, set-aside questions and saved marks), each phrased as `said` (what the owner did) + `todo` (what to do, and the call that settles it); never acks
 - `poof_inbox_ack {gameId, id, state: applied|failed, note}` — settle one item of the inbox; 409 when it was already settled or replaced
 - `pof_game_where {game}` — where a game stands: main tip, newest night, open decisions; a reader that failed is named and its figure omitted

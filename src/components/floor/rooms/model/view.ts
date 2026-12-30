@@ -3,7 +3,6 @@
  * the caller memoises `deriveView` on the index and the view, so a keystroke runs one pass over the index and the
  * table renders one page.
  */
-import { recordMatcher } from '@/lib/game-status/recordSearch';
 import { byName, groupBy } from './text';
 import { compileSearch, passes, isRowGap, STATE_RANK, type Entry, type Filters, type RoomIndex } from './catalog';
 import { compareField, defaultMode, type Mode } from './columns';
@@ -106,14 +105,14 @@ function comparator(idx: RoomIndex, order: Order, q: string): ((x: [Entry, numbe
 export function deriveView(idx: RoomIndex, v: PunchView): Derived {
   const overview = isOverview(idx, v);
   const match = compileSearch(v.q, idx.fs, idx.collection.columns);
-  const query = v.q.trim(), storedMatch = recordMatcher(query, false);
+  const query = v.q.trim();
   const list = v.act ? idx.storyEntries.filter((d) => d.row.act === v.act) : overview ? idx.acts : idx.storyEntries;
   const filtered = Object.keys(v.filter).length > 0;
   let found: number | undefined;
   let scored: [Entry, number][] = [];
   const counts = { all: 0, gaps: 0, clear: 0, reported: 0, unknown: 0 };
   for (const d of list) {
-    const n = query && d.row.searchWords ? (d.row.searchWords.some((words) => storedMatch(words) !== undefined) ? 1 : -1) : match(d);
+    const n = match(d);
     if (query && d.row.searchWords) found = (found ?? 0) + Number(n >= 0);
     if (n < 0 || (filtered && !passes(d, v.filter)) || (v.pattern && d.sig !== v.pattern)) continue;
     scored.push([d, n]);

@@ -20,47 +20,55 @@ be had one by one, so each agent asked thousands of times.
 `GET /api/games/[gameId]/records?text=<words>`: every record of the game that holds these words, in one collection with
 `&collection=`, in all of them without.
 
-- Words are found as a person would: in any case, however they are composed (NFC or NFD), in any script, whole words only when `&whole=1`. The
-  name, category, tags, summary, the reasons of links, every text and number in `data`, the notes of parts and the source are
-  searched, and the ids a record names in `links` and `data`, so that `text=brother-osk` finds who refers to him.
-- Each hit says the record's collection, id and name, and `where`: the field (`summary`, `data.price`, `links.2.why`) and the words around it.
-- `found` is how many records there are in all. A page that does not hold them all says so in `next`, and a damaged record
-  that could not be searched is named. **An answer never looks complete when it is not.**
-- `&notText=` may be given beside it (records with the one and without the other).
+- Search ignores case, NFC versus NFD, and differences between runs of whitespace. Use `&whole=1` for whole words.
+  Search covers the name, category, tags, summary, source, link targets and reasons, data keys and values, and part notes and data.
+  Use `&notText=` to exclude matching records. A collection Poof has never seen returns 404 and lists the available collections.
+- Each hit names its record and up to five matching places in `where`. Each place includes a field and excerpt.
+  `moreWhere` counts the additional places. Copy `from` from an editable hit into a text change. Hits on part notes and part data
+  direct the caller to update the named part with `setRecords`.
+- `found` counts matching records across the query. `unreadableCount` counts damaged records that could not be searched.
+  Their names are reported as the reader pages through. Each page fits within 200,000 serialized characters.
 
-**The game net** no longer leaves out a name that two nodes share: what speaks of it gets a `speaks-of` edge to each of them,
-and `why` says that the name is shared. These edges stay hints (`sure: false`).
+**The game net** looks for names in strings nested in record data as well as in the displayed text. A shared name adds a
+`speaks-of` edge to each matching node, and `why` says the name is shared. These edges are hints (`sure: false`).
 
 ## 2. Reading much at once
 
-- `GET .../records?collection=<id>&whole=1`: the records in full, in their order, as many as fit into 200,000 characters of
-  answer, `next` for the rest. With `text` it is the hits in full. `&ids=a,b,c` (up to 200) gives those, and names the ones that are not there.
-- Every answer that lists records carries `asOf`: the mark of the moment they were read, for section 3.
-- `poof_records_get` takes the same (`text`, `whole`, `ids`, `from`), and its description says in its first lines which of them to use for what.
-- Reading 5,000 records whole takes under a second on the server, and a search over them under half a second.
+- `GET .../records?collection=<id>&whole=1` returns full records within the same 200,000-character budget.
+  With `text`, it returns full matches. `&ids=a,b,c` reads up to 200 known IDs and names the missing ones.
+  `wholeUnavailable` directs the reader to `collection` and `id` when one record needs its own read.
+- Pass `next` back as `from` with the same filters. The cursor continues after the last returned position, even if that
+  record has been removed. The records on each page are live. Every page in the sequence keeps the first page's `asOf`
+  for guarded writes. A numeric `from` remains available to start a new read by offset.
+- `poof_records_get` exposes the same options. The performance checks cover reading and searching 5,000 records and
+  building their game net.
 
 ## 3. Changing without taking away
 
-`op: "changeRecords"` `{ changes: [...], reason?, by? }` on `status/write`: up to 500 changes to records of any collection, each worked
-into the record **as it is stored now**, not as it was when it was read:
+`op: "changeRecords"` patches up to 500 records through `status/write`. It applies each entry atomically to the current
+record and reports `changed`, `unchanged`, and `notMade` with a reason and the current value for each refusal.
 
 ```ts
-{ collection, id,
-  text?: { in: string; from: string; to: string }[],   // in: 'name' | 'category' | 'summary' | 'source' | 'data.<path>'; every place where `from` stands
-  set?: Record<string, Json | null>,                   // 'category', 'state', 'data.price', 'data.needs.iron-bar'; null takes it away
-  was?: Record<string, Json | null>,                   // what a field must hold now for the change to be made
+{ collection, id, basedOn?: number,
+  text?: { in: string; from: string; to: string; all?: boolean }[],
+  set?: Record<string, Json | null>,
+  was?: Record<string, Json | null>,
   link?: { collection, id, why? }[], unlink?: { collection, id, why? }[], tag?: string[], untag?: string[] }
 ```
 
-- Two agents who change different things in one record both keep their change, in either order.
-- A change that no longer fits (`from` is not there, `was` does not hold, the record is gone or damaged) is not made. It is named in
-  `notMade` with what stands there now; the others are made. The answer says `changed`, `unchanged` and `notMade`. A change is made whole or not at all.
-- `data.<path>` names keys with dots; a key with a dot in it is written `data["a.b"]`. A path through a list uses its number. The limits
-  and rules of a record hold as in `setRecords`, and so do its `affects`, its files not found and its history (one line, with the reason).
-- `setRecords` stays, for new records and for writing one whole. With `basedOn: <asOf>` it refuses the records somebody else changed
-  after that mark, each by name with who and when, and writes none of the call. Without it, its answer says in `changedBefore` which
-  of the records it wrote had been changed by somebody else in the ten minutes before, so an agent looks again.
-- `removeRecords` takes `basedOn` in the same way.
+- Set `category`, `state`, `summary`, or a `data` path. Use `null` to clear it. A text replacement that empties the
+  summary also clears it. `was` supports those fields plus `name` and `source`, with `null` expecting absence.
+  An unsupported path is reported separately from a mismatched value.
+- Use `data["a.b"]` for a key containing a dot. Numeric list positions refer to the record before the entry, so removing
+  more than one position preserves the intended elements. For a position taken from an earlier read, use the entry's
+  `basedOn` to refuse intervening edits, or check the containing list with `was`. Unmarked paths refer to the current record.
+- Text edits work on `name`, `category`, `summary`, `source` and string values in `data`. An excerpt matches across
+  composition and whitespace differences. Use the case in the excerpt. The refusal distinguishes a case mismatch from
+  repeated text. Give more surrounding words for a unique match, or use `all: true` to replace every exact literal occurrence.
+- For `setRecords` and `removeRecords`, pass `basedOn: <asOf>`. Any later revision of a target record, including one
+  under the same writer name, refuses the entire call with 409 and names the record, writer and time. Without a mark,
+  `setRecords` reports recent edits in `changedBefore`, including edits under the same name.
+  Successful record writes return a fresh `asOf`. History, missing files and affected records are still reported as applicable.
 
 ## 4. What the agent is told
 
@@ -70,6 +78,6 @@ in `next` nothing new. The guide does not grow by more than 900 characters: what
 
 ## 5. What a person sees
 
-The search of a room (`F`) finds the same words in the same fields, and says how many records hold them. A record changed by several
-hands says so in its history, one line per change with who and why. No page shows an id, a path or a mark; the Sources window
-does, as before.
+The search of a room (`F`) keeps accent-insensitive name and ID matching, multiple terms, and filters such as `missing`,
+`missing:art` and `category:weapon`. Ordinary terms also look through stored record fields. Damaged records are searchable
+by name and ID. A record's history shows one line per change with who and why.

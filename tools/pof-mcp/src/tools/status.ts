@@ -602,15 +602,16 @@ const WRITE_FIELDS: Record<string, unknown> = {
       + '{ id, name, kind: currency|source|sink|converter|flow, state: done|partial|proposed|todo|na, mode?, into?, from? (a currency id of this list), decision?, value? (only when a source states one), valueNote?, valueSource?, stateNote?, rungs?, quote (the sentence it is read from), source (where that sentence lives) }.',
     items: { type: 'object', properties: { id: STR, name: STR, kind: { type: 'string', enum: ['currency', 'source', 'sink', 'converter', 'flow'] }, state: { type: 'string', enum: ['done', 'partial', 'proposed', 'todo', 'na'] }, quote: STR, source: STR }, required: ['id', 'name', 'kind', 'state', 'quote', 'source'] },
   },
-  basedOn: { anyOf: [{ type: 'integer', minimum: 0 }, { type: 'object' }], description: 'setRecords / removeRecords: asOf from poof_records_get. setProduction: { <part>: mark } from poof_status_get { part }. Intervening edits cause a 409 and leave the entire call unapplied.' },
+  basedOn: { anyOf: [{ type: 'integer', minimum: 0 }, { type: 'object' }], description: 'setRecords / removeRecords: asOf from poof_records_get. setProduction: { <part>: mark } from poof_status_get { part }. A stale mark causes a 409 and leaves the entire call unapplied. For records this includes same-name edits. Successful record writes return a fresh asOf.' },
   changes: {
     type: 'array', minItems: 1, maxItems: 500,
     description: 'changeRecords: each entry patches the currently stored record atomically.',
     items: obj({
       collection: STR, id: STR,
-      text: { type: 'array', items: obj({ in: STR, from: STR, to: STR }, ['in', 'from', 'to']), description: 'Replace every literal occurrence in name, category, summary, source, or data.<path>.' },
-      set: { type: 'object', description: 'Set category, state or data.<path>. Null removes the value. Use numeric list indices and data["a.b"] for keys containing dots.' },
-      was: { type: 'object', description: 'Expected current values by field path. Null expects an absent value.' },
+      basedOn: { type: 'integer', minimum: 0, description: 'Records asOf. Use for list positions taken from a read, or check the containing list with was. If the record changed after this mark, this entry is refused.' },
+      text: { type: 'array', items: obj({ in: STR, from: STR, to: STR, all: { type: 'boolean' } }, ['in', 'from', 'to']), description: 'Replace one excerpt in name, category, summary, source or text data.<path>. NFC and whitespace differences are accepted. Use the stored case. Ambiguous text is refused. all: true replaces every literal occurrence.' },
+      set: { type: 'object', description: 'Set category, state, summary or data.<path>. Null removes the value. Numeric list indices refer to positions before this entry. For a key containing a dot use data["a.b"].' },
+      was: { type: 'object', description: 'Expected values in name, category, summary, source, state or data.<path>. Null expects an absent value.' },
       link: { type: 'array', items: obj({ collection: STR, id: STR, why: STR }, ['collection', 'id']) },
       unlink: { type: 'array', items: obj({ collection: STR, id: STR, why: STR }, ['collection', 'id']) },
       tag: { type: 'array', items: STR },
@@ -661,7 +662,7 @@ export const STATUS_TOOLS: ToolDef[] = [
   {
     name: 'poof_net_get',
     annotations: readOnly('Poof game net'),
-    description: 'Read what nodes affect (of), the immediate edges of one node (node), or what may be out of date (stale: true).',
+    description: 'Read what nodes affect (of), the immediate edges of one node (node), or what may be out of date (stale: true). Name hints include text nested in record data.',
     inputSchema: obj({ gameId: GAME_ID, of: IDS, node: STR, stale: BOOL }, ['gameId']),
     example: { args: { gameId: EXAMPLE_GAME, of: ['record:weapons/lantern'] } },
     handler: async (args, pof) => {
@@ -786,7 +787,7 @@ export const STATUS_TOOLS: ToolDef[] = [
       + 'recordMetric { id, label?, kind?, value, unit?, target?, better?, device?, note?, at? } (one tech indicator as measured); '
       + 'for a thought: submitPart { thoughtId, partIndex, items, title? }, thoughtProgress { thoughtId, note } (a heartbeat), setRecipe { thoughtId, recipe } (part 0 of a fit), finishThought { thoughtId, commit?, checks? } (its end, after the last approval); '
       + 'the Floor Plan: setStructure { groups, areas, reason } or { clear: true, reason } (the area structure), setLore { lore } (the pof.lore/1 document), changeLore { lore: { asOf, the entries that change, remove? } } (some entries of the stored lore), setSurvey { survey } (the pof.survey/1 map captures); '
-      + 'the game\'s own records: changeRecords { changes, reason? } patches current records, returning changed, unchanged and notMade. setRecords { collection, label?, one?, group?, about?, parts?, records?, basedOn?, reason? } creates or replaces fields. Without basedOn, changedBefore lists recent edits by other writers. removeRecords { collection, ids | all, reason, basedOn? } takes records away. '
+      + 'the game\'s own records: changeRecords { changes, reason? } patches current records, returning changed, unchanged and notMade. setRecords { collection, label?, one?, group?, about?, parts?, records?, basedOn?, reason? } creates or replaces fields. Without basedOn, changedBefore lists recent edits including those by the same writer name. All three return asOf. removeRecords { collection, ids | all, reason, basedOn? } takes records away. '
       + 'Game net: looked { nodes, note?, by? }; report { title, made, task?, by? }. See guide topic net. '
       + 'Design rules: setRules { rules }, removeRules { ids, reason }. See guide topic rules. '
       + 'A refusal comes back as an error with the app\'s message word for word: fix the call, do not retry it unchanged. Read poof_status_guide first.',
@@ -829,18 +830,19 @@ export const STATUS_TOOLS: ToolDef[] = [
     name: 'poof_records_get',
     annotations: readOnly('Poof status: read the game\'s records'),
     description:
-      'Use `text` to find words or referenced ids across collections, `whole` for full records, and `ids` to fetch up to 200 known records in full. Pass `next` back as `from` to continue. With `text`, `whole` matches only whole words as well as returning full hits. Use `notText` to exclude matches. ' +
+      'Use `text` to find words or referenced ids across collections, `whole` for full records, and `ids` to fetch up to 200 known records in full. Pass the opaque `next` back as `from` with the same filters. Every page keeps the first page\'s `asOf`. With `text`, `whole` matches only whole words as well as returning full hits. Use `notText` to exclude matches. Search folds case, Unicode composition and whitespace. Each hit gives up to five places, `moreWhere` if there are more, and `from` on text editable with changeRecords. ' +
       'Without these options, list collections, browse one collection, or read one record by `collection` and `id`. '
       + '`state` is what was reported; `notProven` names the parts reported done that no readable file shows, with the reason. '
+      + 'Pages are limited to 200,000 characters. An unknown collection returns 404 with the available names. Part-note hits say how to edit the part. '
       + 'If `wholeUnavailable` appears, use `collection` and `id` for that record. Save `asOf` as `basedOn` when writing or removing whole records.',
     example: { args: { gameId: EXAMPLE_GAME }, note: 'Read-only; a game without records answers an empty list.' },
-    inputSchema: obj({ gameId: GAME_ID, collection: { type: 'string', description: 'A collection id from the list.' }, id: { type: 'string', description: 'A record id of that collection.' }, from: { type: 'integer', minimum: 0, description: 'Where the page starts.' },
+    inputSchema: obj({ gameId: GAME_ID, collection: { type: 'string', description: 'A collection id from the list.' }, id: { type: 'string', description: 'A record id of that collection.' }, from: { anyOf: [{ type: 'string' }, { type: 'integer', minimum: 0 }], description: 'Pass next from the previous page. A number starts a new read at an offset.' },
       text: STR, notText: STR, whole: { type: 'boolean' }, ids: { type: 'array', maxItems: 200, minItems: 1, items: STR },
     }, ['gameId']),
     handler: async (args, pof) => {
       const gameId = gameIdArg(args), from = args.from;
       return pof.get(statusPaths.records(gameId, {
-        collection: optStr(args, 'collection'), id: optStr(args, 'id'), from: typeof from === 'number' ? String(from) : undefined,
+        collection: optStr(args, 'collection'), id: optStr(args, 'id'), from: typeof from === 'number' || typeof from === 'string' ? String(from) : undefined,
         text: optStr(args, 'text'), notText: optStr(args, 'notText'), whole: args.whole === true ? '1' : undefined,
         ids: Array.isArray(args.ids) ? args.ids.join(',') : undefined,
       }));

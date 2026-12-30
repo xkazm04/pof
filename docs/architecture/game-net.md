@@ -39,7 +39,7 @@ changes, the sword is to be looked at. Where the edges come from:
 | `decided-by` | a rule with `from` (a decision's dimension, a new optional field of a rule) | that decision; a problem to the decision of its dimension |
 | `told-in` | a character, quest or act | the lore entry of the same id or name, and a lore entry to every entry its own fields name |
 | `belongs-to` | a quest to its act; a character to the acts it is in; an achievement to the quest or record it names | |
-| `speaks-of` | a record, quest or lore entry | anything whose whole name stands in its text as whole words, in any case. A shared name adds a hint to each matching node and the reason says the name is shared. A unique name must have at least five characters and have no existing direct edge for the pair |
+| `speaks-of` | a record, quest or lore entry | anything whose whole name stands in its text as whole words, in any case. For records this includes strings nested in `data`. A shared name adds a hint to each matching node and the reason says the name is shared. A unique name must have at least five characters and have no existing direct edge for the pair |
 
 Letters, combining marks, numbers and underscores are part of a word. For example, a standalone सरकार can
 produce a hint, while सरकारी contains the same letters within a longer word.

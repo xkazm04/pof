@@ -67,7 +67,7 @@ export function mentions(nodes: readonly NetNode[], includeShort = false) {
   };
 }
 
-export function buildNet(nodes: NetNode[], candidates: NetEdge[]): GameNet {
+export function buildNet(nodes: NetNode[], candidates: NetEdge[], prose?: ReadonlyMap<string, Iterable<string>>): GameNet {
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const edges: NetEdge[] = [], lost: GameNet['lost'] = [];
   const pairs = new Map<string, Set<string>>();
@@ -94,7 +94,9 @@ export function buildNet(nodes: NetNode[], candidates: NetEdge[]): GameNet {
   }
   for (const node of nodes) {
     if (!['record', 'quest', 'lore'].includes(node.kind) || node.unreadable) continue;
-    for (const target of named(node.text)) {
+    const mentioned = new Set(named(node.text));
+    for (const text of prose?.get(node.id) ?? []) for (const target of named(text)) mentioned.add(target);
+    for (const target of mentioned) {
       const shared = (nameCounts.get(nameKey(target.name)) ?? 0) > 1;
       if (target.id === node.id || (!shared && (nameKey(target.name).length < 5 || pairs.get(node.id)?.has(target.id)))) continue;
       add({ from: node.id, to: target.id, how: 'speaks-of', why: 'Names ' + target.name + ' in its text' + (shared ? ' (shared name)' : '') });

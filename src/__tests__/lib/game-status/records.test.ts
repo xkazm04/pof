@@ -99,11 +99,61 @@ describe('changeRecords', () => {
     }
     expect(getGameRecord(db, game, collection, id)?.data).toEqual({ fuel: 'wax', range_m: 12 });
     expect(setRecords(game, { collection, basedOn, by: 'Ada', records: [{ id, data: { range_m: 8 } }] }, at))
-      .toMatchObject({ ok: false, status: 409, error: expect.stringContaining('Lantern (lantern) by Bo') });
+      .toMatchObject({ ok: false, status: 409, error: expect.stringMatching(/Lantern \(lantern\) by (Ada|Bo)/) });
     const latest = recordsMark(db, game);
     expect(removeRecords(game, { collection, ids: [id], basedOn: latest, by: 'Ada', reason: 'Take out the lantern' }, at)).toMatchObject({ ok: true });
     expect(setRecords(game, { collection, basedOn: latest, by: 'Bo', records: [{ id, name: 'Lantern again' }] }, at))
       .toMatchObject({ ok: false, status: 409, error: expect.stringContaining('by Ada') });
+  });
+
+  it('detects an intervening write by the same name and returns the mark for the next write', () => {
+    const g = freshGame(), collection = 'prices', id = 'coin', by = 'Shared';
+    expect(setRecords(g, { collection, label: 'Prices', by, records: [{ id, name: 'Coin', data: { price: 1 } }] }, T(1)).ok).toBe(true);
+    const basedOn = recordsMark(db, g);
+    const updated = setRecords(g, { collection, by, basedOn, records: [{ id, data: { price: 99 } }] }, T(2));
+    expect.soft(updated).toMatchObject({ ok: true, data: { asOf: expect.any(Number) } });
+    expect.soft(setRecords(g, { collection, by, basedOn, records: [{ id, data: { price: 1 } }] }, T(2))).toMatchObject({ ok: false, status: 409 });
+    expect.soft(removeRecords(g, { collection, by, basedOn, ids: [id], reason: 'Remove it' }, T(2))).toMatchObject({ ok: false, status: 409 });
+    expect(getGameRecord(db, g, collection, id)?.data?.price).toBe(99);
+    if (!updated.ok) throw new Error(updated.error);
+    expect(setRecords(g, { collection, by, basedOn: updated.data.asOf, records: [{ id, summary: 'A coin' }] }, T(2)))
+      .toMatchObject({ ok: true, data: { updated: 1 } });
+    expect(setRecords(g, { collection, by, records: [{ id, summary: 'A costly coin' }] }, T(2))).toMatchObject({
+      ok: true, data: { changedBefore: [{ id, who: by }] },
+    });
+    const latest = recordsMark(db, g);
+    expect(removeRecords(g, { collection, by, basedOn: latest, ids: [id], reason: 'Remove it' }, T(2))).toMatchObject({
+      ok: true, data: { asOf: expect.any(Number), removed: 1 },
+    });
+  });
+
+  it('uses original list positions for removals and edits and refuses stale positions', () => {
+    const g = freshGame(), collection = 'inventories', id = 'bag', ref = { collection, id };
+    setRecords(g, { collection, label: 'Inventories', records: [{ id, name: 'Bag', data: { list: ['coin', 'coin', 'elixir', 'knife'] } }] }, T(1));
+    const basedOn = recordsMark(db, g);
+    expect(changeRecords(g, { changes: [{ ...ref, basedOn, set: { 'data.list.0': null, 'data.list.1': null },
+      text: [{ in: 'data.list.3', from: 'knife', to: 'sword' }] }] }, T(2))).toMatchObject({ ok: true, data: { changed: [ref] } });
+    expect(getGameRecord(db, g, collection, id)?.data?.list).toEqual(['elixir', 'sword']);
+    expect(changeRecords(g, { changes: [{ ...ref, basedOn, set: { 'data.list.0': null } }] }, T(2)))
+      .toMatchObject({ ok: true, data: { notMade: [{ why: expect.stringContaining('changed since basedOn') }] } });
+    expect(getGameRecord(db, g, collection, id)?.data?.list).toEqual(['elixir', 'sword']);
+  });
+
+  it('reports ambiguous and differently cased text, clears summary and explains unsupported was paths', () => {
+    const g = freshGame(), collection = 'notices', id = 'notice', ref = { collection, id };
+    setRecords(g, { collection, label: 'Notices', records: [{ id, name: 'Notice', summary: 'Coin and Coin' }] }, T(1));
+    const patch = (change: object) => changeRecords(g, { changes: [{ ...ref, ...change }] }, T(2));
+    expect.soft(patch({ text: [{ in: 'summary', from: 'Coin', to: 'Gold' }] })).toMatchObject({
+      ok: true, data: { notMade: [{ why: expect.stringContaining('more than once') }] },
+    });
+    expect.soft(patch({ text: [{ in: 'summary', from: 'coin and coin', to: '' }] })).toMatchObject({
+      ok: true, data: { notMade: [{ why: expect.stringContaining('different case') }] },
+    });
+    for (const field of ['image', 'tags', 'links']) {
+      expect.soft(patch({ was: { [field]: null } })).toMatchObject({ ok: true, data: { notMade: [{ why: field + ' is unsupported in was' }] } });
+    }
+    expect(patch({ text: [{ in: 'summary', from: 'Coin and Coin', to: '' }] })).toMatchObject({ ok: true, data: { changed: [ref] } });
+    expect(getGameRecord(db, g, collection, id)?.summary).toBeUndefined();
   });
 
   it('checks expectations, keeps changes atomic, and edits nested data, tags and links', () => {
@@ -115,7 +165,7 @@ describe('changeRecords', () => {
     expect(changeRecords(game, { by: 'Ada', reason: 'Switch fuel', changes: [
       { collection, id: 'coin', set: { category: 'Money' }, text: [{ in: 'name', from: 'Missing text', to: 'x' }] },
       { collection, id: 'lantern', was: { 'data["a.b"].0.price': 4 }, set: { 'data["a.b"].0.price': null },
-        text: [{ in: 'data["a.b"].0.fuel', from: 'oil', to: 'wax' }, { in: 'summary', from: 'oil', to: '$&' }],
+        text: [{ in: 'data["a.b"].0.fuel', from: 'oil', to: 'wax' }, { in: 'summary', from: 'oil', to: '$&', all: true }],
         tag: ['new'], untag: ['old'], unlink: [{ collection, id: 'coin' }], link: [{ collection, id: 'coin', why: 'New reference' }] },
       { collection, id: 'missing', tag: ['x'] },
     ] }, T(2))).toMatchObject({ ok: true, data: {

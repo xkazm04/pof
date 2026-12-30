@@ -753,3 +753,12 @@ test('the net tools forward repeated subjects, token budget and review write bod
     { method: 'post', path: '/api/games/demo/status/write', body: report },
   ]);
 });
+
+test('poof_records_get returns opaque continuation cursors to the same records query', async () => {
+  const cursor = 'r1.letters.210.432';
+  const m = mock(() => ({ records: [], asOf: 432 }));
+  await tool('poof_records_get').handler({ gameId: 'demo', collection: 'letters', text: 'fog', from: cursor }, m.pof);
+  const url = new URL(m.calls[0].path, 'http://localhost');
+  assert.equal(url.searchParams.get('from'), cursor);
+  assert.equal(url.searchParams.get('text'), 'fog');
+});

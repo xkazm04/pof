@@ -331,3 +331,5 @@ KIND is one of:
 - [2026-12-25] [floor] DELIVERED: /perfect over every app context (89 directions, waves 1-22): the Story map and the Combat lab are places of the Floor Plan and the old pages are gone, a quest is read from the game's own folder through `questCopies.ts` with no copying step, and every part of a page has its own boundary (`shell/layers.ts`).
 - [2026-12-25] [tooling] CONVENTION: a script that spends money or starts agents says what it would do and stops unless it gets `--yes` (`needYes` in `scripts/consent.mjs`, a guard test reads every script); judge one piece of work with `npm run check:scoped -- <files>` and never pipe a check before a commit.
 - [2026-12-29] [game-status] DELIVERED: Stored records support field search, whole pages, atomic field edits and revision-guarded writes; collection search and record histories use the same record content.
+
+- [2026-12-30] [game-status] DELIVERED: Record pages resume by stored position and retain the initial revision mark, search results carry bounded editable excerpts, and guarded writes detect edits under any writer name.
