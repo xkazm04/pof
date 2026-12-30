@@ -1,21 +1,19 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { NextRequest } from 'next/server';
-import { expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { GET } from '@/app/api/games/[gameId]/floor/proof/route';
 import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 import { HEAD_BYTES, TAIL_BYTES, WHOLE_BYTES } from '@/lib/floor/read/proof/text';
 import { setRecords } from '@/lib/game-status/records';
-import { registerGame } from '@/lib/games/registered/registeredGames';
 
-it('shows a long PowerShell proof log without introducing broken characters at the cut', async () => {
-  const gameId = 'proof-log-game';
+afterEach(() => vi.unstubAllEnvs());
+
+it.each(['UTF-16LE', 'UTF-16BE'])('shows a long %s proof log without breaking characters at the cut', async (encoding) => {
+  const gameId = 'gtai';
   const root = makeTempDir('proof-log-');
   const file = 'build.log';
-  fs.writeFileSync(path.join(root, 'pof.game.json'), JSON.stringify({
-    format: 'pof.game/1', id: gameId, title: 'Proof Log Game', engine: { kind: 'unity' },
-  }));
-  expect(registerGame(root)).toMatchObject({ ok: true });
+  vi.stubEnv('POF_GAME_ROOT_GTAI', root);
 
   const start = 'Build started\r\n';
   const end = '\r\nBuild passed\r\n';
@@ -25,7 +23,8 @@ it('shows a long PowerShell proof log without introducing broken characters at t
   // Put the second half of another pair at the start of the tail read.
   const tailPadding = 'c'.repeat(TAIL_BYTES / 2 - end.length - 1);
   const log = start + padding + emoji + 'b'.repeat(WHOLE_BYTES / 2) + emoji + tailPadding + end;
-  fs.writeFileSync(path.join(root, file), Buffer.from('\uFEFF' + log, 'utf16le'));
+  const bytes = Buffer.from('\uFEFF' + log, 'utf16le');
+  fs.writeFileSync(path.join(root, file), encoding === 'UTF-16BE' ? bytes.swap16() : bytes);
   expect(setRecords(gameId, {
     collection: 'builds', label: 'Builds', by: 'agent',
     records: [{ id: 'nightly', name: 'Nightly', files: [file] }],

@@ -48,14 +48,17 @@ function read(abs: string, from: number, length: number): Buffer {
 const decode = (bytes: Buffer, encoding: Encoding): string => new TextDecoder(encoding).decode(bytes);
 
 /** Keep UTF-16 reads aligned and leave out any surrogate pair split by the cut. */
-function trimWide(head: Buffer, tail: Buffer, encoding: 'utf-16le' | 'utf-16be', size: number): [Buffer, Buffer] {
+function trimWide(head: Buffer, tail: Buffer, encoding: 'utf-16le' | 'utf-16be', tailOffset: number): [Buffer, Buffer] {
   const unit = (bytes: Buffer, offset: number) => encoding === 'utf-16le' ? bytes.readUInt16LE(offset) : bytes.readUInt16BE(offset);
   const end = head.length - head.length % 2;
-  const start = (size - tail.length) % 2;
-  const last = unit(head, end - 2), first = unit(tail, start);
+  const start = tailOffset % 2;
+  // The log may have been shortened since its size was read.
+  const tailEnd = tail.length - (tailOffset + tail.length) % 2;
+  const last = end >= 2 ? unit(head, end - 2) : 0;
+  const first = tailEnd - start >= 2 ? unit(tail, start) : 0;
   return [
     head.subarray(0, last >= 0xd800 && last <= 0xdbff ? end - 2 : end),
-    tail.subarray(first >= 0xdc00 && first <= 0xdfff ? start + 2 : start),
+    tail.subarray(first >= 0xdc00 && first <= 0xdfff ? start + 2 : start, Math.max(start, tailEnd)),
   ];
 }
 
@@ -91,7 +94,7 @@ export function proofText(game: FloorGame, asked: string | null): Response {
   let head = read(abs, 0, whole ? size : HEAD_BYTES), tail = whole ? Buffer.alloc(0) : read(abs, size - TAIL_BYTES, TAIL_BYTES);
   const encoding = encodingOf(head, tail);
   if (!encoding) return apiError('This file is not text, so Poof can not show it here.', 415);
-  if (!whole) [head, tail] = encoding === 'utf-8' ? trimmed(head, tail) : trimWide(head, tail, encoding, size);
+  if (!whole) [head, tail] = encoding === 'utf-8' ? trimmed(head, tail) : trimWide(head, tail, encoding, size - TAIL_BYTES);
   const first = decode(head, encoding), body = first + decode(tail, encoding);
   const reader = fileReader(game.id, places);
   const changed = checks.map((c) => (c.file_size != null ? reader.content(c) : undefined)).filter((c) => c?.state === 'changed').pop();
