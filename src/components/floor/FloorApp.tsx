@@ -56,6 +56,7 @@ import { useOwnPlace } from './shell/useOwnPlace';
 import type { FloorAt, HallKind } from '@/lib/floor/url';
 import { wholeShared } from '@/lib/floor/sharedNote';
 import { LORE_ROOM, useLoreRoom } from './shell/useLoreRoom';
+import { seriesHref } from '@/components/series/links';
 
 const RULES_ROOM_AT = { layer: 'room', room: RULES_ROOM } as const;
 interface FloorAppProps {
@@ -217,6 +218,7 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
   const onFound = useStable((d: FindDoc) => {
     setFindOpen(false);
     setReveal(null);
+    if (d.series) { window.location.assign(seriesHref(d.series, { part: d.g, entry: d.id })); return; }
     openIn(d.g, d.at);
   });
   const sendThought = useCallback(() => { setKeysOpen(false); setPropose(null); setAdding(null); thoughts.current?.open(); }, []);

@@ -41,6 +41,11 @@ export const SHELL_SURFACES: readonly ShellSurface[] = [
     name: 'Art',
     crash: { headline: 'The art page could not be shown', body: BODY, stateClaim: 'This page only reads the old rounds: nothing was written or deleted.' },
   },
+  {
+    route: '/series',
+    name: 'Series',
+    crash: { headline: 'The series could not be shown', body: 'Something went wrong while drawing the series.', stateClaim: null },
+  },
 ];
 
 /**

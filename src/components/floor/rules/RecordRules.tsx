@@ -37,7 +37,9 @@ function RecordRuleRead({ source, gameId, query, onOpen }: {
         <p>Design rules could not be read. <button type="button" className={s.again} onClick={retry}>Try again</button></p>
       ) : broken.length ? (
         <><h2><RuleState state="broken" />{broken.length === 1 ? 'Breaks a design rule' : `Breaks ${broken.length} design rules`}</h2><ul>{broken.map((rule) => (
-          <li key={rule.id}><button type="button" className={s.again} onClick={() => onOpen(RULES_ROOM, RULE_KIND, rule.id)}>{rule.title}</button></li>
+          <li key={rule.id}><button type="button" className={s.again} onClick={() => onOpen(RULES_ROOM, RULE_KIND, rule.id)}>
+            {rule.title}{'series' in rule && (rule.departure ? ' (series rule, departure recorded)' : ' (series rule)')}
+          </button></li>
         ))}</ul></>
       ) : <p>No design rules are known to be broken by this record.</p>}
     </section>

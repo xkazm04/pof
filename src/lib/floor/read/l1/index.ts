@@ -10,6 +10,7 @@
  * Only real rows: the synthetic scale set stays a dev fixture (decision 6) and never comes from here.
  */
 import type { FloorL0Area, FloorL1 } from '@/lib/floor/types';
+import { CARRY_ROOM } from '@/components/series/links';
 import { found, type FloorBuild } from '../serve';
 import { sayInRoom } from '../damage';
 import type { FloorGame } from '../game';
@@ -59,6 +60,13 @@ function roomCollection(game: FloorGame, room: string, area: FloorL0Area | undef
   const title = area?.label;
   const withEconomy = (c: FloorL1 | null): FloorL1 | null => (c && room === 'economy' ? { ...c, economy: economyItems(c) } : c);
 
+  if (room === CARRY_ROOM && area?.source === 'Series canon') {
+    const { source } = area;
+    return {
+      gameId: game.id, node: room, title: area.label, real: true, kindHint: 'info', rows: [], facets: [], source,
+      facts: area.metrics.map(({ label, value }) => ({ label, value, source })),
+    };
+  }
   const own = ownRoom(game, room);
   if (own) return ownCollection(game, own, area);
   if (room === ASSET_ROOM) return assetFilesCollection(game, area);

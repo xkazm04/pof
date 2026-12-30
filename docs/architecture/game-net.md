@@ -90,9 +90,9 @@ Markdown in `text`, within the size (`tokens`, 4000 when left out, counted as ch
 
 1. **What it is about.** `about`, else the nodes whose names stand in the task, else those whose words match it best
    (`matched: "named" | "words" | "none"` says which). With `none` the brief is the game's: pitch, phase, the settled decisions, what is next.
-2. **In this order, until the size is used:** the nodes in full; the `must` rules that apply to them, the broken first; the settled
-   decisions they stand on; what stands on them; what they stand on; what may be out of date among them; open problems of the same
-   dimension; how each part must be proven; the lore they are told in.
+2. The brief starts with the nodes in full, then the applicable `must` rules with broken rules first, then canon for the selected nodes
+   with fixed canon first. It continues with settled decisions, what stands on the nodes, what they stand on, what may be out of date,
+   open problems of the same dimension, how each part must be proven, and the lore they are told in, within the size limit.
 3. **Nothing is left out silently.** Each part that was cut ends with how many more there are and the call that gives them, and the
    answer has `left: { part, count, ask }[]`. A node is cut between sentences, never in the middle of one.
 4. The same facts and the same question give the same brief, byte for byte. A brief never holds a path of the computer outside the

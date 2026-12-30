@@ -24,6 +24,8 @@ const MORE_ARGS: Record<string, Array<Record<string, unknown>>> = {
   pof_story_graph: [{ graphId: 'arc-1' }],
   pof_story_walk: [{ jobId: 'job-1' }],
   poof_inbox: [{}],
+  poof_series_get: [{ series: 'demo' }, { series: 'demo', part: 'my-game' }, { series: 'demo', drift: true }],
+  poof_status_write: [{ op: 'setSeries', seriesId: 'demo', gameId: undefined }],
   poof_net_get: [{ of: undefined, node: 'record:weapons/lantern' }, { of: undefined, stale: true }],
   // Without the owner's yes it only reads the presets.
   pof_council_run: [{ confirmed: true }],
@@ -35,6 +37,7 @@ function probeArgs(t: ToolDef, more: Record<string, unknown>): Record<string, un
   const byType: Record<string, unknown> = { number: 1, integer: 1, object: {}, array: [], boolean: false };
   const args: Record<string, unknown> = { ...t.example?.args };
   for (const key of required) args[key] ??= properties[key]?.enum?.[0] ?? byType[properties[key]?.type ?? ''] ?? 'probe';
+  if (t.name === 'poof_status_write') args.gameId = 'my-game';
   return { ...args, ...more };
 }
 
@@ -89,7 +92,7 @@ test('every route a tool calls exists in the app and exports the method', () => 
     for (const c of calls) {
       const file = routeFile(c.path);
       if (!file) missing.push(`${tool.name}: no route.ts for ${c.path}`);
-      else if (!new RegExp(`export (async function|const) ${c.method}\\b`).test(fs.readFileSync(file, 'utf8'))) missing.push(`${tool.name}: ${path.relative(API_DIR, file)} exports no ${c.method}`);
+      else if (!new RegExp(`export ((?:async )?function|const) ${c.method}\\b`).test(fs.readFileSync(file, 'utf8'))) missing.push(`${tool.name}: ${path.relative(API_DIR, file)} exports no ${c.method}`);
     }
   }
   assert.deepEqual(missing, []);

@@ -13,6 +13,10 @@ Poof does not write story. It keeps what the owner and their agents settled, and
 most. `label` is what the owner calls it ("Part two"); `place` is `main`, `side` (a side story: it takes canon and gives none unless said) or
 `other` (another telling: nothing is expected of it). A game Poof does not know, or knows no longer, stays listed and reads as not there.
 
+`seriesDb.ts` owns the series, membership, canon and stand tables. The database enforces one membership per game.
+`setSeries` writes the whole series in one transaction. A replacement must keep every part that active canon or a series rule
+still names and preserve the order of canon ranges.
+
 ## 2. Canon (`src/lib/series/canonShape.ts`; table `gs_canon`)
 
 `CanonEntrySchema` and the type `CanonEntry`. An entry is one thing that is true in the world, small enough to be kept or changed by itself:
@@ -31,7 +35,8 @@ most. `label` is what the owner calls it ("Part two"); `place` is `main`, `side`
 
 `op: "setCanon"`, `"removeCanon"`: as the rules do it ([design-rules.md](design-rules.md)): by id, whole or not at all, with a reason to
 remove, the same again leaves no history. A `fixed` entry changed by anybody but the owner is refused (409) and becomes a
-question to the owner in the Hall of the part it comes from.
+question to the owner in the Hall of the part it comes from. Retrying the same proposal keeps one question.
+There can be at most 5,000 active entries. A write accepts up to 200 entries at once. Removal records the reason and retires the entry's stands.
 
 ## 3. What a part does with it (`src/lib/series/carry.ts`, pure; table `gs_carry`)
 
@@ -69,6 +74,14 @@ A design rule may belong to a series (`series` in place of a game): it is checke
 from `since` on, and a part without the collection is `unknown` for it. A part sees them beside its own, marked as the series', and
 can not remove them; it can depart from one with a reason (`op: "departRule"`), which stays visible.
 
+`SeriesRuleSchema` in `src/lib/game-status/ruleShape.ts` adds `since` (a game in the series) and optional `canon` (entry ids) to a design rule.
+`setSeriesRules(seriesId, { rules, by? })` writes 1 to 200 rules at once by id and returns `{ added, updated, unchanged, total }`.
+There are at most 500 rules per series. A repeated id or a start outside the series refuses the whole write.
+`departRule(gameId, { rule, reason, by? })` takes the original rule id and records who departed, when and why.
+The game's rules read marks an inherited rule with `series` and `seriesRule` and uses `series~<id>` as its read id so local ids can coexist.
+The rule's check and any departure appear together. A broken rule naming an entry puts that entry against the canon in the part unless the part recorded a departure.
+The two stores are `gs_series_rules` and `gs_rule_departures` in `src/lib/series/seriesRules.ts`.
+
 ## 5. Work that carries over (`src/lib/series/takeOver.ts`)
 
 - `op: "takeOver"` `{ from: { game, collection, ids | all }, collection?, as?: "same" | "older" | "changed", why?, by? }` copies records into this
@@ -79,21 +92,52 @@ can not remove them; it can depart from one with a reason (`op: "departRule"`), 
   settles it: take the new value, or keep one's own with a reason.
 - Taking over the same twice adds nothing.
 
+The destination uses the original record ids. Links follow records copied in the same call or already carried over from
+the source game, including records carried into a different collection. The write returns
+`{ collection, added, unchanged, omittedLinks }`. An occupied destination id or a collection missing one of the source's
+declared work parts refuses the whole write.
+
+The record body holds its origin, including the reuse mode and any source file references or omitted links.
+`gs_record_origins` holds the comparison baseline for the six copied fields. `GET /api/series/[id]/drift` returns
+`{ drift }` for copies in the series' parts. Each row gives the destination address, its origin and `changes` with
+`{ field, before, source, local }`. An absent value is `null`. If the source is unavailable the row has `missing: true`.
+
+To settle one field, post `{ op: "settleDrift", collection, id, field, sourceAt, action, why?, by? }` to the destination game's
+`status/write`. Pass the current row's `sourceAt` revision token. Use `action: "take"` to copy the new value or
+`action: "keep"` with a reason to preserve the local value. Either choice advances that field's baseline and records the
+settlement. A later source edit can surface fresh drift in the same field.
+
 ## 6. Seeing it (`src/app/api/series/...`, `src/components/series/...`)
 
 - `GET /api/series`, `GET /api/series/[id]` (parts, counts), `GET /api/series/[id]/canon` (`?part=`, `?state=`, `?kind=`, 200 at a time), `GET /api/series/[id]/drift`,
   `POST /api/series/[id]/write` for `setSeries` (`{ series }`, made or replaced; the id is the one of the path), `setCanon` (`{ entries }`), `removeCanon` (`{ ids, reason }`),
   `carry` (`{ stands: { entry, game, state, node?, why?, says?, outcomes? }[] }`, 1 to 200) and `setSeriesRules` (`{ rules }`). Each takes `by`; the owner's page
   sends `owner: true`, an agent can not. `takeOver` and `departRule` belong to the game and go to its `status/write`.
+- `wire.ts` describes the series API. The index returns `{ series }`. A series detail has `known` and carry counts for each part.
+  Canon returns `{ entries, total, offset, nextOffset }`, with a `carry` map keyed by game on each entry. Pass `nextOffset` as
+  `?offset=` to read the next page. A part filter includes its source entries when no stand state is requested.
+  Series writes require operator access. The `owner: true` flag additionally requires the Floor Plan page token.
 - **The page of a series:** the parts in order across the top, the canon below, one row an entry and one mark a part. A mark opens what that part
   says and the door to the node that shows it. Above it, in one sentence each: how much of the canon a part carries, what it goes against, and
   what was not said. Filters by part, state and kind; the keyboard reaches every mark; 5,000 rows stay quick.
 - **One world, in order:** the events of the canon on one line through all parts, with what changed where.
 - **A game's plan** has a room "Carries over" when it is in a series: how many are kept, against and not said, and the way to the page. Find finds canon entries.
-- In the brief of a part ([game-net.md](game-net.md)), the canon that speaks of the task's nodes comes right after the rules, `fixed` first.
+- In the brief of a part, canon that names the task's nodes or has a stand on one of them comes right after the rules, `fixed` first.
+  The brief uses the words that hold in that part. [Game net](game-net.md)
+
+Open `/series/<id>` from the Carries over room of a member game. The canon matrix shows up to 200 rows per page
+with room to scroll across the parts. A mark opens the words, reasons and evidence of that stand. The event view
+orders canon events and their changes by the part in which they occur. In Drift, expand a record to compare
+the original value at takeover, its current value and this part's value. Take the new value or supply a reason to
+keep the local one. Find searches the canon sentence, names, source words, outcomes and this part's current words,
+and opens the matching entry directly.
 
 ## 7. The agent's side
 
-`poof_series_get { series?, game?, part?, state? }`; `poof_status_write` names the ops; `poof_status_guide { topic: "series" }` says how a first canon is made
-from a finished game (read lore, decisions and quests; one sentence each; propose, the owner confirms), how a new part begins (read what is not said,
-answer each), and that an agent never says `kept` for what it did not see in the part.
+`poof_series_get { series?, game?, part?, state?, offset?, drift? }` lists series, reads one with its parts and counts, or reads its
+canon or record drift. With `game` it finds that game's series and reads the canon for the part. Pass `nextOffset` as `offset`
+for the next page. Use `seriesId` for series operations in `poof_status_write` and `gameId` for `takeOver`, `settleDrift` and `departRule`.
+
+`poof_status_guide { topic: "series" }` describes drafting one sourced sentence per entry from a finished game's lore, decisions
+and quests, getting the owner's confirmation, and checking each `not said` entry in a new part. A `kept` stand names the node
+the agent saw in that part.

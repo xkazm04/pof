@@ -14,6 +14,9 @@ import { RULES_ROOM } from '@/lib/game-status/ruleRoom';
 import type { FloorL0, FloorL0Area } from '@/lib/floor/types';
 import { floorFixture, isFixtureGameId } from '@/lib/floor/fixtures';
 import { workRoomsOf } from '@/lib/workroom/workrooms';
+import { CARRY_ROOM } from '@/components/series/links';
+import { seriesForGame } from '@/lib/series/seriesDb';
+import { readSeries } from '@/lib/series/seriesRead';
 import { engineWord, summaryOf } from '@/lib/games/gameSummary';
 import { found, type FloorBuild } from '../serve';
 import { withDamage } from '../damage';
@@ -106,8 +109,27 @@ function deriveAreas(game: FloorGame): FloorL0Area[] {
     });
   }
   if (out.length) out.push(llmCostArea(game));
+  const series = gameSeries(game);
+  if (series) {
+    const part = readSeries(game.db, series).parts.find((part) => part.game === game.id);
+    if (part) {
+      const { kept, against, 'not said': unsaid } = part.counts;
+      out.push({
+        id: CARRY_ROOM, label: 'Carries over', group: 'story', state: 'measured',
+        metrics: [
+          { label: 'kept', counts: 'entries', value: kept },
+          { label: 'against', counts: 'entries', value: against, ...(against ? { kind: 'alert' as const } : {}) },
+          { label: 'not said', counts: 'entries', value: unsaid },
+        ],
+        note: `${kept} kept, ${against} against, ${unsaid} not said`,
+        source: 'Series canon',
+      });
+    }
+  }
   return out;
 }
+
+const gameSeries = (game: FloorGame) => perRead(game, 'series-membership', () => seriesForGame(game.db, game.id));
 
 export function hallFigures(game: FloorGame, areaIds: ReadonlySet<string>): FloorL0['hall'] {
   const snap = game.snapshot;
@@ -140,6 +162,7 @@ function maturityOf(game: FloorGame): string | undefined {
 
 export function buildL0(game: FloorGame): FloorL0 {
   const snap = game.snapshot;
+  const series = gameSeries(game);
   const { groups, areas, structure } = applyStructure(derivedAreas(game), storedStructure(game));
   const written = writtenByAgents(game);
   const meta = {
@@ -158,6 +181,7 @@ export function buildL0(game: FloorGame): FloorL0 {
     hall: hallFigures(game, new Set(areas.map((a) => a.id))),
     structure,
     ...workRoomsOf(game),
+    ...(series ? { series: { id: series.id, title: series.title } } : {}),
     ...(written ? { written } : {}),
     ...(snap ? {
       readiness: snap.readiness,

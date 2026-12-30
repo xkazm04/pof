@@ -13,6 +13,7 @@
  *    takes the nearest free lot and nothing the override placed moves.
  */
 import { RULES_ROOM } from '@/lib/game-status/ruleRoom';
+import { CARRY_ROOM } from '@/components/series/links';
 import { FloorStructureSchema, type FloorStructure } from '@pof-std/contracts';
 import type { FloorL0, FloorL0Area } from '@/lib/floor/types';
 import { isAreaMeasured } from '@/lib/floor/states';
@@ -50,11 +51,11 @@ export function applyStructure(derived: FloorL0Area[], stored: StoredStructure |
   const areas: FloorL0Area[] = [];
   for (const o of s.areas) {
     const d = byId.get(o.id);
-    if (o.id === RULES_ROOM && !d) continue;
+    if ((o.id === RULES_ROOM || o.id === CARRY_ROOM) && !d) continue;
     const place = { group: o.group, label: o.label, ...(o.symbol ? { symbol: o.symbol } : {}), ...(o.lot ? { lot: o.lot } : {}), ...(o.size ? { size: o.size } : {}) };
     if (d) {
       const keep = isAreaMeasured(d.state) || isAreaMeasured(o.state);
-      if (d.id === RULES_ROOM) {
+      if (d.id === RULES_ROOM || d.id === CARRY_ROOM) {
         place.group = groups.has(d.group) ? d.group : fallbackGroup;
         place.label = d.label;
       }

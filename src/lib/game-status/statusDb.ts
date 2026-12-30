@@ -236,6 +236,26 @@ export function ensureStatusTables(db: Database.Database): void {
       removed_why TEXT,
       PRIMARY KEY (game_id, id)
     );
+    CREATE TABLE IF NOT EXISTS gs_series_rules (
+      series_id TEXT NOT NULL,
+      id TEXT NOT NULL,
+      since TEXT NOT NULL,
+      seq INTEGER NOT NULL,
+      body_json TEXT NOT NULL,
+      by TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (series_id, id)
+    );
+    CREATE TABLE IF NOT EXISTS gs_rule_departures (
+      game_id TEXT NOT NULL,
+      series_id TEXT NOT NULL,
+      rule_id TEXT NOT NULL,
+      reason TEXT NOT NULL,
+      by TEXT NOT NULL,
+      at TEXT NOT NULL,
+      PRIMARY KEY (game_id, series_id, rule_id)
+    );
     CREATE TABLE IF NOT EXISTS gs_collections (
       game_id TEXT NOT NULL,
       id TEXT NOT NULL,

@@ -12,6 +12,7 @@
  */
 import { z } from 'zod';
 import { RelPath, ViewImageRefSchema } from '@pof-std/contracts';
+import type { RecordOrigin } from '@/lib/series/takeOver';
 
 const Words = (max: number) => z.string().trim().min(1).max(max);
 
@@ -71,6 +72,7 @@ export interface RecordBody {
   image?: { path: string } | { asset: string };
   files?: RecordFile[]; links?: { collection: string; id: string; why?: string }[];
   data?: JsonObject; parts?: Record<string, StoredPart>; source?: string;
+  origin?: RecordOrigin;
 }
 
 export interface CollectionPart { id: string; label: string; about?: string }

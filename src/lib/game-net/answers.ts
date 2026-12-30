@@ -1,5 +1,6 @@
 import { affects } from '@/lib/game-net/affects';
-import { briefParts, label, matchBrief, renderBrief, settled, type BriefPart } from '@/lib/game-net/brief';
+import { briefParts, canonBrief, label, matchBrief, renderBrief, settled, type BriefPart } from '@/lib/game-net/brief';
+import type Database from 'better-sqlite3';
 import type { NetRead } from '@/lib/game-net/read';
 import { stale } from '@/lib/game-net/stale';
 
@@ -29,7 +30,7 @@ export function brokenFor(read: NetRead, selected: ReadonlySet<string>) {
   });
 }
 
-export function taskBrief(gameId: string, read: NetRead, looked: Record<string, string>, task: string, about: string[], budget: number) {
+export function taskBrief(gameId: string, read: NetRead, looked: Record<string, string>, task: string, about: string[], budget: number, db?: Database.Database) {
   const base = '/api/games/' + encodeURIComponent(gameId);
   const { net, rules, snapshot } = read;
   const match = matchBrief(net, task, about);
@@ -45,6 +46,7 @@ export function taskBrief(gameId: string, read: NetRead, looked: Record<string, 
     parts.push({ part: 'What is next', items: [snapshot?.blockers[0]?.title ?? (next ? snapshot?.dimensions[next]?.question : undefined) ?? 'Nothing is recorded as next.'], ask: base + '/status' });
   } else {
     const details = briefParts(net, match.nodes, stale(net, looked).stale, base);
+    const canon = db && canonBrief(db, gameId, match.nodes);
     const ruleIds = new Set(net.edges.filter((e) => selected.has(e.from) && e.how === 'governed-by').map((e) => e.to));
     const broken = new Map(brokenFor(read, selected).map((r) => [r.rule, r.broken]));
     const brokenRules = new Set(read.results.filter((r) => r.state === 'broken').map((r) => r.rule));
@@ -52,7 +54,12 @@ export function taskBrief(gameId: string, read: NetRead, looked: Record<string, 
       .sort((a, b) => Number(brokenRules.has(b.id)) - Number(brokenRules.has(a.id)));
     parts.push(
       { part: 'What it is about', items: match.nodes.map(label).concat(match.unknown.map((id) => 'Unknown node ' + id)), ask: details.outgoing.ask },
-      { part: 'Required rules', items: relevant.map((r) => r.title + '. ' + JSON.stringify(r.must) + '. ' + (broken.get(r.id)?.map((f) => f.what).join('. ') ?? r.why ?? '')), ask: base + '/rules' },
+      { part: 'Required rules', items: relevant.map((r) => {
+        const scope = 'series' in r ? `[Series rule from ${r.series}] ` : '';
+        const departure = 'series' in r && r.departure ? ` Departure recorded by ${r.departure.by}: ${r.departure.reason}` : '';
+        return scope + r.title + '. ' + JSON.stringify(r.must) + '. ' + (broken.get(r.id)?.map((f) => f.what).join('. ') ?? r.why ?? '') + departure;
+      }), ask: base + '/rules' },
+      ...(canon ? [canon] : []),
       details.decisions, details.incoming, details.outgoing, details.stale, details.problems,
       { part: 'How to prove each part', items: match.nodes.flatMap((n) => {
         const entry = read.records.get(n.id);

@@ -23,8 +23,11 @@
  *  - `setRecords`     `{ collection, label?, one?, group?, about?, parts?, records?, by? }` (the game's own records; `@/lib/game-status/records`)
  *  - `changeRecords` `{ changes, reason?, by? }` (patch the current records)
  *  - `removeRecords`  `{ collection, ids | all: true, reason, by?, basedOn? }`
+ *  - `takeOver`      `{ from: { game, collection, ids | all }, collection?, as?, why?, by? }`
+ *  - `settleDrift`   `{ collection, id, field, sourceAt, action, why?, by? }`
  *  - `setRules`       `{ rules, by? }` (checks the saved rules against the current records)
  *  - `removeRules`    `{ ids, reason, by? }`
+ *  - `departRule`     `{ rule, reason, by? }` (records a departure from an inherited rule)
  *  - `recordCombat`   `{ id, title, file, note?, by? }` (a combat test's result file, read live for the Combat lab; `@/lib/game-status/combat`)
  *  - `removeCombat`   `{ id, reason, by? }`
  *  - `looked`        `{ nodes, note?, by? }` (review a node of the game net)
@@ -52,14 +55,16 @@ import { setLore } from '@/lib/game-status/loreWrites';
 import { changeLore } from '@/lib/game-status/loreChange';
 import { changeRecords, setRecords } from '@/lib/floor/read/recordsAnswer';
 import { removeRules, setRulesAndCheck } from '@/lib/game-status/rules';
+import { departRule } from '@/lib/series/seriesRules';
 import { removeRecords } from '@/lib/game-status/records';
+import { settleDrift, takeOver } from '@/lib/series/takeOver';
 import { recordCombat, removeCombat } from '@/lib/game-status/combat';
 import { withMeasuredMedia } from '@/lib/game-status/mediaFacts';
 import type { FinishThoughtBody, SetRecipeBody, SubmitPartBody, ThoughtProgressBody } from '@pof-std/contracts';
 
 type Ctx = { params: Promise<{ gameId: string }> };
 
-const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView', 'setProduction', 'logWork', 'recordMetric', 'submitPart', 'thoughtProgress', 'setRecipe', 'finishThought', 'setStructure', 'setLore', 'changeLore', 'setSurvey', 'setRecords', 'changeRecords', 'removeRecords', 'setRules', 'removeRules', 'recordCombat', 'removeCombat', 'looked', 'report'] as const;
+const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView', 'setProduction', 'logWork', 'recordMetric', 'submitPart', 'thoughtProgress', 'setRecipe', 'finishThought', 'setStructure', 'setLore', 'changeLore', 'setSurvey', 'setRecords', 'changeRecords', 'removeRecords', 'takeOver', 'settleDrift', 'setRules', 'removeRules', 'departRule', 'recordCombat', 'removeCombat', 'looked', 'report'] as const;
 
 type Body = Record<string, unknown>;
 
@@ -96,8 +101,11 @@ const HANDLERS: Record<(typeof STATUS_WRITE_OPS)[number], (gameId: string, b: Bo
   setRecords: (g, b) => writeImpact(g, 'setRecords', () => setRecords(g, b)),
   changeRecords: (g, b) => writeImpact(g, 'changeRecords', () => changeRecords(g, b)),
   removeRecords: (g, b) => writeImpact(g, 'removeRecords', () => removeRecords(g, b)),
+  takeOver: (g, b) => writeImpact(g, 'setRecords', () => takeOver(g, b)),
+  settleDrift: (g, b) => settleDrift(g, b),
   setRules: (g, b) => setRulesAndCheck(g, b),
   removeRules: (g, b) => removeRules(g, b),
+  departRule: (g, b) => departRule(g, b),
   looked: (g, b) => markLooked(g, b),
   report: (g, b) => report(g, b),
   recordCombat: (g, b) => recordCombat(g, b),
@@ -121,12 +129,12 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     const input: Body = { ...b };
     delete input.op;
     const handler = HANDLERS[op as (typeof STATUS_WRITE_OPS)[number]];
-    const owner = op === 'looked' && typeof input.by === 'string' && input.by.trim() === 'owner';
+    const owner = (op === 'looked' || op === 'settleDrift') && typeof input.by === 'string' && input.by.trim() === 'owner';
     if (owner) {
       const refusal = statusGateRefusal(req.headers);
       if (refusal) return apiError(refusal, 403);
     }
-    const r = owner ? markLooked(gameId, input, { owner: true })
+    const r = owner && op === 'looked' ? markLooked(gameId, input, { owner: true })
       : await handler(gameId, input);
     if (!r.ok) return apiError(r.error, r.status);
     return apiSuccess(r.data);

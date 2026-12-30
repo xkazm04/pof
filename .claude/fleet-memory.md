@@ -333,3 +333,6 @@ KIND is one of:
 - [2026-12-29] [game-status] DELIVERED: Stored records support field search, whole pages, atomic field edits and revision-guarded writes; collection search and record histories use the same record content.
 
 - [2026-12-30] [game-status] DELIVERED: Record pages resume by stored position and retain the initial revision mark, search results carry bounded editable excerpts, and guarded writes detect edits under any writer name.
+- [2026-12-30] [game-status] DELIVERED: Parts inherit series design rules, keep departure reasons with their findings, and receive relevant canon in the task brief.
+- [2026-12-30] [game-status] DELIVERED: Carry-over copies record facts with provenance and todo parts, settles source drift by field, and exposes series reads and writes to agents.
+- [2026-12-30] [floor] DELIVERED: The series page shows the paged canon, events in story order and field drift, with a Carries over room and direct canon links from Find.

@@ -12,7 +12,10 @@ import { pickSource } from '../shell/sources';
 import { subscribeChecks } from '../data/floorCache';
 import { subscribeFloor } from '../data/floorSource';
 import type { FloorHall } from '@/lib/floor/types';
-import { areaDocs, headOf } from './docs';
+import { areaDocs, canonDocs, headOf } from './docs';
+import { readCanonRows } from '@/components/series/reads';
+import type { CanonRow } from '@/lib/series/wire';
+import type { Result } from '@/types/result';
 import { GameIndex } from './engine';
 import { fill } from './findIndex';
 import { oldOf, putHall, take, waitsOf, type Kept, type Old, type Part, type Waits } from './kept';
@@ -106,7 +109,9 @@ subscribeChecks(() => {
 });
 
 /** Reads a game and indexes it. With `only`, just those parts are asked for; the rest is what is kept. */
-async function build(gameId: string, room: string | undefined, only?: ReadonlySet<Part>): Promise<void> {
+type ReadCanon = (id: string) => Promise<Result<CanonRow[], string>>;
+
+async function build(gameId: string, room: string | undefined, canonOf: ReadCanon, only?: ReadonlySet<Part>): Promise<void> {
   const before = state.games.get(gameId);
   const quiet = before?.done === true && !before.error && kept.has(gameId);
   const shut = (k: Kept) => { k.shut = true; put(gameId, { at: Date.now(), ...health(gameId, k) }); changed(); };
@@ -143,6 +148,10 @@ async function build(gameId: string, room: string | undefined, only?: ReadonlySe
 
   const pages = ask('l2') ? reads.l2Index(gameId) : undefined;
   const lore = ask('lore') ? reads.lore(gameId) : undefined;
+  const series = l0.series;
+  if (k.canon?.series !== series?.id || !series) k.canon = undefined;
+  if (!series) { k.good.delete('canon'); k.failed.delete('canon'); }
+  const canon = series && (ask('canon') || !k.canon) ? canonOf(series.id) : undefined;
   const story = ask('story') ? reads.story?.(gameId) : undefined, combat = ask('combat') ? reads.combat?.(gameId) : undefined;
   const gen = k.gen, hall = ask('hall') ? reads.hall(gameId) : undefined;
   if (pages) take(k, 'l2', await pages, (v) => { k.l2Index = v; });
@@ -181,6 +190,8 @@ async function build(gameId: string, room: string | undefined, only?: ReadonlySe
   // Asked before a write, it says nothing about now: the write's own read does.
   if (hr && k.gen === gen) { take(k, 'hall', hr, (v) => { k.hall = v; }); if (hr.ok) k.checking = false; }
   await sliced(fill(index, { l0, l2Index, places: k.places, ...(k.lore ? { lore: k.lore } : {}) }));
+  if (canon && series) take(k, 'canon', await canon, (rows) => { k.canon = rows ? { series: series.id, rows } : undefined; });
+  if (series && k.canon) await sliced(canonDocs(headOf(gameId, l0), series, k.canon.rows, index.add));
   k.index = undefined;
   putHall(gameId, k, index);
   const at = only && before ? before.at : Date.now();
@@ -188,7 +199,7 @@ async function build(gameId: string, room: string | undefined, only?: ReadonlySe
   changed();
 }
 
-async function load(gameId: string, room?: string): Promise<void> {
+async function load(gameId: string, canonOf: ReadCanon, room?: string): Promise<void> {
   if (running.has(gameId)) return;
   const have = state.games.get(gameId), k = kept.get(gameId);
   let only: ReadonlySet<Part> | undefined;
@@ -202,7 +213,7 @@ async function load(gameId: string, room?: string): Promise<void> {
     }
   }
   running.add(gameId);
-  try { await build(gameId, room, only); } catch (e) {
+  try { await build(gameId, room, canonOf, only); } catch (e) {
     put(gameId, { index: null, read: 0, of: 0, done: true, failed: 0, error: e instanceof Error ? e.message : String(e), at: Date.now() });
     changed();
   } finally { running.delete(gameId); }
@@ -213,7 +224,18 @@ let others: Promise<void> = Promise.resolve();
 
 /** Starts (or refreshes) the index of these games, the first one first. A game that could not be read is asked for again. */
 export async function loadFind(games: readonly string[], room?: string): Promise<void> {
+  const asks = new Map<string, ReturnType<ReadCanon>>();
+  const canonOf: ReadCanon = (id) => {
+    const held = asks.get(id);
+    if (held) return held;
+    const pending = readCanonRows(id, {}).then(
+      (data) => ({ ok: true as const, data }),
+      (error: unknown) => ({ ok: false as const, error: String(error) }),
+    );
+    asks.set(id, pending);
+    return pending;
+  };
   const [open, ...rest] = games;
-  if (open) await load(open, room);
-  for (const id of rest) await (others = others.then(() => load(id)));
+  if (open) await load(open, canonOf, room);
+  for (const id of rest) await (others = others.then(() => load(id, canonOf)));
 }

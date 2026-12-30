@@ -9,6 +9,7 @@ import { COMBAT_ROOM } from '@/lib/floor/combat/room';
 import type { CombatResult } from '@/lib/floor/model/combat';
 import { STORY_ROOM } from '@/lib/floor/story/room';
 import { floorHref, type FloorAt } from '@/lib/floor/url';
+import { CARRY_ROOM, seriesHref } from '@/components/series/links';
 
 /** `at`: a place of the Floor Plan itself, followed in the app; else a page of its own. */
 export interface RoomDoor { id: string; label: string; href: string; hint: string; at?: FloorAt }
@@ -31,6 +32,7 @@ export function doorsOf(l0: FloorL0 | null, gameId: string, room: string, test?:
   const to = (page: string) => `/${page}?g=${encodeURIComponent(gameId)}&from=${encodeURIComponent(room)}`;
   const has = (w: 'voice' | 'art') => Boolean(l0.workRooms?.includes(w));
   return [
+    ...(room === CARRY_ROOM && l0.series ? [{ id: 'series', label: 'Open the series', href: seriesHref(l0.series.id, { part: gameId }), hint: l0.series.title }] : []),
     ...(test && (COMBAT_ROOMS.includes(room) || [...test.weapons, ...test.enemies].some((x) => x.page?.room === room)) ? [{ id: 'combat-lab', label: 'Combat lab', href: floorHref({ gameId, at: COMBAT_LAB }), at: COMBAT_LAB, hint: 'How long each weapon takes to kill each enemy, as the game measured it' }] : []),
     ...(STORY_ROOMS.includes(room) ? [{ id: 'story-map', label: 'Story map', href: floorHref({ gameId, at: STORY_MAP }), at: STORY_MAP, hint: 'Every quest on one board: what comes first and what it opens' }] : []),
     ...(has('voice') && VOICE_ROOMS.includes(room) ? [{ id: 'voice', label: 'Voice', href: to('voice'), hint: 'Takes to approve and parts to cast' }] : []),

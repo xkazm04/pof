@@ -141,13 +141,13 @@ test('importAssets takes every media fact the app stores, and names each one', (
 // ── registration & annotations ───────────────────────────────────────────────────────────────────────────────
 
 test('the status tools are registered in the status group with honest annotations', () => {
-  const names = ['poof_net_get', 'poof_study_get', 'poof_brief_get', 'poof_status_guide', 'poof_status_get', 'poof_status_write', 'poof_rules_get', 'poof_records_get', 'poof_inbox', 'poof_inbox_ack', 'poof_game_register', 'pof_game_where'];
+  const names = ['poof_series_get', 'poof_net_get', 'poof_study_get', 'poof_brief_get', 'poof_status_guide', 'poof_status_get', 'poof_status_write', 'poof_rules_get', 'poof_records_get', 'poof_inbox', 'poof_inbox_ack', 'poof_game_register', 'pof_game_where'];
   assert.deepEqual(STATUS_TOOLS.map((t) => t.name), names);
   for (const n of names) {
     assert.ok(TOOLS.some((t) => t.name === n), `${n} missing from TOOLS`);
     assert.equal(groupOf(n), 'status');
   }
-  for (const n of ['poof_net_get', 'poof_study_get', 'poof_brief_get', 'poof_status_guide', 'poof_status_get', 'poof_rules_get', 'poof_records_get', 'poof_inbox', 'pof_game_where']) assert.equal(tool(n).annotations.readOnlyHint, true, `${n} reads`);
+  for (const n of ['poof_series_get', 'poof_net_get', 'poof_study_get', 'poof_brief_get', 'poof_status_guide', 'poof_status_get', 'poof_rules_get', 'poof_records_get', 'poof_inbox', 'pof_game_where']) assert.equal(tool(n).annotations.readOnlyHint, true, `${n} reads`);
   for (const n of ['poof_status_write', 'poof_inbox_ack', 'poof_game_register']) {
     assert.equal(tool(n).annotations.readOnlyHint, false, `${n} writes`);
     assert.equal(tool(n).example, undefined, 'a write tool carries no static example');
@@ -179,7 +179,8 @@ test('a game id is judged by one rule in every tool that takes one', async () =>
     if (!key) continue;
     judged++;
     for (const bad of ['x', '..', '../up', 'my-game/x', 'Big', `g${'a'.repeat(63)}`]) {
-      await assert.rejects(async () => t.handler({ ...t.example?.args, [key]: bad }, pof), /2-63 chars/, `${t.name} ${bad}`);
+      const args = t.name === 'poof_status_write' ? { op: 'setMeta' } : t.example?.args;
+      await assert.rejects(async () => t.handler({ ...args, [key]: bad }, pof), /2-63 chars/, `${t.name} ${bad}`);
     }
   }
   assert.ok(judged >= 11, `only ${judged} tools take a game id`);
@@ -761,4 +762,34 @@ test('poof_records_get returns opaque continuation cursors to the same records q
   const url = new URL(m.calls[0].path, 'http://localhost');
   assert.equal(url.searchParams.get('from'), cursor);
   assert.equal(url.searchParams.get('text'), 'fog');
+});
+
+test('series reads discover the game, filter canon, and read drift', async () => {
+  const { pof, calls } = mock(({ path }) => path === '/api/series'
+    ? { series: [{ id: 'gate-series', parts: [{ game: 'next-part' }] }] }
+    : {});
+  const read = tool('poof_series_get').handler;
+  await read({ game: 'next-part', state: 'not said', offset: 200 }, pof);
+  await read({ series: 'gate-series', drift: true }, pof);
+  assert.deepEqual(calls.map(({ path }) => path), [
+    '/api/series',
+    '/api/series/gate-series/canon?part=next-part&state=not+said&offset=200',
+    '/api/series/gate-series/drift',
+  ]);
+  await assert.rejects(read({ series: '../gate-series' }, pof), /series id/);
+  const guide = await tool('poof_status_guide').handler({ topic: 'series' }, pof);
+  assert.match(String(guide), /only for what you actually saw/);
+});
+
+test('series writes route by scope and exclude the owner flag', async () => {
+  const { pof, calls } = mock();
+  const write = tool('poof_status_write').handler;
+  const stands = [{ entry: 'gate', game: 'next-part', state: 'kept', node: 'record:places/gate' }];
+  const from = { game: 'first-part', collection: 'places', ids: ['gate'] };
+  await write({ op: 'carry', seriesId: 'gate-series', stands, owner: true }, pof);
+  await write({ op: 'takeOver', gameId: 'next-part', from }, pof);
+  assert.deepEqual(calls, [
+    { method: 'post', path: '/api/series/gate-series/write', body: { op: 'carry', stands } },
+    { method: 'post', path: '/api/games/next-part/status/write', body: { op: 'takeOver', from } },
+  ]);
 });

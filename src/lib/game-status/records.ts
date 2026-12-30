@@ -91,6 +91,8 @@ export function getGameRecord(db: Database.Database, gameId: string, collection:
 /* ------------------------------------------------------------ setRecords */
 
 export interface RecordsWriteOpts extends WriteOpts {
+  /** Provenance supplied by the carry-over store, never by the record write body. */
+  origins?: ReadonlyMap<string, NonNullable<RecordBody['origin']>>;
   /** Tests: the folders to look for files in. Default: the game's folder and Poof's own area for it. */
   places?: PlacesDeps;
 }
@@ -171,6 +173,7 @@ function mergeBody(at: string, where: string, parts: readonly CollectionPart[], 
   }
   const merged = r.parts ? mergeParts(at, where, parts, old.parts ?? {}, r.parts, by) : old.parts;
   if (merged && Object.keys(merged).length) out.parts = merged;
+  if (old.origin) out.origin = old.origin;
   if (out.state !== undefined && (parts.length || out.parts)) refuse(`${where}.state: this collection has parts, so how far a record is comes from them`);
   return out as RecordBody;
 }
@@ -251,7 +254,10 @@ export function setRecords(gameId: string, input: unknown, opts: RecordsWriteOpt
       // A damaged body has nothing to merge with: this write is the record, and is stored even when it says little.
       const was = stored?.unreadable ? undefined : stored;
       const name = r.name ?? stored?.name ?? refuse(`${where}.name is required for "${r.id}", which is new here`);
-      const body = mergeBody(at, where, next.parts, bodyOf(was), r, by), json = JSON.stringify(body);
+      const body = mergeBody(at, where, next.parts, bodyOf(was), r, by);
+      const origin = opts.origins?.get(r.id);
+      if (origin) body.origin = origin;
+      const json = JSON.stringify(body);
       if (json.length > RECORD_CHARS_MAX) refuse(`${where} ("${r.id}") is ${json.length} characters; one record holds at most ${RECORD_CHARS_MAX}. Keep the file in the game and name it in files`);
       if (body.image && 'asset' in body.image && !assetOf.get(gameId, body.image.asset)) refuse(`${where}.image: no asset "${body.image.asset}" is imported for this game`);
       for (const p of pathsOf(body)) paths.add(p);

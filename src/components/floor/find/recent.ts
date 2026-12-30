@@ -12,7 +12,7 @@ import type { FindDoc } from './docs';
 
 const KEEP = 40;
 const Saved = z.object({
-  kind: z.enum(['area', 'row', 'lore', 'hall']), g: z.string(), gameTitle: z.string(), id: z.string(), name: z.string(), sub: z.string(), type: z.string(), where: z.string(), at: z.string(),
+  kind: z.enum(['area', 'row', 'lore', 'hall', 'canon']), g: z.string(), gameTitle: z.string(), id: z.string(), name: z.string(), sub: z.string(), type: z.string(), where: z.string(), at: z.string(), series: z.string().optional(),
   image: z.string().optional(), symbol: z.object({ key: z.string(), v: z.enum(['', 'plan', 'ghost']) }).optional(),
 });
 type Saved = z.infer<typeof Saved>;
@@ -23,8 +23,8 @@ export const useRecent = create<Recent>()(persist(
     list: [],
     add: (d) => set((s) => {
       const at = encodeAt(d.at) ?? '';
-      const one: Saved = { kind: d.kind, g: d.g, gameTitle: d.gameTitle, id: d.id, name: d.name, sub: d.sub, type: d.type, where: d.where, at, ...(d.image ? { image: d.image } : {}), ...(d.symbol ? { symbol: d.symbol } : {}) };
-      return { list: [one, ...s.list.filter((x) => x.g !== d.g || x.at !== at)].slice(0, KEEP) };
+      const one: Saved = { kind: d.kind, g: d.g, gameTitle: d.gameTitle, id: d.id, name: d.name, sub: d.sub, type: d.type, where: d.where, at, ...(d.series ? { series: d.series } : {}), ...(d.image ? { image: d.image } : {}), ...(d.symbol ? { symbol: d.symbol } : {}) };
+      return { list: [one, ...s.list.filter((x) => x.g !== d.g || (d.series || x.series ? x.series !== d.series || x.id !== d.id : x.at !== at))].slice(0, KEEP) };
     }),
   }),
   {
@@ -41,7 +41,7 @@ export function recentDocs(list: readonly Saved[], gameId: string, here: string,
   const out: FindDoc[] = [];
   for (const s of list) {
     if (out.length === max) break;
-    if (s.g !== gameId || s.at === here) continue;
+    if (s.g !== gameId || (!s.series && s.at === here)) continue;
     const at = decodeAt(s.at || null);
     if (at.ok) out.push({ ...s, at: at.data });
   }

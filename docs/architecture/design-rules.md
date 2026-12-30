@@ -139,3 +139,5 @@ The room is `/?g=<game>&at=design-rules` and a rule opens at `at=design-rules/ru
 - The room, list and pages are made of the parts that are there; loading, empty and failed are told apart as everywhere else.
 
 A rule can include `from`, the dimension id of the decision that established it. The game net connects the rule to that decision and each record in its scope to the rule. A task brief puts broken required rules first. [Game net](game-net.md)
+
+In a series, applicable series rules appear with a series label in the same room and on record pages. A part may record a departure with a reason, visible with the check. [Series](series.md#4-rules-of-a-series)

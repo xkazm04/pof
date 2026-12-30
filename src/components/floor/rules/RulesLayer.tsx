@@ -99,7 +99,11 @@ function RuleRead({ source, gameId, ruleId, onBack, onOpen }: Props) {
               <RuleState state={selected.result.state} />
               <span>{selected.result.checked === 1 ? '1 record checked' : `${selected.result.checked} records checked`}</span>
               <span>Written by {selected.rule.by}</span>
+              {'series' in selected.rule && <span>Series rule from {selected.rule.series}</span>}
             </div>
+            {'series' in selected.rule && selected.rule.departure && <p className={s.say}>
+              Departure recorded by {selected.rule.departure.by}. {selected.rule.departure.reason}
+            </p>}
             {hasRecordLinks && (!dir ? <p role="status">Reading the ways to these records…</p> : dir.failed && (
               <p className={s.say} role="alert">Record links could not be read. {dir.failed} <button type="button" className={s.again} onClick={() => setDirectoryAttempt((n) => n + 1)}>Retry record links</button></p>
             ))}
@@ -113,6 +117,7 @@ function RuleRead({ source, gameId, ruleId, onBack, onOpen }: Props) {
               <RuleState state={result.state} />
               <div>
                 <button type="button" className={s.door} onClick={() => onOpen(RULES_ROOM, RULE_KIND, rule.id)}>{rule.title}</button>
+                {'series' in rule && <p>Series rule{rule.departure && ' · Departure recorded'}</p>}
                 <p>{firstWords(result) ?? (rule.unreadable ? undefined : rule.why)}</p>
               </div>
               <Icon name="open" size={15} />
