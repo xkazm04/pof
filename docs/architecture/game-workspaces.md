@@ -364,7 +364,9 @@ them, line by line, in play order. The page itself is described in [ui-shell.md]
   `audio` only when it is a String) and `audioTake: { takeId, voiceId, model }` beside it. Unproven lines are not
   touched, so a temp voice the game's audio lane set stays until its line is proven here. A line an earlier
   export left in the game (`audioTake`) whose take is no longer proven (text edit, re-cast) is listed as
-  `stale` in the report, including when a replacement fails to master or write. The report names the line and the take still recorded in the game. The game root is
+  `stale` in the report, including when a replacement fails to master or write. The report names the line
+  and the take still recorded in the game. Export copies the replacement beside the live Ogg and renames it
+  into place after the copy succeeds, so a failed copy leaves the audio the game plays intact. The game root is
   `gameRootFor` (`POF_GAME_ROOT_GTAI` points tests at a fixture). Every written file is **mastered**
   (`mastering.ts`) the way the game's own processor (`tools/audio/process.py`) renders voice: mono, 44.1 kHz,
   `loudnorm` to the target the game declares in `project/data/tables/audio_mix.json` (`loudness.voice_lufs`,

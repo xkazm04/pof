@@ -58,31 +58,31 @@ describe('export reasons', () => {
     if (!first.ok) throw new Error(first.error);
 
     const shippedPath = first.data.written[0].path;
-    const blockedDestination = path.join(game, 'project', shippedPath.slice('res://'.length));
-    const retainedPath = code === 'write-failed' ? shippedPath.replace(/\.ogg$/, '-old.ogg') : shippedPath;
-    const retainedFile = path.join(game, 'project', retainedPath.slice('res://'.length));
-    if (code === 'write-failed') {
-      fs.renameSync(blockedDestination, retainedFile);
-      const quest = JSON.parse(fs.readFileSync(first.data.questFile, 'utf8'));
-      quest.lines[0].audio = retainedPath;
-      fs.writeFileSync(first.data.questFile, JSON.stringify(quest));
-      fs.mkdirSync(blockedDestination);
-    }
-    const deps = code === 'write-failed' ? writes : { ...writes, convert: async () => 'mastering failed' };
+    const liveFile = path.join(game, 'project', shippedPath.slice('res://'.length));
+    const replacement: ExportDeps = {
+      ...writes,
+      convert: async (_s, d) => { fs.writeFileSync(d, 'replacement ogg'); return null; },
+    };
+    const deps = code === 'write-failed' ? replacement : { ...writes, convert: async () => 'mastering failed' };
     const replacementId = await approved();
-    const retry = await exportQuest(db, 'gtai', 'zulu', game, deps);
+    const copy = code === 'write-failed' ? vi.spyOn(fs, 'copyFileSync').mockImplementationOnce((_source, destination) => {
+      fs.writeFileSync(destination, 'partial copy');
+      throw new Error('copy failed after opening the destination');
+    }) : undefined;
+    const retry = await exportQuest(db, 'gtai', 'zulu', game, deps).finally(() => copy?.mockRestore());
     if (!retry.ok) throw new Error(retry.error);
     expect(retry.data.skipped).toContainEqual(expect.objectContaining({ lineId: 'z1', code }));
     expect(retry.data.stale).toEqual([{ lineId: 'z1', takeId: oldTakeId, reason: expect.stringContaining('recast') }]);
     const quest = JSON.parse(fs.readFileSync(first.data.questFile, 'utf8'));
-    expect(quest.lines[0]).toMatchObject({ audio: retainedPath, audioTake: { takeId: oldTakeId } });
-    expect(fs.readFileSync(retainedFile, 'utf8')).toBe('ogg');
+    expect(quest.lines[0]).toMatchObject({ audio: shippedPath, audioTake: { takeId: oldTakeId } });
+    expect(fs.readFileSync(liveFile, 'utf8')).toBe('ogg');
+    expect(fs.readdirSync(path.dirname(liveFile))).toEqual([path.basename(liveFile)]);
 
-    if (code === 'write-failed') fs.rmdirSync(blockedDestination);
-    const recovered = await exportQuest(db, 'gtai', 'zulu', game, writes);
+    const recovered = await exportQuest(db, 'gtai', 'zulu', game, replacement);
     if (!recovered.ok) throw new Error(recovered.error);
     expect(recovered.data.written[0]).toMatchObject({ lineId: 'z1', takeId: replacementId });
     expect(recovered.data.stale).toEqual([]);
+    expect(fs.readFileSync(liveFile, 'utf8')).toBe('replacement ogg');
   });
 
   it('keeps a still-approved take out of the stale report when rewriting it fails', async () => {

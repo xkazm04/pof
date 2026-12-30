@@ -100,10 +100,13 @@ async function writeQuestLines(
       .catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : String(e) }));
     if (!m.ok) { report.skipped.push({ lineId: line.lineId, code: 'convert-failed', reason: m.error }); continue; }
     const treatment = m.data.treatment ?? undefined;
+    const staged = `${dst}.${process.pid}.${randomUUID()}.tmp`;
     try {
       fs.mkdirSync(path.dirname(dst), { recursive: true });
-      fs.copyFileSync(m.data.file, dst);
+      fs.copyFileSync(m.data.file, staged);
+      fs.renameSync(staged, dst);
     } catch (e) { // e.g. the running game holds the file: this line waits, the others and the record go on
+      try { fs.rmSync(staged, { force: true }); } catch { /* report the write failure even if cleanup also fails */ }
       report.skipped.push({ lineId: line.lineId, code: 'write-failed', reason: `could not write ${rel}: ${e instanceof Error ? e.message : String(e)}` });
       continue;
     }
