@@ -483,11 +483,11 @@ const PROBLEM_ACTION = obj({
 }, ['who', 'what', 'needsHuman', 'choices']);
 
 const WRITE_FIELDS: Record<string, unknown> = {
-  rule: { ...STR, description: 'departRule: the inherited rule id.' },
-  seriesId: { ...STR, description: 'Series id for setSeries, setCanon, removeCanon, carry or setSeriesRules.' },
+  rule: { ...STR, description: 'departRule: the inherited rule read ID (series~<id>).' },
+  seriesId: { ...STR, description: 'Series id for setSeries, setCanon, proposeCanon, removeCanon, carry or setSeriesRules.' },
   series: { type: 'object', description: 'setSeries: { title, about?, parts: [{ game, label, place }] }.' },
-  entries: { type: 'array', minItems: 1, maxItems: 200, items: { type: 'object' }, description: 'setCanon: whole canon entries, by id.' },
-  stands: { type: 'array', minItems: 1, maxItems: 200, items: { type: 'object' }, description: 'carry: { entry, game, state, node?, why?, says?, outcomes? } per stand.' },
+  entries: { type: 'array', minItems: 1, maxItems: 200, items: { type: 'object' }, description: 'setCanon or proposeCanon: whole canon entries, by id.' },
+  stands: { type: 'array', minItems: 1, maxItems: 200, items: { type: 'object' }, description: 'carry: { entry, game, state, node?, why?, says?, outcomes?, gives? } per stand. Set gives in a side story to carry its change or omission forward.' },
   from: { ...obj({ game: GAME_ID, collection: STR, ids: { type: 'array', items: STR, minItems: 1, maxItems: 500 }, all: { type: 'boolean', const: true } }, ['game', 'collection']), description: 'takeOver: give ids or all: true.' },
   as: { type: 'string', enum: ['same', 'older', 'changed'], description: 'takeOver: how the records are being reused.' },
   why: { ...STR, description: 'takeOver: why these records carry over. settleDrift: required to keep the local value.' },
@@ -802,7 +802,7 @@ export const STATUS_TOOLS: ToolDef[] = [
       + 'the game\'s own records: changeRecords { changes, reason? } patches current records, returning changed, unchanged and notMade. setRecords { collection, label?, one?, group?, about?, parts?, records?, basedOn?, reason? } creates or replaces fields. Without basedOn, changedBefore lists recent edits including those by the same writer name. All three return asOf. removeRecords { collection, ids | all, reason, basedOn? } takes records away. '
       + 'Game net: looked { nodes, note?, by? }; report { title, made, task?, by? }. See guide topic net. '
       + 'Design rules: setRules { rules }, removeRules { ids, reason }, departRule { rule, reason }. See guide topic rules. '
-      + 'Series: setSeries { seriesId, series }, setCanon { seriesId, entries }, removeCanon { seriesId, ids, reason }, carry { seriesId, stands }, setSeriesRules { seriesId, rules }. '
+      + 'Series: setSeries { seriesId, series }, setCanon { seriesId, entries }, proposeCanon { seriesId, entries }, removeCanon { seriesId, ids, reason }, carry { seriesId, stands }, setSeriesRules { seriesId, rules }. '
       + 'Carry-over records: takeOver { gameId, from: { game, collection, ids | all }, collection?, as?, why? }; settleDrift { gameId, collection, id, field, sourceAt, action: take | keep, why? }. See guide topic series. '
       + 'A refusal comes back as an error with the app\'s message word for word: fix the call, do not retry it unchanged. Read poof_status_guide first.',
     inputSchema: obj({ gameId: GAME_ID, op: { type: 'string', enum: [...STATUS_WRITE_OPS, ...SERIES_WRITE_OPS], description: 'Which write.' }, ...WRITE_FIELDS }, ['op']),
@@ -816,9 +816,9 @@ export const STATUS_TOOLS: ToolDef[] = [
         // A whole document op: the document is the body (its keys would collide with other ops' fields in the schema).
         const doc = args[docField];
         if (!isObj(doc)) throw new Error(`"${docField}" must be the ${op === 'setLore' ? 'pof.lore/1' : 'pof.survey/1'} document (an object)`);
-        Object.assign(body, doc);
-        if (typeof args.by === 'string') body.by = args.by;
-        return pof.post(path, body);
+        const { owner: _owner, ...fields } = doc;
+        if (typeof args.by === 'string') fields.by = args.by;
+        return pof.post(path, { ...fields, op });
       }
       for (const [k, v] of Object.entries(args)) {
         if (k === 'gameId' || k === 'seriesId' || k === 'owner' || k === 'op' || v === undefined || v === null) continue;
@@ -832,7 +832,7 @@ export const STATUS_TOOLS: ToolDef[] = [
     annotations: readOnly('Poof status: read design rules'),
     description: 'Read design rules and their current findings. Read broken rules after changing records and before declaring work done. Use rule for every finding, or collection and record together for that record.',
     inputSchema: obj({
-      gameId: GAME_ID, state: { type: 'string', enum: ['holds', 'broken', 'unknown'] },
+      gameId: GAME_ID, state: { type: 'string', enum: ['holds', 'broken', 'unknown', 'departed'] },
       rule: STR, collection: STR, record: STR,
     }, ['gameId']),
     example: { args: { gameId: EXAMPLE_GAME, state: 'broken' }, note: 'Read the rules that the current records break.' },

@@ -263,6 +263,15 @@ test('the Floor Plan ops: setStructure passes through, setLore and setSurvey sen
   assert.ok(props.assets.items?.properties?.media, 'importAssets media facts missing from the write schema');
 });
 
+test('whole Floor Plan documents cannot set the operation or owner flag', async () => {
+  const { pof, calls } = mock(() => ({}));
+  const write = tool('poof_status_write').handler;
+  for (const [op, field] of [['setLore', 'lore'], ['setSurvey', 'survey']]) {
+    await write({ gameId: 'demo', op, [field]: { op: 'setRules', owner: true, items: [] } }, pof);
+    assert.deepEqual(calls.at(-1)?.body, { op, items: [] });
+  }
+});
+
 test('setProduction lists its economy and achievements parts and passes them through', async () => {
   const props = (tool('poof_status_write').inputSchema as { properties: Record<string, { description?: string; required?: string[]; items?: { required?: string[] } }> }).properties;
   assert.deepEqual(props.economy.items?.required, ['id', 'name', 'kind', 'state', 'quote', 'source']);
@@ -785,11 +794,14 @@ test('series writes route by scope and exclude the owner flag', async () => {
   const { pof, calls } = mock();
   const write = tool('poof_status_write').handler;
   const stands = [{ entry: 'gate', game: 'next-part', state: 'kept', node: 'record:places/gate' }];
+  const entries = [{ id: 'gate', says: 'The gate is open.' }];
   const from = { game: 'first-part', collection: 'places', ids: ['gate'] };
   await write({ op: 'carry', seriesId: 'gate-series', stands, owner: true }, pof);
+  await write({ op: 'proposeCanon', seriesId: 'gate-series', entries }, pof);
   await write({ op: 'takeOver', gameId: 'next-part', from }, pof);
   assert.deepEqual(calls, [
     { method: 'post', path: '/api/series/gate-series/write', body: { op: 'carry', stands } },
+    { method: 'post', path: '/api/series/gate-series/write', body: { op: 'proposeCanon', entries } },
     { method: 'post', path: '/api/games/next-part/status/write', body: { op: 'takeOver', from } },
   ]);
 });

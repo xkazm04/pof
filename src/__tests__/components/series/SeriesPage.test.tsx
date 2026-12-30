@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SeriesPage } from '@/components/series/SeriesPage';
+import { SeriesIndex, SeriesPage } from '@/components/series/SeriesPage';
 import type { CanonRead, CanonRow, SeriesRead } from '@/lib/series/wire';
 
 const counts = { kept: 0, changed: 0, 'left out': 0, against: 0, 'not said': 0, 'not expected': 0 };
@@ -21,9 +21,9 @@ const row: CanonRow = {
 
 function serve(entries: CanonRow[], extra?: (url: string, init?: RequestInit) => unknown) {
   const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
-    const data = url === '/api/series/shore' ? series : url.includes('/canon?') ? {
+    const data = extra?.(url, init) ?? (url === '/api/series/shore' ? series : url.includes('/canon?') ? {
       entries, total: entries.length, offset: 0, nextOffset: null,
-    } satisfies CanonRead : extra?.(url, init);
+    } satisfies CanonRead : undefined);
     if (data === undefined) throw new Error(`Unexpected request ${url}`);
     return Response.json({ success: true, data });
   });
@@ -54,14 +54,70 @@ describe('the series page', () => {
     expect(fetcher.mock.calls.at(-1)?.[0]).toBe('/api/series/shore/canon?part=second&state=changed&kind=event&offset=0');
   });
 
-  it('orders events by their starting part and shows the change in the named part', async () => {
-    serve([{ ...row, id: 'later', since: 'second', says: 'A new harbour opened.', carry: {} }, row]);
+  it('opens a later event change in canon and reads just the first timeline page', async () => {
+    const items = [
+      { event: row, game: 'first' },
+      { event: { ...row, id: 'later', says: 'A new harbour opened.' }, game: 'second' },
+      { event: row, game: 'second', change: { before: row.says, says: 'The sea receded.' } },
+      ...Array.from({ length: 97 }, (_, i) => ({ event: { ...row, id: `event-${i}`, says: `Event ${i}.` }, game: 'second' })),
+    ];
+    const fetcher = serve([row], (url) => url.endsWith('?view=timeline&offset=0') ? { items, total: 303, nextOffset: 100 } : undefined);
     render(<SeriesPage id="shore" part={null} entry={null} />);
     fireEvent.click(await screen.findByRole('button', { name: 'One world, in order' }));
     const timeline = await screen.findByRole('region', { name: 'One world, in order' });
-    const links = await within(timeline).findAllByRole('link');
-    expect(links.map((link) => link.textContent)).toEqual(['The harbour flooded.', 'A new harbour opened.', 'The sea receded.']);
-    expect(within(timeline).getByText(/The sea receded/)).toBeTruthy();
+    expect(within(timeline).getAllByRole('listitem')).toHaveLength(100);
+    expect(within(timeline).getByText('1–100 of 303')).toBeTruthy();
+    expect(fetcher.mock.calls.filter(([url]) => url.includes('timeline')).map(([url]) => url)).toEqual(['/api/series/shore/canon?view=timeline&offset=0']);
+    fireEvent.click(within(timeline).getByRole('button', { name: 'The sea receded.' }));
+    const mark = await screen.findByRole('button', { name: 'changed, Part two, The harbour flooded.' });
+    expect(mark.getAttribute('aria-expanded')).toBe('true');
+    expect(fetcher.mock.calls.at(-1)?.[0]).toBe('/api/series/shore/canon?entry=flood');
+  });
+
+  it('names the issues in the part summary and counts those beyond the first two', async () => {
+    serve([row], (url) => url === '/api/series/shore' ? {
+      ...series, parts: [series.parts[0], { ...series.parts[1],
+        counts: { ...counts, against: 3, 'not said': 3 },
+        summary: {
+          against: [{ entry: 'door', says: 'The door is blue.', what: 'The proof is gone.' }, { entry: 'ruler', says: 'Mara rules.' }],
+          'not said': [{ entry: 'tower', says: 'The tower stands.' }, { entry: 'river', says: 'The river freezes.' }],
+        } }],
+    } : undefined);
+    render(<SeriesPage id="shore" part={null} entry={null} />);
+    expect(await screen.findByText('The door is blue. The proof is gone.')).toBeTruthy();
+    for (const sentence of ['Mara rules.', 'The tower stands.', 'The river freezes.', '1 more against.', '1 more not said.']) {
+      expect(screen.getByText(sentence)).toBeTruthy();
+    }
+  });
+
+  it('shows how to begin when there are no series', async () => {
+    serve([], (url) => url === '/api/series' ? { series: [] } : undefined);
+    render(<SeriesIndex />);
+    expect(await screen.findByText(/No series yet. Register the games/)).toBeTruthy();
+    expect(screen.getByText('setSeries')).toBeTruthy();
+  });
+
+  it.each(['acceptCanon', 'declineCanon'] as const)('compares proposed fields and sends %s with the owner gate', async (op) => {
+    let decided = false;
+    const { carry: _carry, ...current } = row;
+    const proposed = { ...current, about: ['Bay'], since: 'second', quote: 'A new source quote.' };
+    const fetcher = serve([row], (url) => {
+      if (url === '/api/series/shore') return { ...series, proposals: decided ? [] : [{
+        id: 'proposal-one', kind: 'setCanon', current, proposed, baseRevision: 'old-revision',
+      }] };
+      if (url.endsWith('/gate')) return { token: 'gate-token' };
+      if (url.endsWith('/write')) { decided = true; return {}; }
+    });
+    render(<SeriesPage id="shore" part={null} entry={null} />);
+    const comparison = await screen.findByRole('region', { name: 'Proposal comparison' });
+    for (const field of ['about', 'since', 'quote']) expect(within(comparison).getByRole('rowheader', { name: field })).toBeTruthy();
+    expect(within(comparison).getByText('A new source quote.')).toBeTruthy();
+    const accept = op === 'acceptCanon';
+    fireEvent.click(screen.getByRole('button', { name: accept ? 'Accept proposal' : 'Decline proposal' }));
+    await screen.findByText(accept ? 'Proposal accepted.' : 'Proposal declined.');
+    const write = fetcher.mock.calls.find(([url]) => url.endsWith('/write'))?.[1];
+    expect(new Headers(write?.headers).get('x-poof-gate')).toBe('gate-token');
+    expect(JSON.parse(String(write?.body))).toEqual({ op, owner: true, proposalId: 'proposal-one' });
   });
 
   it('opens the full canon row from Find with one canon request', async () => {
@@ -75,7 +131,7 @@ describe('the series page', () => {
   });
 
   it('sends an owner canon edit with the Floor Plan gate', async () => {
-    const fetcher = serve([row], (url) => url.endsWith('/gate') ? { token: 'gate-token' } : {});
+    const fetcher = serve([row], (url) => url.endsWith('/gate') ? { token: 'gate-token' } : url.endsWith('/write') ? {} : undefined);
     render(<SeriesPage id="shore" part={null} entry={null} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Source, Part one, The harbour flooded.' }));
     fireEvent.click(screen.getByText('Edit canon'));
@@ -107,6 +163,7 @@ describe('the series page', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Drift' }));
     const summary = await screen.findByText('tide · events · second');
     summary.parentElement!.setAttribute('open', '');
+    expect(screen.getByText('Original at last comparison').nextElementSibling?.textContent).toBe('Old tide');
     expect(screen.getByText('Old tide')).toBeTruthy();
     expect(screen.getByText('New tide')).toBeTruthy();
     expect(screen.getByText('Our tide')).toBeTruthy();

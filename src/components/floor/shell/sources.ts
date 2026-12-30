@@ -16,11 +16,12 @@
  */
 import { useEffect, useState } from 'react';
 import type { PofTheme } from '@pof-std/contracts';
-import { apiSource, fixtureSource, refreshFloor, subscribeFloor, type FloorSource } from '../data/floorSource';
+import { apiSource, fixtureSource, invalidateFloor, refreshFloor, subscribeFloor, type FloorSource } from '../data/floorSource';
 import { watchGame } from '../data/live';
 import { subscribeMedia, watchMedia } from '../data/mediaWatch';
 import { modelsOf, placeInAddress, prefetchPlace } from '../data/prefetch';
 import { FLOOR_PATH, gameInAddress } from '@/lib/floor/url';
+import { floorRoutes } from '@/lib/floor/routes';
 import type { FloorL0 } from '@/lib/floor/types';
 import { rememberedGame } from './paint';
 import { sampleAsked } from './sample';
@@ -108,7 +109,15 @@ export function useFloorData(gameId: string): Picked | null {
     const unsubscribe = subscribeFloor(gameId, renew);
     const unmedia = subscribeMedia(gameId, renew);
     const unwatchMedia = watchMedia(gameId);
-    const unwatch = watchGame(gameId, () => refreshFloor(gameId, modelsOf(gameId, placeInAddress(window.location.search))));
+    const unwatch = watchGame(gameId, (seriesGames) => {
+      if (seriesGames.includes(gameId)) invalidateFloor(gameId);
+      refreshFloor(gameId, modelsOf(gameId, placeInAddress(window.location.search)));
+      for (const id of seriesGames) {
+        if (id === gameId || !apiSource.peek?.l0(id)) continue;
+        invalidateFloor(id);
+        refreshFloor(id, [floorRoutes.l0(id)]);
+      }
+    });
     return () => { live = false; unsubscribe(); unmedia(); unwatchMedia(); unwatch(); if (soon) clearTimeout(soon); };
   }, [gameId]);
   if (got?.gameId === gameId) return got;
@@ -129,18 +138,25 @@ export function useFloorSummaries(ids: readonly string[]): ReadonlyMap<string, P
   const key = ids.join('|');
   useEffect(() => {
     let live = true;
+    const games = key.split('|').filter(Boolean);
+    const read = async (id: string) => {
+      const p = await pickSource(id);
+      if (live) setMap((m) => new Map(m).set(id, p));
+    };
+    const stops = sampleAsked() ? [] : games.map((id) => subscribeFloor(id, (url) => {
+      if (!url || url === floorRoutes.l0(id)) void read(id);
+    }));
     void (async () => {
       // A tick, so the open game's own effect has asked first.
       await new Promise((go) => { setTimeout(go, 0); });
       await opening.catch(() => {});
-      for (const id of key.split('|').filter(Boolean)) {
+      for (const id of games) {
         if (!live) return;
         if (apiSource.peek?.l0(id) === undefined) await idle();
-        const p = await pickSource(id);
-        if (live) setMap((m) => new Map(m).set(id, p));
+        if (live) await read(id);
       }
     })();
-    return () => { live = false; };
+    return () => { live = false; for (const stop of stops) stop(); };
   }, [key]);
   const failed = [...map.values()].filter((p) => !p.ok).map((p) => p.gameId).join('|');
   useEffect(() => {

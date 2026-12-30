@@ -55,18 +55,19 @@ export const SetSeriesRulesSchema = z.strictObject({
 });
 export type SetSeriesRulesBody = z.input<typeof SetSeriesRulesSchema>;
 export interface SetSeriesRulesResult { added: number; updated: number; unchanged: number; total: number }
+const SERIES_RULE_PREFIX = 'series~';
+export const seriesRuleReadId = (id: string) => SERIES_RULE_PREFIX + id;
+const InheritedRuleId = z.string().startsWith(SERIES_RULE_PREFIX)
+  .refine((id) => RecordId.safeParse(id.slice(SERIES_RULE_PREFIX.length)).success, 'must name a series rule');
+export const RuleReadId = z.union([RecordId, InheritedRuleId]);
 export const DepartRuleSchema = z.strictObject({
-  rule: RecordId,
+  rule: RuleReadId,
   reason: z.string().trim().min(1).max(4000),
   by: z.string().optional(),
 });
 export type DepartRuleBody = z.input<typeof DepartRuleSchema>;
 export interface RuleDeparture { reason: string; by: string; at: string }
-export const RuleReadId = z.union([
-  RecordId,
-  z.string().regex(/^series~[A-Za-z0-9][A-Za-z0-9:._-]{0,119}$/),
-]);
-export const RULE_STATES = ['holds', 'broken', 'unknown'] as const;
+export const RULE_STATES = ['holds', 'broken', 'unknown', 'departed'] as const;
 
 export function ruleCollections(rule: Rule): string[] {
   const { must } = rule;

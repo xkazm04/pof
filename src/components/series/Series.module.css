@@ -37,6 +37,8 @@
 .detail ul, .timeline ul { padding-inline-start: 1.3em; list-style: disc; }
 .timeline { border-left: 2px solid var(--line-2); padding-inline-start: 24px; }
 .timeline > li { padding: 10px 0 18px; list-style: decimal; }
+.proposal { margin-block: 12px; }
+.proposal pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .drift details { border: 1px solid var(--line-2); border-radius: var(--radius-m); padding: 12px; margin: 10px 0; background: var(--paper); }
 .drift summary { font-weight: 650; }
 .driftField { padding: 12px 0; border-top: 1px solid var(--line); margin-top: 12px; }

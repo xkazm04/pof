@@ -10,6 +10,7 @@ import { achievementProof, fileReader, partProof } from '@/lib/game-status/proof
 import { appendHistory, byOf, refuse, run, type WriteOpts, type WriteResult } from '@/lib/game-status/writes';
 import { RelPath } from '@pof-std/contracts';
 import { fileCandidates } from '@/lib/floor/read/proofFile';
+import type { RecordAddress } from '@/lib/series/takeOver';
 
 const Node = z.string().trim().min(1).max(400);
 const Note = z.string().trim().min(1).max(4000);
@@ -139,9 +140,14 @@ export function writeImpact(gameId: string, op: string, write: () => WriteResult
     starts.push(...[...old.keys()].filter((id) => !keep.has(id)));
   } else if (op === 'changeRecords') {
     starts = (data.changed as { collection: string; id: string }[]).map(({ collection, id }) => 'record:' + collection + '/' + id);
+  } else if (op === 'settleDrift') {
+    const { collection, id } = data.drift as RecordAddress;
+    const node = 'record:' + collection + '/' + id;
+    starts = isDeepStrictEqual(before.records.get(node)?.record, after.records.get(node)?.record) ? [] : [node];
   } else {
     starts = [...new Set([...before.records.keys(), ...after.records.keys()])].filter((id) =>
-      id.startsWith('record:' + data.collection + '/') && !isDeepStrictEqual(before.records.get(id)?.record, after.records.get(id)?.record));
+      (op === 'takeOver' || id.startsWith('record:' + data.collection + '/')) &&
+      !isDeepStrictEqual(before.records.get(id)?.record, after.records.get(id)?.record));
   }
   const affects = impact([before, after], starts);
   return affects.count ? { ok: true, data: { ...data, affects } } : result;

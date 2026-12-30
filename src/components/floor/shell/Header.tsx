@@ -6,6 +6,7 @@
  * or propose an area).
  */
 import { useRef, type ReactNode } from 'react';
+import Link from 'next/link';
 import h from './Header.module.css';
 import { GameSwitch } from './GameSwitch';
 import { useHeaderFit } from './useHeaderFit';
@@ -90,6 +91,7 @@ export function Header(p: HeaderProps) {
       </div>
       <GameSwitch games={p.games} gameId={p.gameId} onGame={p.onGame} />
       <div className={h.tools} data-part="tools">
+        {p.at.layer === 'plan' && <Link className={h.quiet} href="/series">Series</Link>}
         <Tooltip content={`Find across rooms and games (${p.at.layer === 'hall' ? '' : '/ or '}${modKey}+K)`}>
         <button type="button" className={h.find} aria-label="Find anything" aria-haspopup="dialog" onClick={p.onFind}>
           <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" /><path d="m13 13 4.5 4.5" /></svg>

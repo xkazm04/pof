@@ -146,6 +146,7 @@
         "src/__tests__/lib/floor/read/seriesRoom.test.ts",
         "src/app/series/[id]/page.tsx",
         "src/app/series/[id]/source/page.tsx",
+        "src/app/series/page.tsx",
         "src/components/floor/rooms/EmptyRoom.tsx",
         "src/components/floor/rooms/RoomBody.tsx",
         "src/components/floor/rooms/RoomPage.tsx",
@@ -4248,7 +4249,7 @@
   },
   "stats": {
     "contexts": 35,
-    "files": 3141,
+    "files": 3142,
     "groups": 5,
     "use_cases": 0
   },

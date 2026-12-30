@@ -4,7 +4,7 @@ import { statusGateRefusal } from '@/lib/game-status/gate';
 import type { WriteResult } from '@/lib/game-status/writes';
 import { setSeriesRules } from '@/lib/series/seriesRules';
 import { SeriesId } from '@/lib/series/seriesShape';
-import { carry, removeCanon, setCanon, setSeries } from '@/lib/series/seriesWrites';
+import { acceptCanon, carry, declineCanon, proposeCanon, removeCanon, setCanon, setSeries } from '@/lib/series/seriesWrites';
 
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   try {
@@ -16,6 +16,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     if (!body || typeof body !== 'object' || Array.isArray(body)) return apiError('body must be a JSON object', 400);
     const { op, owner, ...input } = body;
     if (owner !== undefined && typeof owner !== 'boolean') return apiError('owner must be a boolean', 400);
+    if ((op === 'acceptCanon' || op === 'declineCanon') && !owner) {
+      return apiError('Only the owner can decide a canon proposal.', 403);
+    }
     if (owner) {
       const refusal = statusGateRefusal(req.headers);
       if (refusal) return apiError(refusal, 403);
@@ -25,6 +28,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     switch (op) {
       case 'setSeries': result = setSeries(id, input, opts); break;
       case 'setCanon': result = setCanon(id, input, opts); break;
+      case 'proposeCanon': result = proposeCanon(id, input, opts); break;
+      case 'acceptCanon': result = acceptCanon(id, input, opts); break;
+      case 'declineCanon': result = declineCanon(id, input, opts); break;
       case 'removeCanon': result = removeCanon(id, input, opts); break;
       case 'carry': result = carry(id, input, opts); break;
       case 'setSeriesRules': result = setSeriesRules(id, input); break;

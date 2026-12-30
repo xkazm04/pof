@@ -83,13 +83,15 @@ export function readNet(game: FloorGame) {
     const results = checkListedRules(rules, { collections });
     const ruleStates = new Map(results.map((r) => [r.rule, r.state]));
     for (const rule of rules) {
-      const id = add('rule', rule.id, rule.title, rule.unreadable ? '' : nodeText(rule.why),
+      const departure = 'departure' in rule ? rule.departure : undefined;
+      const id = add('rule', rule.id, rule.title, departure?.reason ?? (rule.unreadable ? '' : nodeText(rule.why)),
         { at: rule.updatedAt, state: ruleStates.get(rule.id) ?? 'unknown', unreadable: rule.unreadable }, page('design-rules', 'rule', rule.id));
       if (rule.unreadable) continue;
       if (rule.from && !('series' in rule)) edge(id, 'decision:' + wireDimension(rule.from), 'decided-by', 'Rule derived from this decision');
       const selected = ruleSelector(rule.where);
       for (const r of byCollection.get(rule.collection)?.records ?? []) {
-        if (!r.unreadable && selected(r)) edge('record:' + rule.collection + '/' + r.id, id, 'governed-by', rule.title);
+        if (!r.unreadable && selected(r)) edge('record:' + rule.collection + '/' + r.id, id, 'governed-by',
+          departure ? `Departed from ${rule.title}` : rule.title);
       }
     }
 

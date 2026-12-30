@@ -48,17 +48,23 @@ export function taskBrief(gameId: string, read: NetRead, looked: Record<string, 
     const details = briefParts(net, match.nodes, stale(net, looked).stale, base);
     const canon = db && canonBrief(db, gameId, match.nodes, read.aliases);
     const ruleIds = new Set(net.edges.filter((e) => selected.has(e.from) && e.how === 'governed-by').map((e) => e.to));
+    for (const node of match.nodes) if (node.kind === 'rule') ruleIds.add(node.id);
     const broken = new Map(brokenFor(read, selected).map((r) => [r.rule, r.broken]));
     const brokenRules = new Set(read.results.filter((r) => r.state === 'broken').map((r) => r.rule));
-    const relevant = rules.filter((r) => !r.unreadable).filter((r) => r.weight === 'must' && ruleIds.has('rule:' + r.id))
+    const departures = new Map(read.results.flatMap((result) =>
+      result.departure && ruleIds.has('rule:' + result.rule) ? [[result.rule, result.departure] as const] : []));
+    const relevant = rules.filter((r) => !r.unreadable).filter((r) => r.weight === 'must' && ruleIds.has('rule:' + r.id) && !departures.has(r.id))
       .sort((a, b) => Number(brokenRules.has(b.id)) - Number(brokenRules.has(a.id)));
     parts.push(
       { part: 'What it is about', items: match.nodes.map(label).concat(match.unknown.map((id) => 'Unknown node ' + id)), ask: details.outgoing.ask },
       { part: 'Required rules', items: relevant.map((r) => {
         const scope = 'series' in r ? `[Series rule from ${r.series}] ` : '';
-        const departure = 'series' in r && r.departure ? ` Departure recorded by ${r.departure.by}: ${r.departure.reason}` : '';
-        return scope + r.title + '. ' + JSON.stringify(r.must) + '. ' + (broken.get(r.id)?.map((f) => f.what).join('. ') ?? r.why ?? '') + departure;
+        return scope + r.title + '. ' + JSON.stringify(r.must) + '. ' + (broken.get(r.id)?.map((f) => f.what).join('. ') ?? r.why ?? '');
       }), ask: base + '/rules' },
+      { part: 'Departed rules', items: rules.flatMap((rule) => {
+        const departure = departures.get(rule.id);
+        return departure ? [`${rule.title}. Departure recorded by ${departure.by}: ${departure.reason}`] : [];
+      }), ask: base + '/rules?state=departed' },
       ...(canon ? [canon] : []),
       details.decisions, details.incoming, details.outgoing, details.stale, details.problems,
       { part: 'How to prove each part', items: match.nodes.flatMap((n) => {

@@ -96,7 +96,7 @@ function deriveAreas(game: FloorGame): FloorL0Area[] {
   const out = withDamage(game, foldMergedAreas([...snap, ...catalogAreas(game).filter((a) => !ids.has(a.id))]));
   const { results } = checkGameRules(game.db, game.id);
   if (results.length) {
-    const { holds, broken, unknown } = ruleCounts(results);
+    const { holds, broken, unknown, departed } = ruleCounts(results);
     const group = storedStructure(game)?.structure.areas.find((a) => a.id === 'vision')?.group ?? 'core';
     out.push({
       id: RULES_ROOM, label: 'Design rules', group, state: 'measured',
@@ -104,8 +104,9 @@ function deriveAreas(game: FloorGame): FloorL0Area[] {
         { label: 'hold', counts: 'rules', value: holds },
         { label: 'broken', counts: 'rules', value: broken, ...(broken ? { kind: 'alert' as const } : {}) },
         { label: 'not known', counts: 'rules', value: unknown },
+        ...(departed ? [{ label: 'departed', counts: 'rules', value: departed }] : []),
       ],
-      note: holds + ' hold, ' + broken + ' broken, ' + unknown + ' not known',
+      note: holds + ' hold, ' + broken + ' broken, ' + unknown + ' not known' + (departed ? ', ' + departed + ' departed' : ''),
     });
   }
   if (out.length) out.push(llmCostArea(game));

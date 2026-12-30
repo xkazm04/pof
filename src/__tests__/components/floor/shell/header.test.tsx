@@ -20,6 +20,11 @@ const props: HeaderProps = {
 };
 
 describe('header', () => {
+  it('links from the game plan to the series index', () => {
+    render(<Header {...props} />);
+    expect(screen.getByRole('link', { name: 'Series' }).getAttribute('href')).toBe('/series');
+  });
+
   it('names the open record, and every place above it is a way back', () => {
     render(<Header {...props} at={{ layer: 'item', room: 'acts', kind: 'questmap', key: 'act1' }} crumb={{ wing: { id: 'story', label: 'Story' }, room: { id: 'acts', label: 'Story acts and beats' }, item: 'Act 1' }} />);
     const nav = screen.getByRole('navigation', { name: 'Breadcrumb' });

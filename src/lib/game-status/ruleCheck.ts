@@ -1,5 +1,5 @@
 import type { GameRecord } from '@/lib/game-status/records';
-import type { Filter, Rule } from '@/lib/game-status/ruleShape';
+import type { Filter, Rule, RULE_STATES, RuleDeparture } from '@/lib/game-status/ruleShape';
 
 export type RuleRecord = Pick<GameRecord, 'id' | 'name' | 'category' | 'tags' | 'summary' | 'state' | 'links' | 'data' | 'parts' | 'unreadable'>;
 export interface RuleWorld { collections: { id: string; records: RuleRecord[] }[] }
@@ -7,7 +7,8 @@ type FindingRecord = Pick<RuleRecord, 'id' | 'name'>;
 export interface RuleFinding { id?: string; name?: string; group?: string; records?: FindingRecord[]; what: string }
 export interface RuleResult {
   rule: string;
-  state: 'holds' | 'broken' | 'unknown';
+  state: (typeof RULE_STATES)[number];
+  departure?: RuleDeparture;
   checked: number;
   broken: RuleFinding[];
   unknown: RuleFinding[];

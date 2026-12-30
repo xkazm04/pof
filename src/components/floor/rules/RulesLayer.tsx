@@ -11,10 +11,10 @@ import { useRules, type OpenRulePlace } from './RecordRules';
 import { labels, RuleState } from './RuleState';
 import s from '@/components/floor/shared/Page.module.css';
 
-const order = { broken: 0, unknown: 1, holds: 2 };
+const order = { broken: 0, unknown: 1, holds: 2, departed: 3 };
 /** So many records of one finding are named; a group can hold all of them. */
 const SHOWN = 12;
-const STATES = ['broken', 'unknown', 'holds'] as const;
+const STATES = ['broken', 'unknown', 'holds', 'departed'] as const;
 
 interface Props {
   source: FloorSource;
@@ -40,7 +40,7 @@ function RuleRead({ source, gameId, ruleId, onBack, onOpen }: Props) {
   const hasRecordLinks = selected && [...selected.result.broken, ...selected.result.unknown]
     .some((f) => f.id || f.records?.length);
 
-  const counts = { broken: 0, unknown: 0, holds: 0 };
+  const counts = { broken: 0, unknown: 0, holds: 0, departed: 0 };
   for (const { result } of list) counts[result.state] += 1;
 
   function findings(result: RuleResult, state: 'broken' | 'unknown', collection?: string) {
@@ -81,7 +81,7 @@ function RuleRead({ source, gameId, ruleId, onBack, onOpen }: Props) {
               : <p className={s.lead}>What has to stay true in this game, however large it grows.</p>}
           </div>
           {!ruleId && list.length > 0 && (
-            <dl className={s.sums}>{STATES.map((state) => (
+            <dl className={s.sums}>{STATES.filter((state) => state !== 'departed' || counts.departed).map((state) => (
               <div key={state} data-s={state} data-none={counts[state] ? undefined : ''}><dt>{labels[state]}</dt><dd>{counts[state]}</dd></div>
             ))}</dl>
           )}
@@ -132,6 +132,7 @@ function RuleRead({ source, gameId, ruleId, onBack, onOpen }: Props) {
 /** The first thing that is wrong with a rule, and how many more there are. */
 function firstWords(result: RuleResult): string | undefined {
   if (result.state === 'holds') return undefined;
+  if (result.state === 'departed') return result.departure?.reason;
   const found = result[result.state], one = found[0];
   if (!one) return undefined;
   const who = one.name ?? one.group;

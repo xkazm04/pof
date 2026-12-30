@@ -12,6 +12,7 @@ export const StandInputSchema = z.strictObject({
   why: Reason.optional(),
   says: CanonSays.optional(),
   outcomes: z.record(RecordId, CanonSays).optional(),
+  gives: z.boolean().optional(),
 }).superRefine((stand, ctx) => {
   const required = stand.state === 'kept' ? ['node'] as const
     : stand.state === 'changed' ? ['why', 'says'] as const : ['why'] as const;

@@ -1,13 +1,15 @@
 ﻿import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setRecords } from '@/lib/game-status/records';
+import { floorGame } from '@/lib/floor/read/game';
+import { buildOperations } from '@/lib/floor/read/hall/operations';
 import { CanonEntrySchema, type CanonEntry } from '@/lib/series/canonShape';
 import { carryOf, type Stand } from '@/lib/series/carry';
-import { getSeries, listCanon, listStands, seriesForGame } from '@/lib/series/seriesDb';
+import { getSeries, listCanon, listProposals, listStands, seriesForGame } from '@/lib/series/seriesDb';
 import { readCanon } from '@/lib/series/seriesRead';
 import { setSeriesRules } from '@/lib/series/seriesRules';
 import type { Series } from '@/lib/series/seriesShape';
-import { carry, removeCanon, setCanon, setSeries } from '@/lib/series/seriesWrites';
+import { acceptCanon, carry, declineCanon, proposeCanon, removeCanon, setCanon, setSeries } from '@/lib/series/seriesWrites';
 
 const series: Series = {
   id: 'lantern', title: 'The Lantern', parts: [
@@ -29,7 +31,7 @@ describe('carryOf', () => {
       { ...entry, id: 'later', since: 'third' }, { ...entry, id: 'broken' }];
     const parts = carryOf(series, canon, [
       stand({ game: 'second', entry: 'lamp', state: 'kept', node: 'missing' }),
-      stand({ game: 'second', entry: 'lamp', state: 'changed', says: 'The lamp burns gold.', why: 'New fuel.' }),
+      stand({ game: 'second', entry: 'lamp', state: 'changed', says: 'The lamp burns gold.', why: 'New fuel.', gives: true }),
       stand({ game: 'second', entry: 'short', state: 'kept', node: 'record:items/lamp' }),
       stand({ game: 'second', entry: 'missing', state: 'kept', node: 'missing' }),
       stand({ game: 'second', entry: 'later', state: 'changed', says: 'Too early.', why: 'Early.' }),
@@ -48,6 +50,24 @@ describe('carryOf', () => {
     expect(parts[2].entries).toContainEqual(expect.objectContaining({ entry: 'later', state: 'not said', says: entry.says }));
     expect(parts[2].entries.some(({ entry }) => entry === 'short')).toBe(false);
     expect(parts[3].counts['not expected']).toBe(4);
+  });
+
+  it('lets side stories give changed words or an omission only by opting in and excludes sources from other tellings', () => {
+    const canon = [entry, ...['spoken', 'omitted', 'only-here'].map((id) => ({ ...entry, id })),
+      { ...entry, id: 'alternate', from: { ...entry.from, game: 'other' } }];
+    const changed = { state: 'changed' as const, game: 'second', says: 'The lamp burns gold.', why: 'New fuel.' };
+    const leftOut = { state: 'left out' as const, game: 'second', why: 'The lamp stays home.' };
+    const parts = carryOf(series, canon, [
+      stand({ ...changed, entry: 'lamp' }), stand({ ...changed, entry: 'spoken', gives: true }),
+      stand({ ...leftOut, entry: 'omitted', gives: true }), stand({ ...leftOut, entry: 'only-here' }),
+    ], { nodeThere: () => true, broken: () => undefined });
+    expect(parts[1].entries).toContainEqual(expect.objectContaining({ entry: 'lamp', state: 'changed', says: changed.says }));
+    expect(parts[2].entries).toMatchObject([
+      { entry: 'lamp', state: 'not said', says: entry.says },
+      { entry: 'spoken', state: 'not said', says: changed.says },
+      { entry: 'only-here', state: 'not said' },
+      { entry: 'omitted', state: 'not expected', what: 'Left out by "second".' },
+    ]);
   });
 
   it('requires a valid choice and names each outcome without a stand', () => {
@@ -157,8 +177,138 @@ describe('series storage', () => {
     const revised = { ...series, parts: [series.parts[0], { ...series.parts[1], game: 'pof' }] };
     expect(setSeries(series.id, { series: revised }, { db }).ok).toBe(true);
     expect(setCanon(series.id, { entries: [entry] }, { db }).ok).toBe(true);
+    const keep = { stands: [{ entry: entry.id, game: 'pof', state: 'kept', node: 'lamps/lamp' }] };
+    expect(carry(series.id, keep, { db })).toMatchObject({ ok: false, status: 400, error: expect.stringContaining('lamps/lamp') });
     expect(setRecords('pof', { collection: 'lamps', label: 'Lamps', records: [{ id: 'lamp', name: 'Lamp' }] }, { db }).ok).toBe(true);
-    expect(carry(series.id, { stands: [{ entry: entry.id, game: 'pof', state: 'kept', node: 'lamps/lamp' }] }, { db }).ok).toBe(true);
+    expect(carry(series.id, keep, { db }).ok).toBe(true);
     expect(readCanon(db, revised, { entry: entry.id }).entries).toMatchObject([{ carry: { pof: { state: 'kept' } } }]);
+    db.prepare("UPDATE gs_records SET body_json = '{' WHERE game_id = 'pof' AND id = 'lamp'").run();
+    expect(readCanon(db, revised, { entry: entry.id }).entries).toMatchObject([
+      { carry: { pof: { state: 'against', what: expect.stringContaining('unreadable') } } },
+    ]);
+    db.prepare("UPDATE gs_records SET removed_at = '2026-12-30' WHERE game_id = 'pof' AND id = 'lamp'").run();
+    expect(readCanon(db, revised, { entry: entry.id }).entries).toMatchObject([
+      { carry: { pof: { state: 'against', what: expect.stringContaining('gone') } } },
+    ]);
+  });
+
+  it('stops unknown games from carrying changes or omissions even without an evidence node', () => {
+    const revised = { ...series, parts: [series.parts[0], series.parts[1], { ...series.parts[2], game: 'pof' }] };
+    expect(setSeries(series.id, { series: revised }, { db }).ok).toBe(true);
+    expect(setCanon(series.id, { entries: [entry, { ...entry, id: 'omit' }] }, { db }).ok).toBe(true);
+    expect(carry(series.id, { stands: [
+      { entry: entry.id, game: 'second', state: 'changed', says: 'New words.', why: 'New fuel.', gives: true },
+      { entry: 'omit', game: 'second', state: 'left out', why: 'Unavailable.', gives: true },
+    ] }, { db }).ok).toBe(true);
+    for (const row of readCanon(db, revised).entries) {
+      expect(row.carry.second).toMatchObject({ state: 'against', what: expect.stringContaining('no longer known') });
+      expect(row.carry.pof).toMatchObject({ state: 'not said', says: entry.says });
+    }
+  });
+
+  it('lets an agent append and relabel parts but asks once before changing protected membership', () => {
+    const fixed = { ...entry, weight: 'fixed' as const };
+    expect(setCanon(series.id, { entries: [fixed] }, { db }).ok).toBe(true);
+    const extended: Series = { ...series, parts: [
+      { ...series.parts[0], label: 'Renamed' }, ...series.parts.slice(1), { game: 'later', label: 'Later', place: 'main' },
+    ] };
+    expect(setSeries(series.id, { series: extended }, { db }).ok).toBe(true);
+    const revised: Series = { ...extended, parts: extended.parts.map((part) => part.game === 'second' ? { ...part, place: 'main' } : part) };
+    expect(setSeries(series.id, { series: revised }, { db })).toMatchObject({ ok: false, status: 409 });
+    expect(setSeries(series.id, { series: revised }, { db })).toMatchObject({ ok: false, status: 409 });
+    expect(getSeries(db, series.id)).toEqual(extended);
+    const [proposal] = listProposals(db, series.id);
+    expect(listProposals(db, series.id)).toEqual([expect.objectContaining({ kind: 'setSeries', current: extended, proposed: revised })]);
+    expect(acceptCanon(series.id, { proposalId: proposal.id }, { db, owner: true }).ok).toBe(true);
+    expect(getSeries(db, series.id)).toEqual(revised);
+  });
+
+  it('protects the effect of owner stands on open canon when an agent reorders parts', () => {
+    expect(setCanon(series.id, { entries: [entry] }, { db }).ok).toBe(true);
+    expect(carry(series.id, { stands: [{ entry: entry.id, game: 'second', state: 'left out', why: 'Owner choice.', gives: true }] },
+      { db, owner: true }).ok).toBe(true);
+    const [first, second, third, alternate] = series.parts;
+    expect(setSeries(series.id, { series: { ...series, parts: [first, third, second, alternate] } }, { db }))
+      .toMatchObject({ ok: false, status: 409 });
+    expect(listProposals(db, series.id)).toHaveLength(1);
+  });
+
+  it('requires owner confirmation when canon becomes fixed and never restores retired stands', () => {
+    const revised = { ...series, parts: [series.parts[0], { ...series.parts[1], game: 'pof' }] };
+    const fixed = { ...entry, weight: 'fixed' as const };
+    const change = { entry: entry.id, game: 'pof', state: 'changed', why: 'New fuel.', says: 'The lamp burns gold.' };
+    expect(setSeries(series.id, { series: revised }, { db }).ok).toBe(true);
+    expect(setCanon(series.id, { entries: [entry] }, { db }).ok).toBe(true);
+    expect(carry(series.id, { stands: [change], by: 'you' }, { db }).ok).toBe(true);
+    expect(setCanon(series.id, { entries: [fixed] }, { db, owner: true }).ok).toBe(true);
+    expect(readCanon(db, revised).entries[0].carry.pof).toMatchObject({
+      state: 'against', says: entry.says, what: expect.stringContaining('confirm'),
+    });
+    const [proposal] = listProposals(db, series.id);
+    expect(acceptCanon(series.id, { proposalId: proposal.id }, { db, owner: true }).ok).toBe(true);
+    expect(readCanon(db, revised).entries[0].carry.pof).toMatchObject({ state: 'changed', says: change.says });
+    expect(removeCanon(series.id, { ids: [entry.id], reason: 'Obsolete.' }, { db, owner: true }).ok).toBe(true);
+    // Simulate a stand left in an older database after retirement.
+    db.prepare("INSERT INTO gs_carry (series_id, entry, game_id, body_json, by, at) VALUES (?, ?, 'pof', ?, 'agent', '2026-12-30')")
+      .run(series.id, entry.id, JSON.stringify({ state: change.state, says: change.says, why: change.why }));
+    expect(setCanon(series.id, { entries: [entry] }, { db }).ok).toBe(true);
+    expect(readCanon(db, revised).entries[0].carry.pof.state).toBe('not said');
+  });
+
+  it('keeps proposals for each game in a fixed-stand batch and closes only the one decided', () => {
+    const revised = { ...series, parts: [{ ...series.parts[0], game: 'pof' }, ...series.parts.slice(1)] };
+    const fixed = { ...entry, since: 'pof', from: { ...entry.from, game: 'pof' }, weight: 'fixed' as const,
+      kind: 'event' as const, stands: 'all', outcomes: [{ id: 'win', says: 'Win.' }, { id: 'lose', says: 'Lose.' }] };
+    expect(setSeries(series.id, { series: revised }, { db }).ok).toBe(true);
+    expect(setCanon(series.id, { entries: [fixed] }, { db }).ok).toBe(true);
+    const outcomes = { lose: 'Try again.', win: 'Keep the lamp.' };
+    const stands = ['second', 'third'].map((game) => ({ entry: entry.id, game, state: 'changed', says: 'New fuel.', why: 'New lamp.', outcomes }));
+    expect(carry(series.id, { stands }, { db })).toMatchObject({ ok: false, status: 409 });
+    expect(carry(series.id, { stands: stands.map((stand) => ({ ...stand, outcomes: { win: outcomes.win, lose: outcomes.lose } })) }, { db }))
+      .toMatchObject({ ok: false, status: 409 });
+    const proposals = listProposals(db, series.id);
+    expect(proposals.map(({ proposed }) => proposed)).toEqual(stands);
+    expect(new Set(proposals.map(({ id }) => id)).size).toBe(2);
+    const game = floorGame('pof', { db, root: null });
+    if (!game.ok) throw new Error(game.error.error);
+    const questions = buildOperations(game.data).operations.filter(({ subKind, open }) => subKind === 'canon' && open);
+    expect(questions).toHaveLength(2);
+    for (const [i, proposal] of proposals.entries()) {
+      expect(questions.find(({ id }) => id === `pof:problem:${proposal.id}`)).toMatchObject({
+        kind: 'ask', action: { what: expect.stringContaining(stands[i].game) },
+        detail: expect.stringContaining('/series/lantern'),
+      });
+    }
+    expect(acceptCanon(series.id, { proposalId: proposals[0].id }, { db, owner: true }).ok).toBe(true);
+    expect(declineCanon(series.id, { proposalId: proposals[1].id }, { db, owner: true }).ok).toBe(true);
+    expect(db.prepare('SELECT status FROM gs_problems').pluck().all()).toEqual(['fixed', 'fixed']);
+    expect(db.prepare('SELECT decision FROM gs_canon_proposals ORDER BY rowid').pluck().all()).toEqual(['accepted', 'declined']);
+    expect(listStands(db, series.id)).toMatchObject([stands[0]]);
+  });
+
+  it('rejects a stale proposal even when canon was restored to identical fields', () => {
+    expect(setCanon(series.id, { entries: [entry] }, { db }).ok).toBe(true);
+    const proposed = { ...entry, about: ['New subject'], since: 'second', quote: 'New source wording.' };
+    const request = proposeCanon(series.id, { entries: [proposed] }, { db });
+    expect(request.ok).toBe(true);
+    const [proposal] = listProposals(db, series.id);
+    expect(setCanon(series.id, { entries: [{ ...entry, says: 'Intervening edit.' }] }, { db }).ok).toBe(true);
+    expect(setCanon(series.id, { entries: [entry] }, { db }).ok).toBe(true);
+    expect(acceptCanon(series.id, { proposalId: proposal.id }, { db, owner: true })).toMatchObject({ ok: false, status: 409 });
+    expect(listCanon(db, series.id)).toEqual([entry]);
+    expect(db.prepare('SELECT status FROM gs_problems WHERE id = ?').pluck().get(proposal.id)).toBe('open');
+  });
+
+  it('applies exactly the proposed fields of a fixed entry when its sentence stays the same', () => {
+    const fixed = { ...entry, weight: 'fixed' as const };
+    const revised = { ...fixed, since: 'second', about: ['Fuel'], quote: 'Blue flame.' };
+    expect(setCanon(series.id, { entries: [fixed] }, { db, owner: true }).ok).toBe(true);
+    expect(setCanon(series.id, { entries: [revised] }, { db })).toMatchObject({ ok: false, status: 409 });
+    const [proposal] = listProposals(db, series.id);
+    expect(proposal).toMatchObject({ current: fixed, proposed: revised });
+    expect(acceptCanon(series.id, { proposalId: proposal.id, by: 'you' }, { db }).ok).toBe(false);
+    expect(acceptCanon(series.id, { proposalId: proposal.id }, { db, owner: true }).ok).toBe(true);
+    expect(listCanon(db, series.id)).toEqual([revised]);
+    expect(db.prepare('SELECT status FROM gs_problems WHERE id = ?').pluck().get(proposal.id)).toBe('fixed');
   });
 });

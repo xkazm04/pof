@@ -27,7 +27,7 @@
  *  - `settleDrift`   `{ collection, id, field, sourceAt, action, why?, by? }`
  *  - `setRules`       `{ rules, by? }` (checks the saved rules against the current records)
  *  - `removeRules`    `{ ids, reason, by? }`
- *  - `departRule`     `{ rule, reason, by? }` (records a departure from an inherited rule)
+ *  - `departRule`     `{ rule, reason, by? }` (records a departure from the inherited rule read as `series~<id>`)
  *  - `recordCombat`   `{ id, title, file, note?, by? }` (a combat test's result file, read live for the Combat lab; `@/lib/game-status/combat`)
  *  - `removeCombat`   `{ id, reason, by? }`
  *  - `looked`        `{ nodes, note?, by? }` (review a node of the game net)
@@ -101,8 +101,8 @@ const HANDLERS: Record<(typeof STATUS_WRITE_OPS)[number], (gameId: string, b: Bo
   setRecords: (g, b) => writeImpact(g, 'setRecords', () => setRecords(g, b)),
   changeRecords: (g, b) => writeImpact(g, 'changeRecords', () => changeRecords(g, b)),
   removeRecords: (g, b) => writeImpact(g, 'removeRecords', () => removeRecords(g, b)),
-  takeOver: (g, b) => writeImpact(g, 'setRecords', () => takeOver(g, b)),
-  settleDrift: (g, b) => settleDrift(g, b),
+  takeOver: (g, b) => writeImpact(g, 'takeOver', () => takeOver(g, b)),
+  settleDrift: (g, b) => writeImpact(g, 'settleDrift', () => settleDrift(g, b)),
   setRules: (g, b) => setRulesAndCheck(g, b),
   removeRules: (g, b) => removeRules(g, b),
   departRule: (g, b) => departRule(g, b),

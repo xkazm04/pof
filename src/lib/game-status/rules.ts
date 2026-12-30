@@ -26,6 +26,10 @@ type StoredGameRule = RuleMeta & (Rule & { unreadable?: never } | {
 });
 export type StoredRule = StoredGameRule | StoredSeriesRule;
 
+function needsCheck(rule: StoredRule): rule is StoredRule & Rule {
+  return !rule.unreadable && !('departure' in rule && rule.departure);
+}
+
 export function listRules(db: Database.Database, gameId: string): StoredRule[] {
   const rows = db.prepare('SELECT * FROM gs_rules WHERE game_id = ? AND removed_at IS NULL ORDER BY seq').all(gameId) as RuleRow[];
   const local = rows.map((row): StoredGameRule => {
@@ -40,7 +44,7 @@ export function listRules(db: Database.Database, gameId: string): StoredRule[] {
 }
 
 function checkStored(db: Database.Database, gameId: string, rules: StoredRule[]): RuleResult[] {
-  const readable = rules.filter((r) => !r.unreadable);
+  const readable = rules.filter(needsCheck);
   const needed = new Set(readable.flatMap(ruleCollections));
   const collections = needed.size ? listCollections(db, gameId).filter((c) => needed.has(c.id))
     .map(({ id }) => ({ id, records: listGameRecords(db, gameId, id) })) : [];
@@ -48,9 +52,14 @@ function checkStored(db: Database.Database, gameId: string, rules: StoredRule[])
 }
 
 export function checkListedRules(rules: readonly StoredRule[], world: RuleWorld): RuleResult[] {
-  const results = new Map(checkRules(rules.filter((r) => !r.unreadable), world).map((r) => [r.rule, r]));
-  return rules.map(({ id }) => results.get(id) ?? {
-    rule: id, state: 'unknown', checked: 0, broken: [], unknown: [{ what: 'Poof could not read the stored rule' }],
+  const results = new Map(checkRules(rules.filter(needsCheck), world).map((r) => [r.rule, r]));
+  return rules.map((rule) => {
+    if ('departure' in rule && rule.departure) return {
+      rule: rule.id, state: 'departed', checked: 0, broken: [], unknown: [], departure: rule.departure,
+    };
+    return results.get(rule.id) ?? {
+      rule: rule.id, state: 'unknown', checked: 0, broken: [], unknown: [{ what: 'Poof could not read the stored rule' }],
+    };
   });
 }
 
@@ -72,7 +81,7 @@ export function checkGameRules(db: Database.Database, gameId: string) {
 }
 
 export function ruleCounts(results: readonly RuleResult[]) {
-  const counts = { holds: 0, broken: 0, unknown: 0 };
+  const counts = { holds: 0, broken: 0, unknown: 0, departed: 0 };
   for (const result of results) counts[result.state]++;
   return counts;
 }
@@ -158,7 +167,11 @@ function saveRules(gameId: string, input: unknown, opts: WriteOpts, report: bool
     }
     const known = new Set(listCollections(db, gameId).map((c) => c.id));
     const unknownCollections = [...new Set(rules.flatMap(ruleCollections))].filter((id) => !known.has(id));
-    const came = report ? ruleCounts(checkStored(db, gameId, rules.map((r) => ({ ...r, by: who, createdAt: at, updatedAt: at })))) : undefined;
+    let came;
+    if (report) {
+      const { holds, broken, unknown } = ruleCounts(checkStored(db, gameId, rules.map((r) => ({ ...r, by: who, createdAt: at, updatedAt: at }))));
+      came = { holds, broken, unknown };
+    }
     return { changed, value: { added, updated, unchanged, total, ...(unknownCollections.length ? { unknownCollections } : {}), ...(came ? { came } : {}) } };
   });
 }

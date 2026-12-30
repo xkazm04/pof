@@ -2,7 +2,7 @@ import type Database from 'better-sqlite3';
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { isWellFormedGameId } from '@/lib/games/types';
-import { CollectionId, RecordId, RECORDS_MAX, type RecordInput } from '@/lib/game-status/recordShape';
+import { CollectionId, RecordId, RECORD_LINKS_MAX, RECORDS_MAX, type RecordInput } from '@/lib/game-status/recordShape';
 import { getGameRecord, listGameRecords, readCollection, setRecords, type GameRecord } from '@/lib/game-status/records';
 import { getStatusDb } from '@/lib/game-status/statusDb';
 import { storedJson } from '@/lib/game-status/damaged';
@@ -48,7 +48,10 @@ export interface TakeOverInput {
   by?: string;
 }
 export interface TakeOverResult {
+  /** Requested collection, where new copies are placed. */
   collection: string;
+  /** Actual addresses of all selected copies, including existing ones. */
+  destinations: RecordAddress[];
   added: number;
   unchanged: number;
   omittedLinks: { id: string; link: RecordAddress & { why?: string } }[];
@@ -128,6 +131,32 @@ function saveRecords(game: string, db: Database.Database, at: string, body: unkn
   return result.data;
 }
 
+function backfillLinks(game: string, db: Database.Database, at: string, by: string, opts: WriteOpts,
+  copies: readonly CopyRow[], targets: ReadonlyMap<string, RecordAddress>) {
+  let updated = 0;
+  for (const { collection, id } of copies) {
+    const record = getGameRecord(db, game, collection, id);
+    if (record?.unreadable || !record?.origin?.links?.length) continue;
+    const origin = { ...record.origin };
+    const links = [...(record.links ?? [])];
+    const remaining = record.origin.links.filter((link) => {
+      const target = targets.get(address(link.collection, link.id));
+      if (!target) return true;
+      if (links.some((local) => local.collection === target.collection && local.id === target.id)) return false;
+      if (links.length >= RECORD_LINKS_MAX) return true;
+      links.push({ ...link, ...target });
+      return false;
+    });
+    if (remaining.length === record.origin.links.length) continue;
+    if (remaining.length) origin.links = remaining;
+    else delete origin.links;
+    updated += saveRecords(game, db, at, {
+      collection, by, reason: 'Restored links to carried-over records', records: [{ id, links }],
+    }, opts, new Map([[id, origin]])).updated;
+  }
+  return updated;
+}
+
 export function takeOver(game: string, input: unknown, opts: WriteOpts = {}): WriteResult<TakeOverResult> {
   const parsed = TakeOverSchema.safeParse(input);
   if (!parsed.success) return { ok: false, status: 400, error: z.prettifyError(parsed.error) };
@@ -142,10 +171,12 @@ export function takeOver(game: string, input: unknown, opts: WriteOpts = {}): Wr
     const selected = from.ids
       ? [...new Set(from.ids)].map((id) => getGameRecord(db, from.game, from.collection, id) ?? refuse(`Source record "${id}" is missing`, 404))
       : listGameRecords(db, from.game, from.collection);
-    const targets = copyTargets(liveCopies(db, game, from.game));
+    const copies = liveCopies(db, game, from.game);
+    const targets = copyTargets(copies);
     const pending = selected.filter((r) => !targets.has(address(from.collection, r.id)));
-    const value: TakeOverResult = { collection, added: 0, unchanged: selected.length - pending.length, omittedLinks: [] };
-    if (!pending.length) return { value, changed: false };
+    const destinations = selected.map(({ id }) => targets.get(address(from.collection, id)) ?? { collection, id });
+    const value: TakeOverResult = { collection, destinations, added: 0, unchanged: selected.length - pending.length, omittedLinks: [] };
+    if (!pending.length) return { value, changed: backfillLinks(game, db, at, by, opts, copies, targets) > 0 };
     const parts = destination?.parts ?? source.parts;
     const unmatched = source.parts.find(({ id }) => !parts.some((part) => part.id === id));
     if (unmatched) refuse(`Destination collection has no "${unmatched.label}" part. Choose a new collection or declare that part first.`, 409);
@@ -177,10 +208,13 @@ export function takeOver(game: string, input: unknown, opts: WriteOpts = {}): Wr
       const old = `${from.game}/${from.collection}/${r.id}`;
       return {
         ...fields, id: r.id, links: translated.local,
-        ...(parts.length ? { parts: Object.fromEntries(parts.map(({ id }) => [id, {
-          state: 'todo', note: source.parts.some((p) => p.id === id)
-            ? `Source: ${old}, ${id} (${r.parts?.[id]?.state ?? 'not reported'}).` : undefined,
-        }])) } : { state: 'todo' }),
+        ...(parts.length ? { parts: Object.fromEntries(parts.map(({ id }) => {
+          const part = r.parts?.[id];
+          const proof = part?.proof ? ` Proof in ${from.game}: ${part.proof}` : '';
+          const note = source.parts.some((p) => p.id === id)
+            ? `Source: ${old}, ${id} (${part?.state ?? 'not reported'}).${proof}` : undefined;
+          return [id, { state: 'todo', note }];
+        })) } : { state: 'todo' }),
       };
     });
     const save = db.prepare(`INSERT INTO gs_record_origins VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -195,6 +229,7 @@ export function takeOver(game: string, input: unknown, opts: WriteOpts = {}): Wr
         records: records.slice(offset, offset + RECORDS_MAX),
       }, opts, origins).added;
     }
+    backfillLinks(game, db, at, by, opts, copies, targets);
     return { value, changed: true };
   }, true);
 }

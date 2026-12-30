@@ -9,6 +9,7 @@ import { parseQuery } from '@/components/floor/find/query';
 import { buildDocket } from '@/components/floor/hall/docket';
 import { buildBoard } from '@/lib/floor/lore/model';
 import { holeTitle } from '@/lib/floor/lore/holes';
+import type { CanonRow } from '@/lib/series/wire';
 
 const game = (id: 'rtai' | 'pof') => { const x = floorFixture(id); return indexGame({ gameId: id, l0: x.l0, l1: x.l1, l2Index: x.l2.index, lore: x.lore ?? null, hall: x.hall }); };
 const rtai = game('rtai'), pof = game('pof');
@@ -17,6 +18,23 @@ const hits = (q: string, opts = {}) => findAll([rtai, pof], q, here, opts);
 const docs = (q: string, opts = {}) => hits(q, opts).groups.flatMap((g) => g.docs);
 
 describe('Find: what is indexed', () => {
+  it('limits This game canon to source entries and applicable stands', () => {
+    const ix = new GameIndex('rtai');
+    const row: CanonRow = {
+      id: 'outside', kind: 'fact', says: 'An outside warrant.', about: [], since: 'pof',
+      weight: 'open', from: { game: 'pof', node: 'lore:warrant' }, quote: 'Warrant.', carry: {},
+    };
+    const rows: CanonRow[] = [
+      row,
+      { ...row, id: 'other', carry: { rtai: { entry: 'other', state: 'not expected', says: row.says } } },
+      { ...row, id: 'source', from: { ...row.from, game: 'rtai' } },
+      { ...row, id: 'applicable', carry: { rtai: { entry: 'applicable', state: 'not said', says: row.says } } },
+    ];
+    for (const _ of canonDocs(headOf('rtai', floorFixture('rtai').l0), { id: 'shore', title: 'The Shore' }, rows, ix.add)) { /* Consume the generator. */ }
+    const hits = findAll([ix], 'warrant', here, { onlyHere: true, scope: 'canon' });
+    expect(hits.groups.flatMap(({ docs }) => docs.map(({ id }) => id)).sort()).toEqual(['applicable', 'source']);
+  });
+
   it('finds canon by name, outcome or the words that hold, once across the series', () => {
     const indexes = ['rtai', 'pof'].map((id) => {
       const ix = new GameIndex(id);

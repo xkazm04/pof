@@ -1,6 +1,6 @@
 import { gameIdArg, obj, optStr, qs, readOnly, reqStr, STR, type ToolDef } from './shared.js';
 
-export const SERIES_WRITE_OPS = ['setSeries', 'setCanon', 'removeCanon', 'carry', 'setSeriesRules'] as const;
+export const SERIES_WRITE_OPS = ['setSeries', 'setCanon', 'proposeCanon', 'removeCanon', 'carry', 'setSeriesRules'] as const;
 const CARRY_STATES = ['kept', 'changed', 'left out', 'against', 'not said', 'not expected'] as const;
 const SERIES_ID = /^[a-z0-9][a-z0-9-]{0,62}$/;
 
@@ -59,11 +59,11 @@ A series joins registered games in story order. Read with poof_series_get. Start
 
 Read the finished game's lore, decisions and quests. Draft one verifiable sentence per entry: { id, kind, says, about, since, until?, weight, from: { game, node }, quote }. List the names it concerns in about, the starting game in since, and the final game in until if it ends. An event with player choices may include outcomes and stands. Record which outcome later parts take, or use stands: "all" if they must honour every one.
 
-Propose the draft to the owner for confirmation before writing it. Use poof_status_write with { op: "setCanon", seriesId, entries } for agreed entries. The owner confirms and controls fixed canon through the page. A conflict over fixed canon belongs in the owner's Hall.
+Use poof_status_write with { op: "proposeCanon", seriesId, entries } to ask the owner to confirm a draft. Use { op: "setCanon", seriesId, entries } for agreed entries. The owner reviews proposals on the series page. A conflict over fixed canon belongs in the owner's Hall.
 
 ## Starting a new part
 
-Read each "not said" entry and give it a stand when you have checked the part. Use { op: "carry", seriesId, stands } with { entry, game, state, node?, why?, says?, outcomes? }. Say "kept" only for what you actually saw in this part and name the node that proves it. Explain every change or omission. For stands: "all", give how this part honours each outcome. Read any inherited rules. Record an agreed departure with { op: "departRule", gameId, rule, reason }.
+Read each "not said" entry and give it a stand when you have checked the part. Use { op: "carry", seriesId, stands } with { entry, game, state, node?, why?, says?, outcomes?, gives? }. Say "kept" only for what you actually saw in this part and name the node that proves it. Explain every change or omission. In a side story, set gives: true only when the change or omission should carry forward. For stands: "all", give how this part honours each outcome. Read any inherited rules. Record an agreed departure with { op: "departRule", gameId, rule, reason }.
 
 ## Reusing records
 

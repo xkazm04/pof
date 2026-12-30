@@ -7,6 +7,7 @@
  */
 
 import { lineBack, lineBroke, offerReopen } from './health';
+import { looseObject } from '@/lib/floor/doorText';
 
 /** Signals closer together than this are answered by one refresh. */
 const SETTLE_MS = 2000;
@@ -15,13 +16,20 @@ const AWAY_MS = 10_000;
 /** Follow from now on: opening the stream asks once, which covers what the buffered events would announce. */
 const NO_REPLAY = Number.MAX_SAFE_INTEGER;
 
-export function watchGame(gameId: string, refresh: () => void): () => void {
+export function watchGame(gameId: string, refresh: (seriesGames: readonly string[]) => void): () => void {
   let es: EventSource | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let last = Date.now();
   let left = Date.now();
 
-  const now = () => { timer = null; last = Date.now(); refresh(); };
+  const seriesGames = new Set<string>();
+  const now = () => {
+    timer = null;
+    last = Date.now();
+    const games = [...seriesGames];
+    seriesGames.clear();
+    refresh(games);
+  };
   const soon = () => { timer ??= setTimeout(now, Math.max(0, SETTLE_MS - (Date.now() - last))); };
 
   const open = () => {
@@ -33,7 +41,15 @@ export function watchGame(gameId: string, refresh: () => void): () => void {
       // A refused stream is closed for good: the next retry opens a new one.
       if (line.readyState === 2 && es === line) es = null;
     };
-    es.onmessage = (m) => { if (String(m.data).includes('"status.changed"')) soon(); };
+    es.onmessage = (m) => {
+      const event = looseObject(String(m.data));
+      if (event?.type !== 'status.changed' && event?.type !== 'series.current') return;
+      const series = event.series;
+      if (series && typeof series === 'object' && 'games' in series && Array.isArray(series.games)) {
+        for (const game of series.games) if (typeof game === 'string') seriesGames.add(game);
+      }
+      soon();
+    };
     // What was written before it opened, or while it was broken, was not announced here.
     es.onopen = () => { lineBack(gameId); soon(); };
   };

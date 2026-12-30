@@ -19,7 +19,7 @@ beforeEach(() => {
       {
         id: 'keeper', name: 'Keeper', summary: 'Keeps the gate', tags: ['old'],
         files: ['keeper.png'], data: { village: 'North' },
-        parts: { model: { state: 'done', proof: 'Review at the gate', data: { polygons: 42 } } },
+        parts: { model: { state: 'done', proof: 'See proofs/gate.png and proofs/model.json', data: { polygons: 42 } } },
         links: [{ collection, id: 'guard', why: 'Their ally' }, { collection, id: 'captain' }],
       },
       { id: 'guard', name: 'Guard' },
@@ -33,7 +33,11 @@ afterEach(() => db.close());
 describe('takeOver', () => {
   it('copies facts, remaps links, names uncopied references and marks work todo', () => {
     expect(takeOver(destination, { ...input, as: 'older', why: 'For a flashback' }, opts(21))).toEqual({
-      ok: true, data: { collection: 'old-cast', added: 2, unchanged: 0, omittedLinks: [{ id: 'keeper', link: { collection, id: 'captain' } }] },
+      ok: true, data: {
+        collection: 'old-cast', added: 2, unchanged: 0,
+        destinations: [{ collection: 'old-cast', id: 'keeper' }, { collection: 'old-cast', id: 'guard' }],
+        omittedLinks: [{ id: 'keeper', link: { collection, id: 'captain' } }],
+      },
     });
     const keeper = copied();
     expect(keeper).toMatchObject({
@@ -46,6 +50,7 @@ describe('takeOver', () => {
       },
     });
     expect(keeper?.parts?.model.proof).toBeUndefined();
+    expect(keeper?.parts?.model.note).toContain('Proof in first-part: See proofs/gate.png and proofs/model.json');
     expect(keeper?.parts?.model.data).toBeUndefined();
     expect(keeper?.files).toBeUndefined();
     expect(setRecords(destination, {
@@ -54,6 +59,50 @@ describe('takeOver', () => {
     expect(takeOver(destination, input, opts(22))).toMatchObject({ ok: true, data: { added: 0, unchanged: 2 } });
     expect(recordHistory(db, destination, input.collection, 'keeper')).toHaveLength(1);
     expect(driftOf([destination], db)).toEqual({ drift: [] });
+  });
+
+  it('reports the actual addresses when a repeated request also adds a new copy', () => {
+    expect(takeOver(destination, { ...input, from: { ...input.from, ids: ['guard'] } }, opts(21)).ok).toBe(true);
+    expect(takeOver(destination, { ...input, collection: 'new-cast' }, opts(22))).toMatchObject({
+      ok: true, data: { collection: 'new-cast', added: 1, unchanged: 1,
+        destinations: [{ collection: 'new-cast', id: 'keeper' }, { collection: 'old-cast', id: 'guard' }] },
+    });
+    expect(takeOver(destination, { ...input, collection: 'unused-cast' }, opts(23))).toMatchObject({
+      ok: true, data: { collection: 'unused-cast', added: 0, unchanged: 2,
+        destinations: [{ collection: 'new-cast', id: 'keeper' }, { collection: 'old-cast', id: 'guard' }] },
+    });
+  });
+
+  it('backfills previously omitted links across collections without replacing local links', () => {
+    expect(takeOver(destination, input, opts(21)).ok).toBe(true);
+    expect(setRecords(destination, {
+      collection: input.collection, records: [{ id: 'keeper', links: [{ collection: input.collection, id: 'guard', why: 'Local reason' }] }],
+    }, opts(22)).ok).toBe(true);
+    const later = { from: { game: source, collection, ids: ['captain'] }, collection: 'later-cast' };
+    expect(takeOver(destination, later, opts(23)).ok).toBe(true);
+    expect(copied()?.links).toEqual([
+      { collection: input.collection, id: 'guard', why: 'Local reason' },
+      { collection: 'later-cast', id: 'captain' },
+    ]);
+    expect(copied()?.origin?.links).toBeUndefined();
+    expect(driftOf([destination], db)).toEqual({ drift: [] });
+    expect(takeOver(destination, later, opts(24)).ok).toBe(true);
+    expect(recordHistory(db, destination, input.collection, 'keeper')).toHaveLength(3);
+  });
+
+  it('repairs a legacy omission on repeat even when the target copy already exists', () => {
+    const later = { from: { game: source, collection, ids: ['captain'] }, collection: 'later-cast' };
+    expect(takeOver(destination, later, opts(21)).ok).toBe(true);
+    expect(takeOver(destination, input, opts(22)).ok).toBe(true);
+    // Restore the body left by the old takeover implementation when captain arrived second.
+    db.prepare(`UPDATE gs_records SET body_json = json_set(body_json, '$.links', json(?), '$.origin.links', json(?))
+      WHERE game_id = ? AND collection = ? AND id = 'keeper'`).run(
+      JSON.stringify([{ collection: input.collection, id: 'guard', why: 'Their ally' }]),
+      JSON.stringify([{ collection, id: 'captain' }]), destination, input.collection,
+    );
+    expect(takeOver(destination, later, opts(23))).toMatchObject({ ok: true, data: { added: 0, unchanged: 1 } });
+    expect(copied()?.links).toContainEqual({ collection: 'later-cast', id: 'captain' });
+    expect(copied()?.origin?.links).toBeUndefined();
   });
 
   it('leaves the batch untouched when a destination id exists', () => {

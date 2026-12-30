@@ -19,6 +19,7 @@ import { setRecords } from '@/lib/game-status/records';
 import { gameNet } from '@/lib/game-net/read';
 import { getStatusDb } from '@/lib/game-status/statusDb';
 import { registerGame } from '@/lib/games/registered/registeredGames';
+import { driftOf } from '@/lib/series/takeOver';
 
 const G = 'fog-game', ROOT = path.join(TMP, 'games', G), ctx = { params: Promise.resolve({ gameId: G }) };
 const read = async (q = '', gameId = G) => { const r = await GET(new NextRequest(`http://localhost:3000/api/games/${gameId}/records${q}`), { params: Promise.resolve({ gameId }) }); return { status: r.status, body: await r.json() }; };
@@ -69,6 +70,32 @@ describe('records over the routes', () => {
     expect((await read('?collection=weather&id=nope')).status).toBe(404);
     expect((await read('?id=w1')).status).toBe(400);
     expect(await write({ op: 'setRecords', collection: 'weather', records: [{ id: 'x', nam: 'X' }] })).toMatchObject({ status: 400 });
+  });
+
+  it('reports the records affected by taking a drifted source value', async () => {
+    const source = 'drift-source', collection = 'drift-fixture';
+    const sourceRoot = path.join(TMP, 'games', source);
+    fs.mkdirSync(sourceRoot, { recursive: true });
+    fs.writeFileSync(path.join(sourceRoot, 'pof.game.json'), JSON.stringify({
+      format: 'pof.game/1', id: source, title: 'Source', engine: { kind: 'other', name: 'Bevy' },
+    }));
+    expect(registerGame(sourceRoot, { repoRoot: path.join(TMP, 'poof') }).ok).toBe(true);
+    expect(setRecords(source, { collection, label: 'Drift fixture', records: [{ id: 'shore', name: 'Shore' }] }).ok).toBe(true);
+    const from = { game: source, collection, all: true };
+    expect(await write({ op: 'takeOver', from })).toMatchObject({ status: 200 });
+    expect(await write({ op: 'setRecords', collection, records: [
+      { id: 'lantern', name: 'Lantern', links: [{ collection, id: 'shore' }] },
+    ] })).toMatchObject({ status: 200 });
+    expect(setRecords(source, { collection, records: [{ id: 'shore', name: 'New shore' }] }).ok).toBe(true);
+    const { sourceAt } = driftOf([G]).drift.find((row) => row.collection === collection)!;
+    const settle = { op: 'settleDrift', collection, id: 'shore', sourceAt, field: 'name', action: 'take' };
+    expect(await write(settle)).toMatchObject({
+      status: 200, body: { data: {
+        drift: { changes: [] },
+        affects: { count: 1, sure: 1, first: [{ id: 'record:drift-fixture/lantern', name: 'Lantern' }] },
+      } },
+    });
+    expect((await write(settle)).body.data.affects).toBeUndefined();
   });
 
   it.each(['text=Postcard', 'whole=1', 'ids', ''])('continues by record position with the first mark (%s)', async (mode) => {

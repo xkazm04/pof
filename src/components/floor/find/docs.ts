@@ -64,6 +64,7 @@ export function headOf(gameId: string, l0: FloorL0): GameHead {
 export function* canonDocs(h: GameHead, series: NonNullable<FloorL0['series']>, rows: readonly CanonRow[], emit: Emit): Generator<void> {
   for (const row of rows) {
     const carry = row.carry[h.gameId];
+    if (row.from.game !== h.gameId && (!carry || carry.state === 'not expected')) continue;
     emit({
       kind: 'canon', g: h.gameId, gameTitle: h.title, id: row.id, series: series.id,
       name: row.says, sub: `${series.title} · ${row.kind}`, type: 'Canon', where: `Canon · ${series.title}`,

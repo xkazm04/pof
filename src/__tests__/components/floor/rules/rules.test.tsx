@@ -55,6 +55,21 @@ it('tells a failed read from an empty room, and opens a rule from a record', asy
   expect(fetch.mock.calls.some(([url]) => url.endsWith('?collection=items&record=coin'))).toBe(true);
 });
 
+it('shows a departed rule and its reason on the list and the rule page', async () => {
+  const departure = { reason: 'Item names are deliberately enough in this part.', by: 'Designer' };
+  const inherited = { ...broken, id: 'series~named', series: 'shore', departure };
+  vi.stubGlobal('fetch', vi.fn(() => answer({
+    rules: [inherited],
+    results: [{ rule: inherited.id, state: 'departed', checked: 0, broken: [], unknown: [], departure }],
+  })));
+  const { rerender } = render(<RulesLayer {...base} />);
+  expect(await screen.findByText(departure.reason)).toBeTruthy();
+  rerender(<RulesLayer {...base} ruleId={inherited.id} />);
+  expect(await screen.findByText(`Departure recorded by Designer. ${departure.reason}`)).toBeTruthy();
+  expect(screen.getByText('Departed')).toBeTruthy();
+  expect(screen.queryByText('What breaks it')).toBeNull();
+});
+
 it('opens a rule from a Floor Plan address through the shell', async () => {
   window.history.replaceState(null, '', '/?g=rtai&sample=1&at=design-rules/rule:named');
   vi.stubGlobal('fetch', vi.fn((url: string) => String(url).includes('/rules?rule=named')

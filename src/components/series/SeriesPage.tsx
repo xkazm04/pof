@@ -7,49 +7,127 @@ import { FLOOR_PATH, floorHref } from '@/lib/floor/url';
 import { pageWrite } from '@/lib/floor/hallWrites';
 import type { CanonEntry } from '@/lib/series/canonShape';
 import { CARRY_STATES, type CarryState, type EntryCarry } from '@/lib/series/carry';
-import { CANON_KINDS, CARRY_ROOM, sourceHref, type CanonRow, type SeriesRead, type SeriesWrite, type StandInput } from '@/lib/series/wire';
+import { CANON_KINDS, CARRY_ROOM, seriesHref, sourceHref, type CanonProposal, type CanonRow, type SeriesListRead, type SeriesRead, type SeriesWrite, type StandInput } from '@/lib/series/wire';
 import { readCanon, seriesApi } from '@/components/series/reads';
 import { useSeriesRead } from '@/components/series/useSeriesRead';
 import { Timeline } from '@/components/series/Timeline';
 import { DriftPanel } from '@/components/series/DriftPanel';
 import s from '@/components/series/Series.module.css';
 
+const loadSeriesList = (signal: AbortSignal) => apiFetch<SeriesListRead>('/api/series', { signal, cache: 'no-store' });
+
+export function SeriesIndex() {
+  const [retry, setRetry] = useState(0);
+  const result = useSeriesRead(loadSeriesList, retry);
+  return <main data-floor-theme className={s.page}>
+    <Link href={FLOOR_PATH}>← Floor Plan</Link>
+    <header className={s.header}><h1>Series</h1></header>
+    {!result && <p role="status">Reading series…</p>}
+    {result && 'error' in result && <p role="alert">{result.error} <button type="button" onClick={() => setRetry(retry + 1)}>Try again</button></p>}
+    {result && 'data' in result && (result.data.series.length
+      ? <ul>{result.data.series.map(({ id, title, about }) => <li key={id}><Link href={seriesHref(id)}>{title}</Link>{about && <p>{about}</p>}</li>)}</ul>
+      : <p role="status">No series yet. Register the games in Poof, then ask your agent to start a series with <code>poof_status_write</code> and <code>setSeries</code>.</p>)}
+  </main>;
+}
+
 export function SeriesPage({ id, part, entry }: { id: string; part: string | null; entry: string | null }) {
   const [tab, setTab] = useState<'canon' | 'timeline' | 'drift'>('canon');
   const [retry, setRetry] = useState(0);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState('');
+  const [selected, setSelected] = useState<{ entry: string; game: string }>();
   const load = useCallback((signal: AbortSignal) => apiFetch<SeriesRead>(seriesApi(id), { signal, cache: 'no-store' }), [id]);
   const result = useSeriesRead(load, retry);
   const back = part ? floorHref({ gameId: part, at: { layer: 'room', room: CARRY_ROOM } }) : FLOOR_PATH;
+  function refresh(message: string) {
+    setSaved(message);
+    setRetry((revision) => revision + 1);
+  }
   return <main data-floor-theme className={s.page}>
     <Link href={back}>← Floor Plan</Link>
-    {saved && <p role="status">Canon saved.</p>}
+    {saved && <p role="status">{saved}</p>}
     {!result && <p role="status">Opening the series…</p>}
     {result && 'error' in result && <p role="alert">{result.error} <button type="button" onClick={() => setRetry(retry + 1)}>Try again</button></p>}
     {result && 'data' in result && <>
       <header className={s.header}><h1>{result.data.title}</h1>{result.data.about && <p>{result.data.about}</p>}</header>
       <ol className={s.parts} aria-label="Parts in story order">
-        {result.data.parts.map(({ game, label, place, known, counts }) => (
+        {result.data.parts.map(({ game, label, place, known, counts, summary }) => (
           <li key={game}>
             <h2>{known ? <Link href={floorHref({ gameId: game, at: { layer: 'plan' } })}>{label}</Link> : label}</h2>
             <p>{place === 'main' ? 'Main story' : place === 'side' ? 'Side story' : 'Another telling'}{!known && ' · Game unavailable'}</p>
-            <p>{counts.kept} kept, {counts.changed} changed, {counts.against} against, {counts['not said']} not said.</p>
+            <p>{counts.kept} kept, {counts.changed} changed, {counts['left out']} left out.</p>
+            {(['against', 'not said'] as const).map((state) => {
+              const examples = summary?.[state] ?? [];
+              const more = counts[state] - examples.length;
+              return <div key={state}>
+                <p><strong>{counts[state]} {state}</strong></p>
+                {examples.map(({ entry: entryId, says, what }) => <p key={entryId}>{says}{what && <> {what}</>}</p>)}
+                {more > 0 && <p>{more} more {state}.</p>}
+              </div>;
+            })}
           </li>
         ))}
       </ol>
+      {!!result.data.proposals?.length && <section aria-label="Canon proposals">
+        <h2>Canon proposals</h2>
+        {result.data.proposals.map((proposal) => <ProposalDecision key={proposal.id} id={id} proposal={proposal}
+          game={result.data.parts.find((candidate) => candidate.known)?.game ?? result.data.parts[0].game}
+          onDecided={refresh} />)}
+      </section>}
       <nav className={s.controls} aria-label="Series views">
         <button type="button" aria-pressed={tab === 'canon'} onClick={() => setTab('canon')}>Canon</button>
         <button type="button" aria-pressed={tab === 'timeline'} onClick={() => setTab('timeline')}>One world, in order</button>
         <button type="button" aria-pressed={tab === 'drift'} onClick={() => setTab('drift')}>Drift</button>
       </nav>
-      {tab === 'canon' && <CanonTable series={result.data} initialPart={part} initialEntry={entry} onSaved={() => {
-        setSaved(true);
-        setRetry((revision) => revision + 1);
+      {tab === 'canon' && <CanonTable series={result.data} initialPart={selected?.game ?? part} initialEntry={selected?.entry ?? entry}
+        onSaved={() => refresh('Canon saved.')} />}
+      {tab === 'timeline' && <Timeline series={result.data} onOpen={(entryId, game) => {
+        setSelected({ entry: entryId, game });
+        setTab('canon');
       }} />}
-      {tab === 'timeline' && <Timeline series={result.data} />}
       {tab === 'drift' && <DriftPanel id={id} />}
     </>}
   </main>;
+}
+
+const PROPOSAL_TITLES = { setCanon: 'Write canon', removeCanon: 'Remove canon', carry: 'Change a stand', setSeries: 'Change series membership' };
+
+function ProposalDecision({ id, game, proposal, onDecided }: {
+  id: string; game: string; proposal: CanonProposal; onDecided: (message: string) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const current: Record<string, unknown> = { ...proposal.current };
+  const proposed: Record<string, unknown> = { ...proposal.proposed };
+  const fields = [...new Set([...Object.keys(current), ...Object.keys(proposed)])];
+  const show = (value: unknown) => value === undefined ? '—' : typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+
+  async function decide(op: 'acceptCanon' | 'declineCanon') {
+    setBusy(true);
+    setError('');
+    const body: SeriesWrite = { op, proposalId: proposal.id, owner: true };
+    const result = await pageWrite(game, `${seriesApi(id)}/write`, 'POST', JSON.stringify(body));
+    setBusy(false);
+    if (result.ok) onDecided(op === 'acceptCanon' ? 'Proposal accepted.' : 'Proposal declined.');
+    else setError(result.error);
+  }
+
+  return <article className={s.proposal}>
+    <h3>{PROPOSAL_TITLES[proposal.kind]}</h3>
+    <div className={s.scroll} tabIndex={0} role="region" aria-label="Proposal comparison">
+      <table className={s.matrix}>
+        <thead><tr><th scope="col">Field</th><th scope="col">Current</th><th scope="col">Proposed</th></tr></thead>
+        <tbody>{fields.map((field) => <tr key={field}>
+          <th scope="row">{field}</th><td><pre>{show(current[field])}</pre></td><td><pre>{show(proposed[field])}</pre></td>
+        </tr>)}</tbody>
+      </table>
+    </div>
+    <div className={s.controls}>
+      <button type="button" disabled={busy} onClick={() => void decide('acceptCanon')}>Accept proposal</button>
+      <button type="button" disabled={busy} onClick={() => void decide('declineCanon')}>Decline proposal</button>
+    </div>
+    {busy && <p role="status">Saving decision…</p>}
+    {error && <p role="alert">{error}</p>}
+  </article>;
 }
 
 function CanonTable({ series, initialPart, initialEntry, onSaved }: {
@@ -62,7 +140,7 @@ function CanonTable({ series, initialPart, initialEntry, onSaved }: {
   const [kind, setKind] = useState<CanonEntry['kind'] | ''>('');
   const [offset, setOffset] = useState(0);
   const [retry, setRetry] = useState(0);
-  const [mark, setMark] = useState<{ entry: string; game: string }>();
+  const [mark, setMark] = useState(() => initialEntry && initialPart ? { entry: initialEntry, game: initialPart } : undefined);
   const load = useCallback((signal: AbortSignal) => readCanon(
     id, entry ? { entry } : { part: part || undefined, state: state || undefined, kind: kind || undefined, offset }, signal,
   ), [id, entry, part, state, kind, offset]);
@@ -143,7 +221,7 @@ function CanonEditor({ id, row, game, carry, onSaved }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const { carry: _stands, ...entry } = row;
-  const { by: _by, at: _at, ...stand } = carry?.stand ?? {};
+  const { by: _by, at: _at, confirmed: _confirmed, ...stand } = carry?.stand ?? {};
   const draft = carry ? { entry: row.id, game, state: 'changed', says: carry.says, why: '', ...stand } : entry;
 
   async function save(body: SeriesWrite) {

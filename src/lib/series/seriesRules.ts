@@ -2,12 +2,12 @@
 import type Database from 'better-sqlite3';
 import { logDamaged, storedJson } from '@/lib/game-status/damaged';
 import {
-  DepartRuleSchema, SeriesRuleSchema, SetSeriesRulesSchema,
+  DepartRuleSchema, SeriesRuleSchema, SetSeriesRulesSchema, seriesRuleReadId,
   type RuleDeparture, type SeriesRule, type SetSeriesRulesResult,
 } from '@/lib/game-status/ruleShape';
 import { appendHistory, byOf, refuse, run, touchMeta, type WriteOpts, type WriteResult } from '@/lib/game-status/writes';
 import { getStatusDb } from '@/lib/game-status/statusDb';
-import { publishStatusChanged } from '@/lib/game-status/events';
+import { publishSeriesStatusChanged } from '@/lib/game-status/events';
 import { getSeries, seriesForGame } from '@/lib/series/seriesDb';
 import { SeriesId } from '@/lib/series/seriesShape';
 
@@ -56,10 +56,10 @@ export function setSeriesRules(seriesId: string, input: unknown, opts: WriteOpts
       if (row) updated++;
       save.run(seriesId, rule.id, rule.since, row?.seq ?? ++seq, body, who, at, at);
     }
-    if (added + updated > 0) notify = series.parts.filter((part) => part.place !== 'other').map((part) => part.game);
+    if (added + updated > 0) notify = series.parts.map((part) => part.game);
     return { changed: false, value: { added, updated, unchanged, total } };
   }, true);
-  if (result.ok && !nested) for (const game of notify) publishStatusChanged(game, now.toISOString());
+  if (result.ok && !nested && notify.length) publishSeriesStatusChanged(seriesId, notify, now.toISOString());
   return result;
 }
 
@@ -84,7 +84,7 @@ export function listPartSeriesRules(db: Database.Database, gameId: string): Stor
   return ruleRows(db, series.id).flatMap((row): StoredSeriesRule[] => {
     if ((order.get(row.since) ?? Infinity) > index) return [];
     const departure = departures.get(row.id);
-    const meta = { id: 'series~' + row.id, series: series.id, seriesRule: row.id,
+    const meta = { id: seriesRuleReadId(row.id), series: series.id, seriesRule: row.id,
       by: row.by, createdAt: row.created_at, updatedAt: row.updated_at, ...(departure ? { departure } : {}) };
     const body = storedJson(row.body_json);
     const parsed = body.ok ? SeriesRuleSchema.safeParse(body.value) : undefined;
@@ -99,13 +99,13 @@ export function departRule(gameId: string, input: unknown, opts: WriteOpts = {})
     const parsed = DepartRuleSchema.safeParse(input);
     if (!parsed.success) refuse(issues(parsed.error));
     const { rule, reason, by } = parsed.data;
-    const inherited = listPartSeriesRules(db, gameId).find((row) => row.seriesRule === rule);
+    const inherited = listPartSeriesRules(db, gameId).find((row) => row.id === rule || row.seriesRule === rule);
     if (!inherited) refuse(`No applicable series rule named "${rule}"`, 404);
     const who = byOf(by);
     if (inherited.departure?.reason === reason) return { changed: false, value: { departure: inherited.departure } };
     db.prepare(`INSERT INTO gs_rule_departures (game_id, series_id, rule_id, reason, by, at)
       VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(game_id, series_id, rule_id) DO UPDATE SET
-      reason = excluded.reason, by = excluded.by, at = excluded.at`).run(gameId, inherited.series, rule, reason, who, at);
+      reason = excluded.reason, by = excluded.by, at = excluded.at`).run(gameId, inherited.series, inherited.seriesRule, reason, who, at);
     touchMeta(db, gameId, at);
     appendHistory(db, gameId, at, { who, kind: 'rule-departed', what: `Departed from series rule "${inherited.title}": ${reason}` });
     return { changed: true, value: { departure: { reason, by: who, at } } };

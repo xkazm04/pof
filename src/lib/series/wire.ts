@@ -6,10 +6,12 @@ import type { SetSeriesRulesBody } from '@/lib/game-status/ruleShape';
 export interface SeriesPartRead extends SeriesPart {
   known: boolean;
   counts: PartCarry['counts'];
+  summary?: Record<'against' | 'not said', Pick<EntryCarry, 'entry' | 'says' | 'what'>[]>;
 }
 
 export interface SeriesRead extends Series {
   parts: SeriesPartRead[];
+  proposals?: CanonProposal[];
 }
 
 export interface SeriesListRead { series: Series[] }
@@ -17,11 +19,26 @@ export interface SeriesListRead { series: Series[] }
 export interface CanonRow extends CanonEntry { carry: Record<string, EntryCarry> }
 export interface CanonRead { entries: CanonRow[]; total: number; offset: number; nextOffset: number | null }
 export interface CanonQuery { part?: string; state?: CarryState; kind?: CanonEntry['kind']; offset?: number; entry?: string }
-export type StandInput = Omit<Stand, 'by' | 'at'>;
+export interface TimelineItem {
+  event: CanonEntry;
+  game: string;
+  change?: { before: string; says: string; why?: string };
+}
+export interface TimelineRead { items: TimelineItem[]; total: number; nextOffset: number | null }
+export type StandInput = Omit<Stand, 'by' | 'at' | 'confirmed'>;
+
+export type CanonProposalChange =
+  | { kind: 'setCanon'; current: CanonEntry | null; proposed: CanonEntry }
+  | { kind: 'removeCanon'; current: CanonEntry; proposed: { id: string; reason: string } }
+  | { kind: 'carry'; current: StandInput | null; proposed: StandInput }
+  | { kind: 'setSeries'; current: Series; proposed: Series };
+export type CanonProposal = CanonProposalChange & { id: string; baseRevision: string };
 
 export type SeriesWrite = { by?: string; owner?: boolean } & (
   | { op: 'setSeries'; series: Omit<Series, 'id'> & { id?: string } }
   | { op: 'setCanon'; entries: CanonEntry[] }
+  | { op: 'proposeCanon'; entries: CanonEntry[] }
+  | { op: 'acceptCanon' | 'declineCanon'; proposalId: string }
   | { op: 'removeCanon'; ids: string[]; reason: string }
   | { op: 'carry'; stands: StandInput[] }
   | ({ op: 'setSeriesRules' } & SetSeriesRulesBody)

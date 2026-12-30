@@ -130,6 +130,7 @@ refused with the reason it left.
 | `setSurvey` | `{ items: [...] }` (`pof.survey/1`), `by?` | `floorWrites.ts`: the map captures, whole; every `file` must exist in the game root or `~/.pof/games/<id>/`; history kind `survey-set` |
 | `submitPart`, `thoughtProgress`, `setRecipe`, `finishThought` | see [dispatch.md](dispatch.md) | an agent's report on a thought |
 | `recordMetric` | `{ id, label?, kind?, value, unit?, target?, better?, device?, note?, at?, by? }` | `productionWrites.ts`: one tech indicator as just measured, stored in the production's `metrics`. A new id needs `label` and `kind` (stack, perf, size, quality); a known id keeps what is not given and its previous numeric value moves into `history` (last `METRIC_HISTORY_MAX` = 30). A history line (`production-set`) only on the first record and when the indicator crosses its target |
+| `departRule` | `{ rule, reason, by? }` | Records a departure for this game from an applicable inherited rule. Use the rule's read ID, `series~<id>`. The rule reads as departed with the recorded reason. |
 
 ## The game's own records
 

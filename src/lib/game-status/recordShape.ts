@@ -46,6 +46,7 @@ export interface StoredPart { state: PartState; note?: string; proof?: string; d
 
 /** `null` clears a field, a field left out stays as it is. */
 export const RecordLinkSchema = z.strictObject({ collection: CollectionId, id: RecordId, why: Words(200).optional() });
+export const RECORD_LINKS_MAX = 80;
 
 export const RecordInputSchema = z.strictObject({
   id: RecordId,
@@ -57,7 +58,7 @@ export const RecordInputSchema = z.strictObject({
   state: z.enum(PART_STATES).nullish(),
   image: z.union([RelPath.transform((path) => ({ path })), ViewImageRefSchema]).nullish(),
   files: z.array(FileSchema).max(80).nullish(),
-  links: z.array(RecordLinkSchema).max(80).nullish(),
+  links: z.array(RecordLinkSchema).max(RECORD_LINKS_MAX).nullish(),
   data: Data.nullish(),
   /** By the part's name or id; `null` takes a part back. */
   parts: z.record(z.string(), PartInputSchema.nullable()).optional(),

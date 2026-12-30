@@ -6,6 +6,7 @@ import { GET as GET_AFFECTS } from '@/app/api/games/[gameId]/net/affects/route';
 import { GET as GET_NODE } from '@/app/api/games/[gameId]/net/node/route';
 import { GET as GET_STALE } from '@/app/api/games/[gameId]/net/stale/route';
 import { GET as GET_BRIEF } from '@/app/api/games/[gameId]/brief/route';
+import { GET as GET_PLAN } from '@/app/api/games/[gameId]/floor/route';
 import { POST } from '@/app/api/games/[gameId]/status/write/route';
 import { POST as WRITE_SERIES } from '@/app/api/series/[id]/write/route';
 import { GET as GET_CANON } from '@/app/api/series/[id]/canon/route';
@@ -243,7 +244,7 @@ it('reads inherited rules, records a departure, and puts relevant canon next in 
     .toMatchObject({ status: 200 });
   expect(await seriesWrite({ op: 'setCanon', entries: [
     { id: 'beacon', kind: 'look', about: ['Shore Beacon'], since: 'pof', weight: 'open',
-      from: { game: 'pof', node: 'lore:beacon' }, says: 'The beacon is blue.', quote: 'Blue beacon.' },
+      from: { game: 'pof', node: 'lore:beacon' }, says: 'The beacon is blue. See /private/design/beacon.txt.', quote: 'Blue beacon.' },
   ] })).toMatchObject({ status: 200 });
   expect(await seriesWrite({ op: 'setSeriesRules', rules: [{
     id: 'beacons', since: 'pof', canon: ['beacon'], title: 'Describe beacons', collection: 'beacons', must: { kind: 'has', path: 'summary' },
@@ -256,12 +257,22 @@ it('reads inherited rules, records a departure, and puts relevant canon next in 
     status: 200, data: { rules: [{ series: seriesId, seriesRule: 'beacons' }], results: [{ state: 'broken' }] },
   });
   expect(await canon()).toMatchObject({ status: 200, data: { entries: [{ carry: { [gameId]: { state: 'against' } } }] } });
-  expect(await write({ op: 'departRule', rule: 'beacons', reason: 'The beacon is deliberately unlabelled' })).toMatchObject({ status: 200 });
+  expect(await write({ op: 'setRules', rules: [{
+    id: 'beacons', title: 'Local beacon rule', collection: 'beacons', must: { kind: 'has', path: 'summary' },
+  }] })).toMatchObject({ status: 200 });
+  expect(await write({ op: 'departRule', rule: 'series~beacons', reason: 'The beacon is deliberately unlabelled' })).toMatchObject({ status: 200 });
   expect(await rules()).toMatchObject({
-    status: 200, data: { rules: [{ departure: { reason: 'The beacon is deliberately unlabelled' } }] },
+    status: 200, data: { results: [{ state: 'departed', checked: 0, broken: [], departure: { reason: 'The beacon is deliberately unlabelled' } }] },
   });
+  expect(await read(GET_RULES, '/rules?rule=beacons')).toMatchObject({ data: { results: [{ state: 'broken' }] } });
+  const plan = await read(GET_PLAN, '/floor');
+  expect(plan.data.areas.find((area: { id: string }) => area.id === 'design-rules')?.metrics).toEqual(expect.arrayContaining([
+    expect.objectContaining({ label: 'broken', value: 1 }), expect.objectContaining({ label: 'departed', value: 1 }),
+  ]));
   expect(await canon()).toMatchObject({ status: 200, data: { entries: [{ carry: { [gameId]: { state: 'not said' } } }] } });
   const brief = await read(GET_BRIEF, '/brief?task=Change+the+Shore+Beacon');
   expect(brief).toMatchObject({ status: 200, data: { matched: 'named' } });
-  expect(brief.data.text).toMatch(/## Required rules\n[^\n]*departure recorded[^\n]*\n\n## Series canon\n- \[open\] The beacon is blue\./i);
+  expect(brief.data.text).toMatch(/## Departed rules\n[^\n]*The beacon is deliberately unlabelled/i);
+  expect(brief.data.text).toContain('## Series canon\n- [open] The beacon is blue. [Path omitted.]');
+  expect(brief.data.text).not.toContain('/private/design');
 });

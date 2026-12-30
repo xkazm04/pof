@@ -57,7 +57,7 @@ function DriftField({ record, change, onSettled }: { record: RecordDrift; change
   return <section className={s.driftField} aria-label={field}>
     <h3>{field}</h3>
     <dl className={s.values}>
-      <div><dt>Original when carried over</dt><dd><pre>{words(change.before)}</pre></dd></div>
+      <div><dt>Original at last comparison</dt><dd><pre>{words(change.before)}</pre></dd></div>
       <div><dt>Original now</dt><dd><pre>{words(change.source)}</pre></dd></div>
       <div><dt>This part now</dt><dd><pre>{words(change.local)}</pre></dd></div>
     </dl>

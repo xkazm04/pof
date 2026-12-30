@@ -19,6 +19,30 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const count = (tail: string) => asked.filter((u) => u.endsWith(tail)).length;
 
 describe('the open game and the switcher', () => {
+  it.each(['status.changed', 'series.current'])('refreshes warm member plans and switcher summaries after %s', async (type) => {
+    class Stream {
+      static latest: Stream;
+      onmessage?: (message: { data: string }) => void;
+      close() {}
+      constructor() { Stream.latest = this; }
+    }
+    vi.stubGlobal('EventSource', Stream);
+    const m = await import('@/components/floor/shell/sources');
+    const h = renderHook(() => ({ open: m.useFloorData('rtai'), all: m.useFloorSummaries(['pof', 'rtai']) }));
+    await waitFor(() => expect(h.result.current.all.size).toBe(2));
+    rev = 1;
+    act(() => Stream.latest.onmessage?.({ data: JSON.stringify({
+      type, gameId: 'rtai', series: { id: 'shore', games: ['rtai', 'pof', 'gtai'] },
+    }) }));
+    await waitFor(() => {
+      const other = h.result.current.all.get('pof');
+      expect(other?.ok && other.l0.asOf).toBe('2026-01-01T00:00:01.000Z');
+      const open = h.result.current.open;
+      expect(open?.ok && open.l0.asOf).toBe('2026-01-01T00:00:01.000Z');
+    }, { timeout: 5000 });
+    expect(count('gtai/floor')).toBe(0);
+  });
+
   it('reads plan and theme once each however many ask, and the other games\u2019 plans without their themes', async () => {
     const m = await import('@/components/floor/shell/sources');
     const a = renderHook(() => ({ open: m.useFloorData('rtai'), again: m.useFloorData('rtai'), all: m.useFloorSummaries(['pof', 'rtai']) }));
