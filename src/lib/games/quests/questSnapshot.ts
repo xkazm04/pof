@@ -73,8 +73,8 @@ export interface JudgeFacts {
   judgedLines?: number;
   judgedAt?: string;
   /**
-   * Present when the game's copy is shown: how many of its lines have other words than Poof's working copy, which is
-   * what the judge reads. The report does not record the words it saw, so only this is known.
+   * For the game's copy, the number of shown lines with no matching ID and text in Poof's working copy.
+   * Scores from the working-copy report are withheld for those lines.
    */
   otherWords?: number;
 }

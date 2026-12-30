@@ -20,7 +20,6 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     const round = req.nextUrl.searchParams.get('round');
     if (round === null) return apiSuccess(readArtBoard(game));
     if (!isRoundName(round)) return apiError('round must be a folder name ([A-Za-z0-9._-], no ..)', 400);
-    if (!game.art) return apiError(`${gameId} has no art rounds`, 404);
     const view = readArtRound(game, round);
     return view ? apiSuccess(view) : apiError(`no art round ${round}`, 404);
   } catch (e) {

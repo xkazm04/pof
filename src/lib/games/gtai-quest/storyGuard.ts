@@ -288,15 +288,16 @@ export function assessStory(subject: string, design: QuestDesign, ctx: QuestGuar
     }
   }
 
-  // A re-scored package's own new characters are in `ctx.cast` (the loader adds every ledger
-  // package's cast); they collide only when the baseline or ANOTHER quest also has the id.
+  // The loader adds every ledger package's cast, including the subject's own declarations.
+  // Only cast known independently of the subject can satisfy an existing-character claim or collide with a new one.
   const ownOnly = (id: string) =>
     ctx.ledger.some((p) => p.id === subject && p.characters.some((c) => c.id === id)) &&
     !GTAI_CAST.some((c) => c.id === id) && !others.some((p) => p.characters.some((c) => c.id === id));
   for (const c of design.characters) {
-    if (c.status === 'existing' && !ctx.cast.has(c.id)) {
+    const known = ctx.cast.has(c.id) && !ownOnly(c.id);
+    if (c.status === 'existing' && !known) {
       findings.push({ code: 'UNKNOWN_EXISTING_CHARACTER', severity: 'error', ref: c.id, message: `${c.id} is marked existing but is not in the cast` });
-    } else if (c.status === 'new' && ctx.cast.has(c.id) && !ownOnly(c.id)) {
+    } else if (c.status === 'new' && known) {
       findings.push({ code: 'NEW_CHARACTER_COLLIDES', severity: 'error', ref: c.id, message: `${c.id} is marked new but the cast already has that id` });
     }
     if (c.status === 'new' && !c.designNote?.trim()) {

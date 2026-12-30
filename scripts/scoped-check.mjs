@@ -52,13 +52,21 @@ export function typeErrors(output, root = ROOT) {
   return errors.map((e) => ({ file: e.file, text: e.text, key: roots.reduce((s, r) => s.split(r).join(''), [e.file, ...e.message].join('\n')) }));
 }
 
+/** Read diagnostics from a completed type check. A failed invocation without diagnostics cannot be judged. */
+function checkedTypeErrors(tsc, log) {
+  const output = `${tsc.stdout}\n${tsc.stderr ?? ''}`;
+  const errors = typeErrors(output);
+  if (tsc.status === null || (tsc.status !== 0 && !errors.length)) {
+    log(`scoped-check: TypeScript did not pass\n${output.trim() || `(no output, exit ${tsc.status})`}`);
+    return null;
+  }
+  return errors;
+}
+
 /** 0 when no type error is the caller's; says whose each one is. */
 function judgeTypes(files, tsc, { run, log, baseline }) {
-  const errors = typeErrors(`${tsc.stdout}\n${tsc.stderr ?? ''}`);
-  if (tsc.status !== 0 && !errors.length) {
-    log(`scoped-check: TypeScript did not pass\n${`${tsc.stdout}\n${tsc.stderr ?? ''}`.trim() || `(no output, exit ${tsc.status})`}`);
-    return 1;
-  }
+  const errors = checkedTypeErrors(tsc, log);
+  if (!errors) return 1;
   const mine = new Set(files);
   const inMine = errors.filter((e) => !e.file || mine.has(e.file));
   let caused = [];
@@ -76,7 +84,9 @@ function judgeTypes(files, tsc, { run, log, baseline }) {
     caused = elsewhere.filter((e) => !before.has(e.key));
     if (caused.length) {
       // A neighbour may have saved between the two runs: an error that is gone by now is nobody's.
-      const now = new Set(typeErrors(run('tsc', []).stdout).map((e) => e.key));
+      const current = checkedTypeErrors(run('tsc', []), log);
+      if (!current) return 1;
+      const now = new Set(current.map((e) => e.key));
       caused = caused.filter((e) => now.has(e.key));
     }
   }

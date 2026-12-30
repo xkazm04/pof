@@ -333,3 +333,4 @@ KIND is one of:
 - [2026-12-29] [game-status] DELIVERED: Stored records support field search, whole pages, atomic field edits and revision-guarded writes; collection search and record histories use the same record content.
 
 - [2026-12-30] [game-status] DELIVERED: Record pages resume by stored position and retain the initial revision mark, search results carry bounded editable excerpts, and guarded writes detect edits under any writer name.
+- [2026-12-30] [floor] DELIVERED: art round detail honors the environment art root and counts unmatched answers, lore preserves Japanese names and hides source paths in facet previews, and the proof and media readers respect UTF-16 cut boundaries and EXIF thumbnail width.

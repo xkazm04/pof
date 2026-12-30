@@ -228,8 +228,13 @@ export function buildGraph(rootAbs) {
     }
   }
 
-  const routes = files.filter((f) => /^src\/app\/.*\/route\.[cm]?[jt]sx?$/.test(f) && f.startsWith('src/app/api/'));
-  const routeSegs = new Map(routes.map((r) => [r, routeSegments(r)]));
+  const routeSegs = new Map();
+  for (const file of files) {
+    if (!/^src\/app\/.*\/route\.[cm]?[jt]sx?$/.test(file)) continue;
+    const segments = routeSegments(file);
+    if (segments[0] === 'api') routeSegs.set(file, segments);
+  }
+  const routes = [...routeSegs.keys()];
   // callers per route: non-test files (anywhere) whose text references the route URL; never the route itself
   const callers = new Map(routes.map((r) => [r, []]));
   for (const rel of files) {

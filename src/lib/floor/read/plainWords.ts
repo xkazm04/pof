@@ -8,7 +8,6 @@ import { internalWords, isInternalWording, readable, type KnownIds } from './int
 
 const BRACKET = /\s*[([][^()[\]]*[)\]]/g;
 const upper = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
-const says = (t: string) => /[a-z]{3}/i.test(t);
 
 /**
  * A row's name: "turf_a's gang (unnamed placeholder faction)" says in its bracket what the code word stands for, so
@@ -23,7 +22,7 @@ export function plainName(name: string): string {
   });
   for (const w of internalWords(out)) out = out.replace(w, '');
   out = out.replace(/\s{2,}/g, ' ').trim();
-  return says(out) ? upper(out) : name;
+  return /\p{L}/u.test(out) ? upper(out) : name;
 }
 
 /** A note, clause by clause: the clause that needs a code word goes, the others stay. '' when nothing is left. */

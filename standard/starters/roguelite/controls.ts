@@ -8,7 +8,7 @@ import type { Run } from './run.ts'
 const clock = { frameOf: msToFrame }
 const world = el('world')
 const stick = el('stick')
-const here = (e: PointerEvent) => {
+const here = (e: MouseEvent) => {
   const box = world.getBoundingClientRect()
   return { x: view.width * (e.clientX - box.left) / box.width, y: view.height * (e.clientY - box.top) / box.height }
 }
@@ -44,17 +44,24 @@ export class Controls {
       }
     }, { capture: true })
 
-    const dash = (e: PointerEvent) => {
-      this.core.feed({ action: 'press', source: e.pointerType === 'touch' ? 'touch' : 'mouse',
+    const dash = (e: MouseEvent) => {
+      this.core.feed({ action: 'press', source: 'pointerType' in e && e.pointerType === 'touch' ? 'touch' : 'mouse',
         phase: 'down', timeStamp: e.timeStamp })
     }
+    const dashTo = (e: MouseEvent) => {
+      this.active = true
+      this.touch = false
+      this.target = destination(here(e))
+      dash(e)
+    }
     world.oncontextmenu = e => e.preventDefault()
+    // A second mouse button emits mousedown even while the first holds pointer capture.
+    world.onmousedown = e => { if (e.button === 2) dashTo(e) }
     world.onpointerdown = e => {
-      if (e.button === 2) {
-        this.active = true
-        this.touch = false
-        this.target = destination(here(e))
-        dash(e)
+      if (e.button === 2 && e.pointerType !== 'mouse') {
+        // Handle the pen's secondary button here, before compatibility mouse events.
+        e.preventDefault()
+        dashTo(e)
         return
       }
       if (e.button !== 0 || this.pointer !== -1) return

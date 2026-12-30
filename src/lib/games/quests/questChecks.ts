@@ -68,7 +68,7 @@ function guardsFacts(g: GuardsFacts): Res {
   const overridden = v.guards.filter((x) => x.state === 'red')
     .map((x) => `${x.guard} overridden: ${g.overrides.find((o) => o.guard === x.guard)?.reason ?? '(reason missing)'}`);
   const count = overridden.length ? `${v.guards.length - overridden.length} of ${v.guards.length} guards passed` : `${v.guards.length} guards clear`;
-  const changed = g.judge.otherWords ? ` · ${g.judge.otherWords} line(s) changed after they were judged` : '';
+  const changed = g.judge.otherWords ? ` · ${g.judge.otherWords} line(s) unmatched to the judge's working copy` : '';
   return ok(`${count} · judge ${g.judge.judgeSeat} on ${g.judge.authorSeat}'s lines${changed}${overridden.length ? ` · ${overridden.join(' · ')}` : ''}`);
 }
 

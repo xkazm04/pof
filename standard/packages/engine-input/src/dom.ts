@@ -12,6 +12,8 @@ import type { FeedResult, InputCore } from './core.ts';
 export interface BindInputOptions {
   /** `KeyboardEvent.code` -> action. Default `DEFAULT_KEYS`. */
   keys?: Readonly<Record<string, Action>>;
+  /** Emit a key release only when the last key bound to its action is released. */
+  coalesceKeyReleases?: boolean;
   /** On-screen buttons; a tap inside one fires its action. */
   regions?: readonly TouchRegion[];
   /** What a tap or click outside every region fires. Default `press` (tap anywhere = the timing button). */
@@ -76,6 +78,10 @@ export function bindInput(target: HTMLElement | Window, core: InputCore, options
     if (action === undefined) return;
     if (phase === 'up') {
       if (!heldKeys.delete(k.code)) return;
+      if (options.coalesceKeyReleases && [...heldKeys].some((code) => keys[code] === action)) {
+        if (prevent) k.preventDefault();
+        return;
+      }
     } else {
       if (isShortcut(k) || isTyping(k)) return;
       heldKeys.add(k.code);
@@ -108,8 +114,8 @@ export function bindInput(target: HTMLElement | Window, core: InputCore, options
   };
   const onMouseUp = (e: Event): void => {
     const m = e as MouseEvent;
-    if (m.button !== 0) return;
-    const action = mouseAction ?? actionAt(m.clientX, m.clientY);
+    if (m.button !== 0 || mouseAction === undefined) return;
+    const action = mouseAction;
     mouseAction = undefined;
     feed({ action, source: 'mouse', phase: 'up', timeStamp: m.timeStamp });
   };
@@ -125,6 +131,8 @@ export function bindInput(target: HTMLElement | Window, core: InputCore, options
     [target, 'mousedown', onMouseDown, {}],
     [target, 'mouseup', onMouseUp, {}],
   ];
+  // Capture releases elsewhere in the window, even if another element stops bubbling.
+  if (keyTarget !== target) listeners.push([keyTarget, 'mouseup', onMouseUp, { capture: true }]);
   for (const [t, type, fn, opts] of listeners) t.addEventListener(type, fn, opts);
   return () => {
     for (const [t, type, fn, opts] of listeners) t.removeEventListener(type, fn, opts);

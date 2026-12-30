@@ -118,7 +118,13 @@ export function readQuestSnapshot(root: string, questId: string, now: Date = new
     ? rawSources.map((s) => str((s as { pathId?: unknown } | null)?.pathId)).filter(Boolean)
     : [];
   const judge = judgeFacts(root, questId);
-  const otherWords = judge.report && shown.origin.from === 'game' ? wordsUnlike(pkg, shown.poofRaw) : 0;
+  if (judge.report && pkg && shown.origin.from === 'game') {
+    const changed = linesUnlike(pkg, shown.poofRaw);
+    if (changed.size) {
+      judge.facts.otherWords = changed.size;
+      judge.report = { ...judge.report, lines: judge.report.lines.filter((line) => !changed.has(line.lineId)) };
+    }
+  }
   return {
     schema: CONTRACT_SNAPSHOT_SCHEMA,
     source: 'quest-folder',
@@ -128,15 +134,14 @@ export function readQuestSnapshot(root: string, questId: string, now: Date = new
     origin: shown.origin,
     council: readCouncilFacts(root, sources, declaredRunId(raw)),
     plan: planFacts(raw, pkg, shown.error),
-    guards: guardsFacts(pass, pkg, otherWords ? { ...judge, facts: { ...judge.facts, otherWords } } : judge),
+    guards: guardsFacts(pass, pkg, judge),
     package: packageFacts(root, pkg),
   };
 }
 
-/** How many lines shown have other words than Poof's working copy, which is the copy the line judge reads. */
-function wordsUnlike(pkg: QuestPackage | null, poofRaw: unknown): number {
+/** Lines whose words cannot be matched to Poof's working copy, the copy the judge reads. */
+function linesUnlike(pkg: QuestPackage, poofRaw: unknown): Set<string> {
   const lines = (poofRaw as { lines?: unknown } | null)?.lines;
-  if (!pkg || !Array.isArray(lines)) return 0;
-  const judged = new Map(lines.map((l: { id?: unknown; text?: unknown } | null) => [l?.id, l?.text]));
-  return pkg.lines.filter((l) => judged.get(l.id) !== l.text).length;
+  const working = new Map((Array.isArray(lines) ? lines : []).map((l: { id?: unknown; text?: unknown } | null) => [l?.id, l?.text]));
+  return new Set(pkg.lines.filter((line) => working.get(line.id) !== line.text).map((line) => line.id));
 }

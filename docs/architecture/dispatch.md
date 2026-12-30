@@ -144,7 +144,7 @@ Hall) or on a page no row opens (the game's graphics page).
   same, and the Hall's link leads to the step.
 - **A list not yet sent is never replaced silently.** The record page's choice takes its place in the composer, and
   the list stays beside it, named, with one press to make the thought about it instead. Sending the record leaves the
-  list waiting.
+  list waiting, even if its only entry is the record on that page.
 - **The page says when a thought about it is open**, with a link to the Hall, only from the Hall the session already
   holds (`source.peek.hall`): no read of its own, so on a page opened straight from a link the line may be absent.
 - On a decision page, a problem that needs the owner links to its own entry in the Hall ("Answer in the Hall").
@@ -243,7 +243,7 @@ them through, and `poof_status_guide` carries a `## Thoughts` section on how to 
 
 | Op | Body | Effect |
 | --- | --- | --- |
-| `submitPart` | `{ thoughtId, partIndex, items, title?, by? }` | The current part, in `running` or `sent-back` (else 409). Items must be exactly the recipe part's `produces` ids, with their types (400 names the expected ids). A fit's part 0 needs `setRecipe` first (409). Gate `review` -> part and thought `review` (`next: 'wait'`); gate `auto` -> part `approved`, next part `running` (`next: 'continue'`). |
+| `submitPart` | `{ thoughtId, partIndex, items, title?, by? }` | The current part, in `running` or `sent-back` (else 409). Items must be exactly the recipe part's `produces` ids, with their types (400 names the expected ids). A fit's part 0 needs `setRecipe` first (409). A submitted `picked` value is discarded. Gate `review` -> part and thought `review` (`next: 'wait'`); gate `auto` -> part `approved`, next part `running` (`next: 'continue'`). |
 | `thoughtProgress` | `{ thoughtId, note, by? }` | A heartbeat: the note goes on the Daily run entry. No state change, no history line. |
 | `setRecipe` | `{ thoughtId, recipe, by? }` | Only on a fit thought, while part 0 is being worked; the recipe's kind must be the thought's. Stored on the thought until part 0 is approved. |
 | `finishThought` | `{ thoughtId, commit?, checks?, by? }` | Only on a `session` thought that is `applying` ("A session thought"). |

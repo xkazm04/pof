@@ -34,6 +34,7 @@ export class Controls {
     const core = this.core
     bindInput(canvas, core, {
       tapAction: 'confirm',
+      coalesceKeyReleases: true,
       keys: {
         KeyW: 'menuUp', KeyA: 'menuLeft', KeyS: 'menuDown', KeyD: 'menuRight',
         ArrowUp: 'menuUp', ArrowLeft: 'menuLeft', ArrowDown: 'menuDown', ArrowRight: 'menuRight',

@@ -24,7 +24,7 @@ export function ArtRoundView({ gameId, round }: { gameId: string; round: ArtRoun
     <div data-testid="art-round" style={{ display: 'grid', gap: 9, minWidth: 0 }}>
       <header style={{ display: 'grid', gap: 4 }}>
         <h2 style={{ margin: 0, fontSize: 20, color: 'var(--ink)', overflowWrap: 'anywhere' }}>{round.title ?? round.round}</h2>
-        {none && !unread && <p data-testid="art-none" style={quietLine}>No answers were recorded for this round.</p>}
+        {none && gone === 0 && !unread && <p data-testid="art-none" style={quietLine}>No answers were recorded for this round.</p>}
         {gone > 0 && (
           <p data-testid="art-unmatched" style={quietLine}>
             {gone === 1 ? '1 recorded answer is about a picture' : `${gone} recorded answers are about pictures`} no longer in this folder.

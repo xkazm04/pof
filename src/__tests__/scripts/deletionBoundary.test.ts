@@ -88,6 +88,24 @@ describe('deletion-boundary --delete', () => {
     expect(json.routesInSetStillCalled.map((r) => r.route)).toEqual(['src/app/api/old-thing/route.ts']);
   });
 
+  it('reports the page calling an API route nested under a route group', () => {
+    const route = 'src/app/(game)/api/status/route.ts';
+    const routeFile = path.join(root, route);
+    const caller = 'src/app/(game)/status/page.tsx';
+    const callerFile = path.join(root, caller);
+    fs.mkdirSync(path.dirname(routeFile), { recursive: true });
+    fs.mkdirSync(path.dirname(callerFile), { recursive: true });
+    fs.writeFileSync(routeFile, 'export function GET() { return Response.json({ ready: true }); }');
+    fs.writeFileSync(callerFile, '"use client"; export default () => <button onClick={() => fetch("/api/status")}>Refresh</button>;');
+    try {
+      const { json } = run<DeleteResult>(['--delete', route]);
+      expect(json.stillReachable).toContainEqual({ file: route, via: 'http', chain: [caller, `=http=> ${route}`] });
+    } finally {
+      fs.unlinkSync(routeFile);
+      fs.unlinkSync(callerFile);
+    }
+  });
+
   it('finds the newly-unreachable survivors as a transitive closure', () => {
     const { json } = run<DeleteResult>(DELETE_ARGS);
     expect(json.newlyUnreachable).toEqual(['src/lib/survivor.ts', 'src/lib/survivorDep.ts']);

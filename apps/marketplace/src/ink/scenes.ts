@@ -84,6 +84,7 @@ export function sideOf(scene: number): number {
 export const ANCHORS: Readonly<Record<string, number>> = {
   top: 0, c1: 0, m1: 1, m2: 1, m3: 1,
   c2: 2, lore: 2, cast: 3, art: 4, aud: 5, sys: 6,
-  c3: 7, boss: 7, sword: 8, quest: 9, choice: 10,
-  c4: 11, c5: 13, steam: 13, web: 14, c6: 15, end: 15,
+  c3: 7, boss: 7, boss0: 7, boss1: 7, boss2: 7, boss3: 7, boss4: 7, boss5: 7,
+  sword: 8, quest: 9, choice: 10,
+  c4: 11, c5: 14, steam: 13, web: 14, c6: 15, end: 15,
 };

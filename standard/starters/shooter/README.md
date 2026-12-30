@@ -14,6 +14,8 @@ Move or click in the arena to start. Jack fires at the nearest robot automatical
 | Toggle sound | M or the speaker button | Tap the speaker |
 | Retry | Enter or Play again | Tap Play again |
 
+When you hold both keys for a direction, releasing either one keeps Jack moving until you release the other.
+
 ## Three things to try
 
 - **Dash through danger.** Dash through a robot to hit it. Catch red shots during a dash to send them back and earn a 250-point parry bonus.

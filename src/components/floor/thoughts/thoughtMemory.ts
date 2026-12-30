@@ -159,7 +159,7 @@ export const thoughtMemory = {
       from: 'page', ...(t.page ? { page: t.page } : {}), ...(step ? { step } : {}), ...(part ? { part } : {}), ...(t.lore ? { lore: t.lore } : {}),
     };
     const same = k.records?.room === t.room && k.records.items.length === 1 && k.records.items[0].id === t.id;
-    const list = [k.records, k.other].find((h) => h && h.from !== 'page' && !(h.items.length === 1 && h.items[0].id === t.id)) ?? null;
+    const list = [k.records, k.other].find((h) => h && h.from !== 'page') ?? null;
     thoughtMemory.change(gameId, { records, other: list, error: null, ...(same ? {} : { kind: null }) });
   },
   /** The button on a record's page: attach the record and open the composer. */

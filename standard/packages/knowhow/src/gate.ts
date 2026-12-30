@@ -77,7 +77,7 @@ export function bumpPatch(version: string): string {
   return `${m[1]}.${m[2]}.${Number(m[3]) + 1}`;
 }
 
-const normStatement = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const normStatement = (s: string): string => s.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim() || s.trim();
 
 type Loaded = { ok: true; subject: CheckSubject } | { ok: false; detail: string; issues: ParseIssue[] };
 

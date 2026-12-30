@@ -94,6 +94,14 @@ describe('scoped-check', () => {
     expect(r.code).toBe(1);
     expect(r.text).toMatch(/your files cause elsewhere[^]*src\/user\.ts/);
   });
+  it('fails and reports a TypeScript crash during the recheck', () => {
+    const r = check({ tsc: failed(error('src/consumer.ts')) }, {
+      files: ['src/lib/result.ts'],
+      later: { status: 1, stdout: '', stderr: 'TypeScript ran out of memory' },
+    });
+    expect(r.code).toBe(1);
+    expect(r.text).toContain('TypeScript ran out of memory');
+  });
   it('drops an error the neighbour fixed between the two runs', () => {
     expect(check({ tsc: failed(error('src/theirs.ts')) }, { files: ['src/a.ts'], later: OK }).code).toBe(0);
   });

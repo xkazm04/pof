@@ -46,7 +46,8 @@ and every API route that pof-mcp (`tools/pof-mcp`) calls over HTTP, whatever hap
 
 Every deletion ships with a boundary report from `node scripts/deletion-boundary.mjs --delete <globs>`: files in the set still
 reachable from a live root (keep or re-point), files outside it newly unreachable (the closure), tests referencing the set, and API
-routes left without callers. One island per change; the change names what it deliberately did NOT delete and why; the undo is
+routes left without callers. The report matches HTTP callers against route URLs, omitting Next.js route groups from those URLs.
+One island per change; the change names what it deliberately did NOT delete and why; the undo is
 the commit itself. `--dead` lists today's unreachable files and keeps running after the cleanup.
 
 ## Track A - now (Layer 1)

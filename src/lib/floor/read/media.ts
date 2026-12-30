@@ -12,7 +12,7 @@
  *   `ETag` and `Last-Modified` from the file's time and size; `If-None-Match` / `If-Modified-Since` answer 304, and a
  *   Range whose `If-Range` names another version is served whole.
  * - `?v=` (a content version the page got with the model, `theme.ts` `artHeaders`): the answer is kept for good.
- * - `?w=` (one of `MEDIA_WIDTHS`): a still picture wider than that is served as a WebP of that width (`./mediaResize`),
+ * - `?w=` (one of `MEDIA_WIDTHS`): a still picture wider than that in its EXIF orientation is served as a WebP of that width (`./mediaResize`),
  *   for thumbnails; a GIF, a sound, a model or a smaller picture is served as it is. A video answers with a still of it
  *   (`./videoStill`), never with the video: 404 when no still can be made.
  */
