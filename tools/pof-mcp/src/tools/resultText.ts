@@ -69,8 +69,7 @@ export function resultContent(
   if (typeof result === 'string') return [{ type: 'text', text: result }];
   // One pass through JSON first, so a cut is judged on what the agent would read (a dropped `undefined`, a date as text).
   const whole = JSON.stringify(result);
-  // Hall answers already page by timestamp. Shortening a page would advance its cursor past omitted data.
-  if (whole.length <= RESULT_MAX_CHARS || args.full === true || tool.name === 'poof_brief_get' || tool.name === 'pof_decide_answers') {
+  if (whole.length <= RESULT_MAX_CHARS || args.full === true || tool.name === 'poof_brief_get') {
     return [{ type: 'text', text: whole }];
   }
   const value: unknown = JSON.parse(whole);

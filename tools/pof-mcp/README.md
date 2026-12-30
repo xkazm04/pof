@@ -63,6 +63,10 @@ the 25,000 tokens at which Claude Code stops reading). Past that, long lists, ma
 stays, and a second text block says what was left out and which arguments narrow the call. On the tools that
 list a `full` argument, `full: true` turns the cap off; any other tool refuses it.
 
+`pof_decide_answers` pages changes, including explorations with the same timestamp. Pass `next` unchanged as `since`
+and keep polling while `more` is true. An exploration too large for a page is returned as a preview marked
+`shortened`. The `details` HTTP path returns its full answer among the explorations in that poll.
+
 ### Annotations (blast radius)
 
 Every tool advertises MCP `ToolAnnotations` on `tools/list` (`readOnlyHint`, `destructiveHint`, `idempotentHint`,

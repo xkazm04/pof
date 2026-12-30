@@ -35,6 +35,9 @@ type Rec = Record<string, unknown>;
 const isObj = (v: unknown): v is Rec => v != null && typeof v === 'object' && !Array.isArray(v);
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 
+// IDs break timestamp ties without relying on a row's position in a changing list.
+const answerKey = (answer: Rec): string => `${String(answer.updatedAt ?? '')}|${String(answer.explorationId ?? '')}`;
+
 
 /**
  * One variant: what it answers, its verdict and note. In the overview only a count of its files; in the exploration read
@@ -195,25 +198,35 @@ export const DECIDE_TOOLS: ToolDef[] = [
     description:
       'What the owner did in the Hall, read here each turn instead of answers pasted into chat. Per exploration changed after `since` (every exploration without it), oldest change first: the decision id, question, state, '
       + 'the picked variant (label + summary; when they kept several, `kept` lists every one with its round and label, and `picked` is only the first), the owner\'s own answer (override) if they wrote one, the owner\'s exploration note (latest, plus the notes sent since; "pick B but darker"), verdicts with notes, and pending "more" requests. '
-      + 'Pass the answer\'s `next` as `since` on the following call. If `more` is true, keep polling to finish reading the changes. Explorations with the same timestamp are delivered together. A pick is already written as the decision\'s answer in the status; act on the note and the requests.',
+      + 'Pass the answer\'s `next` unchanged as `since` on the following call. If `more` is true, keep polling to finish reading the changes, including explorations sharing a timestamp. An oversized exploration is marked `shortened` with its full answer available at the HTTP `details` path. A pick is already written as the decision\'s answer in the status; act on the note and the requests.',
     inputSchema: obj({
       gameId: GAME_ID,
-      since: { type: 'string', description: 'ISO time: only explorations changed after it (use the previous answer\'s `next`).' },
+      since: { type: 'string', description: 'The previous answer\'s next cursor, or an ISO time to start reading changes after.' },
     }, ['gameId']),
     example: { args: { gameId: EXAMPLE_GAME }, note: 'Read-only; a game with no explorations answers an empty list.' },
     handler: async (args, pof) => {
       const gameId = gameIdArg(args);
-      const res = await pof.get(decidePaths.answers(gameId, optStr(args, 'since')));
+      const since = optStr(args, 'since');
+      // A continuation carries the original note cutoff and the last delivered timestamp and ID.
+      const separator = since?.indexOf('|') ?? -1;
+      const cutoff = separator < 0 ? since : since?.slice(0, separator);
+      const after = separator < 0 ? undefined : since?.slice(separator + 1);
+      const path = decidePaths.answers(gameId, cutoff);
+      const res = await pof.get(path);
       const s = isObj(res) ? res : {};
-      const answers = arr(s.answers).filter(isObj);
+      const answers = arr(s.answers).filter(isObj)
+        .map((answer) => ({ answer, key: answerKey(answer) }))
+        .filter(({ key }) => after === undefined || key > after)
+        .sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
       let end = answers.length;
       for (;;) {
-        const page = answers.slice(0, end);
+        const page = answers.slice(0, end).map(({ answer }) => answer);
         const more = end < answers.length;
-        const next = more ? page.at(-1)?.updatedAt : s.next;
+        const next = more ? `${typeof s.since === 'string' ? s.since : cutoff ?? ''}|${answers[end - 1].key}` : s.next;
         const requests = page.reduce((n, a) => n + arr(a.pendingRequests).length, 0);
         const result = {
-          ...s,
+          gameId,
+          since: s.since,
           answers: page,
           next,
           ...(more ? { more } : {}),
@@ -222,14 +235,21 @@ export const DECIDE_TOOLS: ToolDef[] = [
             ? `${page.length} exploration(s) changed.${requests ? ` ${requests} "more" request(s) wait (pof_decide_requests).` : ''} Next call: since "${String(next ?? '')}".`
             : 'Nothing changed since then.',
         };
-        if (end < 2 || JSON.stringify(result).length <= RESULT_MAX_CHARS) return result;
-
-        // The API uses a strict timestamp filter. Keep all rows at the boundary on the same page.
-        const midpoint = Math.floor(end / 2);
-        const boundary = page.findIndex((answer) => answer.updatedAt === page[midpoint].updatedAt);
-        const firstGroupEnd = boundary || page.findIndex((answer) => answer.updatedAt !== page[0].updatedAt);
-        if (firstGroupEnd < 1) return result;
-        end = firstGroupEnd;
+        if (JSON.stringify(result).length <= RESULT_MAX_CHARS) return result;
+        if (end === 1) {
+          const { explorationId, updatedAt, state, question, ownerNote } = page[0];
+          return {
+            ...result,
+            answers: [{
+              explorationId, updatedAt, state,
+              question: typeof question === 'string' ? question.slice(0, 1000) : undefined,
+              ownerNote: typeof ownerNote === 'string' ? ownerNote.slice(0, 1000) : undefined,
+              shortened: true,
+            }],
+            details: path,
+          };
+        }
+        end = Math.floor(end / 2);
       }
     },
   },
