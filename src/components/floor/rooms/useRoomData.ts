@@ -40,6 +40,12 @@ const VOICE_ROOM = 'voice-lines';
 
 const value = <T,>(r: { ok: true; data: T } | { ok: false; error: string }, fallback: T): T => (r.ok ? r.data : fallback);
 
+function roomIds(asked: string, l0: FloorL0 | null) {
+  const onPlan = (id: string) => !l0 || l0.areas.some((area) => area.id === id);
+  const room = l0 ? hostRoom(asked, onPlan) : asked;
+  return { room, guestId: onPlan(room) ? guestOf(room) : null, hasVoice: onPlan(VOICE_ROOM) };
+}
+
 /** The parts RoomPage can render as the room body. */
 function hasRoomContent(data: RoomData | null): boolean {
   const c = data?.collection;
@@ -50,17 +56,14 @@ function hasRoomContent(data: RoomData | null): boolean {
 async function load(source: FloorSource, gameId: string, asked: string, theme: PofTheme | null | undefined, kept: () => RoomData | null): Promise<RoomLoad> {
   const l0r = await source.l0(gameId);
   const l0 = value(l0r, kept()?.l0 ?? null);
-  const room = l0 ? hostRoom(asked, (r) => l0.areas.some((a) => a.id === r)) : asked;
-  const onPlan = (r: string) => !l0 || l0.areas.some((a) => a.id === r);
   // A merged guest is never on the plan (L0 folds `dialogue` into Quests): ask for it whenever its host room is.
   // A room no source fills reads `null`, an absence, not an error.
-  const guest = guestOf(room);
-  const guestId = guest && onPlan(room) ? guest : null;
+  const { room, guestId, hasVoice } = roomIds(asked, l0);
   const none = Promise.resolve({ ok: true as const, data: null });
   const [c, g, v, ix, th, h] = await Promise.all([
     source.l1(gameId, room),
     guestId ? source.l1(gameId, guestId) : none,
-    guestId && onPlan(VOICE_ROOM) ? source.l1(gameId, VOICE_ROOM) : none,
+    guestId && hasVoice ? source.l1(gameId, VOICE_ROOM) : none,
     source.l2Index(gameId),
     theme === undefined ? source.theme(gameId) : Promise.resolve({ ok: true as const, data: theme }),
     source.hall(gameId),
@@ -92,13 +95,10 @@ function heldRoom(source: FloorSource, gameId: string, asked: string, theme: Pof
   const peek = source.peek;
   const l0 = peek?.l0(gameId), index = peek?.l2Index(gameId);
   if (!peek || !l0 || !index) return null;
-  const on = (r: string) => l0.areas.some((a) => a.id === r);
-  const room = hostRoom(asked, on);
-  const guest = guestOf(room);
-  const guestId = guest && on(room) ? guest : null;
+  const { room, guestId, hasVoice } = roomIds(asked, l0);
   const collection = peek.l1(gameId, room);
   const g = guestId ? peek.l1(gameId, guestId) : null;
-  const voice = guestId && on(VOICE_ROOM) ? peek.l1(gameId, VOICE_ROOM) : null;
+  const voice = guestId && hasVoice ? peek.l1(gameId, VOICE_ROOM) : null;
   const th = theme === undefined ? peek.theme(gameId) : theme;
   const hall = peek.hall(gameId);
   if (collection === undefined || g === undefined || voice === undefined || th === undefined || hall === undefined) return null;

@@ -52,9 +52,8 @@ export function gameRootFor(id: GameId, deps: GameRootDeps = {}): string | null 
     const base = deps.repoRoot ?? resolveGamesRoot(env);
     return [engine.root, ...(engine.otherRoots ?? [])].map((r) => path.resolve(base, r)).find(isDir) ?? null;
   }
-  const registered = (deps.registeredRoot ?? ((g: GameId) => registeredRootOf(g)))(id);
-  if (registered === null) return null;
-  return isDir(registered) ? path.resolve(registered) : null;
+  const registered = (deps.registeredRoot ?? registeredRootOf)(id);
+  return registered !== null && isDir(registered) ? path.resolve(registered) : null;
 }
 
 /** Why `gameRootFor(id)` is null, naming the env var and the declared (or registered) root. */
@@ -64,7 +63,7 @@ export function noGameRootReason(id: GameId, env: Env = process.env, deps: Pick<
   const override = env[v]?.trim();
   if (!builtIn) {
     if (override) return `no game root for ${id}: ${v}=${override} does not resolve to a directory`;
-    const registered = (deps.registeredRoot ?? ((g: GameId) => registeredRootOf(g)))(id);
+    const registered = (deps.registeredRoot ?? registeredRootOf)(id);
     return registered === null
       ? `no game root for ${id}: ${v} is unset and ${id} is not a registered game`
       : `no game root for ${id}: ${v} is unset and the registered path ${registered} does not resolve to a directory`;
