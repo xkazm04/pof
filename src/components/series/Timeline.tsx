@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useState } from 'react';
 import type { CanonRow, SeriesRead } from '@/lib/series/wire';
-import { seriesHref } from '@/components/series/links';
+import { seriesHref } from '@/lib/series/wire';
 import { readCanonRows } from '@/components/series/reads';
 import { useSeriesRead } from '@/components/series/useSeriesRead';
 import s from '@/components/series/Series.module.css';
@@ -12,21 +12,24 @@ const EVENTS_PER_PAGE = 100;
 
 function eventsInOrder(parts: SeriesRead['parts'], rows: readonly CanonRow[]) {
   const starts = new Map<string, CanonRow[]>();
-  const changes = new Map<string, { event: CanonRow; says: string; why?: string }[]>();
+  const changes = new Map<string, { event: CanonRow; before: string; says: string; why?: string }[]>();
   for (const event of rows) {
     const samePart = starts.get(event.since) ?? [];
     samePart.push(event);
     starts.set(event.since, samePart);
-    for (const [game, carry] of Object.entries(event.carry)) {
-      if (carry.state !== 'changed') continue;
+    let before = event.says;
+    for (const { game } of parts) {
+      const carry = event.carry[game];
+      if (carry?.state !== 'changed') continue;
       const inPart = changes.get(game) ?? [];
-      inPart.push({ event, says: carry.says, why: carry.stand?.why });
+      inPart.push({ event, before, says: carry.says, why: carry.stand?.why });
+      before = carry.says;
       changes.set(game, inPart);
     }
   }
   return parts.flatMap(({ game, label }) => [
     ...(starts.get(game) ?? []).map((event) => ({ event, game, label, change: undefined })),
-    ...(changes.get(game) ?? []).map(({ event, says, why }) => ({ event, game, label, change: { says, why } })),
+    ...(changes.get(game) ?? []).map(({ event, ...change }) => ({ event, game, label, change })),
   ]);
 }
 
@@ -46,7 +49,7 @@ export function Timeline({ series }: { series: SeriesRead }) {
       {events.slice(offset, offset + EVENTS_PER_PAGE).map(({ event, game, label, change }) => <li key={`${game}/${event.id}/${Boolean(change)}`}>
         <p><small>{label}{change && ' · Changed'}</small></p>
         <Link prefetch={false} href={seriesHref(series.id, { entry: event.id })}>{change?.says ?? event.says}</Link>
-        {change ? <p>{event.says}{change.why && ` · ${change.why}`}</p> : <>
+        {change ? <p>{change.before}{change.why && ` · ${change.why}`}</p> : <>
           {event.until && <p>Holds through {labels.get(event.until) ?? event.until}.</p>}
           {event.outcomes && <ul>{event.outcomes.map(({ id, says }) =>
             <li key={id}>{says}{event.stands === 'all' || event.stands === id ? ' (stands)' : ''}</li>)}</ul>}

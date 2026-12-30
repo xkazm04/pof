@@ -3,9 +3,9 @@
 import Link from 'next/link';
 import { useCallback, useState } from 'react';
 import { apiFetch } from '@/lib/api-utils';
-import { STATUS_GATE_HEADER } from '@/lib/game-status/gateHeader';
+import { pageWrite } from '@/lib/floor/hallWrites';
 import type { DriftChange, RecordDrift, SeriesDrift } from '@/lib/series/takeOver';
-import { sourceHref } from '@/components/series/links';
+import { sourceHref } from '@/lib/series/wire';
 import { seriesApi } from '@/components/series/reads';
 import { useSeriesRead } from '@/components/series/useSeriesRead';
 import s from '@/components/series/Series.module.css';
@@ -44,16 +44,12 @@ function DriftField({ record, change, onSettled }: { record: RecordDrift; change
     setError('');
     try {
       const base = `/api/games/${encodeURIComponent(record.game)}/status`;
-      const { token } = await apiFetch<{ token: string }>(base + '/gate');
-      await apiFetch(base + '/write', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', [STATUS_GATE_HEADER]: token },
-        body: JSON.stringify({
+      const result = await pageWrite(record.game, base + '/write', 'POST', JSON.stringify({
           op: 'settleDrift', collection: record.collection, id: record.id, field, sourceAt: record.sourceAt,
           action, ...(action === 'keep' ? { why: why.trim() } : {}), by: 'owner',
-        }),
-      });
-      onSettled();
+      }));
+      if (result.ok) onSettled();
+      else setError(result.error);
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : String(problem));
     } finally { setBusy(false); }

@@ -13,7 +13,7 @@
  *    takes the nearest free lot and nothing the override placed moves.
  */
 import { RULES_ROOM } from '@/lib/game-status/ruleRoom';
-import { CARRY_ROOM } from '@/components/series/links';
+import { CARRY_ROOM } from '@/lib/series/wire';
 import { FloorStructureSchema, type FloorStructure } from '@pof-std/contracts';
 import type { FloorL0, FloorL0Area } from '@/lib/floor/types';
 import { isAreaMeasured } from '@/lib/floor/states';

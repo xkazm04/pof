@@ -15,6 +15,7 @@ export interface GameNet { nodes: NetNode[]; edges: NetEdge[]; lost: { from: str
 
 export const order = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
 export const nodeId = (id: string) => NODE_KINDS.some((kind) => id.startsWith(kind + ':')) || !id.includes('/') ? id : 'record:' + id;
+export const resolveNodeId = (id: string, aliases?: ReadonlyMap<string, string>) => aliases?.get(id) ?? nodeId(id);
 const wordCharacter = /[\p{L}\p{M}\p{N}_]/u;
 const wordRuns = new RegExp(wordCharacter.source + '+', 'gu');
 export const words = (value: string) => value.toLowerCase().match(wordRuns) ?? [];

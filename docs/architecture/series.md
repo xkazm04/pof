@@ -115,7 +115,7 @@ settlement. A later source edit can surface fresh drift in the same field.
   sends `owner: true`, an agent can not. `takeOver` and `departRule` belong to the game and go to its `status/write`.
 - `wire.ts` describes the series API. The index returns `{ series }`. A series detail has `known` and carry counts for each part.
   Canon returns `{ entries, total, offset, nextOffset }`, with a `carry` map keyed by game on each entry. Pass `nextOffset` as
-  `?offset=` to read the next page. A part filter includes its source entries when no stand state is requested.
+  `?offset=` to read the next page. Use `?entry=` to read one entry by id. A part filter includes its source entries when no stand state is requested.
   Series writes require operator access. The `owner: true` flag additionally requires the Floor Plan page token.
 - **The page of a series:** the parts in order across the top, the canon below, one row an entry and one mark a part. A mark opens what that part
   says and the door to the node that shows it. Above it, in one sentence each: how much of the canon a part carries, what it goes against, and
@@ -126,7 +126,8 @@ settlement. A later source edit can surface fresh drift in the same field.
   The brief uses the words that hold in that part. [Game net](game-net.md)
 
 Open `/series/<id>` from the Carries over room of a member game. The canon matrix shows up to 200 rows per page
-with room to scroll across the parts. A mark opens the words, reasons and evidence of that stand. The event view
+with room to scroll across the parts. A mark opens the words, reasons and evidence of that stand. The owner can edit or remove an entry from its source mark
+and edit a stand from its own mark. The event view
 orders canon events and their changes by the part in which they occur. In Drift, expand a record to compare
 the original value at takeover, its current value and this part's value. Take the new value or supply a reason to
 keep the local one. Find searches the canon sentence, names, source words, outcomes and this part's current words,

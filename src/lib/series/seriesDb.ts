@@ -82,17 +82,23 @@ export function canonFromRow(series: string, row: CanonRowStored): CanonEntry | 
   return undefined;
 }
 
-export function listCanon(db: Database.Database, id: string): CanonEntry[] {
-  return canonRows(db, id).flatMap((row) => {
-    const entry = row.removed_at ? undefined : canonFromRow(id, row);
+export function listCanon(db: Database.Database, id: string, entryId?: string): CanonEntry[] {
+  ensureSeriesTables(db);
+  const rows = entryId === undefined
+    ? db.prepare('SELECT id, seq, body_json, removed_at FROM gs_canon WHERE series_id = ? AND removed_at IS NULL ORDER BY seq').all(id)
+    : db.prepare('SELECT id, seq, body_json, removed_at FROM gs_canon WHERE series_id = ? AND removed_at IS NULL AND id = ?').all(id, entryId);
+  return (rows as CanonRowStored[]).flatMap((row) => {
+    const entry = canonFromRow(id, row);
     return entry ? [entry] : [];
   });
 }
 
-export function listStands(db: Database.Database, id: string): Stand[] {
+export function listStands(db: Database.Database, id: string, entries?: readonly string[]): Stand[] {
   ensureSeriesTables(db);
-  const rows = db.prepare('SELECT entry, game_id, body_json, by, at FROM gs_carry WHERE series_id = ?')
-    .all(id) as { entry: string; game_id: string; body_json: string; by: string; at: string }[];
+  const select = 'SELECT entry, game_id, body_json, by, at FROM gs_carry WHERE series_id = ?';
+  const rows = (entries === undefined ? db.prepare(select).all(id)
+    : db.prepare(`${select} AND entry IN (SELECT value FROM json_each(?))`).all(id, JSON.stringify(entries))) as
+    { entry: string; game_id: string; body_json: string; by: string; at: string }[];
   return rows.flatMap(({ entry, game_id: game, body_json, by, at }) => {
     const body = storedJson(body_json);
     const parsed = body.ok && typeof body.value === 'object' && body.value !== null

@@ -26,11 +26,3 @@ export async function readCanonRows(id: string, query: CanonQuery, signal?: Abor
   for await (const page of canonPages(id, query, signal)) rows.push(...page);
   return rows;
 }
-
-export async function findCanonEntry(id: string, entry: string, signal?: AbortSignal): Promise<CanonRead> {
-  for await (const rows of canonPages(id, {}, signal)) {
-    const found = rows.find((row) => row.id === entry);
-    if (found) return { entries: [found], total: 1, offset: 0, nextOffset: null };
-  }
-  return { entries: [], total: 0, offset: 0, nextOffset: null };
-}

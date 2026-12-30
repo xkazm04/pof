@@ -10,7 +10,7 @@
  * Only real rows: the synthetic scale set stays a dev fixture (decision 6) and never comes from here.
  */
 import type { FloorL0Area, FloorL1 } from '@/lib/floor/types';
-import { CARRY_ROOM } from '@/components/series/links';
+import { CARRY_ROOM } from '@/lib/series/wire';
 import { found, type FloorBuild } from '../serve';
 import { sayInRoom } from '../damage';
 import type { FloorGame } from '../game';

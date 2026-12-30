@@ -14,8 +14,10 @@ import { SHELL_SURFACES } from '@/lib/shell/surfaces';
 const APP_DIR = join(process.cwd(), 'src', 'app');
 /** A page that only sends an old address on is no page to name. */
 const shows = (file: string) => existsSync(file) && !/\bredirect\(/.test(readFileSync(file, 'utf8'));
+const hasPage = (dir: string) => readdirSync(dir, { withFileTypes: true }).some((entry): boolean =>
+  entry.isDirectory() ? hasPage(join(dir, entry.name)) : entry.name === 'page.tsx' && shows(join(dir, entry.name)));
 const routesOnDisk = () => ['/', ...readdirSync(APP_DIR, { withFileTypes: true })
-  .filter((d) => d.isDirectory() && !d.name.startsWith('_') && d.name !== 'api' && shows(join(APP_DIR, d.name, 'page.tsx')))
+  .filter((d) => d.isDirectory() && !d.name.startsWith('_') && d.name !== 'api' && hasPage(join(APP_DIR, d.name)))
   .map((d) => `/${d.name}`)];
 
 describe('the list of pages', () => {

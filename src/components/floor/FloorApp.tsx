@@ -56,7 +56,7 @@ import { useOwnPlace } from './shell/useOwnPlace';
 import type { FloorAt, HallKind } from '@/lib/floor/url';
 import { wholeShared } from '@/lib/floor/sharedNote';
 import { LORE_ROOM, useLoreRoom } from './shell/useLoreRoom';
-import { seriesHref } from '@/components/series/links';
+import { seriesHref } from '@/lib/series/wire';
 
 const RULES_ROOM_AT = { layer: 'room', room: RULES_ROOM } as const;
 interface FloorAppProps {

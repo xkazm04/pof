@@ -97,6 +97,8 @@ function liveCopies(db: Database.Database, game: string, sourceGame?: string): C
       ON r.game_id = o.game_id AND r.collection = o.collection AND r.id = o.id
     WHERE o.game_id = ? AND r.removed_at IS NULL
       AND json_extract(CASE WHEN json_valid(r.body_json) THEN r.body_json ELSE '{}' END, '$.origin.game') = o.source_game
+      AND json_extract(CASE WHEN json_valid(r.body_json) THEN r.body_json ELSE '{}' END, '$.origin.collection') = o.source_collection
+      AND json_extract(CASE WHEN json_valid(r.body_json) THEN r.body_json ELSE '{}' END, '$.origin.id') = o.source_id
       ${sourceGame === undefined ? '' : 'AND o.source_game = ?'}
     ORDER BY o.collection, o.id`).all(...(sourceGame === undefined ? [game] : [game, sourceGame])) as CopyRow[];
 }
@@ -163,6 +165,9 @@ export function takeOver(game: string, input: unknown, opts: WriteOpts = {}): Wr
         : (asset.get(from.game, r.image.asset) as { path: string | null } | undefined)?.path);
       if (imagePath && !files.some((file) => file.path === imagePath)) {
         files.push({ game: from.game, path: imagePath, what: 'Record image' });
+      }
+      for (const file of r.origin?.files ?? []) {
+        if (!files.some((own) => own.game === file.game && own.path === file.path)) files.push(file);
       }
       origins.set(r.id, {
         game: from.game, collection: from.collection, id: r.id, at, as,
@@ -237,7 +242,8 @@ export function settleDrift(game: string, input: unknown, opts: WriteOpts = {}):
     ensureCarryOver(db);
     const row = db.prepare('SELECT * FROM gs_record_origins WHERE game_id = ? AND collection = ? AND id = ?').get(game, collection, id) as CopyRow | undefined;
     const local = getGameRecord(db, game, collection, id);
-    if (!row || !local?.origin) return refuse('No carried-over record at that address', 404);
+    if (!row || !local?.origin || local.origin.game !== row.source_game || local.origin.collection !== row.source_collection
+      || local.origin.id !== row.source_id) return refuse('No carried-over record at that address', 404);
     const baseline = baselineOf(row) ?? refuse('The drift baseline is unreadable', 409);
     const drift = inspectDrift(db, game, row, baseline, local);
     if (drift.missing || drift.sourceAt !== sourceAt) refuse('The source changed or is unavailable. Read the drift again.', 409);

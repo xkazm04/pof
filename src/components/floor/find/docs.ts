@@ -15,7 +15,7 @@ import { holeAsk } from '@/lib/floor/lore/words';
 import { plainName } from '@/lib/floor/lore/plain';
 import { summarize } from '../plan/summary';
 import { symbolFor, variantFor, type ArtVariant } from '../plan/symbols';
-import { CARRY_ROOM } from '@/components/series/links';
+import { CARRY_ROOM } from '@/lib/series/wire';
 import type { CanonRow } from '@/lib/series/wire';
 
 export type FindKind = 'area' | 'row' | 'lore' | 'hall' | 'canon';

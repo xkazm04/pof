@@ -46,7 +46,7 @@ export function taskBrief(gameId: string, read: NetRead, looked: Record<string, 
     parts.push({ part: 'What is next', items: [snapshot?.blockers[0]?.title ?? (next ? snapshot?.dimensions[next]?.question : undefined) ?? 'Nothing is recorded as next.'], ask: base + '/status' });
   } else {
     const details = briefParts(net, match.nodes, stale(net, looked).stale, base);
-    const canon = db && canonBrief(db, gameId, match.nodes);
+    const canon = db && canonBrief(db, gameId, match.nodes, read.aliases);
     const ruleIds = new Set(net.edges.filter((e) => selected.has(e.from) && e.how === 'governed-by').map((e) => e.to));
     const broken = new Map(brokenFor(read, selected).map((r) => [r.rule, r.broken]));
     const brokenRules = new Set(read.results.filter((r) => r.state === 'broken').map((r) => r.rule));

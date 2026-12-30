@@ -126,6 +126,7 @@ describe('series storage', () => {
     expect(first.entries).toHaveLength(200);
     expect(readCanon(db, series, { offset: 200 })).toMatchObject({ entries: [{ id: 'lamp-200' }], nextOffset: null });
     expect(readCanon(db, series, { kind: 'sound' }).total).toBe(0);
+    expect(readCanon(db, series, { entry: 'lamp-200' })).toMatchObject({ entries: [{ id: 'lamp-200' }], total: 1, nextOffset: null });
   });
 
   it('lets only the owner change fixed canon through a stand or replace that change', () => {
@@ -150,5 +151,14 @@ describe('series storage', () => {
     expect(readCanon(db, revised, { part: 'pof', state: 'against' }).entries).toMatchObject([
       { id: 'lamp', carry: { pof: { state: 'against', what: expect.stringContaining('State the description') } } },
     ]);
+  });
+
+  it('resolves a bare record address as evidence for a kept stand', () => {
+    const revised = { ...series, parts: [series.parts[0], { ...series.parts[1], game: 'pof' }] };
+    expect(setSeries(series.id, { series: revised }, { db }).ok).toBe(true);
+    expect(setCanon(series.id, { entries: [entry] }, { db }).ok).toBe(true);
+    expect(setRecords('pof', { collection: 'lamps', label: 'Lamps', records: [{ id: 'lamp', name: 'Lamp' }] }, { db }).ok).toBe(true);
+    expect(carry(series.id, { stands: [{ entry: entry.id, game: 'pof', state: 'kept', node: 'lamps/lamp' }] }, { db }).ok).toBe(true);
+    expect(readCanon(db, revised, { entry: entry.id }).entries).toMatchObject([{ carry: { pof: { state: 'kept' } } }]);
   });
 });

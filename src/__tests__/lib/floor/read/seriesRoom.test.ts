@@ -1,7 +1,7 @@
 import Database from 'better-sqlite3';
 import { expect, it } from 'vitest';
 import { doorsOf } from '@/components/floor/rooms/model/doors';
-import { CARRY_ROOM } from '@/components/series/links';
+import { CARRY_ROOM } from '@/lib/series/wire';
 import { floorGame } from '@/lib/floor/read/game';
 import { buildL0 } from '@/lib/floor/read/l0';
 import { buildL1 } from '@/lib/floor/read/l1';

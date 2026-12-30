@@ -4,11 +4,11 @@ import Link from 'next/link';
 import { useCallback, useState } from 'react';
 import { apiFetch } from '@/lib/api-utils';
 import { FLOOR_PATH, floorHref } from '@/lib/floor/url';
-import { CANON_KINDS, type CanonEntry } from '@/lib/series/canonShape';
+import { pageWrite } from '@/lib/floor/hallWrites';
+import type { CanonEntry } from '@/lib/series/canonShape';
 import { CARRY_STATES, type CarryState, type EntryCarry } from '@/lib/series/carry';
-import type { CanonRow, SeriesRead } from '@/lib/series/wire';
-import { CARRY_ROOM, sourceHref } from '@/components/series/links';
-import { findCanonEntry, readCanon, seriesApi } from '@/components/series/reads';
+import { CANON_KINDS, CARRY_ROOM, sourceHref, type CanonRow, type SeriesRead, type SeriesWrite, type StandInput } from '@/lib/series/wire';
+import { readCanon, seriesApi } from '@/components/series/reads';
 import { useSeriesRead } from '@/components/series/useSeriesRead';
 import { Timeline } from '@/components/series/Timeline';
 import { DriftPanel } from '@/components/series/DriftPanel';
@@ -17,11 +17,13 @@ import s from '@/components/series/Series.module.css';
 export function SeriesPage({ id, part, entry }: { id: string; part: string | null; entry: string | null }) {
   const [tab, setTab] = useState<'canon' | 'timeline' | 'drift'>('canon');
   const [retry, setRetry] = useState(0);
+  const [saved, setSaved] = useState(false);
   const load = useCallback((signal: AbortSignal) => apiFetch<SeriesRead>(seriesApi(id), { signal, cache: 'no-store' }), [id]);
   const result = useSeriesRead(load, retry);
   const back = part ? floorHref({ gameId: part, at: { layer: 'room', room: CARRY_ROOM } }) : FLOOR_PATH;
   return <main data-floor-theme className={s.page}>
     <Link href={back}>← Floor Plan</Link>
+    {saved && <p role="status">Canon saved.</p>}
     {!result && <p role="status">Opening the series…</p>}
     {result && 'error' in result && <p role="alert">{result.error} <button type="button" onClick={() => setRetry(retry + 1)}>Try again</button></p>}
     {result && 'data' in result && <>
@@ -40,14 +42,19 @@ export function SeriesPage({ id, part, entry }: { id: string; part: string | nul
         <button type="button" aria-pressed={tab === 'timeline'} onClick={() => setTab('timeline')}>One world, in order</button>
         <button type="button" aria-pressed={tab === 'drift'} onClick={() => setTab('drift')}>Drift</button>
       </nav>
-      {tab === 'canon' && <CanonTable series={result.data} initialPart={part} initialEntry={entry} />}
+      {tab === 'canon' && <CanonTable series={result.data} initialPart={part} initialEntry={entry} onSaved={() => {
+        setSaved(true);
+        setRetry((revision) => revision + 1);
+      }} />}
       {tab === 'timeline' && <Timeline series={result.data} />}
       {tab === 'drift' && <DriftPanel id={id} />}
     </>}
   </main>;
 }
 
-function CanonTable({ series, initialPart, initialEntry }: { series: SeriesRead; initialPart: string | null; initialEntry: string | null }) {
+function CanonTable({ series, initialPart, initialEntry, onSaved }: {
+  series: SeriesRead; initialPart: string | null; initialEntry: string | null; onSaved: () => void;
+}) {
   const { id, parts } = series;
   const [entry, setEntry] = useState(initialEntry);
   const [part, setPart] = useState(parts.find((p) => p.game === initialPart)?.game ?? '');
@@ -56,8 +63,8 @@ function CanonTable({ series, initialPart, initialEntry }: { series: SeriesRead;
   const [offset, setOffset] = useState(0);
   const [retry, setRetry] = useState(0);
   const [mark, setMark] = useState<{ entry: string; game: string }>();
-  const load = useCallback((signal: AbortSignal) => entry ? findCanonEntry(id, entry, signal) : readCanon(
-    id, { part: part || undefined, state: state || undefined, kind: kind || undefined, offset }, signal,
+  const load = useCallback((signal: AbortSignal) => readCanon(
+    id, entry ? { entry } : { part: part || undefined, state: state || undefined, kind: kind || undefined, offset }, signal,
   ), [id, entry, part, state, kind, offset]);
   const result = useSeriesRead(load, retry);
   const visible = part && !entry ? parts.filter((p) => p.game === part) : parts;
@@ -95,7 +102,7 @@ function CanonTable({ series, initialPart, initialEntry }: { series: SeriesRead;
                   <button type="button" className={s.mark} data-state={word} aria-expanded={selected}
                     aria-label={`${word}, ${p.label}, ${row.says}`}
                     onClick={() => setMark(selected ? undefined : { entry: row.id, game: p.game })}>{word}</button>
-                  {selected && <MarkDetail id={id} row={row} game={p.game} carry={carry} />}
+                  {selected && <MarkDetail id={id} row={row} game={p.game} carry={carry} onSaved={onSaved} />}
                 </> : <span aria-label="Outside this entry’s span">—</span>}</td>;
               })}
             </tr>
@@ -111,7 +118,9 @@ function CanonTable({ series, initialPart, initialEntry }: { series: SeriesRead;
   </section>;
 }
 
-function MarkDetail({ id, row, game, carry }: { id: string; row: CanonRow; game: string; carry?: EntryCarry }) {
+function MarkDetail({ id, row, game, carry, onSaved }: {
+  id: string; row: CanonRow; game: string; carry?: EntryCarry; onSaved: () => void;
+}) {
   const stand = carry?.stand;
   return <div className={s.detail}>
     <p>{carry?.says ?? row.says}</p>
@@ -124,5 +133,59 @@ function MarkDetail({ id, row, game, carry }: { id: string; row: CanonRow; game:
     </li>)}</ul>}
     {stand?.node && <Link prefetch={false} href={sourceHref(id, game, stand.node)}>Open the evidence</Link>}
     {(!stand?.node || row.from.game !== game) && <Link prefetch={false} href={sourceHref(id, row.from.game, row.from.node)}>Open the canon source</Link>}
+    {(!carry || carry.state !== 'not expected') && <CanonEditor id={id} row={row} game={game} carry={carry} onSaved={onSaved} />}
   </div>;
+}
+
+function CanonEditor({ id, row, game, carry, onSaved }: {
+  id: string; row: CanonRow; game: string; carry?: EntryCarry; onSaved: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const { carry: _stands, ...entry } = row;
+  const { by: _by, at: _at, ...stand } = carry?.stand ?? {};
+  const draft = carry ? { entry: row.id, game, state: 'changed', says: carry.says, why: '', ...stand } : entry;
+
+  async function save(body: SeriesWrite) {
+    setBusy(true);
+    setError('');
+    const result = await pageWrite(game, `${seriesApi(id)}/write`, 'POST', JSON.stringify({ ...body, owner: true }));
+    setBusy(false);
+    if (result.ok) onSaved();
+    else setError(result.error);
+  }
+
+  function saveDraft(text: string) {
+    try {
+      const value = JSON.parse(text);
+      if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Enter a JSON object.');
+      void save(carry ? { op: 'carry', stands: [{ ...value as StandInput, entry: row.id, game }] }
+        : { op: 'setCanon', entries: [{ ...value as CanonEntry, id: row.id }] });
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : 'Enter a JSON object.');
+    }
+  }
+
+  return <details>
+    <summary>{carry ? 'Edit this stand' : 'Edit canon'}</summary>
+    <form onSubmit={(event) => {
+      event.preventDefault();
+      saveDraft(String(new FormData(event.currentTarget).get('draft')));
+    }}>
+      <label>{carry ? 'Stand (JSON)' : 'Canon entry (JSON)'}
+        <textarea name="draft" rows={8} required defaultValue={JSON.stringify(draft, null, 2)} disabled={busy} />
+      </label>
+      <button disabled={busy}>Save {carry ? 'stand' : 'canon'}</button>
+    </form>
+    {!carry && <form onSubmit={(event) => {
+      event.preventDefault();
+      const reason = String(new FormData(event.currentTarget).get('reason'));
+      void save({ op: 'removeCanon', ids: [row.id], reason });
+    }}>
+      <label>Reason for removal <input name="reason" required maxLength={4000} disabled={busy} /></label>
+      <button disabled={busy}>Remove canon entry</button>
+    </form>}
+    {busy && <p role="status">Saving…</p>}
+    {error && <p role="alert">{error}</p>}
+  </details>;
 }

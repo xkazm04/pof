@@ -118,9 +118,11 @@ describe('every read of the Floor Plan', () => {
     };
     let last = await compare('nothing');
     for (const table of tables) {
+      const columnsOfTable = db.pragma(`table_info(${table})`) as { name: string; pk: number }[];
+      if (!columnsOfTable.some(({ name }) => name === 'game_id')) continue;
       const row = db.prepare(`SELECT * FROM ${table} WHERE game_id = ? LIMIT 1`).get(G) as Record<string, unknown> | undefined;
       if (!row) continue;
-      const id = (db.pragma(`table_info(${table})`) as { name: string; pk: number }[]).filter((c) => c.pk).map((c) => c.name), where = id.map((c) => `${c} = @${c}`).join(' AND '), columns = Object.keys(row);
+      const id = columnsOfTable.filter((c) => c.pk).map((c) => c.name), where = id.map((c) => `${c} = @${c}`).join(' AND '), columns = Object.keys(row);
       db.prepare(`DELETE FROM ${table} WHERE ${where}`).run(Object.fromEntries(id.map((c) => [c, row[c]])));
       const now = await compare(`a row of ${table} went`);
       if (now !== last) moved.push(table);

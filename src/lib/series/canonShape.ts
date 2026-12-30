@@ -1,8 +1,8 @@
 ﻿import { z } from 'zod';
 import { RecordId } from '@/lib/game-status/recordShape';
 import { PartGameId } from '@/lib/series/seriesShape';
+import { CANON_KINDS } from '@/lib/series/wire';
 
-export const CANON_KINDS = ['person', 'place', 'event', 'fact', 'look', 'sound', 'term'] as const;
 export const CanonSays = z.string().trim().min(1).max(600);
 export const CanonNode = z.string().trim().regex(/^[\p{L}\p{N}:._/ -]{1,400}$/u)
   .refine((id) => !id.startsWith('/') && !id.split('/').includes('..'), 'Must name a game net node.');

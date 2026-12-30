@@ -9,7 +9,7 @@ import { COMBAT_ROOM } from '@/lib/floor/combat/room';
 import type { CombatResult } from '@/lib/floor/model/combat';
 import { STORY_ROOM } from '@/lib/floor/story/room';
 import { floorHref, type FloorAt } from '@/lib/floor/url';
-import { CARRY_ROOM, seriesHref } from '@/components/series/links';
+import { CARRY_ROOM, seriesHref } from '@/lib/series/wire';
 
 /** `at`: a place of the Floor Plan itself, followed in the app; else a page of its own. */
 export interface RoomDoor { id: string; label: string; href: string; hint: string; at?: FloorAt }

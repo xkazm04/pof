@@ -64,20 +64,31 @@ describe('the series page', () => {
     expect(within(timeline).getByText(/The sea receded/)).toBeTruthy();
   });
 
-  it('resolves a Find link beyond the first canon page and shows the full row', async () => {
-    const fetcher = vi.fn(async (url: string) => {
-      const data = url === '/api/series/shore' ? series : url.includes('offset=200')
-        ? { entries: [row], total: 201, offset: 200, nextOffset: null }
-        : { entries: [{ ...row, id: 'other', says: 'An earlier entry.' }], total: 201, offset: 0, nextOffset: 200 };
-      return Response.json({ success: true, data });
-    });
-    vi.stubGlobal('fetch', fetcher);
+  it('opens the full canon row from Find with one canon request', async () => {
+    const fetcher = serve([row]);
     render(<SeriesPage id="shore" part="second" entry="flood" />);
     const table = await screen.findByRole('table');
     expect(within(table).getByRole('button', { name: 'Source, Part one, The harbour flooded.' })).toBeTruthy();
     expect(within(table).getByRole('button', { name: 'changed, Part two, The harbour flooded.' })).toBeTruthy();
     expect(within(table).queryByText('An earlier entry.')).toBeNull();
-    expect(fetcher.mock.calls.map(([url]) => url)).toContain('/api/series/shore/canon?offset=200');
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual(['/api/series/shore', '/api/series/shore/canon?entry=flood']);
+  });
+
+  it('sends an owner canon edit with the Floor Plan gate', async () => {
+    const fetcher = serve([row], (url) => url.endsWith('/gate') ? { token: 'gate-token' } : {});
+    render(<SeriesPage id="shore" part={null} entry={null} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Source, Part one, The harbour flooded.' }));
+    fireEvent.click(screen.getByText('Edit canon'));
+    const editor = screen.getByLabelText('Canon entry (JSON)') as HTMLTextAreaElement;
+    fireEvent.change(editor, { target: { value: JSON.stringify({ ...JSON.parse(editor.value), says: 'The harbour stayed dry.' }) } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save canon' }));
+    await screen.findByText('Canon saved.');
+    expect(fetcher.mock.calls.map(([url]) => url)).toContain('/api/games/first/status/gate');
+    const write = fetcher.mock.calls.find(([url]) => url === '/api/series/shore/write')?.[1];
+    expect(new Headers(write?.headers).get('x-poof-gate')).toBe('gate-token');
+    expect(JSON.parse(String(write?.body))).toMatchObject({
+      op: 'setCanon', owner: true, entries: [{ id: 'flood', says: 'The harbour stayed dry.' }],
+    });
   });
 
   it('uses the game gate to keep a drifted field with a reason and refreshes the panel', async () => {

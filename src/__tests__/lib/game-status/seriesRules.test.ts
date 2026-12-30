@@ -73,4 +73,7 @@ it('puts relevant fixed canon before open canon and uses the words that hold in 
     ask: '/api/series/coast/canon?part=side',
   });
   expect(canonBrief(db, 'retold', selected)).toBeUndefined();
+  expect(canonBrief(db, 'first', [{ id: 'lore:lantern', kind: 'lore', name: 'The Shore', text: '' }])?.items).toEqual([
+    '[fixed] The lantern stays at the shore.', '[fixed] The ship never docks.', '[open] The lantern is blue.',
+  ]);
 });

@@ -64,6 +64,15 @@ describe('takeOver', () => {
     expect(copied()).toBeUndefined();
     expect(getGameRecord(db, destination, input.collection, 'guard')?.name).toBe('Own guard');
   });
+
+  it('retains the original game of a file reference through another takeover', () => {
+    expect(takeOver(destination, input, opts(21)).ok).toBe(true);
+    const from = { game: destination, collection: input.collection, ids: ['keeper'] };
+    expect(takeOver('third-part', { from }, opts(22)).ok).toBe(true);
+    expect(getGameRecord(db, 'third-part', input.collection, 'keeper')?.origin).toMatchObject({
+      game: destination, files: [{ game: source, path: 'keeper.png' }],
+    });
+  });
 });
 
 describe('record drift', () => {

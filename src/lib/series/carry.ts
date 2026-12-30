@@ -44,14 +44,13 @@ export function carryOf(series: Series, canon: readonly CanonEntry[], stands: re
       let state: CarryState;
       let what: string | undefined;
       if (place === 'other') state = 'not expected';
-      else if (stand && missingWhat) { state = 'not said'; what = missingWhat; }
+      else if (missingWhat) { state = 'not said'; what = missingWhat; }
       else if (broken) { state = 'against'; what = broken; }
-      else if (stand?.state === 'kept' && (!stand.node || !world.nodeThere(game, stand.node))) {
+      else if (stand && (stand.node ? !world.nodeThere(game, stand.node) : stand.state === 'kept')) {
         state = 'against';
         what = stand.node ? `The node "${stand.node}" is gone.` : 'No node shows what was kept.';
       } else {
         state = stand?.state ?? 'not said';
-        what = missingWhat;
       }
       if (state === 'changed' && stand?.says) current.set(entry.id, stand.says);
       groups.get(state)?.push({

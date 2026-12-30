@@ -14,7 +14,7 @@ import { RULES_ROOM } from '@/lib/game-status/ruleRoom';
 import type { FloorL0, FloorL0Area } from '@/lib/floor/types';
 import { floorFixture, isFixtureGameId } from '@/lib/floor/fixtures';
 import { workRoomsOf } from '@/lib/workroom/workrooms';
-import { CARRY_ROOM } from '@/components/series/links';
+import { CARRY_ROOM } from '@/lib/series/wire';
 import { seriesForGame } from '@/lib/series/seriesDb';
 import { readSeries } from '@/lib/series/seriesRead';
 import { engineWord, summaryOf } from '@/lib/games/gameSummary';

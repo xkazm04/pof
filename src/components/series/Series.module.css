@@ -6,7 +6,7 @@
   font: 1rem/1.5 var(--font-ui);
 }
 .page a { color: var(--accent); text-decoration: underline; text-underline-offset: .15em; }
-.page :is(a, button, select, input, summary, [tabindex]):focus-visible { outline: 2px solid var(--action); outline-offset: 3px; }
+.page :is(a, button, select, input, textarea, summary, [tabindex]):focus-visible { outline: 2px solid var(--action); outline-offset: 3px; }
 .header { margin: 20px 0; max-width: 70ch; }
 .header h1 { font-size: clamp(2rem, 5vw, 4rem); line-height: 1.1; }
 .parts { display: flex; gap: 12px; overflow-x: auto; padding: 4px 4px 12px; }
@@ -15,7 +15,7 @@
 .parts p { margin-top: 6px; color: var(--ink-2); }
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 14px 0; }
 .controls label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.page :is(button, input, select) { border: 1px solid var(--line-2); border-radius: var(--radius-s); background: var(--paper); padding: 5px 9px; color: var(--ink); }
+.page :is(button, input, select, textarea) { border: 1px solid var(--line-2); border-radius: var(--radius-s); background: var(--paper); padding: 5px 9px; color: var(--ink); }
 .page button:not(:disabled), .page summary { cursor: pointer; }
 .page button:disabled { opacity: .6; }
 .page button[aria-pressed='true'] { background: var(--action); color: var(--action-ink); }
@@ -32,6 +32,8 @@
 .mark[data-state='against'] { color: var(--signal-bad-ink); }
 .detail { min-width: min(16rem, 56vw); max-width: 30rem; overflow-wrap: anywhere; }
 .detail > * { display: block; margin-top: 8px; }
+.detail form { display: grid; gap: 6px; margin-block: 8px; }
+.detail :is(input, textarea) { display: block; width: 100%; }
 .detail ul, .timeline ul { padding-inline-start: 1.3em; list-style: disc; }
 .timeline { border-left: 2px solid var(--line-2); padding-inline-start: 24px; }
 .timeline > li { padding: 10px 0 18px; list-style: decimal; }

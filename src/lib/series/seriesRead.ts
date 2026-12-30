@@ -1,35 +1,37 @@
 ﻿import type Database from 'better-sqlite3';
 import { gameNet } from '@/lib/game-net/read';
+import { resolveNodeId } from '@/lib/game-net/net';
 import { seriesRuleBreaks } from '@/lib/game-status/rules';
 import { resolveGame } from '@/lib/games/registered/registeredGames';
-import { carryOf } from '@/lib/series/carry';
+import { carryOf, holdsIn, type Stand } from '@/lib/series/carry';
+import type { CanonEntry } from '@/lib/series/canonShape';
 import { listCanon, listStands } from '@/lib/series/seriesDb';
 import type { CanonQuery, CanonRead, CanonRow, SeriesRead } from '@/lib/series/wire';
 import type { Series } from '@/lib/series/seriesShape';
 
 export const CANON_PAGE_SIZE = 200;
 
-export function readSeriesCarry(db: Database.Database, series: Series) {
-  const canon = listCanon(db, series.id);
-  const stands = listStands(db, series.id);
+export function readSeriesCarry(db: Database.Database, series: Series,
+  canon: readonly CanonEntry[] = listCanon(db, series.id), stands: readonly Stand[] = listStands(db, series.id)) {
   const known = new Set(series.parts.filter(({ game }) => resolveGame(game, { readOnly: true }).ok).map(({ game }) => game));
   const broken = new Map<string, Map<string, string>>();
-  const nodes = new Map<string, Set<string>>();
-  const gamesWithProof = new Set(stands.filter(({ state, node }) => state === 'kept' && node).map(({ game }) => game));
+  const proofs = new Map<string, { nodes: Set<string>; aliases: ReadonlyMap<string, string> }>();
+  const gamesWithProof = new Set(stands.filter(({ node }) => node).map(({ game }) => game));
   for (const { game, place } of series.parts) {
     if (!known.has(game) || place === 'other') continue;
     broken.set(game, seriesRuleBreaks(db, game));
     if (gamesWithProof.has(game)) {
       const read = gameNet(game, { db });
       if (read.ok) {
-        const ids = new Set(read.data.net.nodes.map(({ id }) => id));
-        for (const [alias, target] of read.data.aliases) if (ids.has(target)) ids.add(alias);
-        nodes.set(game, ids);
+        proofs.set(game, { nodes: new Set(read.data.net.nodes.map(({ id }) => id)), aliases: read.data.aliases });
       }
     }
   }
   const parts = carryOf(series, canon, stands, {
-    nodeThere: (game, node) => nodes.get(game)?.has(node) ?? false,
+    nodeThere: (game, node) => {
+      const proof = proofs.get(game);
+      return proof?.nodes.has(resolveNodeId(node, proof.aliases)) ?? false;
+    },
     broken: (game, entry) => broken.get(game)?.get(entry),
   });
   return { canon, known, parts };
@@ -41,23 +43,22 @@ export function readSeries(db: Database.Database, series: Series): SeriesRead {
 }
 
 export function readCanon(db: Database.Database, series: Series, query: CanonQuery = {}): CanonRead {
-  const { canon, parts } = readSeriesCarry(db, series);
-  const matching = new Set<string>();
-  if (query.part || query.state) {
-    for (const part of parts) {
-      if (query.part && part.game !== query.part) continue;
-      for (const { entry, state } of part.entries) {
-        if (!query.state || state === query.state) matching.add(entry);
-      }
-    }
-  }
-  const filtered = canon.filter((entry) => {
+  const order = new Map(series.parts.map(({ game }, index) => [game, index]));
+  let filtered = listCanon(db, series.id, query.entry).filter((entry) => {
     if (query.kind && entry.kind !== query.kind) return false;
-    if (!query.part && !query.state) return true;
-    return matching.has(entry.id) || (!query.state && entry.from.game === query.part);
+    if (!query.part) return true;
+    const index = order.get(query.part);
+    return index !== undefined && (holdsIn(entry, query.part, index, order) || !query.state && entry.from.game === query.part);
   });
   const offset = query.offset ?? 0;
   const end = offset + CANON_PAGE_SIZE;
+  const visible = query.state ? filtered : filtered.slice(offset, end);
+  const { parts } = readSeriesCarry(db, series, visible, listStands(db, series.id, visible.map(({ id }) => id)));
+  if (query.state) {
+    const matching = new Set(parts.filter(({ game }) => !query.part || game === query.part)
+      .flatMap(({ entries }) => entries.filter(({ state }) => state === query.state).map(({ entry }) => entry)));
+    filtered = filtered.filter(({ id }) => matching.has(id));
+  }
   const rows: CanonRow[] = filtered.slice(offset, end).map((entry) => ({ ...entry, carry: {} }));
   const byId = new Map(rows.map((row) => [row.id, row]));
   for (const { game, entries } of parts) {
