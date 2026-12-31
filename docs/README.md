@@ -32,7 +32,7 @@ Poof shows a person the state of the games they make with AI agents, and takes t
 | Document | Status |
 |---|---|
 | [architecture/floor-first-scope.md](architecture/floor-first-scope.md) | **Accepted 2026-12-23, in progress.** Poof reads a game and is the place to manage it: what went and why, the features that come next, the owner's decisions |
-| [architecture/agents-first-backlog.md](architecture/agents-first-backlog.md) | **Proposed 2026-12-31.** What Poof adds so that agents make a game headless, faster and better: 25 items in six waves, with evidence from RTAI |
+| [architecture/agents-first-backlog.md](architecture/agents-first-backlog.md) | **Accepted 2026-12-31.** What Poof adds so that agents make a game headless, faster and better: 25 items in six waves, with evidence from RTAI |
 | [architecture/pipelines-descope-plan.md](architecture/pipelines-descope-plan.md) | The plan before it. Its method and its record stay valid |
 | [architecture/floorplan-v2-port.md](architecture/floorplan-v2-port.md) | The port of the Floor Plan from its prototype. Done 2026-12-21; read floor-plan.md for how it works now |
 

@@ -1,6 +1,6 @@
 # Agents first: what Poof adds so that agents make a game faster and better
 
-**Status: proposed 2026-12-31, waits for the owner.** Two views joined: Claude's (Opus 5.6) and Astra's (GPT 6.3), each formed alone, from the code
+**Status: accepted by the owner 2026-12-31. First: 1, 2, 5, 8 and 6.** Two views joined: Claude's (Opus 5.6) and Astra's (GPT 6.3), each formed alone, from the code
 of Poof and from what two months of RTAI left behind. Where they differ, section 6 says so.
 
 Games are made almost wholly headless by Claude and GPT agents, several at once, for hours, with nobody watching. The owner gives
@@ -121,12 +121,13 @@ store of all journals. A fixed scheme every game has to fill in. Twenty new tool
 | Queue for a busy computer | Poof shows estimates | leave it to Athena, which has it since 31 December | left out; duration comes with 12 |
 | Goals to and from Athena | only as a border | the shortest way from an idea to a run | 13 |
 
-## 7. Only the owner can answer
+## 7. The owner's answers (2026-12-31), and what is still open
 
-1. **Does a decision made in Athena count as the owner's click here?** Today only a click on a Poof page does.
-2. **Who may check?** A test that somebody else wrote; another run of the same model; another model; or a person. Proposed: another run is enough for what
-   can be measured, another model for looks and sound, a person for taste.
-3. **May Poof read Athena's worktrees** as passing views of the same game (14)?
-4. **May the kit write check files into the game's `build/evidence/`?** The agent runs it, not Poof, so the rule "a game's folder is only read" stands as
-   written.
-5. **May technical lessons pass to the next game by themselves,** and creative ones only on your word?
+1. **A decision made in Athena counts as the owner's click here.** Athena has to show that it came from the owner, not from an agent of hers. Until
+   that way is built (with 13 and 16), a click on a Poof page stays the only one.
+2. **Who checks:** another run is enough for what can be measured, another model for looks and sound, the owner for taste. The second check of an agent's work is
+   Astra's, since Claude builds.
+
+Open: may Poof read Athena's worktrees as passing views of the same game (14)? May technical lessons pass to the next game by themselves, and creative ones only
+on the owner's word (8 starts that way)? The kit writes check files into the game's `build/evidence/` because the agent runs it, not Poof, so "a game's folder is only
+read" stands as written.
