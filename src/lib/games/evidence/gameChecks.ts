@@ -5,6 +5,7 @@
  *  - A file is a check when it names an evidence format near its start. The folder holds other output of the game's tools
  *    (telemetry, captures), which is not Poof's business.
  *  - The game's folder says which game it is: a file that names another game is not read as a result of this one.
+ *  - A pass that does not say what it counted, or counted nothing, is no pass: it is `unverifiable`.
  *  - A failure stands until the same check passes, also when the game has moved on, as it does for a decision's check
  *    (`game-status/proof.ts`). An older pass says nothing about the game as it is now.
  */
@@ -15,15 +16,15 @@ import { EVIDENCE_DIR, evidenceDirOf, type Evidence } from '@pof-std/contracts';
 import { isInside } from '@/lib/decision-studio/fileArea';
 import { decodeLaneText } from '@/lib/games/laneJson';
 import { readGameManifestAt } from '@/lib/games/registered/gameFolder';
-import { commitNamesHead, evidenceFails, gitHeadOf, readGameEvidence } from './readEvidence';
+import { commitNamesHead, EVIDENCE_MAX_BYTES, EVIDENCE_START_BYTES, evidenceFails, gitHeadOf, namesEvidence, readGameEvidence, uncounted } from './readEvidence';
 
 export interface GameCheck {
   /** The file's name without `.json`: `unit-tests`. */
   kind: string;
   /** Relative to the game's folder, with `/`. */
   file: string;
-  /** Absent = the file can not be read as a result; `why` says why. */
-  result?: 'passed' | 'failed';
+  /** Absent = the file can not be read as a result. `why` says why, and why a result is `unverifiable`. */
+  result?: 'passed' | 'failed' | 'unverifiable';
   why?: string;
   /**
    * Which version of the game it ran on: the commit the folder is at (`now`), one it has moved on from (`older`), one that is
@@ -50,9 +51,6 @@ export interface GameChecksDeps {
 }
 
 const KIND_FILE = /^([a-z0-9]+(?:-[a-z0-9]+)*)\.json$/;
-const NAMES_FORMAT = /"schema"\s*:\s*"pof\.(?:godot-)?evidence\//;
-/** Where the format is looked for. An envelope is small, so a file over the limit is read this far only. */
-const START = 4096, MAX_BYTES = 1024 * 1024;
 const GIT_MS = 8000;
 
 /** The text of a result file; undefined when the file names no evidence format; null when it is there and can not be opened. */
@@ -60,10 +58,10 @@ function textOf(abs: string): string | undefined | null {
   let fd: number | undefined;
   try {
     fd = fs.openSync(abs, 'r');
-    const { size } = fs.fstatSync(fd), head = Buffer.alloc(Math.min(size, START));
+    const { size } = fs.fstatSync(fd), head = Buffer.alloc(Math.min(size, EVIDENCE_START_BYTES));
     fs.readSync(fd, head, 0, head.length, 0);
-    if (!NAMES_FORMAT.test(decodeLaneText(head))) return undefined;
-    return size > MAX_BYTES ? null : decodeLaneText(fs.readFileSync(abs));
+    if (!namesEvidence(decodeLaneText(head))) return undefined;
+    return size > EVIDENCE_MAX_BYTES ? null : decodeLaneText(fs.readFileSync(abs));
   } catch {
     return null;
   } finally {
@@ -97,8 +95,8 @@ function distance(root: string, commit: string, head: string, count: NonNullable
   return said;
 }
 
-/** Worst first: what failed, what can not be read, what is not about this version, what passed on it. */
-const rank = (c: GameCheck) => (c.result === 'failed' ? 0 : !c.result ? 1 : c.on === 'now' ? 3 : 2);
+/** Worst first: what failed, what can not be read, what shows no pass, what is not about this version, what passed on it. */
+const rank = (c: GameCheck) => (c.result === 'failed' ? 0 : !c.result ? 1 : c.result === 'unverifiable' ? 2 : c.on === 'now' ? 4 : 3);
 
 /** Every check result in the game's evidence folder, worst first. Never throws; a game without the folder has none. */
 export function readGameChecks(root: string, gameIds: readonly string[], deps: GameChecksDeps = {}): GameCheck[] {
@@ -144,6 +142,7 @@ export function readGameChecks(root: string, gameIds: readonly string[], deps: G
     const e = read.evidence;
     // The reason starts with the file's place on this disk, which `file` says already.
     if (!e) return { kind, file, why: (read.reason ?? read.detail).replace(/^.*?\.json: /, '') };
-    return { kind, file, result: evidenceFails(e) ? 'failed' : 'passed', ...versionOf(e.commit), commit: e.commit.slice(0, 7), at: e.builtAt, ...(e.summary ? { said: e.summary } : {}), ...(e.counts ? { counts: e.counts } : {}) };
+    const nothing = evidenceFails(e) ? undefined : uncounted(e);
+    return { kind, file, result: evidenceFails(e) ? 'failed' : nothing ? 'unverifiable' : 'passed', ...(nothing ? { why: `The result ${nothing}, so it shows no pass.` } : {}), ...versionOf(e.commit), commit: e.commit.slice(0, 7), at: e.builtAt, ...(e.summary ? { said: e.summary } : {}), ...(e.counts ? { counts: e.counts } : {}) };
   }).sort((a, b) => rank(a) - rank(b) || a.kind.localeCompare(b.kind));
 }

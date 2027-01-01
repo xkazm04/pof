@@ -8,9 +8,11 @@
  */
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
+import path from 'node:path';
 import { gitHeadOf } from '@/lib/games/godot/readEvidence';
+import { repoOf } from './combat/history';
 import { dayWords } from './derive';
-import { dependOn } from './deps';
+import { dependOn, dependOnFile, dependOnNow } from './deps';
 import { resolveGameFile, type FileHome, type PlacesDeps } from './places';
 
 export const HASH_MAX_BYTES = 64 * 1024 * 1024;
@@ -63,6 +65,17 @@ export function printOf(abs: string, budget: Budget, known?: Print): Print | und
 
 /** The game's commit, read only; null when the folder is no git repository or git does not answer. */
 export const commitOf = (root: string | null | undefined): string | null => (root ? gitHeadOf(root) : null);
+
+/** The commit a game is at, watched before it is read. A copy that keeps no log of its commits moves its index instead. */
+export function headWatched(root: string): string | null {
+  dependOnFile(path.join(root, '.git'));
+  const repo = repoOf(root), log = repo && path.join(repo.gitDir, 'logs', 'HEAD');
+  if (repo && log) for (const f of [path.join(repo.gitDir, 'HEAD'), log, ...(fs.existsSync(log) ? [] : [path.join(repo.gitDir, 'index')])]) dependOnFile(f);
+  const head = gitHeadOf(root);
+  // There are commits and git named none: it was too slow. That is not an answer to keep.
+  if (!head && log && fs.existsSync(log)) dependOnNow('head');
+  return head;
+}
 
 export type ContentState = 'unchanged' | 'changed' | 'missing' | 'not-known' | 'too-large';
 export interface Content { state: ContentState; words: string }

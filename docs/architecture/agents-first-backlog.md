@@ -32,8 +32,8 @@ RTAI answered with about 25 good tools of its own. A game that starts from scrat
 
 The task brief, the net of records with impact and staleness, rules, studies, the inbox and combat results work and are reached over MCP. They stop here:
 
-- **An empty file proves.** A report that says "passed" beside a readable file holding `{}` proves a decision; a test expects it
-  (`src/__tests__/lib/game-status/proven-needs-file.test.ts`). `proof.ts` looks whether the file is there and unchanged, not what it says or who made it.
+- **An empty file proves.** Closed 2027-01-01 (item 1a): a check file proves only what it says ([project-status.md](project-status.md), "Proven"). Until then a
+  report that says "passed" beside a file holding `{}` proved a decision. Left of item 1: who made a result and who checked it is not kept, so one run can still do both.
 - **The net knows no code.** Records, decisions, rules, lore, quests, assets: yes. Files, scenes, tests, commits: no (`src/lib/game-net/net.ts`).
 - **What Poof reads from the game does not reach the agent.** Check results and history are read for the pages; no MCP tool has them, and `metrics` and `artifacts` of a
   check file are dropped (`src/lib/games/evidence/gameChecks.ts`).

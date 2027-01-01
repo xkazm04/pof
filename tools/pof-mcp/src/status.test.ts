@@ -421,8 +421,21 @@ test('a claim that does not stand says the step that fits its reason', async () 
   const of = (id: string) => next.find((l) => l.includes(`${id} is not proven`))!;
   assert.match(of('tech.item5'), /Build what the answer says now, then run the check again/);
   assert.match(of('play.item1'), /Fix what it found, then run it again/);
-  assert.match(of('story.item2'), /Record it again with a runRef naming its report or log/);
+  assert.match(of('story.item2'), /Record it again with a runRef naming its check file/);
   assert.match(of('systems.item3'), /Run it again on the files as they are now/);
+});
+
+test('a check file that does not show its pass says the step that fits what is wrong with it', async () => {
+  const step = async (why: string) => {
+    const snap = snapshot() as Record<string, any>;
+    snap.dimensions['play.item1'].unproven = [`The check "a": r.json ${why}.`];
+    return (await turn(snap)).next.find((l: string) => l.includes('play.item1 is not proven'))!;
+  };
+  for (const why of ['is empty, so it shows nothing', 'is not a check file Poof can read (pof.evidence/1): not a JSON object', 'is too large to be a check file', 'does not say what it counted, so it shows no pass', 'counted nothing, so it shows no pass']) {
+    assert.match(await step(why), /Have the check write pof\.evidence\/1 with counts and the commit/, why);
+  }
+  assert.match(await step('ran on commit aaaaaaa, and the game was at bbbbbbb when it was recorded'), /Run it again on the files as they are now/);
+  assert.match(await step('says itself that the check failed'), /Fix what it found, then run it again/);
 });
 
 test('next counts what a rule leaves out and names the call that reads it', async () => {

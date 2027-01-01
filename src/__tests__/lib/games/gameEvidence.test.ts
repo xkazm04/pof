@@ -31,7 +31,8 @@ function envelope(format: Format, over: Record<string, unknown> = {}): Record<st
   const base = format === 'pof.evidence/1'
     ? { schema: format, kind: 'lint', gameId: GAME, commit: HEAD, builtAt: '2026-12-16T10:00:00.000Z', engine: { kind: 'web' }, status: 'pass', summary: 'eslint clean' }
     : { schema: format, kind: 'lint', gameId: GAME, commit: HEAD, builtAt: '2026-12-16T10:00:00.000Z', godotVersion: '4.7.2', status: 'pass', summary: 'eslint clean' };
-  return { ...base, ...over };
+  // Until 2027-01-01 these passed without counts; such a pass is unverifiable now.
+  return { ...base, counts: { passed: 4, failed: 0, skipped: 0 }, ...over };
 }
 
 let root: string;
@@ -128,6 +129,15 @@ describe.each<Format>(['pof.evidence/1', 'pof.godot-evidence/1'])('readGameEvide
     const v = read('unit-tests');
     expect(v.status).toBe('fail');
     expect(v.reason).toBe('unit-tests says pass at aaaaaaa but counts 3 failed');
+  });
+
+  it('status pass that counted nothing, or does not say what → unverifiable, never pass', () => {
+    for (const [counts, why] of [[undefined, 'does not say what it counted'], [{ passed: 0, failed: 0, skipped: 0 }, 'counted nothing'], [{ passed: 0, failed: 0, skipped: 7 }, 'counted nothing']] as const) {
+      write('lint', env({ counts }));
+      expect(read()).toMatchObject({ status: 'unverifiable', reason: `lint says pass at aaaaaaa but ${why}` });
+    }
+    write('lint', env({ counts: undefined, status: 'fail' }));
+    expect(read().status).toBe('fail');
   });
 
   it('status pass at HEAD → pass, carrying the evidence as pof.evidence/1', () => {

@@ -6,7 +6,7 @@
  *  - Effective state: an open `blocked` problem shows its decision as `blocked`; any open problem on a `proven`
  *    decision, or a check of it whose newest result fails (`./proof`), shows it as `confirmed` (the proof does not
  *    stand). All are derived, never stored, so fixing the problem or passing the check restores the decision with no
- *    second write. So does a stored `evidenced` with no passing check that names a file Poof can read. `unproven` says
+ *    second write. So does a stored `evidenced` with no passing check whose check file shows it. `unproven` says
  *    which check fails or what is missing.
  *  - Readiness over the decisions that apply (every state but `na`): settled = confirmed + locked + evidenced,
  *    proven = evidenced, pct = `readinessPct` = (settled + proven) / (2 x total), rounded half to even.

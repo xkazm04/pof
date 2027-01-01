@@ -25,7 +25,9 @@ const write = (name: string, body: unknown, dir = 'build/evidence') => {
   fs.writeFileSync(path.join(root, dir, `${name}.json`), typeof body === 'string' ? body : JSON.stringify(body));
 };
 const result = (kind: string, at: string, over: object = {}) => ({
-  schema: 'pof.evidence/1', kind, gameId: 'gtai', commit: at, builtAt: '2026-12-18T09:00:00.000Z', engine: { kind: 'web' }, status: 'pass', summary: `${kind} is fine`, ...over,
+  schema: 'pof.evidence/1', kind, gameId: 'gtai', commit: at, builtAt: '2026-12-18T09:00:00.000Z', engine: { kind: 'web' }, status: 'pass', summary: `${kind} is fine`,
+  // Until 2027-01-01 a pass without counts passed here; it is unverifiable now.
+  counts: { passed: 4, failed: 0, skipped: 0 }, ...over,
 });
 const game = (): FloorGame => {
   const g = floorGame('gtai', { db, now: new Date('2026-12-28T10:00:00.000Z'), root, snapshot: null });
@@ -71,6 +73,19 @@ describe('the checks a game runs on itself', () => {
     expect(lines()).toEqual([['Selftest', 'failed', 'now', undefined]]);
     commit();
     expect(tile()?.metrics.map((m) => m.label)).toEqual(['Selftest', 'did not run on the game as it is now and failed']);
+  });
+
+  it('that say pass and counted nothing, or do not say what, are unverifiable and no pass', () => {
+    const now = commit();
+    write('lint', result('lint', now));
+    write('bench', result('bench', now, { counts: undefined }));
+    write('unit-tests', result('unit-tests', now, { counts: { passed: 0, failed: 0, skipped: 12 } }));
+    expect(lines()).toEqual([['Bench', 'unverifiable', 'now', undefined], ['Unit tests', 'unverifiable', 'now', undefined], ['Lint', 'passed', 'now', undefined]]);
+    expect(room()!.checks!.items.map((c) => c.why)).toEqual(['The result does not say what it counted, so it shows no pass.', 'The result counted nothing, so it shows no pass.', undefined]);
+    expect(tile()?.metrics.map((m) => [m.label, m.value])).toEqual([['Bench', 'unverifiable'], ['Unit tests', 'unverifiable'], ['Lint', 'pass']]);
+    const s = summarize(tile()!, undefined);
+    expect(s.sub).toBe('1 of 3 passed \u00b7 2 unverifiable');
+    expect(s.progress).toMatchObject({ done: 1, todo: 0, unknown: 2 });
   });
 
   it('leave the other output of the game\u2019s tools alone, and name a result that can not be read', () => {

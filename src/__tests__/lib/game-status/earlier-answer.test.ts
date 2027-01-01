@@ -9,6 +9,7 @@ import type { DimensionItem } from '@/lib/floor/model/l2/dimension';
 import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { ensureStatusTables } from '@/lib/game-status/statusDb';
 import { addEvidence, recordOwnerAction, writeDecision, type DecisionWrite, type OwnerAction } from '@/lib/game-status/writes';
+import { checkFile, commitIn } from '@/__tests__/helpers/keptReport';
 import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 const G = 'gtai';
@@ -34,7 +35,8 @@ beforeEach(() => {
   ensureStatusTables(db);
   tick = 0;
   dir = makeTempDir('pof-test-earlier-');
-  fs.writeFileSync(path.join(dir, 'report.json'), '{}');
+  // A check file of this commit: until 2027-01-01 `{}` was enough here.
+  fs.writeFileSync(path.join(dir, 'report.json'), checkFile(G, commitIn(dir)));
   decide({ action: 'confirm', value: 'Riso print' });
   expect(pass('Palette', 'report.json').state).toBe('evidenced');
 });

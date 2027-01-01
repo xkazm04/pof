@@ -74,8 +74,10 @@ function unreadable(f: TurnFacts): string[] {
 function proveAgain(reason: string): string {
   if (/ fails\.$/.test(reason)) return 'Fix what it found, then run it again and record the result';
   if (/passed (?:for an earlier answer|before this answer was given)\.$/.test(reason)) return 'Build what the answer says now, then run the check again and record the result';
-  if (/names no file/.test(reason)) return 'Record it again with a runRef naming its report or log';
-  if (/changed since|not there/.test(reason)) return 'Run it again on the files as they are now and record the result';
+  if (/names no file/.test(reason)) return 'Record it again with a runRef naming its check file';
+  if (/changed since|not there| ran on commit /.test(reason)) return 'Run it again on the files as they are now and record the result';
+  if (/says itself that the check failed/.test(reason)) return 'Fix what it found, then run it again and record the result';
+  if (/is empty|not a check file|too large to be a check file|what it counted|counted nothing/.test(reason)) return 'Have the check write pof.evidence/1 with counts and the commit, then record it again';
   return 'Run a check and record it with its report';
 }
 

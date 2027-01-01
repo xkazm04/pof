@@ -18,6 +18,7 @@ export const checkMatches = (c: GameCheckLine, query: string): boolean => !query
 function verdictOf(c: GameCheckLine): { mark: string; word: string; tone?: 'bad' | 'then' } {
   if (!c.result) return { mark: '!', word: 'Unreadable', tone: 'bad' };
   if (c.result === 'failed') return { mark: '\u00D7', word: 'Failed', tone: 'bad' };
+  if (c.result === 'unverifiable') return { mark: '?', word: 'Unverifiable', tone: 'then' };
   return c.on === 'now' ? { mark: '\u25CF', word: 'Passed' } : { mark: '\u25CB', word: 'Passed then', tone: 'then' };
 }
 
@@ -35,6 +36,7 @@ export function checkCounts({ items }: Checks): { key: string; n: number; label:
   return [
     { key: 'failed', n: n((c) => c.result === 'failed'), label: 'failed' },
     { key: 'unread', n: n((c) => !c.result), label: 'unreadable' },
+    { key: 'unverifiable', n: n((c) => c.result === 'unverifiable'), label: 'unverifiable' },
     { key: 'passed', n: n((c) => c.result === 'passed' && c.on === 'now'), label: 'passed' },
     { key: 'then', n: n((c) => c.result === 'passed' && c.on !== 'now'), label: 'passed before, may not now' },
   ].filter((x) => x.n > 0);
@@ -57,6 +59,7 @@ export function GameChecks({ checks, shown }: { checks: Checks; shown: readonly 
             </summary>
             <p>{c.said ?? c.why ?? 'The check says nothing more.'}</p>
             <p className={s.from}>{[
+              c.said && c.result === 'unverifiable' ? c.why : '',
               c.counts ? `${fmt(c.counts.passed)} passed, ${fmt(c.counts.failed)} failed, ${fmt(c.counts.skipped)} skipped.` : '',
               c.on === 'older' || c.on === 'elsewhere' ? 'It has to run again to say anything about the game as it is now.' : '',
               `Read from ${c.file}${c.commit ? `, written at commit ${c.commit}` : ''}.`,

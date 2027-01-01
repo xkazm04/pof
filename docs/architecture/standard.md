@@ -167,7 +167,8 @@ where it ran and its usage, or a refusal reason from a closed list), `ai.status`
 
 **`pof.evidence/1`** (`build/evidence/<kind>.json`). One machine-written check result from a game
 repo, pinned to the commit it ran at, with optional counts, metrics and artifact paths (relative
-to the evidence dir). It generalises `pof.godot-evidence/1` (see
+to the evidence dir). Counts are optional in the format, but a pass without them, or with nothing counted,
+proves nothing in Poof. It generalises `pof.godot-evidence/1` (see
 [game-workspaces.md](game-workspaces.md)): `fromGodotEvidence` converts a legacy file, mapping
 `godotVersion` to `engine: { kind: 'godot', version }` and normalising an offset `builtAt` to the
 same instant in UTC; `parseAnyEvidence` accepts either.

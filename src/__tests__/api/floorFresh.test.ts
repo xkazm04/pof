@@ -114,7 +114,7 @@ describe('every read of the Floor Plan', () => {
       const r = await ROOM(at(G, 'floor/l1/tech'), ctx({ room: 'tech' })), c = (await r.json()).data?.checks?.items[0];
       return [/desc="(\w+)"/.exec(r.headers.get('server-timing') ?? '')?.[1], c?.result, c?.on];
     };
-    const lint = (status: string, at: string) => fs.writeFileSync(file, JSON.stringify({ schema: 'pof.evidence/1', kind: 'lint', gameId: G, commit: at, builtAt: '2026-12-18T09:00:00.000Z', engine: { kind: 'other' }, status, summary: status }));
+    const lint = (status: string, at: string) => fs.writeFileSync(file, JSON.stringify({ schema: 'pof.evidence/1', kind: 'lint', gameId: G, commit: at, builtAt: '2026-12-18T09:00:00.000Z', engine: { kind: 'other' }, status, summary: status, counts: { passed: 1, failed: 0, skipped: 0 } }));
     expect((await says()).slice(1)).toEqual([undefined, undefined]);
     git('init', '-q');
     const first = commit();

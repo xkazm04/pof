@@ -387,7 +387,7 @@ Attach machine-written results (test reports, build logs, evidence JSON) to thei
 - Settled decision: \`{ op: "writeDecision", dimension, action: "evidence", evidence: { name, passed, runRef?, checked? } }\`.
 - Otherwise: \`{ op: "addEvidence", dimension, name, passed, runRef?, checked? }\`.
 \`checked\` is when the check ran; older than what it covers: open a problem.
-Rerun a check under the same \`name\` (no date or run number): while any check's newest result fails, the decision is not proven. \`runRef\` names the report or log: without a file Poof can read, a pass is only reported. File or answer changed? Rerun.
+Rerun a check under the same \`name\` (no date or run number): while any check's newest result fails, the decision is not proven. \`runRef\` names a check file (\`pof.evidence/1\`, this commit, \`counts\`): without one, a pass is only reported. File or answer changed? Rerun.
 
 ## (f) Import assets
 To make one, read guide topic \`assets\`. A file has one of two homes; \`pof_game_where\` names both folders.
@@ -494,7 +494,7 @@ const WRITE_FIELDS: Record<string, unknown> = {
   sourceAt: { ...STR, description: 'settleDrift: sourceAt from poof_series_get { series, drift: true }.' },
   field: { type: 'string', enum: ['name', 'category', 'tags', 'summary', 'data', 'links'], description: 'settleDrift: the field to settle.' },
   dimension: DIMENSION,
-  quest: { type: 'string', description: 'addEvidence, in place of dimension: the id of the quest the test ran (guide topic story). A pass whose runRef Poof can read shows the quest as played in the game; without the file it is only reported. The newest result speaks.' },
+  quest: { type: 'string', description: 'addEvidence, in place of dimension: the id of the quest the test ran (guide topic story). A pass whose runRef is a check file that shows it reads as played in the game; without one it is only reported. The newest result speaks.' },
   action: {
     description: `writeDecision: one of ${DECISION_ACTIONS.join(' | ')}. openProblem: the problem's action { who, what, needsHuman, choices[{ label, then }] }. settleDrift: take or keep.`,
     anyOf: [{ type: 'string', enum: [...DECISION_ACTIONS, 'take', 'keep'] }, PROBLEM_ACTION],
@@ -518,7 +518,7 @@ const WRITE_FIELDS: Record<string, unknown> = {
   note: { type: 'string', description: 'fixProblem: how it was fixed. logWork / thoughtProgress: what is happening now.' },
   name: { type: 'string', description: 'addEvidence: the check\'s name.' },
   passed: { type: 'boolean', description: 'addEvidence: did the check pass.' },
-  runRef: { type: 'string', description: 'addEvidence: the report or log the check wrote, a path in the game\'s folder or Poof\'s. Without a file Poof can read, a pass is only reported.' },
+  runRef: { type: 'string', description: 'addEvidence: the check file the check wrote, a path in the game\'s folder or Poof\'s. A pass is proven only by pof.evidence/1 that passed, has counts above zero and names the commit the game is at; else it is only reported.' },
   checked: { type: 'string', description: 'addEvidence: when the check ran (ISO instant).' },
   assets: {
     type: 'array',
