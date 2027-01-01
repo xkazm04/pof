@@ -15,7 +15,7 @@ import { setProduction } from '@/lib/game-status/productionWrites';
 import { floorGame } from '@/lib/floor/read/game';
 import { buildDecisions } from '@/lib/floor/read/hall/decisions';
 import { tracked, unchanged } from '@/lib/floor/read/deps';
-import { setRecords } from '@/lib/game-status/records';
+import { getGameRecord, setRecords } from '@/lib/game-status/records';
 import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { ensureStatusTables } from '@/lib/game-status/statusDb';
 import { addEvidence, writeDecision } from '@/lib/game-status/writes';
@@ -113,6 +113,44 @@ it('a part may name any work as its proof, but not a page with nothing written o
   };
   for (const blank of ['', '\n', '\n'.repeat(3000)]) expect(notProven(blank)).toContain('"sword" model: notes.md is empty, so it shows nothing');
   expect(notProven('The sword, seen from three sides.')).toBeUndefined();
+});
+
+/** What the write says is missing when a part is reported done with this file as its proof. */
+function partWith(file: string, content: string | Buffer): string | undefined {
+  fs.writeFileSync(path.join(dir, file), content);
+  const r = setRecords(G, { collection: 'items', label: 'Items', parts: ['Model'], records: [{ id: 'sword', name: 'Sword', parts: { Model: { state: 'done', proof: file } } }] }, opts());
+  if (!r.ok) throw new Error(r.error);
+  return r.data.notProven;
+}
+
+it.each([
+  ['more than is read at first', 'notes.md', ' \n'.repeat(5000)],
+  ['more than a check file may hold', 'notes.md', '\n'.repeat(1024 * 1024 + 1)],
+  ['the same in a .json', 'long.json', '\n'.repeat(1024 * 1024 + 1)],
+  ['UTF-16', 'wide.txt', Buffer.from(`\uFEFF${'\r\n'.repeat(5000)}`, 'utf16le')],
+  ['an empty object behind blanks', 'notes.md', `${'\n'.repeat(5000)}{}`],
+])('a blank file shows nothing, however long it is: %s', (_, file, content) => {
+  expect(partWith(file, content)).toContain(`"sword" model: ${file} is empty, so it shows nothing`);
+});
+
+it.each(['report.txt', 'report.log', 'report.md'])('a check file by another name is held to what it says: %s', (file) => {
+  const zero = checkFile(G, head, { counts: { passed: 0, failed: 0, skipped: 0 } });
+  expect(partWith(file, zero)).toContain('counted nothing, so it shows no pass');
+  expect(partWith(file, '\n'.repeat(5000) + zero)).toContain('counted nothing, so it shows no pass');
+  expect(partWith(file, checkFile(G, old))).toContain('and the game was at');
+  expect(partWith(file, checkFile(G, head).slice(0, -5))).toContain('is not a check file Poof can read');
+  expect(partWith(file, checkFile(G, head, { status: 'fail', summary: 'x'.repeat(1024 * 1024) }))).toContain('is too large to be a check file');
+});
+
+it('a passing check file by another name keeps the commit it was reported at, as one named .json does', () => {
+  expect(partWith('report.txt', checkFile(G, head))).toBeUndefined();
+  expect(getGameRecord(db, G, 'items', 'sword')!.parts!.model.print?.commit).toBe(head);
+});
+
+it('other long work is not judged: a picture, a text that opens with blanks, a page that quotes a check file', () => {
+  expect(partWith('sword.png', Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(9000)]))).toBeUndefined();
+  expect(partWith('notes.md', `${'\n'.repeat(5000)}The sword, seen from three sides.`)).toBeUndefined();
+  expect(partWith('notes.md', `The check wrote this:\n${checkFile(G, old)}\n`)).toBeUndefined();
 });
 
 it('a file that says its check failed stands against the decision, whatever else passed', () => {

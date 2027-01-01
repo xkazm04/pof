@@ -236,7 +236,8 @@ it is named on, as text, a picture, a video, a model or a sound ([floor-plan.md]
 - A file that says its check failed stands against the decision, whatever else passed.
 - A log, a page or a picture no longer proves a decision or a quest: the check stays recorded and reads as reported.
 - **A claim of done** (the other rows of the table above) may name any work, which is there to be looked at and is not judged.
-  An empty file shows nothing, and a `.json` that names an evidence format is held to the rules for a check file. Only a record's
+  An empty file shows nothing, however many blanks are in it, and a check file is held to the rules above under any name: a `.json` that
+  names an evidence format, or any file that opens as an object and does. Only a record's
   part keeps its commit: for a story beat, a character, an inventory item or an achievement a check file has to name the commit the game is at now.
 
 Planted false proofs of each kind are tests (`proven-needs-file.test.ts`). Who made a result and who checked it is not kept yet.
@@ -289,7 +290,7 @@ not noticed.
 ## Changed since it was reported
 
 A record's part reported `done` keeps the same print of its proof (`print` in the stored part: path, home, size, modified
-time, SHA-256, and for a `.json` the game's commit), taken before the write's transaction by `stamps.ts` `stampProofs`; a writer can not send one. The table
+time, SHA-256 and the game's commit), taken before the write's transaction by `stamps.ts` `stampProofs`; a writer can not send one. The table
 above decides on every read. `changed` and `missing` end the proof: the part reads Reported done on the tile, in the room
 and on its page, with `X changed since it was reported: ...`, and `poof_records_get` lists it in `notProven`. A
 `too-large` or `not-known` answer does not. Nothing stored moves, so a file put back as it was counts again.

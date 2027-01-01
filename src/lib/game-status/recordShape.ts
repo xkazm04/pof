@@ -44,7 +44,7 @@ export type RecordFile = { path: string; what?: string };
 export const PartInputSchema = z.strictObject({ state: z.enum(PART_STATES), note: Words(2000).optional(), proof: Words(400).optional(), data: Data.optional() });
 /**
  * What the file a proof names was when the part was reported done. Poof takes it; a writer can not send one. `commit`: the
- * one the game was at then, kept for a JSON file, which may be a check's result.
+ * one the game was at then, since the file may be a check's result.
  */
 export interface ProofPrint { path: string; home: 'game' | 'poof'; size: number; mtime: number; hash: string | null; commit?: string }
 export interface StoredPart { state: PartState; note?: string; proof?: string; print?: ProofPrint; data?: JsonObject; by: string; at: string }

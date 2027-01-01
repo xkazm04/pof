@@ -57,15 +57,26 @@ function idsAt(gameId: string, root: string | null): string[] {
   return [...new Set([gameId, ...(manifest.ok ? [manifest.data.id] : []), ...bound])];
 }
 
-/** A file's whole text, or its first `most` bytes; null when it can not be opened. */
-function textOf(f: FoundFile, most?: number): string | null {
+/** A file's whole text; null when it can not be opened. */
+function textOf(f: FoundFile): string | null {
+  dependOnFile(f.abs);
+  try { return decodeLaneText(fs.readFileSync(f.abs)); } catch { return null; }
+}
+
+/**
+ * How a file of any size opens, past the blanks it may start with: '' when nothing but blanks is in it, null when it can
+ * not be opened. A picture or a page is known by its first bytes, so only a run of blanks is read on.
+ */
+function openingOf(f: FoundFile): string | null {
   dependOnFile(f.abs);
   try {
-    if (most === undefined) return decodeLaneText(fs.readFileSync(f.abs));
     const fd = fs.openSync(f.abs, 'r');
     try {
-      const start = Buffer.alloc(most);
-      return decodeLaneText(start.subarray(0, fs.readSync(fd, start, 0, most, 0)));
+      const buf = Buffer.alloc(EVIDENCE_START_BYTES);
+      let n = fs.readSync(fd, buf), text = '';
+      const decoder = new TextDecoder(buf[0] === 0xff && buf[1] === 0xfe ? 'utf-16le' : buf[0] === 0xfe && buf[1] === 0xff ? 'utf-16be' : 'utf-8');
+      for (; n > 0 && text.length < EVIDENCE_START_BYTES; n = fs.readSync(fd, buf)) text = (text + decoder.decode(buf.subarray(0, n), { stream: true })).trimStart();
+      return text;
     } finally {
       fs.closeSync(fd);
     }
@@ -73,8 +84,7 @@ function textOf(f: FoundFile, most?: number): string | null {
 }
 
 const TOO_LARGE: EvidenceGap = { why: 'is too large to be a check file' };
-/** A file up to this size is read to see whether anything is written in it (`{}`, line breaks). */
-const BLANK_MAX_BYTES = 4096;
+const EMPTY: EvidenceGap = { why: 'is empty, so it shows nothing' };
 
 /**
  * One read of a game's files: the file a reference names, what it shows, and whether the file a check was written about is
@@ -113,19 +123,22 @@ export function fileReader(gameId: string, places?: PlacesDeps) {
     }),
     /**
      * Why the file that a claim of done names shows nothing. It may be any work (a picture, a model, a page): that is there
-     * to be looked at, and is not judged. An empty file is no work, and a check file proves only what it says.
+     * to be looked at, and is not judged. An empty file is no work, and a check file proves only what it says. Both are known
+     * by what is in them, never by the file's size or name.
      */
-    shown: (f: FoundFile, commit: string | null | undefined): EvidenceGap | undefined => {
-      const json = /\.json$/i.test(f.path);
-      if (!json && f.size > BLANK_MAX_BYTES) return undefined;
-      return once(judged, JSON.stringify(['shown', f.abs, commit ?? null]), () => {
-        const long = f.size > EVIDENCE_MAX_BYTES, text = textOf(f, long ? EVIDENCE_START_BYTES : undefined);
-        if (text === null) return { why: 'can not be opened' };
-        if (long) return namesEvidence(text) ? TOO_LARGE : undefined;
-        if (isBlank(text)) return { why: 'is empty, so it shows nothing' };
-        return json && claimsEvidence(text) ? evidenceGap(text, about(commit)) : undefined;
-      });
-    },
+    shown: (f: FoundFile, commit: string | null | undefined): EvidenceGap | undefined => once(judged, JSON.stringify(['shown', f.abs, commit ?? null]), () => {
+      const opening = openingOf(f);
+      if (opening === null) return { why: 'can not be opened' };
+      if (!opening) return EMPTY;
+      // A page may quote a check file; one that opens as an object does is the thing itself.
+      const check = /\.json$/i.test(f.path) || opening.startsWith('{');
+      if (!check && !/^(?:["[]|null\s*$)/.test(opening)) return undefined;
+      if (f.size > EVIDENCE_MAX_BYTES) return check && namesEvidence(opening) ? TOO_LARGE : undefined;
+      const text = textOf(f);
+      if (text === null) return { why: 'can not be opened' };
+      if (isBlank(text)) return EMPTY;
+      return check && claimsEvidence(text) ? evidenceGap(text, about(commit)) : undefined;
+    }),
     /** Whether the file a claim was reported with is still what it was then. */
     since: (print: ProofPrint, at: string | undefined): Content =>
       once(compared, JSON.stringify([print, at]), () => contentSince(gameId, { ...print, at: at ?? null }, where(), budget, 'reported')),

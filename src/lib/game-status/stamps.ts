@@ -22,8 +22,6 @@ export function stampRef(gameId: string, ref: unknown, places?: PlacesDeps): Sta
   return f.ok && print ? { ...print, path: f.path, home: f.home, commit: commitOf(at.gameRoot) } : undefined;
 }
 
-const isJson = (rel: string): boolean => /\.json$/i.test(rel);
-
 /** What each proof names, as it is now, by the reference; one that names no file Poof can read is left out. */
 export function stampProofs(gameId: string, refs: Iterable<string>, places?: PlacesDeps): Map<string, ProofPrint> {
   const out = new Map<string, ProofPrint>(), all = new Set(refs);
@@ -33,9 +31,9 @@ export function stampProofs(gameId: string, refs: Iterable<string>, places?: Pla
   for (const ref of all) {
     const f = proofFile(gameId, ref, at), print = f.ok ? printOf(f.abs, budget) : undefined;
     if (!f.ok || !print) continue;
-    // Only a check's result is held against a commit, and git is asked once.
-    if (isJson(f.path) && commit === undefined) commit = commitOf(at.gameRoot);
-    out.set(ref, { path: f.path, home: f.home, ...print, ...(isJson(f.path) && commit ? { commit } : {}) });
+    // A check's result is held against a commit, and a file's name does not say whether it is one. Git is asked once.
+    if (commit === undefined) commit = commitOf(at.gameRoot);
+    out.set(ref, { path: f.path, home: f.home, ...print, ...(commit ? { commit } : {}) });
   }
   return out;
 }
