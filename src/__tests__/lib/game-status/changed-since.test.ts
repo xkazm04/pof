@@ -11,25 +11,29 @@ import { assetFilesCollection } from '@/lib/floor/read/l1/ownRecords';
 import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { ensureStatusTables } from '@/lib/game-status/statusDb';
 import { importAssets, writeDecision } from '@/lib/game-status/writes';
+import { checkFile, commitIn } from '@/__tests__/helpers/keptReport';
 import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 const G = 'gtai';
 const DIM = 'look.art';
 const NOW = new Date('2026-12-21T12:00:00.000Z');
 const THEN = new Date('2026-12-01T00:00:00.000Z');
-let db: Database.Database, dir: string, report: string;
+let db: Database.Database, dir: string, report: string, head: string;
+/** A check file that counted `passed` things: of one length for every digit. Until 2027-01-01 `{"ok":1}` was enough to prove here. */
+const counted = (passed: number) => checkFile(G, head, { counts: { passed, failed: 0, skipped: 0 } });
 const places = () => ({ gameRoot: dir, pofDir: path.join(dir, 'pof') });
 const opts = () => ({ db, now: NOW, places: places() });
 
 beforeAll(() => {
   dir = makeTempDir('pof-test-print-');
   report = path.join(dir, 'report.json');
+  head = commitIn(dir);
 });
 afterAll(() => { if (fs.existsSync(report)) fs.unlinkSync(report); });
 beforeEach(() => {
   db = new Database(':memory:');
   ensureStatusTables(db);
-  put('{"ok":1}', THEN);
+  put(counted(1), THEN);
   expect(writeDecision(G, { dimension: DIM, action: 'confirm', value: 'Riso' }, opts()).ok).toBe(true);
 });
 afterEach(() => { db.close(); });
@@ -47,15 +51,15 @@ const view = () => {
 
 it('stores what the file was, and reads it as unchanged', () => {
   prove();
-  expect(db.prepare('SELECT file_path, file_size, file_hash FROM gs_evidence').get()).toMatchObject({ file_path: 'report.json', file_size: 8, file_hash: expect.stringMatching(/^[0-9a-f]{64}$/) });
+  expect(db.prepare('SELECT file_path, file_size, file_hash, file_commit FROM gs_evidence').get()).toMatchObject({ file_path: 'report.json', file_size: counted(1).length, file_hash: expect.stringMatching(/^[0-9a-f]{64}$/), file_commit: head });
   expect(view()).toMatchObject({ state: 'evidenced', provenance: { evidence: { passed: true, content: { state: 'unchanged' } } } });
 });
 
 it('a new date with the same content is unchanged; other content is changed, and the pass no longer proves', () => {
   prove();
-  put('{"ok":1}');
+  put(counted(1));
   expect(view().state).toBe('evidenced');
-  put('{"ok":0}', new Date('2026-12-10T00:00:00.000Z'));
+  put(counted(2), new Date('2026-12-10T00:00:00.000Z'));
   const d = view();
   // The verdict stands as it was; the content is the second answer.
   expect(d.provenance?.evidence).toMatchObject({ passed: true, content: { state: 'changed' } });
@@ -65,7 +69,7 @@ it('a new date with the same content is unchanged; other content is changed, and
 
 it('checking it again under the same name proves the current file', () => {
   prove();
-  put('{"ok":2}');
+  put(counted(3));
   prove();
   expect(view().state).toBe('evidenced');
 });

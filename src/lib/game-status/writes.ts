@@ -283,9 +283,12 @@ function openOn(db: Database.Database, gameId: string, dimension: string): Probl
 /** An open problem withdraws the proof whatever the checks say. */
 const stillOpen = (problems: readonly ProblemRow[]) => problems.map((p) => `The problem "${p.title}" (${p.id}) is still open.`);
 
+/** What `runRef` has to name for a pass to be proof (`./proof`). */
+export const CHECK_FILE_WORDS = 'runRef names a check file (pof.evidence/1, in the game\'s folder or Poof\'s) that passed, says in counts what it counted and names the commit the game is at';
+
 /** What a write tells the agent when its passing check does not make the decision proven. */
 const notProvenYet = (why: readonly string[]) => `Recorded, but not proven yet. ${why.join(' ')}`
-  + ' A pass is proof when it names a report or log file in the game\'s folder or Poof\'s (runRef), every check of the decision passes and no problem on it is open.';
+  + ` A pass is proof when ${CHECK_FILE_WORDS}, every check of the decision passes and no problem on it is open.`;
 
 export interface DecisionResult {
   dimension: string;

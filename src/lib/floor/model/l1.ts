@@ -108,8 +108,8 @@ export const TimelineSchema = z.strictObject({
 export const GameCheckSchema = z.strictObject({
   key: Id,
   label: ShortText,
-  /** Absent = the file can not be read as a result; `why` says why. */
-  result: z.enum(['passed', 'failed']).optional(),
+  /** Absent = the file can not be read as a result. `unverifiable` = it says pass and not what it counted, or it counted nothing. `why` says why. */
+  result: z.enum(['passed', 'failed', 'unverifiable']).optional(),
   why: Text.optional(),
   /** Which version of the game it ran on: the one it is at, one it has moved on from, one not in its history, or not known. */
   on: z.enum(['now', 'older', 'elsewhere', 'unknown']).optional(),

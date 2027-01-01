@@ -109,7 +109,11 @@ A game's own tools run its checks and write one JSON file per check; Poof dates 
 | the game's commit cannot be read | `deferred` |
 | the file names another commit (a short one counts when the full one starts with it) | `deferred`: "stale: evidence from <sha7>, HEAD <sha7>" |
 | `status: 'fail'`, or a pass that counts failures | `fail` |
+| a pass without `counts`, or with none passed and none failed | `unverifiable`: nothing shows that anything was checked |
 | otherwise | `pass` |
+
+A file that a decision's check, a quest's test or a part names as its proof is held to the same rules, against the commit it was recorded at
+([project-status.md](project-status.md), "Proven").
 
 No page shows this reader; it is feature B3 of [floor-first-scope.md](floor-first-scope.md).
 
@@ -118,6 +122,7 @@ agent has reported on it. The rules of the room differ from the verdicts above i
 
 - **A result carries the version it is about**: the commit the game is at, "N commits ago", one that is not in its history, or not known. Only a pass at the
   current commit is a pass; an older one reads "Passed then" and has not the mark of a pass.
+- **A pass that counted nothing is no pass.** It reads "Unverifiable" with the reason, and the tile counts it apart from passed and failed.
 - **A failure stands until the same check passes**, also after new commits, as a failing check of a decision does. It counts on the plan's tile and in the
   room's band, and the band says how many results are not about the game as it is now.
 - **A file is a check when it names an evidence format** in its first 4 KB. Everything else in the folder (telemetry, pictures) is left alone. A check that can not be

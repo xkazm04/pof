@@ -11,6 +11,7 @@ import { buildL2Page } from '@/lib/floor/read/l2';
 import type { PipelineItem } from '@/lib/floor/model/l2/pipeline';
 import { getGameRecord, setRecords } from '@/lib/game-status/records';
 import { ensureStatusTables } from '@/lib/game-status/statusDb';
+import { checkFile, commitIn } from '@/__tests__/helpers/keptReport';
 import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 const G = 'gtai';
@@ -101,6 +102,19 @@ it('a part from before prints were kept reads as it did; only a part reported do
   expect(seen().state).toBe('done');
   say(NOW, { state: 'partial', proof: 'lamp.json' });
   expect(stored()).not.toHaveProperty('print');
+});
+
+it('a check file keeps the commit it was reported at: it stands when the game moves on, and proves nothing of another commit', () => {
+  const ran = commitIn(dir);
+  put(checkFile(G, ran), '2026-12-10');
+  say();
+  expect(stored().print?.commit).toBe(ran);
+  expect(seen().state).toBe('done');
+  const next = commitIn(dir);
+  expect(seen().state).toBe('done');
+  put(checkFile(G, ran, { summary: 'Written again, and not run again' }), '2026-12-11');
+  say(LATER);
+  expect(seen()).toMatchObject({ state: 'reported', reason: `Not proven: lamp.json ran on commit ${ran.slice(0, 7)}, and the game was at ${next.slice(0, 7)} when it was recorded.` });
 });
 
 it('the writer can not send a print of its own', () => {

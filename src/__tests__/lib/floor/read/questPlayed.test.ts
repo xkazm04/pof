@@ -1,5 +1,5 @@
 /** "Played in the game": the newest test of the quest speaks alone, else what the act plan marks; never a decision's. */
-import { rmSync, unlinkSync } from 'node:fs';
+import { mkdirSync, rmSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,6 +11,7 @@ import { addQuestEvidence } from '@/lib/game-status/questEvidence';
 import { setProduction } from '@/lib/game-status/productionWrites';
 import { addEvidence, setMeta } from '@/lib/game-status/writes';
 import { questPackage, write, writeQuest } from '@/__tests__/lib/games/quests/questFixture';
+import { checkFile, commitIn } from '@/__tests__/helpers/keptReport';
 import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
 
 const G = 'gtai', Q = 'fax-jam';
@@ -28,7 +29,9 @@ beforeEach(() => {
   db = new Database(':memory:');
   setMeta(G, { pitch: 'Robots', engine: 'godot' }, { db, now: now() });
   writeQuest(base, Q, { pkg: questPackage(Q, { beats }) });
-  write(base, 'game/build/run.json', '{"pass":true}');
+  // A check file of the commit the game is at: until 2027-01-01 `{"pass":true}` was enough here.
+  mkdirSync(path.join(base, 'game'), { recursive: true });
+  write(base, 'game/build/run.json', checkFile(G, commitIn(path.join(base, 'game'))));
 });
 afterEach(() => { db.close(); vi.unstubAllEnvs(); rmSync(base, { recursive: true, force: true }); });
 
@@ -64,6 +67,11 @@ describe('the newest test of the quest', () => {
   it('is only reported without a file, and says so to the writer', () => {
     expect(test(true)).toMatchObject({ ok: true, data: { notProven: expect.stringContaining('names no file') } });
     expect(played().state).toBe('reported');
+  });
+  it('is only reported when its file does not say what it counted', () => {
+    write(base, 'game/build/run.json', '{"pass":true}');
+    expect(test(true, 'build/run.json')).toMatchObject({ ok: true, data: { notProven: expect.stringContaining('build/run.json is not a check file Poof can read') } });
+    expect(played()).toMatchObject({ state: 'reported', detail: expect.stringContaining('is not a check file') });
   });
   it('speaks alone: a failed run outweighs an older pass and the act plan', () => {
     plan({ state: 'done', note: 'b1' }, { state: 'done', note: 'b2' });

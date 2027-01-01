@@ -207,18 +207,39 @@ typed into a call: an agent hands over a result file (`recordCombat`), Poof keep
 ## Proven
 
 The writer's word proves nothing: a claim is **proven** only while it names a file that `places.ts` resolves in one of
-the game's two homes. It is derived on every read (`proof.ts` `unprovenReasons` and `partProof`, over
-`src/lib/floor/read/proofFile.ts`), so old rows are treated the same and a file that comes back counts again.
+the game's two homes, and **the file proves only what it says**. It is derived on every read (`proof.ts` `unprovenReasons` and `partProof`, over
+`src/lib/floor/read/proofFile.ts` and `evidenceGap` in `src/lib/games/evidence/readEvidence.ts`), so old rows are treated the same and a file that comes back counts again.
 Everything else stays recorded and reads as **reported**, with its reason: `names no file`, or
 `the file is not there: <path>`. The write still succeeds and its answer says what is missing (`notProven`). A file that is named and there can be opened from the page
 it is named on, as text, a picture, a video, a model or a sound ([floor-plan.md](floor-plan.md), "Open the proof").
 
 | Claim | Where the file is named | How it reads without one |
 |---|---|---|
-| a decision's passing check | `runRef` (one readable file among the passing checks of the present answer is enough) | the decision reads `confirmed` |
-| a record's part reported `done` | `proof`, still what it was when it was reported | it reads Reported done; `reported.proven` is false, and its words say why |
+| a decision's passing check | `runRef`, a **check file that shows the pass** (below; one among the passing checks of the present answer is enough) | the decision reads `confirmed` |
+| a test that played a quest | `runRef`, the same | "Played in the game" reads Reported done |
+| a record's part reported `done` | `proof`, still what it was when it was reported; any work, not empty | it reads Reported done; `reported.proven` is false, and its words say why |
 | a story beat, a character's coverage item or an inventory item reported `done` | `proof` (`setProduction`) | it reads Reported done with the sentence that says why ([floor-plan.md](floor-plan.md)); the write's `notProven` names it |
 | an achievement | `implemented` done and `proof` names a readable file (`achievementProof`) | counted as reported built; its room shows Implemented as Reported done with the reason, the plan area reads measured only when all are proven |
+
+**A check file shows a pass** when all of this holds; else the reason stands in `unproven` and `notProven`:
+
+| The file | Else the reason says |
+|---|---|
+| holds something (not blank, `{}` or `[]`) | `is empty, so it shows nothing` |
+| is `pof.evidence/1` (or the older Godot form), whole, at most 1 MiB, and names this game | `is not a check file Poof can read (pof.evidence/1): <what is wrong>`, or `is too large to be a check file` |
+| says pass and counts no failure | `says itself that the check failed` |
+| gives `counts`, with at least one passed (what was skipped was not checked) | `does not say what it counted` or `counted nothing`, `so it shows no pass` |
+| names the commit the game was at when the check was recorded | `ran on commit <a>, and the game was at <b> when it was recorded` |
+
+- The commit is the one kept with the check (`file_commit`). A check from before it was kept is held against the commit the
+  game is at now. When neither is known (a game without git), nothing is proven. Later commits do not withdraw a proof.
+- A file that says its check failed stands against the decision, whatever else passed.
+- A log, a page or a picture no longer proves a decision or a quest: the check stays recorded and reads as reported.
+- **A claim of done** (the other rows of the table above) may name any work, which is there to be looked at and is not judged.
+  An empty file shows nothing, and a `.json` that names an evidence format is held to the rules for a check file. Only a record's
+  part keeps its commit: for a story beat, a character, an inventory item or an achievement a check file has to name the commit the game is at now.
+
+Planted false proofs of each kind are tests (`proven-needs-file.test.ts`). Who made a result and who checked it is not kept yet.
 
 A reference may carry a line, a range or an anchor (`a.json:12`, `a.md#part`, `test_x.py::case`), stand inside a
 sentence, or be an absolute path inside one of the two homes. A URL or a command line is not a file. A word with no
@@ -246,7 +267,7 @@ answer that lands while a check runs is taken for the one it was about.
 
 When a check or an asset names a file Poof can read, the write stores what the file was: its path and home, size,
 modified time, SHA-256 and the game's commit (`file_*` columns, all nullable; read-only `git rev-parse HEAD`, never
-fatal). The files are read and hashed **before** the write's transaction opens (`stamps.ts`). On every read
+fatal; a check keeps the commit for a file in either home, an asset only for one in the game). The files are read and hashed **before** the write's transaction opens (`stamps.ts`). On every read
 (`src/lib/floor/read/fingerprint.ts`):
 
 | The file now | Answer |
@@ -268,7 +289,7 @@ not noticed.
 ## Changed since it was reported
 
 A record's part reported `done` keeps the same print of its proof (`print` in the stored part: path, home, size, modified
-time, SHA-256), taken before the write's transaction by `stamps.ts` `stampProofs`; a writer can not send one. The table
+time, SHA-256, and for a `.json` the game's commit), taken before the write's transaction by `stamps.ts` `stampProofs`; a writer can not send one. The table
 above decides on every read. `changed` and `missing` end the proof: the part reads Reported done on the tile, in the room
 and on its page, with `X changed since it was reported: ...`, and `poof_records_get` lists it in `notProven`. A
 `too-large` or `not-known` answer does not. Nothing stored moves, so a file put back as it was counts again.
@@ -389,9 +410,9 @@ facts themselves. An agent has no reason to write one today.
   that result) until the same check passes, the owner marks it reviewed, or the decision is "not needed".
   - **Reviewed** closes the Hall item only. The owner looked, and the check still fails, so the decision stays unproven.
   - The `evidence` action answers the state as it reads (`readsAs` in `proof.ts`, the snapshot's own rule), and `notProven`
-    when its pass does not prove the decision: a check that fails or names no file, or a problem on it that is still open;
+    when its pass does not prove the decision: a check that fails or whose file does not show the pass, or a problem on it that is still open;
     its history line is then `evidence-added`, not `proven`. `addEvidence` of a pass answers `notProven` the same way.
-- **Proven needs a file Poof can read** ("Proven" below). A decision stored `evidenced` with no passing check that names
+- **Proven needs a check file that shows the pass** ("Proven" above). A decision stored `evidenced` with no passing check that names
   one reads `confirmed`, with the reason in `unproven`.
 - **Readiness** over the decisions that apply (every state but `na`): settled = confirmed + locked + evidenced,
   proven = evidenced, `pct = readinessPct(settled, proven, total)` = (settled + proven) / (2 x total), rounded half to even.

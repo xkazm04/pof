@@ -138,7 +138,9 @@ export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummar
   }
   const targets = m.filter((x) => num(x.target) !== undefined);
   // The checks a game runs on itself (`read/ownChecks`): one that passed on another version says nothing about it now.
-  const checks = m.filter((x) => x.kind === 'check'), before = checks.filter((x) => x.value !== 'pass' && x.value !== 'fail').length;
+  // One that says pass and counted nothing (`unverifiable`) says nothing at all.
+  const checks = m.filter((x) => x.kind === 'check'), before = checks.filter((x) => x.value === 'passed before').length;
+  const empty = checks.filter((x) => x.value === 'unverifiable').length, unsaid = before + empty;
   // A lore room (the read model's codex area): a count of entries and the share of their facets the lore document writes.
   const facets = m.find((x) => x.unit === '%' && x.breakdown?.written !== undefined);
 
@@ -171,7 +173,7 @@ export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummar
     const passed = checks.filter((x) => x.value === 'pass').length;
     s.value = s.size = checks.length; s.unit = 'checks';
     s.sub = passed ? `${passed} of ${checks.length} passed` : '';
-    s.progress = { done: passed, partial: 0, todo: checks.length - passed - before, words: ['passed', '', 'failed'], missed: true, ...(before ? { unknown: before } : {}) };
+    s.progress = { done: passed, partial: 0, todo: checks.length - passed - unsaid, words: ['passed', '', 'failed'], missed: true, ...(unsaid ? { unknown: unsaid } : {}) };
   } else if (a.decisions && !m.length && a.state === 'measured') {
     const c = (k: string) => a.decisions?.counts[k] ?? 0;
     const settled = c('confirmed') + c('locked') + c('evidenced') + c('na'), n = a.decisions.dimensions;
@@ -260,9 +262,9 @@ export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummar
   // A failing check is counted on the tile whatever it is called (the targets branch has worded its own).
   const fails = s.tech ? 0 : m.filter((x) => x.value === 'fail').length;
   if (fails) { s.sub = [failWords(fails), s.sub].filter(Boolean).join(' \u00B7 '); s.short = [failWords(fails)]; }
-  if (before) {
-    const rest = `${before} passed before, may not now`;
-    s.short = s.sub ? [...(s.short ?? []), s.sub, ...(s.short ? [] : [s.sub.split(' \u00B7 ')[0]])] : ['passed before, may not now'];
+  if (unsaid) {
+    const rest = [before ? `${before} passed before, may not now` : '', empty ? `${empty} unverifiable` : ''].filter(Boolean).join(' \u00B7 ');
+    s.short = s.sub ? [...(s.short ?? []), s.sub, ...(s.short ? [] : [s.sub.split(' \u00B7 ')[0]])] : [before ? 'passed before, may not now' : 'unverifiable'];
     s.sub = [s.sub, rest].filter(Boolean).join(' \u00B7 ');
   }
   if (a.state === 'partial') {

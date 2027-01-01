@@ -2,14 +2,11 @@
  * Server-only: the results of the checks a game runs on itself (`games/evidence/gameChecks`), as the Floor Plan says them:
  * in the room Tech, on its tile and in its band. Nobody reports them, so a game no agent has written about has them too.
  */
-import fs from 'node:fs';
-import path from 'node:path';
 import type { FloorL0Area, FloorL1 } from '@/lib/floor/types';
 import { readGameChecks, type GameCheck } from '@/lib/games/evidence/gameChecks';
-import { gitHeadOf } from '@/lib/games/godot/readEvidence';
-import { repoOf } from './combat/history';
 import { dependOnFile, dependOnNow } from './deps';
 import { compact, trunc } from './derive';
+import { headWatched } from './fingerprint';
 import { perRead, type FloorGame } from './game';
 import { createKeepNamed } from './keep';
 
@@ -18,17 +15,6 @@ const SENT = 60;
 
 /** Kept through writes to the database, which say nothing about these files: git is asked again only when one moved. */
 const keep = createKeepNamed<GameCheck[]>(8);
-
-/** The commit the game is at, watched before it is read. A copy that keeps no log of its commits moves its index instead. */
-function headWatched(root: string): string | null {
-  dependOnFile(path.join(root, '.git'));
-  const repo = repoOf(root), log = repo && path.join(repo.gitDir, 'logs', 'HEAD');
-  if (repo && log) for (const f of [path.join(repo.gitDir, 'HEAD'), log, ...(fs.existsSync(log) ? [] : [path.join(repo.gitDir, 'index')])]) dependOnFile(f);
-  const head = gitHeadOf(root);
-  // There are commits and git named none: it was too slow. That is not an answer to keep.
-  if (!head && log && fs.existsSync(log)) dependOnNow('own-checks');
-  return head;
-}
 
 /** Read once per request; it stands on every file it looked at and on the commit the game is at. */
 export function ownChecks(game: FloorGame): GameCheck[] {
@@ -55,7 +41,7 @@ export function checkFigures(game: FloorGame): Pick<FloorL0Area, 'metrics' | 'da
   return {
     metrics: [
       ...checks.filter((c) => c.result).map((c) => compact({
-        label: nameOf(c.kind), kind: 'check', value: c.result === 'failed' ? 'fail' : c.on === 'now' ? 'pass' : 'passed before', note: trunc(c.said, 4000),
+        label: nameOf(c.kind), kind: 'check', value: c.result === 'failed' ? 'fail' : c.result === 'unverifiable' ? 'unverifiable' : c.on === 'now' ? 'pass' : 'passed before', note: trunc(c.why ?? c.said, 4000),
       })),
       ...alert('did not run on the game as it is now', old),
       ...alert('ran on a version Poof can not tell', undated),

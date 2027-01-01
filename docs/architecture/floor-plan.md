@@ -61,7 +61,7 @@ with new words, or "not needed"), or when it was recorded for another answer tha
 agent or by the owner; the reader sets `checks[].stale` and `changedAt` on the decision page. The **decision
 legend** folds the ladder (Not started, Asked now, Proposed, Confirmed, Locked, Proven) and the two states that are not
 rungs (Blocked, Not needed) in the Hall's own words, with the current state marked. A decision that does not read as
-proven says why (`unproven`: a failing check, no readable file, a changed file, a check of an earlier answer).
+proven says why (`unproven`: a failing check, no readable file, a file that does not show the pass, a changed file, a check of an earlier answer).
 
 ## Data: one direction
 
@@ -107,7 +107,7 @@ proven says why (`unproven`: a failing check, no readable file, a changed file, 
   line judge read them are said wherever the checks are.
 - **Played in the game** (`read/l2/questPlayed.ts`) is read from what agents record, never from the quest's folder. The
   newest test of the quest (`addEvidence` with `quest`, table `gs_quest_evidence`, `game-status/questEvidence.ts`) speaks
-  alone: Done when it passed and its file stands, Reported done when nothing shows it, Partial when it did not pass. Its
+  alone: Done when it passed and its check file shows it, Reported done when nothing shows it, Partial when it did not pass. Its
   own table keeps it out of decisions, their counts and the Hall; a failed quest test is not asked about there. With no
   test, act beats that cite the quest and are all done are a report, some are Partial. An act beat cites a quest beat
   by naming its id in the note (`questCite.ts`), and only when one quest can be meant.

@@ -1,15 +1,24 @@
 /**
  * Server-only: what a decision's checks say about it, and when a claim is proven. A check is one name on one decision,
  * and only its newest result speaks: a check that passes never hides another check of the same decision that fails.
- * A pass proves nothing by the writer's word: it needs a file Poof can read (`@/lib/floor/read/proofFile`).
+ * A pass proves nothing by the writer's word: it needs a file Poof can read (`@/lib/floor/read/proofFile`), and the file
+ * proves only what it says. A check's file is a check file (`pof.evidence/1`) that passed, counted something and ran on the
+ * commit the game was at when the check was recorded (`evidenceGap`).
  *
  * One reading for the snapshot (and so for readiness, the rooms, the Hall and the record pages), a game's own records
  * and the answers of the writes. Derived when read, never stored.
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import { proofFile, NAMES_NO_FILE, type ProofFile } from '@/lib/floor/read/proofFile';
 import { placesOf, type PlacesDeps } from '@/lib/floor/read/places';
-import { inherit, tracked, type Deps } from '@/lib/floor/read/deps';
-import { contentSince, READ_BUDGET_BYTES, type Content } from '@/lib/floor/read/fingerprint';
+import { dependOnFile, inherit, tracked, type Deps } from '@/lib/floor/read/deps';
+import { contentSince, headWatched, READ_BUDGET_BYTES, type Content } from '@/lib/floor/read/fingerprint';
+import { claimsEvidence, EVIDENCE_MAX_BYTES, EVIDENCE_START_BYTES, evidenceGap, isBlank, namesEvidence, type EvidenceAbout, type EvidenceGap } from '@/lib/games/evidence/readEvidence';
+import { gameRootFor } from '@/lib/games/gameRoot';
+import { decodeLaneText } from '@/lib/games/laneJson';
+import { readGameManifestAt, rootKey } from '@/lib/games/registered/gameFolder';
+import { BUILT_IN_GAME_IDS } from '@/lib/games/types';
 import { DIMENSION_RENAMES, RETIRED_DIMENSIONS, type DecisionState } from '@pof-std/contracts';
 import type { ProofPrint } from './recordShape';
 import type { EvidenceRow, ProblemRow } from './statusDb';
@@ -37,9 +46,39 @@ export function latestChecks<R extends EvidenceRow>(rows: readonly R[], dimOf: (
   return out;
 }
 
+type FoundFile = Extract<ProofFile, { ok: true }>;
+
+/** The ids a check file in this folder may name: the one asked for, the manifest's, and a built-in game's bound to the same folder. */
+function idsAt(gameId: string, root: string | null): string[] {
+  if (!root) return [gameId];
+  dependOnFile(path.join(root, 'pof.game.json'));
+  const manifest = readGameManifestAt(root);
+  const bound = BUILT_IN_GAME_IDS.filter((id) => { const r = gameRootFor(id); return r !== null && rootKey(r) === rootKey(root); });
+  return [...new Set([gameId, ...(manifest.ok ? [manifest.data.id] : []), ...bound])];
+}
+
+/** A file's whole text, or its first `most` bytes; null when it can not be opened. */
+function textOf(f: FoundFile, most?: number): string | null {
+  dependOnFile(f.abs);
+  try {
+    if (most === undefined) return decodeLaneText(fs.readFileSync(f.abs));
+    const fd = fs.openSync(f.abs, 'r');
+    try {
+      const start = Buffer.alloc(most);
+      return decodeLaneText(start.subarray(0, fs.readSync(fd, start, 0, most, 0)));
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch { return null; }
+}
+
+const TOO_LARGE: EvidenceGap = { why: 'is too large to be a check file' };
+/** A file up to this size is read to see whether anything is written in it (`{}`, line breaks). */
+const BLANK_MAX_BYTES = 4096;
+
 /**
- * One read of a game's files: the file a reference names, and whether the file a check was written about is still what
- * it was. The game's folders are looked up once, and only when first asked.
+ * One read of a game's files: the file a reference names, what it shows, and whether the file a check was written about is
+ * still what it was. The game's folders, its ids and its commit are looked up once, and only when first asked.
  */
 export function fileReader(gameId: string, places?: PlacesDeps) {
   let at: PlacesDeps | undefined;
@@ -55,8 +94,38 @@ export function fileReader(gameId: string, places?: PlacesDeps) {
     return looked.value;
   };
   const found = new Map<string, { value: ProofFile; deps: Deps }>(), compared = new Map<string, { value: Content; deps: Deps }>();
+  const judged = new Map<string, { value: EvidenceGap | undefined; deps: Deps }>();
+  const ids = new Map<string, { value: string[]; deps: Deps }>(), heads = new Map<string, { value: string | null; deps: Deps }>();
+  const rootNow = (): string | null => { const { gameRoot } = where(); return gameRoot === undefined ? gameRootFor(gameId) : gameRoot; };
+  /** What a check file has to be about. Git is asked only for a claim that kept no commit of its own: it is held against the present one. */
+  const about = (commit: string | null | undefined): EvidenceAbout => {
+    const names = once(ids, '', () => idsAt(gameId, rootNow()));
+    if (commit) return { gameId: names, commit, recorded: true };
+    return { gameId: names, commit: once(heads, '', () => { const root = rootNow(); return root ? headWatched(root) : null; }), recorded: false };
+  };
   return {
     file: (ref: string | null | undefined): ProofFile => once(found, ref ?? '', () => proofFile(gameId, ref, where())),
+    /** Why the file a check names does not show that it passed. `commit`: the one the game was at when the check was recorded. */
+    check: (f: FoundFile, commit: string | null | undefined): EvidenceGap | undefined => once(judged, JSON.stringify(['check', f.abs, commit ?? null]), () => {
+      if (f.size > EVIDENCE_MAX_BYTES) return TOO_LARGE;
+      const text = textOf(f);
+      return text === null ? { why: 'can not be opened' } : evidenceGap(text, about(commit));
+    }),
+    /**
+     * Why the file that a claim of done names shows nothing. It may be any work (a picture, a model, a page): that is there
+     * to be looked at, and is not judged. An empty file is no work, and a check file proves only what it says.
+     */
+    shown: (f: FoundFile, commit: string | null | undefined): EvidenceGap | undefined => {
+      const json = /\.json$/i.test(f.path);
+      if (!json && f.size > BLANK_MAX_BYTES) return undefined;
+      return once(judged, JSON.stringify(['shown', f.abs, commit ?? null]), () => {
+        const long = f.size > EVIDENCE_MAX_BYTES, text = textOf(f, long ? EVIDENCE_START_BYTES : undefined);
+        if (text === null) return { why: 'can not be opened' };
+        if (long) return namesEvidence(text) ? TOO_LARGE : undefined;
+        if (isBlank(text)) return { why: 'is empty, so it shows nothing' };
+        return json && claimsEvidence(text) ? evidenceGap(text, about(commit)) : undefined;
+      });
+    },
     /** Whether the file a claim was reported with is still what it was then. */
     since: (print: ProofPrint, at: string | undefined): Content =>
       once(compared, JSON.stringify([print, at]), () => contentSince(gameId, { ...print, at: at ?? null }, where(), budget, 'reported')),
@@ -88,9 +157,10 @@ export const ofAnotherAnswer = (e: Pick<EvidenceRow, 'answer'>, answer: string |
 /**
  * Why the checks of a decision do not let it read as proven; empty when nothing stands against it. A failing check
  * always counts. With `claimed` (the decision reads proven or locked, or a write says a check passed), one passing
- * check must also name a file Poof can read, and no passing check's file may have changed or gone since it was checked:
- * such a check no longer speaks for the current file. A pass that is not about `answer`, the one that stands,
- * proves nothing about it, whatever file it names.
+ * check must also name a check file that shows it, and no passing check's file may have changed or gone since it was checked:
+ * such a check no longer speaks for the current file. A file that says its check failed stands against the word that it
+ * passed, whatever else passed. A pass that is not about `answer`, the one that stands, proves nothing about it, whatever
+ * file it names.
  */
 export function unprovenReasons(latest: readonly EvidenceRow[], claimed: boolean, read: ProofRead, answer?: string | null): string[] {
   const failing = latest.filter((e) => e.passed !== 1).map((e) => `The check "${e.name}" fails.`);
@@ -103,9 +173,14 @@ export function unprovenReasons(latest: readonly EvidenceRow[], claimed: boolean
     return c && (c.state === 'changed' || c.state === 'missing') ? [`The check "${e.name}": ${c.words.replace(/\.$/, '')}.`] : [];
   });
   if (moved.length) return [...failing, ...moved];
-  const found = passing.map((e) => ({ e, f: read.file(e.run_ref) }));
-  if (found.some((x) => x.f.ok)) return failing;
-  const gaps = found.map(({ e, f }) => (f.ok ? '' : f.why === NAMES_NO_FILE ? `The check "${e.name}" ${f.why}.` : `The check "${e.name}": ${f.why}.`));
+  const found = passing.map((e) => {
+    const f = read.file(e.run_ref);
+    const gap: EvidenceGap | undefined = f.ok ? read.check(f, e.file_commit) : { why: f.why };
+    const words = !gap ? '' : f.ok ? `The check "${e.name}": ${f.path} ${gap.why}.` : gap.why === NAMES_NO_FILE ? `The check "${e.name}" ${gap.why}.` : `The check "${e.name}": ${gap.why}.`;
+    return { gap, words };
+  });
+  if (found.some((x) => !x.gap)) return [...failing, ...found.filter((x) => x.gap?.failed).map((x) => x.words)];
+  const gaps = found.map((x) => x.words);
   // With no pass at all a failing check already says why; without one either, nothing was ever checked.
   const earlier = passed.filter((e) => ofAnotherAnswer(e, answer)).map((e) => `The check "${e.name}" passed ${e.answer === NO_ANSWER ? 'before this answer was given' : 'for an earlier answer'}.`);
   return [...failing, ...gaps, ...earlier, ...(passed.length || failing.length ? [] : ['No passing check is recorded.'])];
@@ -127,14 +202,17 @@ export function readsAs(stored: DecisionState, problems: readonly Pick<ProblemRo
 /**
  * How a claim stands as proof: a record's part, a story beat, a character's coverage item, an inventory item. Only one
  * reported done can be proven, and only while its file is what it was reported with. A claim with no print (a part from
- * before prints were kept, the items of the production) stands while its file is there.
+ * before prints were kept, the items of the production) stands while its file is there. An empty file shows nothing, and a
+ * check file only what it says.
  */
 export function partProof(part: Claim, read: ProofRead): { proven: boolean; why?: string } {
   if (part.state !== 'done') return { proven: false };
   const f = read.file(part.proof);
   if (!f.ok) return { proven: false, why: f.why };
   const c = part.print && read.since(part.print, part.at);
-  return c && (c.state === 'changed' || c.state === 'missing') ? { proven: false, why: c.words.replace(/\.$/, '') } : { proven: true };
+  if (c && (c.state === 'changed' || c.state === 'missing')) return { proven: false, why: c.words.replace(/\.$/, '') };
+  const gap = read.shown(f, part.print?.commit);
+  return gap ? { proven: false, why: `${f.path} ${gap.why}` } : { proven: true };
 }
 
 /** An achievement is proven as a record's part is: implemented is done and its `proof` names a readable file. */

@@ -14,22 +14,28 @@ export type Stamp = Print & { path: string; home: FileHome; commit: string | nul
 /** An asset's file: whose it is, and its print when the file could be read. */
 export type AssetStamp = { home: FileHome; commit: string | null } & Partial<Print>;
 
-/** The file a check's `runRef` names, as it is now; undefined when it names none Poof can read. */
+/** The file a check's `runRef` names, as it is now, and the commit the game is at; undefined when it names none Poof can read. */
 export function stampRef(gameId: string, ref: unknown, places?: PlacesDeps): Stamp | undefined {
   if (typeof ref !== 'string' || !isWellFormedGameId(gameId)) return undefined;
   const at = places ?? placesOf(gameId), f = proofFile(gameId, ref, at);
   const print = f.ok ? printOf(f.abs, { left: WRITE_BUDGET_BYTES }) : undefined;
-  return f.ok && print ? { ...print, path: f.path, home: f.home, commit: f.home === 'game' ? commitOf(at.gameRoot) : null } : undefined;
+  return f.ok && print ? { ...print, path: f.path, home: f.home, commit: commitOf(at.gameRoot) } : undefined;
 }
+
+const isJson = (rel: string): boolean => /\.json$/i.test(rel);
 
 /** What each proof names, as it is now, by the reference; one that names no file Poof can read is left out. */
 export function stampProofs(gameId: string, refs: Iterable<string>, places?: PlacesDeps): Map<string, ProofPrint> {
   const out = new Map<string, ProofPrint>(), all = new Set(refs);
   if (!all.size || !isWellFormedGameId(gameId)) return out;
   const at = { ...(places ?? placesOf(gameId)), realDirs: new Map() }, budget = { left: WRITE_BUDGET_BYTES };
+  let commit: string | null | undefined;
   for (const ref of all) {
     const f = proofFile(gameId, ref, at), print = f.ok ? printOf(f.abs, budget) : undefined;
-    if (f.ok && print) out.set(ref, { path: f.path, home: f.home, ...print });
+    if (!f.ok || !print) continue;
+    // Only a check's result is held against a commit, and git is asked once.
+    if (isJson(f.path) && commit === undefined) commit = commitOf(at.gameRoot);
+    out.set(ref, { path: f.path, home: f.home, ...print, ...(isJson(f.path) && commit ? { commit } : {}) });
   }
   return out;
 }

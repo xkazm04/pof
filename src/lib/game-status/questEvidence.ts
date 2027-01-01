@@ -13,7 +13,7 @@ import { closeGameId } from './gameRefusal';
 import { fileReader, unprovenReasons } from './proof';
 import { stampRef } from './stamps';
 import type { EvidenceRow } from './statusDb';
-import { appendHistory, byOf, evidenceOf, refuse, run, touchMeta, type WriteOpts, type WriteResult } from './writes';
+import { appendHistory, byOf, CHECK_FILE_WORDS, evidenceOf, refuse, run, touchMeta, type WriteOpts, type WriteResult } from './writes';
 
 export type QuestReport = EvidenceRow & { quest: string };
 
@@ -52,7 +52,7 @@ export function addQuestEvidence(gameId: string, input: QuestEvidenceInput, opts
     const stored = questReports(db, [gameId]).get(quest);
     const why = ev.passed && stored ? unprovenReasons([stored], true, fileReader(gameId, opts.places)) : [];
     return {
-      value: { historyId, ...(why.length ? { notProven: `Recorded, but not proven yet. ${why.join(' ')} The quest reads as reported until runRef names a report or log file in the game's folder or Poof's.` } : {}) },
+      value: { historyId, ...(why.length ? { notProven: `Recorded, but not proven yet. ${why.join(' ')} The quest reads as reported until ${CHECK_FILE_WORDS}.` } : {}) },
       changed: true,
     };
   });

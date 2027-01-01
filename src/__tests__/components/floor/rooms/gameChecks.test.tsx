@@ -36,6 +36,14 @@ describe('the game\u2019s own checks', () => {
     expect(parity[0]).toBe('unparseable JSON');
   });
 
+  it('that counted nothing have no mark of a pass, and say why beside their own words', () => {
+    const why = 'The result counted nothing, so it shows no pass.';
+    const c = show(tech([check({ key: 'Units', result: 'unverifiable', why, counts: { passed: 0, failed: 0, skipped: 0 } }), check({ key: 'Lint' })]));
+    expect(lines(c)[0]).toBe('?Unverifiable | Units | The game as it is now | 18 Dec');
+    expect(c.querySelector('h2')?.textContent).toBe('The game\u2019s own checks1 unverifiable \u00b7 1 passed');
+    expect([...c.querySelector('[data-check]')!.querySelectorAll('p')].map((p) => p.textContent)).toEqual(['Units said so', `${why} 0 passed, 0 failed, 0 skipped. Read from build/evidence/Units.json, written at commit abc1234.`]);
+  });
+
   it('take the whole width when the room holds nothing else, and share it when it does', () => {
     const panes = (l1: FloorL1) => { const n = show(l1).querySelectorAll('[data-role="l1-scroller"]').length; cleanup(); return n; };
     const l1 = tech([check({ key: 'Bench' })]);
